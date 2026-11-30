@@ -8,11 +8,12 @@ summary: An artificial-life simulation in which swimbots with genetically encode
 domain: complex-systems
 languages: [JavaScript, HTML, CSS]
 build: {system: static}
-run: {command: python3 -m http.server -d GenePool 8000, gui: true, headless: null}
-test: null
+run: {command: python3 -m http.server -d GenePool 8000, gui: true, headless: node --test test/browser.test.js}
+test: {command: node --test}
 license: LicenseRef-MIT-Commons-Clause
 upstream: {url: 'https://github.com/mbrotz/GenePool', author: Jeffrey Ventrella, ref: f879a07}
 concepts: [evolutionary-algorithms, agent-based-models, self-organisation]
 related: [particle-life, primordial-particle-system, lenia]
 docs: math-chaos/genepool
+ci: {toolchains: [node]}
 status: working

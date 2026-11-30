@@ -20,7 +20,7 @@ GenePool is a virtual aquarium where "swimbots"—proto-swimming robots—compet
 The simulation allows you to witness the emergence of complex behaviors and morphologies from simple evolutionary rules. Swimbots possess genetic traits that determine their physical structure and swimming mechanics.
 
 ### Natural Selection
-Swimmers that are more efficient at locating food (algae) survive longer and have more opportunities to reproduce. Those that cannot find food eventually perish.
+Swimmers that are more efficient at locating food (food bits) survive longer and have more opportunities to reproduce. Those that cannot find food eventually perish.
 
 ### Sexual Selection
 Mate preference plays a significant role in GenePool. Swimmers choose mates based on certain genetic criteria, which can lead to the emergence of distinct "races" or lineages with unique characteristics.
@@ -68,6 +68,19 @@ The project is designed with a clear separation between the simulation core and 
 - **Core Simulation**: Pure JavaScript object-oriented logic.
 - **Visuals**: Canvas-based rendering for real-time observation of the virtual aquarium.
 - **Extensibility**: Includes a basic API for developers to create custom scenarios or educational levels.
+
+## Running and Testing
+
+<Steps>
+1. **Open the Pool**
+   Open `Math_Chaos/GenePool/GenePool/index.html` in a browser, or run `python3 -m http.server -d GenePool 8000` in `Math_Chaos/GenePool` and open http://localhost:8000/. A pool starts at once; the tabs on the right (pool, swimbot, tweak, graph, info) start new pools from presets, edit swimbots and tune the ecosystem.
+
+2. **Reproduce a Run**
+   Add `?seed=42` (any text) to the address: all randomness goes through a seeded generator, so the same seed gives the same evolution.
+
+3. **Run the Tests**
+   `node --test` in `Math_Chaos/GenePool` runs unit tests of the simulation code (vectors, genotypes, the seeded generator) and, when Playwright is installed, a headless smoke test of the page.
+</Steps>
 
 <Aside type="tip">
 Watch the pool for at least 30 minutes to see the most significant evolutionary shifts. You'll notice how random twitching evolves into rhythmic, purposeful locomotion.
