@@ -107,3 +107,9 @@ Next, we will test for each position whether the bit is *balanced* after 9 round
 [1] [Finding Integral Distinguishers with Ease](https://eprint.iacr.org/2018/688.pdf)
 
 [2] [Bit-Based Division Property and Application to Simon Family](https://eprint.iacr.org/2016/285)
+
+### Origin and licence
+
+Solvatore was written by Zahra Eskandari, Andreas Brasen Kidmose, Stefan Kölbl and Tyge Tiessen, the
+authors of [1]. This directory is [kste/solvatore](https://github.com/kste/solvatore), reformatted, and is
+included under the MIT licence in [`LICENSE`](LICENSE).
