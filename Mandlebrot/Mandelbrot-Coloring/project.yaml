@@ -13,7 +13,7 @@ build:
   requires:
     apt: [libx11-dev, libxrandr-dev, libxcursor-dev, libxi-dev, libudev-dev, libgl1-mesa-dev, libfreetype-dev]
 run: {command: ./build/mandelbrot, gui: true, headless: timeout 10 xvfb-run -a ./build/mandelbrot}
-test: null
+test: {command: ctest --test-dir build --output-on-failure}
 license: MIT
 upstream: {url: 'https://github.com/ChrisThrasher/mandelbrot', author: Chris Thrasher}
 vendored:

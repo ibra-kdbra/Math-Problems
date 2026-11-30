@@ -1,74 +1,54 @@
-#include <SFML/Graphics.hpp>
+#include "MandelbrotMath.hpp"
 
-#include <array>
-#include <complex>
-#include <filesystem>
+#include "FontData.hpp"
+
+#include <SFML/Graphics/Color.hpp>
+#include <SFML/Graphics/Font.hpp>
+#include <SFML/Graphics/Image.hpp>
+#include <SFML/Graphics/RenderWindow.hpp>
+#include <SFML/Graphics/Sprite.hpp>
+#include <SFML/Graphics/Text.hpp>
+#include <SFML/Graphics/Texture.hpp>
+#include <SFML/System/Clock.hpp>
+#include <SFML/Window/Event.hpp>
+#include <SFML/Window/Keyboard.hpp>
+#include <SFML/Window/VideoMode.hpp>
+#include <SFML/Window/WindowEnums.hpp>
+
+#include <algorithm>
+#include <exception>
 #include <iomanip>
+#include <iostream>
 #include <optional>
 #include <sstream>
+#include <stdexcept>
 #include <thread>
 #include <vector>
 
-using Complex = std::complex<long double>;
+using mandelbrot::Complex;
 
 namespace {
-auto calculate(const Complex& c, const int max_iterations) noexcept
+auto run() -> int
 {
-    auto iterations = 0;
-    for (auto z = Complex(); std::norm(z) <= 4 && iterations < max_iterations; ++iterations)
-        z = z * z + c;
-    return iterations;
-}
-
-auto color(const int iterations, const int max_iterations) noexcept -> sf::Color
-{
-    const auto hue = iterations % 360;
-    const auto sat = 0.8f;
-    const auto val = (max_iterations == iterations) ? 0.f : 1.f;
-
-    const auto h = hue / 60;
-    const auto f = float(hue) / 60 - float(h);
-    const auto p = val * (1 - sat);
-    const auto q = val * (1 - sat * f);
-    const auto t = val * (1 - sat * (1 - f));
-
-    switch (h) {
-    case 1:
-        return { uint8_t(q * 255), uint8_t(val * 255), uint8_t(p * 255) };
-    case 2:
-        return { uint8_t(p * 255), uint8_t(val * 255), uint8_t(t * 255) };
-    case 3:
-        return { uint8_t(p * 255), uint8_t(q * 255), uint8_t(val * 255) };
-    case 4:
-        return { uint8_t(t * 255), uint8_t(p * 255), uint8_t(val * 255) };
-    case 5:
-        return { uint8_t(val * 255), uint8_t(p * 255), uint8_t(0 * 255) };
-    default:
-        return { uint8_t(val * 255), uint8_t(t * 255), uint8_t(p * 255) };
-    }
-}
-}
-
-int main()
-{
-    constexpr auto length = size_t(600);
+    constexpr auto length = 600U;
     constexpr auto initial_origin = Complex(-0.5, 0);
     constexpr auto initial_extent = Complex::value_type(2.5);
     constexpr auto initial_max_iterations = 250;
     constexpr auto max_extent = 4 * initial_extent;
 
-    auto image = sf::Image({ unsigned(length), unsigned(length) });
+    auto image = sf::Image({ length, length });
 
     auto origin = initial_origin;
     auto extent = initial_extent;
     auto max_iterations = initial_max_iterations;
-    auto threads = std::vector<std::thread>(std::thread::hardware_concurrency());
+    auto threads = std::vector<std::thread>(mandelbrot::thread_count(std::thread::hardware_concurrency()));
     auto clock = sf::Clock();
     auto recalculate = true;
     auto texture = sf::Texture();
     auto font = sf::Font();
-    if (!font.openFromFile(FONT_PATH / std::filesystem::path("font.ttf")))
-        throw std::runtime_error("Failed to load font");
+    // The font is compiled into the program (see CMakeLists.txt), so the binary can be moved freely.
+    if (!font.openFromMemory(font_data.data(), font_data.size()))
+        throw std::runtime_error("failed to load the built-in font");
 
     auto text = sf::Text(font, "", 24);
     text.setFillColor(sf::Color::White);
@@ -76,19 +56,21 @@ int main()
     text.setOutlineColor(sf::Color::Black);
     text.setPosition({ 10, 5 });
 
-    const auto render_rows = [&image, &extent, &origin, &max_iterations](const unsigned start,
-                                                                         const unsigned end) noexcept {
-        for (unsigned i = start; i < end; ++i)
-            for (unsigned j = 0; j < length; ++j)
-                image.setPixel(
-                    { j, i },
-                    color(calculate(extent * Complex(double(j) / length - 0.5, -double(i) / length + 0.5) + origin,
-                                    max_iterations),
-                          max_iterations));
-    };
+    const auto render_rows
+        = [&image, &extent, &origin, &max_iterations](const unsigned index, const unsigned count) noexcept {
+              mandelbrot::for_each_row(index, count, length, [&](const unsigned row) {
+                  for (unsigned column = 0; column < length; ++column) {
+                      const auto rgb = mandelbrot::color(
+                          mandelbrot::calculate(mandelbrot::pixel_to_complex(column, row, length, extent, origin),
+                                                max_iterations),
+                          max_iterations);
+                      image.setPixel({ column, row }, sf::Color(rgb.r, rgb.g, rgb.b));
+                  }
+              });
+          };
 
     auto window
-        = sf::RenderWindow(sf::VideoMode({ unsigned(length), unsigned(length) }), "Mandelbrot", sf::Style::Default ^ sf::Style::Resize);
+        = sf::RenderWindow(sf::VideoMode({ length, length }), "Mandelbrot", sf::Style::Default ^ sf::Style::Resize);
     window.setFramerateLimit(60);
     while (window.isOpen()) {
         while (const std::optional event = window.pollEvent()) {
@@ -151,14 +133,14 @@ int main()
         if (recalculate) {
             recalculate = false;
 
-            const auto rows_per_thread = unsigned(length / threads.size());
-            for (unsigned i = 0; i < threads.size(); ++i)
-                threads[i] = std::thread(render_rows, i * rows_per_thread, (i + 1) * rows_per_thread);
+            const auto count = static_cast<unsigned>(threads.size());
+            for (unsigned i = 0; i < count; ++i)
+                threads[i] = std::thread(render_rows, i, count);
             for (auto& thread : threads)
                 thread.join();
 
             if (!texture.loadFromImage(image))
-                throw std::runtime_error("Failed to load texture");
+                throw std::runtime_error("failed to load the image into a texture");
         }
 
         window.draw(sf::Sprite(texture));
@@ -170,5 +152,17 @@ int main()
         text_builder << max_iterations << " iters\n";
         text_builder << std::setprecision(1) << std::scientific << initial_extent / extent << '\n';
         text.setString(text_builder.str());
+    }
+    return 0;
+}
+}
+
+int main()
+{
+    try {
+        return run();
+    } catch (const std::exception& error) {
+        std::cerr << "mandelbrot: " << error.what() << '\n';
+        return 1;
     }
 }

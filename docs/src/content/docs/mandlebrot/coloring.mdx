@@ -1,46 +1,87 @@
 ---
-title: MandleBrot Coloring
-description: Cpp app that draws the Mandelbrot fractal and allows you to zoom in and explore the fractal (uses zero libraries).
+title: Mandelbrot Coloring
+description: A C++17 SFML viewer that renders the Mandelbrot set on all CPU threads and colours iteration counts by HSV hue, with click-to-centre, zoom, pan and a variable iteration limit.
 ---
 
-import { ControlsTable, GroupName, Album, TextBlock }  from '../../../components/components'
+import { ControlsTable, GroupName, Album, TextBlock, Math }  from '../../../components/components'
 import { ColoringMandlebrotSamples } from '../../../data/albumImages.ts'
 
 <div class="space-y-0">
-<GroupName>Mandlebrot</GroupName>
+<GroupName>Mandelbrot</GroupName>
 # Mandelbrot Coloring
 </div>
 
 <TextBlock size="lg" maxWidth="3xl" weight="medium" isProse invertInDark>
-SFML-based Mandelbrot viewer program.
+An SFML 3 viewer for the Mandelbrot set. It renders a 600 × 600 escape-time image with `std::complex<long double>` arithmetic on every hardware thread and colours each point by its iteration count on the HSV colour wheel.
 </TextBlock>
 
 <Album title="Colored Samples" images={ColoringMandlebrotSamples} columns={1} />
 
+## The Maths
+
+<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
+Each pixel stands for a point <Math formula="c" /> of the complex plane. The first view is a square of side 2.5 centred on <Math formula="-0.5" />, with the imaginary axis pointing up. The program iterates
+
+<Math formula="z_{n+1} = z_n^2 + c, \qquad z_0 = 0" displayMode={true} />
+
+and counts the steps until <Math formula="|z_n|^2 > 4" /> (that is <Math formula="|z_n| > 2" />, after which the orbit is certain to escape) or until the iteration limit <Math formula="N" /> is reached; the limit starts at 250. A point that reaches <Math formula="N" /> is treated as inside the set and drawn black.
+</TextBlock>
+
+## Colouring
+
+<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
+A point that escapes after <Math formula="n" /> steps gets the hue <Math formula="H = n \bmod 360" /> degrees with saturation <Math formula="S = 0.8" /> and value <Math formula="V = 1" />. With <Math formula="h = \lfloor H / 60 \rfloor" /> and <Math formula="f = H / 60 - h" />, the HSV to RGB conversion uses
+
+<Math formula="p = V(1 - S), \quad q = V(1 - S f), \quad t = V(1 - S(1 - f))" displayMode={true} />
+
+and returns <Math formula="(V, t, p), (q, V, p), (p, V, t), (p, q, V), (t, p, V), (V, p, q)" /> for <Math formula="h = 0, \dots, 5" />, each channel scaled to 0-255 and rounded. The bands therefore run through red, yellow, green, cyan, blue and magenta and start again every 360 iterations.
+</TextBlock>
+
 ## Requirements
- * C++17
- * CMake 3.22
+
+<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
+- A C++17 compiler and CMake 3.24 or newer
+- SFML 3.0.2 (graphics, window and system modules), which CMake downloads and builds automatically
+- On Linux, the system libraries SFML needs, for example on Debian or Ubuntu: `sudo apt install libx11-dev libxrandr-dev libxcursor-dev libxi-dev libudev-dev libgl1-mesa-dev libfreetype-dev`
+</TextBlock>
 
 ## Building & Running
 
 ```shell
 cmake -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --config Release --target run
+ctest --test-dir build        # unit tests, no display needed
 ```
+
+<TextBlock size="sm" maxWidth="3xl" isProse invertInDark>
+The Roboto Mono font of the overlay is compiled into the program, so `build/mandelbrot` runs from any folder. The `tidy` target runs clang-tidy with the project's settings and `format` applies clang-format.
+</TextBlock>
 
 ### Controls
 
 <ControlsTable
   controls={[
-    { key: "Click", description: "Go to point"},
-    { key: "Scroll or W/S", description: "Zoom" },
-    { key: "Arrow Keys", description: "Pan" },
-    { key: "[ ]", description: "Change iterations" },
-    { key: "R", description: "Reset view" },
+    { key: "Click", description: "Go to point (it becomes the centre)"},
+    { key: "Scroll", description: "Zoom in or out by 1.2x" },
+    { key: "W / S", description: "Zoom in by 1.5x / out by 1.2x" },
+    { key: "Arrow Keys", description: "Pan by 1/25 of the view" },
+    { key: "[ ]", description: "25 fewer / more iterations (at least 25)" },
+    { key: "R", description: "Reset view and iterations" },
+    { key: "Esc", description: "Quit" },
   ]}
 />
 
+<TextBlock size="sm" maxWidth="3xl" isProse invertInDark>
+The overlay shows the frame rate, the iteration limit and the magnification relative to the first view. Zooming out stops at four times the first view.
+</TextBlock>
+
+## Implementation
+
+<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
+- `src/MandelbrotMath.hpp` holds `calculate()` (the escape-time loop), `color()` (the HSV mapping), the pixel-to-plane mapping and the row split, with no SFML dependency, so `tests/TestMandelbrotMath.cpp` can check them: known points (0, -1, -2, 1/4 and <Math formula="i" /> are inside; <Math formula="c = 1" /> escapes after 3 steps), the colour of every hue against a reference HSV conversion, and that every row is drawn exactly once for 1 to 128 threads.
+- `src/Mandelbrot.cpp` is the SFML window: events, the overlay text and rendering. With <Math formula="k" /> hardware threads (at least one), thread <Math formula="j" /> draws rows <Math formula="j, j + k, j + 2k, \dots" />, which spreads the slow rows through the set evenly.
+</TextBlock>
 
 ## Credits
 
-The viewer is [ChrisThrasher/mandelbrot](https://github.com/ChrisThrasher/mandelbrot) by Chris Thrasher (MIT licence). It bundles the Roboto Mono font (Apache License 2.0).
+The viewer is [ChrisThrasher/mandelbrot](https://github.com/ChrisThrasher/mandelbrot) by Chris Thrasher (MIT licence), modified in this repository. It bundles the Roboto Mono font (Apache License 2.0).
