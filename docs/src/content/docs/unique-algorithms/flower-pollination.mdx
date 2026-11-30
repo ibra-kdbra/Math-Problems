@@ -23,13 +23,28 @@ FPA is based on four idealized rules of pollination behavior:
 3. **Flower constancy** is used as a reproduction probability, proportional to the similarity of two flowers involved.
 4. **Local vs. Global**: The switch between local and global pollination is controlled by a proximity probability $p$.
 
+## Update Rules
+
+In every generation each flower $x_i$ proposes one candidate. With probability $p$ it uses **global pollination**,
+a Lévy flight toward the best flower $g^*$:
+
+$$x_i' = x_i + \gamma\, L(\lambda) \odot (g^* - x_i)$$
+
+otherwise **local pollination** between two different random flowers $x_j, x_k$:
+
+$$x_i' = x_i + \varepsilon\,(x_j - x_k), \qquad \varepsilon \sim U(0,1)$$
+
+The candidate is clipped to the search box and replaces $x_i$ if it is not worse. $L(\lambda)$ holds symmetric
+Lévy-stable steps drawn with Mantegna's algorithm, $L = u / |v|^{1/\lambda}$ with $u \sim N(0, \sigma_u^2)$ and
+$v \sim N(0, 1)$, so steps are positive or negative with equal probability and occasionally very long.
+
 ## Configurable Parameters
 
 The implementation allows for fine-tuning the search behavior through several parameters:
 
 <CardGrid>
   <Card title="Population (flowers)" icon="random">
-    Total number of pollen gametes or flowers in the population. (Default: 3)
+    Total number of pollen gametes or flowers in the population, at least 2. (Default: 25)
   </Card>
 
   <Card title="Switch Probability (p)" icon="settings">
@@ -37,36 +52,40 @@ The implementation allows for fine-tuning the search behavior through several pa
   </Card>
 
   <Card title="Lévy Flight (gamma/lamb)" icon="rocket">
-    Parameters controlling the step size and distribution of global pollination moves.
+    `gamma` scales the global step (Default: 0.1); `lamb` is the Lévy index $\lambda \in (0, 2]$ that sets how heavy the tail of the step lengths is (Default: 1.5).
   </Card>
 
   <Card title="Search Space" icon="bars">
-    Defined by `min_values` and `max_values` to constrain the continuous variables.
+    Defined by `min_values` and `max_values` (one entry per variable) to constrain the continuous variables. `iterations` sets the number of generations (Default: 500) and `seed` makes runs reproducible.
   </Card>
 </CardGrid>
 
 ## Usage
 
-The algorithm is implemented as a standalone Python script that can be integrated into larger optimization workflows.
+The algorithm is a single importable Python function; importing the module runs nothing, and the demo runs only with `python3 MH_flower_pollination_algorithm.py`.
 
 <Steps>
 1. **Setup Environment**
-   Ensure Python 3 is installed.
+   Use Python 3.12 or 3.13 and install NumPy (and pytest for the tests) with `pip install -r requirements.txt`.
 
 2. **Define Target Function**
-   Specify the function you wish to minimize (e.g., Sphere function, Rosenbrock function).
+   Specify the function you wish to minimize as `f(x) -> float` of a 1-D NumPy array (`benchmarks.py` provides sphere, Rastrigin, Rosenbrock and six-hump camel back).
 
 3. **Run Optimization**
    ```python
    # Example usage within a script
    from MH_flower_pollination_algorithm import flower_pollination_algorithm
+   from benchmarks import six_hump_camel
 
    best_solution = flower_pollination_algorithm(
        flowers=50,
-       generations=100,
-       target_function=my_math_function
+       iterations=100,
+       target_function=six_hump_camel,
+       min_values=[-3, -2],
+       max_values=[3, 2],
+       seed=1,
    )
-   print(f"Optimal variables and fitness: {best_solution}")
+   print(f"Optimal variables and fitness: {best_solution}")   # about [0.09 -0.71 -1.0316]
    ```
 </Steps>
 
@@ -79,6 +98,10 @@ FPA is highly robust for global optimization. If the algorithm gets stuck in loc
 </Aside>
 
 <Aside type="note">
-Original implementation by Valdecy.
+This implementation was written from scratch for this repository (MIT licence) from Yang (2012) and Mantegna (1994).
+Earlier versions of the folder held code adapted from Prof. Valdecy Pereira's
+[Metaheuristic-Flower_Pollination_Algorithm](https://github.com/Valdecy/Metaheuristic-Flower_Pollination_Algorithm), which has no licence
+([issue #32](https://github.com/ibra-kdbra/Math-Problems/issues/32)); his licensed
+[pyMetaheuristic](https://github.com/Valdecy/pyMetaheuristic) package is recommended related reading.
 Explore the source at [Unique_Algorithms/Metaheuristic_Flower_Pollination](https://github.com/ibra-kdbra/Math-Problems/tree/main/Unique_Algorithms/Metaheuristic_Flower_Pollination).
 </Aside>

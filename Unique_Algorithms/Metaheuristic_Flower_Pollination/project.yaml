@@ -3,18 +3,20 @@
 schema: 1
 id: flower-pollination
 name: Flower Pollination Algorithm
-summary: 'The Flower Pollination Algorithm: global pollination by Levy-flight steps toward the best flower and local
-  pollination between random flowers, demonstrated on standard test functions.'
+summary: 'The Flower Pollination Algorithm: global pollination by symmetric Levy-flight steps (Mantegna) toward
+  the best flower and local pollination between random flowers, demonstrated on standard test functions.'
 domain: optimisation
 languages: [Python]
 build:
   system: python
+  commands: [python3 -m venv .venv, .venv/bin/pip install -r requirements.txt]
   requires:
-    pip: [numpy, scipy]
-run: {command: python3 MH_flower_pollination_algorithm.py, gui: false, headless: null}
-test: null
-license: NOASSERTION
-upstream: {url: 'https://github.com/Valdecy/Metaheuristic-Flower_Pollination_Algorithm', author: Valdecy Pereira}
+    pip: [numpy, pytest]
+run: {command: .venv/bin/python MH_flower_pollination_algorithm.py --seed 1, gui: false, headless: .venv/bin/python
+    MH_flower_pollination_algorithm.py --seed 1}
+test: {command: .venv/bin/python -m pytest}
+license: MIT
+upstream: null
 concepts: [metaheuristics, levy-flights, benchmark-functions]
 related: [firefly-algorithm, bat-searching]
 docs: unique-algorithms/flower-pollination
