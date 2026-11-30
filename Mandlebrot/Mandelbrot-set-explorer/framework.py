@@ -1,3 +1,7 @@
+# Interactive Mandelbrot set explorer
+# Originally by Ross Hill: https://github.com/rosslh/Mandelbrot-set-explorer
+# Licensed under the GNU General Public License v3.0; see LICENSE.
+
 import argparse
 import math
 import os

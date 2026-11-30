@@ -1,7 +1,7 @@
 # Interactive--Mandelbrot
 A clickable interactive mandelbrot set, made with Python 3, PIL, and Tkinter. Uses multiprocessing, colour palette is randomly generated.
 
-**Update**: For a faster, browser-based Mandelbrot set explorer, check out [this more recent project](https://github.com/ibra-kdbra/Math-Problems/tree/main/Mandlebrot/Mandelbrot-Coloring).
+**Update**: For a faster, browser-based Mandelbrot set explorer, see the original author's [mandelbrot.site](https://github.com/rosslh/mandelbrot.site), or the browser-based [Fractal-gh](../Fractal-gh) in this repository.
 
 ## Usage
 1. Install required modules with `pip install -r requirements.txt`.
@@ -25,3 +25,9 @@ A clickable interactive mandelbrot set, made with Python 3, PIL, and Tkinter. Us
 
 ## Mandelbrot Set feature rendered by this program
 <img src="./pictures/image.png" width="100%">
+
+## Origin and licence
+
+This program is [rosslh/Mandelbrot-set-explorer](https://github.com/rosslh/Mandelbrot-set-explorer) by Ross Hill,
+reformatted, and is licensed under the GNU General Public License v3.0 ([`LICENSE`](LICENSE)), which applies
+to this directory.
