@@ -1,6 +1,6 @@
 ---
 title: Gravity Particles
-description: A real-time gravity simulation using RayLib.
+description: A real-time particle toy using RayLib, with 100,000 particles pulled toward the mouse cursor.
 ---
 
 import { Aside, Steps, Badge, Card, CardGrid } from '@astrojs/starlight/components'
@@ -12,46 +12,55 @@ import { GroupName, TextBlock, Math } from '../../../components/components'
 </div>
 
 <TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
-An interactive, real-time particle simulation built with **RayLib** that explores gravitational interactions between hundreds of particles in a 2D space.
+An interactive, real-time particle toy built with **RayLib**: 100,000 particles are pulled toward the mouse cursor, damped by friction and wrapped around the edges of the window.
 </TextBlock>
 
 ## Overview
 
-The Gravity Particle simulation (also known as `raylib-particle-toy`) models the N-body problem where each particle exerts a gravitational force on every other particle. This leads to the emergence of complex orbital behaviors, clusters, and chaotic trajectories.
+The Gravity Particle toy (the `raylib-particle-toy` executable) has a single attractor: the mouse cursor. Particles do not interact with each other and have no mass; each one feels only the pull of the cursor. Moving the mouse stirs the particles into streams and swirls that collapse into a dense cloud around the cursor.
 
 ## Technical Foundation
 
 <CardGrid>
   <Card title="RayLib Integration" icon="rocket">
-    Leverages the high-performance RayLib library for hardware-accelerated 2D rendering.
+    Uses the RayLib library for the window, input and 2D drawing (one pixel per particle).
   </Card>
 
   <Card title="C++ Core" icon="seti:cpp">
-    Efficient particle physics calculations implemented in modern C++.
+    Header-only particle physics in C++17 (`particle.h`), stored in a `std::vector` of 100,000 particles.
   </Card>
 
-  <Card title="N-Body Physics" icon="random">
-    Calculates gravitational attraction using Newton's law of universal gravitation.
+  <Card title="Cursor Attractor" icon="random">
+    An inverse-distance pull toward the cursor, velocity damping and toroidal wrap-around.
   </Card>
 
   <Card title="Cross-Platform" icon="laptop">
-    Support for desktop (Windows/Linux) and potential for Android builds.
+    Builds with CMake wherever RayLib does; CMake downloads RayLib 5.5 when it is not installed.
   </Card>
 </CardGrid>
 
 ## Physics Implementation
 
-The simulation tracks each particle's position, velocity, and mass. At every frame, it calculates the net force acting on each particle:
+Each particle has a position `p` and a velocity `v`. With the cursor at `m`, every frame applies:
 
-<Math displayMode={true} formula={`F = G \\cdot \\frac{m_1 \\cdot m_2}{r^2}`} />
+<Math displayMode={true} formula={`\\mathbf{v} \\leftarrow \\mathbf{v} - k\\,\\frac{\\mathbf{p}-\\mathbf{m}}{|\\mathbf{p}-\\mathbf{m}|\\,\\max(|\\mathbf{p}-\\mathbf{m}|,\\,0.5)}`} />
+
+an acceleration of size `k / r` (with `k = 1`) pointing at the cursor: gravity in two dimensions, where the field of a point mass falls off as `1/r`. Then the velocity is damped, `v ← 0.99 v`, and the particle moves, `p ← p + v`, wrapping around the window edges.
+
+These rates are per frame at 60 FPS. Each update is scaled by the real frame time (`ts = 60 · GetFrameTime()`, capped at 4), with the friction applied as `0.99^ts`, so particles move at the same speed on screen at 30 and 60 FPS.
+
+### Controls
+- **Move the mouse**: moves the attractor.
+- **Esc** (or closing the window): quits.
 
 ### Key Components
-- `particle.h`: Defines the particle structure and physics update logic.
-- `main.cpp`: Manages the simulation loop, RayLib window, and user input.
+- `particle.h`: The particle class and its physics (`attract`, `doFriction`, `move`).
+- `main.cpp`: The window, the simulation loop and the mouse input.
+- `tests/particle_test.cpp`: Unit tests for the physics, run with CTest.
 
 ## Building and Running
 
-The project uses CMake with presets for a streamlined build process.
+The project uses CMake with presets (Ninja generator). On Linux, building the downloaded RayLib needs the X11 and OpenGL headers: `libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libgl1-mesa-dev`.
 
 <Steps>
 1. **Configure CMake**
@@ -65,10 +74,17 @@ The project uses CMake with presets for a streamlined build process.
    ```
 
 3. **Run the Simulation**
-   Execute `raylib-particle-toy` from the generated build folder.
+   ```bash
+   ./build/raylib-particle-toy
+   ```
+
+4. **Run the Tests**
+   ```bash
+   ctest --test-dir build --output-on-failure
+   ```
 </Steps>
 
 <Aside type="note">
-Ensure you have RayLib 4.0 or later installed on your system before building.
+An installed RayLib 4.0 or later is used when CMake finds one; otherwise RayLib 5.5 is fetched from GitHub at configure time.
 Explore the source at [Math_Chaos/Gravity_Particles](https://github.com/ibra-kdbra/Math-Problems/tree/main/Math_Chaos/Gravity_Particles).
 </Aside>
