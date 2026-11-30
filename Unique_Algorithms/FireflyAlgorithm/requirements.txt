@@ -1,0 +1,4 @@
+# Runtime
+numpy==2.5.5
+# Tests
+pytest==9.2.0

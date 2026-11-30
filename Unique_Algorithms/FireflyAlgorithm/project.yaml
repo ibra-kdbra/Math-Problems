@@ -3,18 +3,20 @@
 schema: 1
 id: firefly-algorithm
 name: Firefly Algorithm
-summary: 'A Firefly Algorithm optimiser: fireflies move toward brighter ones with attractiveness that decays with
-  distance, plus a random step.'
+summary: 'A seedable NumPy Firefly Algorithm optimiser: fireflies move toward brighter ones with attractiveness
+  that decays with distance, plus a random step whose size shrinks every generation.'
 domain: optimisation
 languages: [Python]
 build:
   system: python
+  commands: [python3 -m venv .venv, .venv/bin/pip install -r requirements.txt]
   requires:
-    pip: [numpy]
-run: {command: python3 -c "from FireflyAlgorithm import FireflyAlgorithm", gui: false, headless: null}
-test: null
-license: NOASSERTION
-upstream: {url: 'https://github.com/jasonma1127/FireflyAlgorithm', author: jasonma1127}
+    pip: [numpy, pytest]
+run: {command: .venv/bin/python FireflyAlgorithm.py --seed 1, gui: false, headless: .venv/bin/python FireflyAlgorithm.py
+    --seed 1}
+test: {command: .venv/bin/python -m pytest}
+license: MIT
+upstream: null
 concepts: [swarm-intelligence, metaheuristics, benchmark-functions]
 related: [flower-pollination, bat-searching]
 docs: unique-algorithms/firefly-algorithm

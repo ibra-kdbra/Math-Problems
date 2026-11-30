@@ -52,41 +52,44 @@ The algorithm operates on a population of fireflies, each representing a potenti
     displayMode={true}
     formula={`x_i^{t+1} = x_i^t + \\beta(r_{ij})(x_j^t - x_i^t) + \\alpha \\epsilon_i^t`}
   />
-  Where <Math formula={`\\alpha`} /> is the randomization parameter and <Math formula={`\\epsilon_i^t`} /> is a random vector.
+  Where <Math formula={`\\alpha`} /> is the randomization parameter and <Math formula={`\\epsilon_i^t`} /> is a random vector,
+  here <Math formula={`(u - \\tfrac{1}{2}) \\odot (ub - lb)`} /> with <Math formula={`u \\sim U(0,1)^D`} />. A firefly moves toward every brighter
+  one in turn. The randomization parameter shrinks every generation,
+
+  <Math
+    displayMode={true}
+    formula={`\\alpha_t = \\alpha_0 \\theta^t, \\qquad 0 < \\theta \\le 1`}
+  />
+
+  so the swarm explores first and refines later. The brightest firefly only takes the random step, and keeps it
+  only if it improves its value; positions are clipped to the search box after every generation.
 </TextBlock>
 
 ## Implementation Details
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-The Firefly Algorithm implementation supports various optimization functions:
+The Firefly Algorithm implementation minimises any function `f(x) -> float` of a 1-D NumPy array `x`:
 </TextBlock>
 
 ### Test Functions
 ```python
-def test_function(X, D):
-    x1 = X[0]
-    x2 = X[1]
+import numpy as np
+
+def test_function(x):            # minimum -19/3 at (-8/3, -10/3)
+    x1, x2 = x[0], x[1]
     return x1**2 - x1*x2 + x2**2 + 2*x1 + 4*x2 + 3
 
-def RastriginFunc(X, D):
-    funsum = 0
-    for i in range(D):
-        x = X[i]
-        funsum += x**2 - 10*np.cos(2*np.pi*x)
-    funsum += 10*D
-    return funsum
+def RastriginFunc(x):            # minimum 0 at the origin
+    return 10*len(x) + np.sum(x**2 - 10*np.cos(2*np.pi*x))
 
-def StyblinskiTangFunc(X, D):
-    funsum = 0
-    for i in range(D):
-        x = X[i]
-        funsum += (x**4) - 16*(x**2) + 5*x
-    funsum *= 0.5
-    return funsum
+def StyblinskiTangFunc(x):       # minimum -39.16617*D at x_i = -2.903534
+    return 0.5*np.sum(x**4 - 16*x**2 + 5*x)
 ```
 
 ### Algorithm Configuration
 ```python
+from FireflyAlgorithm import FireflyAlgorithm
+
 FA = FireflyAlgorithm(
     dimensions=2,      # D: Number of dimensions
     lower_bound=-5,     # Lb: Lower boundary
@@ -97,9 +100,13 @@ FA = FireflyAlgorithm(
     gamma=0.01,         # Light absorption coefficient
     theta=0.97,        # Parameter reduction factor
     max_iterations=1000, # Maximum iterations
-    objective_function=test_function
+    objective_function=test_function,
+    seed=1,             # optional: reproducible runs
+    verbose=False,      # optional: one progress line per generation
 )
 ```
+The ten parameters may also be passed positionally in the order shown. Defaults: `population=25`, `alpha=0.5`,
+`beta0=1.0`, `gamma=0.01`, `theta=0.97`, `max_iterations=500`.
 
 ## Parameter Analysis
 
@@ -114,7 +121,7 @@ The performance of the Firefly Algorithm depends critically on parameter selecti
 - **Light Absorption ($\gamma$)**: Controls the convergence speed and local vs. global search balance
 - **Randomization ($\alpha$)**: Prevents premature convergence to local optima
 - **Attractiveness ($\beta_0$)**: Determines the influence of brighter fireflies
-- **Reduction Factor ($\theta$)**: Gradually reduces parameters to fine-tune solutions
+- **Reduction Factor ($\theta$)**: Multiplies $\alpha$ every generation ($\alpha_t = \alpha_0 \theta^t$) to fine-tune solutions; with $\theta = 1$ the swarm never settles
 </TextBlock>
 
 ## Applications
@@ -155,19 +162,28 @@ The algorithm exhibits favorable computational characteristics:
 - **Parameter Sensitivity**: Performance depends on parameter selection
 - **Computational Cost**: $O(n^2)$ comparisons per iteration
 - **Convergence Speed**: May be slower than gradient-based methods for simple problems
+- **Local Minima**: On highly multimodal landscapes (e.g. 10-D Rastrigin) runs can still end in a local minimum
 
 ## Usage Example
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
 ```python
 # Initialize and run the algorithm
-FA = FireflyAlgorithm(2, -5, 5, 5, 1.0, 1.0, 0.01, 0.97, 1000, test_function)
-result = FA.doRun()
-print("Optimal solution:", result)
+FA = FireflyAlgorithm(2, -5, 5, 5, 1.0, 1.0, 0.01, 0.97, 1000, test_function, seed=1)
+best_x, best_f, history = FA.run()
+print("Optimal solution:", best_x, best_f)   # about [-2.6667 -3.3333] -6.3333
 ```
+`run()` returns the best point, its value and the best value after each generation; nothing is printed unless
+`verbose=True`. `doRun()` is an alias of `run()`.
 </TextBlock>
 ## Implementation Notes
 
 <TextBlock size="sm" maxWidth="lg" isProse invertInDark>
-The Python implementation provides a clean interface for experimenting with different objective functions and parameter settings, making it suitable for both research and practical optimization problems.
+The Python implementation needs only NumPy (`pip install -r requirements.txt`), uses one seedable random generator,
+vectorises the moves with NumPy, and ships a pytest suite (`python3 -m pytest`) that checks the README quadratic,
+sphere, Rastrigin and Styblinski-Tang results, the search-box constraint and reproducibility.
+
+It was written from scratch for this repository (MIT licence) from Yang's papers. Earlier versions of the folder held
+code adapted from [jasonma1127/FireflyAlgorithm](https://github.com/jasonma1127/FireflyAlgorithm), which has no licence
+([issue #30](https://github.com/ibra-kdbra/Math-Problems/issues/30)).
 </TextBlock>
