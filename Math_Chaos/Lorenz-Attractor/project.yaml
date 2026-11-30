@@ -1,0 +1,23 @@
+# Project manifest: read by CI, the docs site and the knowledge graph.
+# Schema: schemas/project.schema.json  ·  Concepts: knowledge/concepts.yaml
+schema: 1
+id: lorenz-attractor
+name: Lorenz Attractor
+summary: Integrates the Lorenz system and animates the trajectory in 3D with OpenGL, with presets, mouse rotation
+  and keys to change sigma, rho, beta, the time step and the solver.
+domain: dynamical-systems
+languages: [C++]
+build:
+  system: make
+  commands: [make]
+  requires:
+    apt: [freeglut3-dev, libglu1-mesa-dev]
+run: {command: ./lorenz, gui: true, headless: timeout 10 xvfb-run -a ./lorenz}
+test: null
+license: MIT
+upstream: null
+concepts: [lorenz-system, ordinary-differential-equations, euler-method, runge-kutta-methods, strange-attractors,
+  sensitive-dependence]
+related: [theories-visuals]
+docs: math-chaos/lorenz-attractor
+status: working

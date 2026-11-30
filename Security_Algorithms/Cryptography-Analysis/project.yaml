@@ -1,0 +1,23 @@
+# Project manifest: read by CI, the docs site and the knowledge graph.
+# Schema: schemas/project.schema.json  ·  Concepts: knowledge/concepts.yaml
+schema: 1
+id: cryptography-analysis
+name: Cryptography Performance Analysis
+summary: Benchmarks key generation, encryption or encapsulation, and signing for RSA and ECDSA (OpenSSL) against
+  post-quantum schemes from liboqs, writing timing and memory results to CSV.
+domain: cryptography
+languages: [C]
+build:
+  system: cmake
+  commands: [cmake -S . -B build, cmake --build build]
+  requires:
+    apt: [libssl-dev]
+    other: [liboqs]
+run: {command: ./build/RSA_analysis, gui: false, headless: null}
+test: null
+license: MIT
+upstream: null
+concepts: [public-key-cryptography, rsa, elliptic-curve-cryptography, post-quantum-cryptography]
+related: [cryptographic-clang]
+docs: security-algorithms/cryptography-analysis
+status: broken

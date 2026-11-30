@@ -1,0 +1,22 @@
+# Project manifest: read by CI, the docs site and the knowledge graph.
+# Schema: schemas/project.schema.json  ·  Concepts: knowledge/concepts.yaml
+schema: 1
+id: sparse-matrix
+name: Sparse Matrix Math
+summary: A header-only C++17 library of COO and CSR sparse matrices with preconditioned Krylov solvers (CG, BiCG,
+  CGS, BiCGSTAB) and a Matrix Market loader.
+domain: numerical-methods
+languages: [C++]
+build:
+  system: cmake
+  commands: [cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DSMM_WITH_TESTS=ON, cmake --build build]
+  requires:
+    apt: [libtbb-dev]
+run: {command: ctest --test-dir build, gui: false, headless: ctest --test-dir build}
+test: {command: ctest --test-dir build}
+license: AGPL-3.0-only
+upstream: {url: 'https://github.com/vasil-pashov/sparse_matrix_math', author: Vasil Pashov, ref: 4961f95}
+concepts: [sparse-matrices, krylov-methods, preconditioning]
+related: [equa-plot, differentiator]
+docs: sparse-matrix/sparse-matrix-library
+status: broken

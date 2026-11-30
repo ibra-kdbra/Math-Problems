@@ -1,0 +1,21 @@
+# Project manifest: read by CI, the docs site and the knowledge graph.
+# Schema: schemas/project.schema.json  ·  Concepts: knowledge/concepts.yaml
+schema: 1
+id: bat-searching
+name: Many-Objective Cooperative Bat Searching
+summary: 'A many-objective bat algorithm: bats with frequency, loudness and pulse rate search cooperatively, keep
+  a Pareto archive and add an evolutionary step.'
+domain: optimisation
+languages: [Python]
+build:
+  system: python
+  requires:
+    pip: [numpy, matplotlib]
+run: {command: python3 Main.py, gui: true, headless: MPLBACKEND=Agg python3 Main.py}
+test: null
+license: NOASSERTION
+upstream: {url: 'https://github.com/ashkanmradi/Many-Objective-Cooperative-Bat-Searching-Algorithm', author: ashkanmradi}
+concepts: [swarm-intelligence, multi-objective-optimisation, evolutionary-algorithms, metaheuristics]
+related: [firefly-algorithm, flower-pollination]
+docs: unique-algorithms/bat-searching
+status: working

@@ -1,0 +1,23 @@
+# Project manifest: read by CI, the docs site and the knowledge graph.
+# Schema: schemas/project.schema.json  ·  Concepts: knowledge/concepts.yaml
+schema: 1
+id: equa-plot
+name: Equa Plot
+summary: A Dear ImGui and ImPlot window that compiles a typed formula with exprtk and plots it over an adjustable
+  x range with pan and zoom.
+domain: calculus
+languages: [C++]
+build:
+  system: cmake
+  commands: [conan install . -of=build --build=missing, cmake -S . -B build -DCMAKE_BUILD_TYPE=Release, cmake --build
+      build]
+  requires:
+    other: [Conan 2]
+run: {command: ./build/imgui-template, gui: true, headless: null}
+test: null
+license: NOASSERTION
+upstream: {url: 'https://github.com/elinx/immath', author: Elinx Hsi}
+concepts: [function-plotting, expression-parsing]
+related: [differentiator]
+docs: equations-field/equa-plot
+status: working

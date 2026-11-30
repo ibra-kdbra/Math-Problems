@@ -1,0 +1,20 @@
+# Project manifest: read by CI, the docs site and the knowledge graph.
+# Schema: schemas/project.schema.json  ·  Concepts: knowledge/concepts.yaml
+schema: 1
+id: dnslib
+name: dnslib
+summary: A C++ library that maps DNS wire-format messages (header, questions and many resource-record types, with
+  name compression) to classes and back, plus a minimal UDP server and client.
+domain: signals-coding
+languages: [C++]
+build:
+  system: cmake
+  commands: [cmake -S src -B build, cmake --build build]
+run: {command: ./build/fakesrv -p 5353, gui: false, headless: ./build/unittests}
+test: {command: ./build/unittests}
+license: NCSA
+upstream: {url: 'https://github.com/mnezerka/dnslib', author: Michal Nezerka}
+concepts: [binary-encoding]
+related: [jpeg-codec]
+docs: encoder-decoder/dnslib
+status: working

@@ -1,0 +1,20 @@
+# Project manifest: read by CI, the docs site and the knowledge graph.
+# Schema: schemas/project.schema.json  ·  Concepts: knowledge/concepts.yaml
+schema: 1
+id: lenia
+name: Lenia
+summary: 'Continuous cellular automata: a real-valued grid is convolved with a smooth ring-shaped kernel and updated
+  by a growth function, producing self-organising, moving lifeforms.'
+domain: complex-systems
+languages: [JavaScript, Python (Jupyter), MATLAB]
+build: {system: static}
+run: {command: python3 -m http.server -d JavaScript 8000, gui: true, headless: null}
+test: null
+license: MIT
+upstream: {url: 'https://github.com/Chakazul/Lenia', author: Bert Wang-Chak Chan}
+vendored:
+- {path: JavaScript/libs/plotly-latest.min.js, name: plotly.js 1.30.0, license: MIT, url: 'https://github.com/plotly/plotly.js'}
+concepts: [cellular-automata, convolution, fast-fourier-transform, self-organisation, euler-method]
+related: [particle-life, primordial-particle-system, genepool]
+docs: math-chaos/lenia
+status: working

@@ -1,0 +1,18 @@
+# Project manifest: read by CI, the docs site and the knowledge graph.
+# Schema: schemas/project.schema.json  ·  Concepts: knowledge/concepts.yaml
+schema: 1
+id: genepool
+name: GenePool Swimbots
+summary: An artificial-life simulation in which swimbots with genetically encoded bodies swim, eat and choose mates,
+  so that natural and sexual selection evolve better swimmers over time.
+domain: complex-systems
+languages: [JavaScript, HTML, CSS]
+build: {system: static}
+run: {command: python3 -m http.server -d GenePool 8000, gui: true, headless: null}
+test: null
+license: LicenseRef-MIT-Commons-Clause
+upstream: {url: 'https://github.com/mbrotz/GenePool', author: Jeffrey Ventrella, ref: f879a07}
+concepts: [evolutionary-algorithms, agent-based-models, self-organisation]
+related: [particle-life, primordial-particle-system, lenia]
+docs: math-chaos/genepool
+status: working

@@ -1,0 +1,21 @@
+# Project manifest: read by CI, the docs site and the knowledge graph.
+# Schema: schemas/project.schema.json  ·  Concepts: knowledge/concepts.yaml
+schema: 1
+id: flower-pollination
+name: Flower Pollination Algorithm
+summary: 'The Flower Pollination Algorithm: global pollination by Levy-flight steps toward the best flower and local
+  pollination between random flowers, demonstrated on standard test functions.'
+domain: optimisation
+languages: [Python]
+build:
+  system: python
+  requires:
+    pip: [numpy, scipy]
+run: {command: python3 MH_flower_pollination_algorithm.py, gui: false, headless: null}
+test: null
+license: NOASSERTION
+upstream: {url: 'https://github.com/Valdecy/Metaheuristic-Flower_Pollination_Algorithm', author: Valdecy Pereira}
+concepts: [metaheuristics, levy-flights, benchmark-functions]
+related: [firefly-algorithm, bat-searching]
+docs: unique-algorithms/flower-pollination
+status: broken

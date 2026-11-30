@@ -1,0 +1,22 @@
+# Project manifest: read by CI, the docs site and the knowledge graph.
+# Schema: schemas/project.schema.json  ·  Concepts: knowledge/concepts.yaml
+schema: 1
+id: particle-life
+name: Particle Life
+summary: Thousands of particles of several types interact through an asymmetric attraction matrix with short-range
+  repulsion and friction, producing cell-like emergent structures.
+domain: complex-systems
+languages: [Java]
+build:
+  system: gradle
+  commands: [./gradlew build]
+  requires:
+    other: [JDK 17]
+run: {command: ./gradlew run, gui: true, headless: null}
+test: null
+license: GPL-3.0-only
+upstream: {url: 'https://github.com/tom-mohr/particle-life-app', author: Tom Mohr, ref: v1.2.0}
+concepts: [particle-systems, self-organisation, euler-method]
+related: [primordial-particle-system, gravity-particles, lenia, physarum]
+docs: math-chaos/particle-life
+status: broken

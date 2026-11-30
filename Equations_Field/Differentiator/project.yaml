@@ -1,0 +1,20 @@
+# Project manifest: read by CI, the docs site and the knowledge graph.
+# Schema: schemas/project.schema.json  ·  Concepts: knowledge/concepts.yaml
+schema: 1
+id: differentiator
+name: Differentiator
+summary: Parses an expression into a tree, differentiates it symbolically with simplification, and writes a LaTeX
+  article with successive derivatives, a Taylor expansion and the tangent line.
+domain: calculus
+languages: [C++]
+build:
+  system: make
+  commands: [make]
+run: {command: make run ARGS=simple.math, gui: false, headless: make run ARGS=simple.math}
+test: null
+license: MIT
+upstream: {url: 'https://github.com/Sigmarik/differentiator', author: Ilya Kudryashov}
+concepts: [symbolic-differentiation, taylor-series, expression-parsing]
+related: [equa-plot]
+docs: equations-field/differentiator
+status: broken

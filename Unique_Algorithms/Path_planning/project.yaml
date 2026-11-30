@@ -1,0 +1,21 @@
+# Project manifest: read by CI, the docs site and the knowledge graph.
+# Schema: schemas/project.schema.json  ·  Concepts: knowledge/concepts.yaml
+schema: 1
+id: path-planning
+name: Path Planning
+summary: 'Two planners on a 2D world with circular obstacles: a bidirectional rapidly-exploring random tree and
+  a grid-based artificial potential field, with a Streamlit front end.'
+domain: optimisation
+languages: [Python]
+build:
+  system: python
+  requires:
+    pip: [numpy, matplotlib, streamlit]
+run: {command: streamlit run app.py, gui: true, headless: MPLBACKEND=Agg python3 bi_rrt.py -i 100}
+test: null
+license: NOASSERTION
+upstream: {url: 'https://github.com/siddharth17196/path-planning-algorithms', author: siddharth17196}
+concepts: [path-planning, gradient-descent]
+related: []
+docs: unique-algorithms/path-planning
+status: working

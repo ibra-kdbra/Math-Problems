@@ -1,0 +1,22 @@
+# Project manifest: read by CI, the docs site and the knowledge graph.
+# Schema: schemas/project.schema.json  ·  Concepts: knowledge/concepts.yaml
+schema: 1
+id: physarum
+name: Physarum Transport Networks
+summary: Millions of agents sense a trail map, turn toward higher concentration, move and deposit trail, while the
+  map diffuses and decays, forming slime-mould-like transport networks for several species.
+domain: complex-systems
+languages: [Go]
+build:
+  system: go
+  commands: [go build ./...]
+  requires:
+    apt: [libgl1-mesa-dev, xorg-dev]
+run: {command: go run ./cmd/physarum, gui: false, headless: null}
+test: {command: go test ./...}
+license: MIT
+upstream: {url: 'https://github.com/fogleman/physarum', author: Michael Fogleman, ref: 704dda7}
+concepts: [agent-based-models, diffusion, self-organisation]
+related: [particle-life, primordial-particle-system, lenia]
+docs: math-chaos/physarum
+status: working

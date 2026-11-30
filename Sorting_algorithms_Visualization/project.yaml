@@ -1,0 +1,22 @@
+# Project manifest: read by CI, the docs site and the knowledge graph.
+# Schema: schemas/project.schema.json  ·  Concepts: knowledge/concepts.yaml
+schema: 1
+id: sorting-visualization
+name: Sorting Algorithms Visualization
+summary: A Qt Widgets app that animates bubble, cocktail, gnome, quick and heap sort on shuffled bars, counting
+  comparisons and array accesses.
+domain: discrete-maths
+languages: [C++]
+build:
+  system: qmake
+  commands: [qmake6 SortingVisualization.pro, make]
+  requires:
+    apt: [qt6-base-dev]
+run: {command: ./find, gui: true, headless: timeout 10 xvfb-run -a ./find}
+test: null
+license: MIT
+upstream: {url: 'https://github.com/letelete/visualization-of-sorting-algorithms', author: Bruno Kawka}
+concepts: [sorting-algorithms, algorithmic-complexity]
+related: [number-theory]
+docs: sorting-algorithms/sorting-visualization
+status: broken

@@ -1,0 +1,21 @@
+# Project manifest: read by CI, the docs site and the knowledge graph.
+# Schema: schemas/project.schema.json  ·  Concepts: knowledge/concepts.yaml
+schema: 1
+id: firefly-algorithm
+name: Firefly Algorithm
+summary: 'A Firefly Algorithm optimiser: fireflies move toward brighter ones with attractiveness that decays with
+  distance, plus a random step.'
+domain: optimisation
+languages: [Python]
+build:
+  system: python
+  requires:
+    pip: [numpy]
+run: {command: python3 -c "from FireflyAlgorithm import FireflyAlgorithm", gui: false, headless: null}
+test: null
+license: NOASSERTION
+upstream: {url: 'https://github.com/jasonma1127/FireflyAlgorithm', author: jasonma1127}
+concepts: [swarm-intelligence, metaheuristics, benchmark-functions]
+related: [flower-pollination, bat-searching]
+docs: unique-algorithms/firefly-algorithm
+status: working

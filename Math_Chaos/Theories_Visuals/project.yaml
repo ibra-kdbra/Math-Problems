@@ -1,0 +1,22 @@
+# Project manifest: read by CI, the docs site and the knowledge graph.
+# Schema: schemas/project.schema.json  ·  Concepts: knowledge/concepts.yaml
+schema: 1
+id: theories-visuals
+name: Chaos Theory Visuals
+summary: Matplotlib scripts that integrate the Lorenz system (Euler, odeint, solve_ivp) and plot its projections,
+  and draw the bifurcation diagram of the logistic map.
+domain: dynamical-systems
+languages: [Python]
+build:
+  system: python
+  commands: [python3 -m venv .venv, .venv/bin/pip install -r requirements.txt]
+  requires:
+    pip: [numpy, matplotlib, scipy]
+run: {command: python3 2D_Lorenz_Attractor.py, gui: true, headless: MPLBACKEND=Agg python3 logisticmap.py}
+test: null
+license: MIT
+upstream: null
+concepts: [lorenz-system, strange-attractors, sensitive-dependence, logistic-map, bifurcations, euler-method, runge-kutta-methods]
+related: [lorenz-attractor, chaos-equations, chaos-patterns]
+docs: math-chaos/theories-visuals
+status: working

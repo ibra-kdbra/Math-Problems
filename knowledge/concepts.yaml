@@ -1,0 +1,395 @@
+# Concept vocabulary for the knowledge graph.
+#
+# Every project's project.yaml lists the concepts it implements by id. The docs site and the
+# knowledge graph read this file, so add a concept here before using it in a manifest.
+# `broader` points to a more general concept in this file (optional).
+
+domains:
+  - id: dynamical-systems
+    name: Dynamical systems and chaos
+  - id: fractals
+    name: Fractal geometry
+  - id: complex-systems
+    name: Complex systems and artificial life
+  - id: numerical-methods
+    name: Numerical methods and linear algebra
+  - id: number-theory
+    name: Number theory and algebra
+  - id: cryptography
+    name: Cryptography
+  - id: optimisation
+    name: Optimisation and search
+  - id: discrete-maths
+    name: Logic, discrete mathematics and algorithms
+  - id: calculus
+    name: Calculus and symbolic computation
+  - id: geometry-graphics
+    name: Geometry and computer graphics
+  - id: signals-coding
+    name: Signals, coding and compression
+
+concepts:
+  # Dynamical systems and chaos
+  - id: ordinary-differential-equations
+    name: Ordinary differential equations
+    domain: dynamical-systems
+    summary: Equations that relate a function to its derivatives; continuous-time dynamical systems are written as ODEs.
+  - id: lorenz-system
+    name: Lorenz system
+    domain: dynamical-systems
+    broader: ordinary-differential-equations
+    summary: Three coupled ODEs from a simplified convection model whose solutions trace the butterfly-shaped Lorenz attractor.
+  - id: strange-attractors
+    name: Strange attractors
+    domain: dynamical-systems
+    summary: Fractal sets that the trajectories of a chaotic system approach and wander over without ever repeating.
+  - id: sensitive-dependence
+    name: Sensitive dependence on initial conditions
+    domain: dynamical-systems
+    summary: Nearby starting points separate exponentially fast; the defining property of chaos.
+  - id: iterated-maps
+    name: Iterated maps
+    domain: dynamical-systems
+    summary: Discrete-time dynamical systems of the form x(n+1) = f(x(n)), studied by iterating a function.
+  - id: logistic-map
+    name: Logistic map
+    domain: dynamical-systems
+    broader: iterated-maps
+    summary: x(n+1) = r x(n) (1 - x(n)), the standard example of the route to chaos through period doubling.
+  - id: bifurcations
+    name: Bifurcations and period doubling
+    domain: dynamical-systems
+    summary: Qualitative changes in a system's long-term behaviour as a parameter is varied.
+  - id: quadratic-maps
+    name: Quadratic maps
+    domain: dynamical-systems
+    broader: iterated-maps
+    summary: Maps whose update rule is a polynomial of degree two in the state variables.
+  - id: tinkerbell-map
+    name: Tinkerbell map
+    domain: dynamical-systems
+    broader: quadratic-maps
+    summary: A two-dimensional quadratic map with a strange attractor for suitable parameters.
+
+  # Fractal geometry
+  - id: mandelbrot-set
+    name: Mandelbrot set
+    domain: fractals
+    summary: The set of complex numbers c for which the iteration z -> z^2 + c, started at z = 0, stays bounded.
+  - id: escape-time-algorithm
+    name: Escape-time algorithm
+    domain: fractals
+    summary: Colour each point by how many iterations its orbit needs to leave a bounded region.
+  - id: buddhabrot
+    name: Buddhabrot
+    domain: fractals
+    broader: mandelbrot-set
+    summary: A density image of the orbits of points that escape under the Mandelbrot iteration.
+  - id: burning-ship-fractal
+    name: Burning Ship fractal
+    domain: fractals
+    broader: escape-time-algorithm
+    summary: An escape-time fractal from z -> (|Re z| + i |Im z|)^2 + c.
+  - id: iterated-function-systems
+    name: Iterated function systems
+    domain: fractals
+    summary: Fractals defined as the unique fixed set of a finite family of contraction maps.
+  - id: chaos-game
+    name: Chaos game
+    domain: fractals
+    broader: iterated-function-systems
+    summary: Draws an IFS attractor by repeatedly applying a randomly chosen map, such as jumping part-way to a random vertex.
+  - id: sierpinski-triangle
+    name: Sierpinski triangle
+    domain: fractals
+    broader: iterated-function-systems
+    summary: A self-similar fractal made of three half-size copies of itself; its dimension is log 3 / log 2.
+  - id: barnsley-fern
+    name: Barnsley fern
+    domain: fractals
+    broader: iterated-function-systems
+    summary: A fern-shaped IFS made of four affine maps chosen with fixed probabilities.
+  - id: distance-estimated-fractals
+    name: Distance-estimated 3D fractals
+    domain: fractals
+    summary: The Mandelbox, Menger sponge and similar 3D fractals, rendered from distance estimates and space folding.
+
+  # Complex systems and artificial life
+  - id: cellular-automata
+    name: Cellular automata
+    domain: complex-systems
+    summary: Grids of cells updated by local rules; Lenia generalises them to continuous states, space and time.
+  - id: agent-based-models
+    name: Agent-based models
+    domain: complex-systems
+    summary: Simulations of many individuals that each follow simple local rules.
+  - id: particle-systems
+    name: Interacting particle systems
+    domain: complex-systems
+    summary: Many particles whose pairwise forces or local rules produce collective behaviour.
+  - id: self-organisation
+    name: Self-organisation and emergence
+    domain: complex-systems
+    summary: Global structure that arises from local interactions without central control.
+  - id: evolutionary-algorithms
+    name: Evolution and evolutionary algorithms
+    domain: complex-systems
+    summary: Selection, mutation and crossover acting on a population, in simulated nature or as an optimisation method.
+
+  # Numerical methods and linear algebra
+  - id: euler-method
+    name: Euler method
+    domain: numerical-methods
+    broader: ordinary-differential-equations
+    summary: The simplest one-step integrator for differential equations; follows the derivative for one time step.
+  - id: runge-kutta-methods
+    name: Runge-Kutta methods
+    domain: numerical-methods
+    broader: ordinary-differential-equations
+    summary: Higher-order one-step integrators (RK2, RK4) and adaptive variants such as Runge-Kutta-Fehlberg.
+  - id: sparse-matrices
+    name: Sparse matrices
+    domain: numerical-methods
+    summary: Matrices stored by their non-zero entries only (COO, CSR), essential for large linear systems.
+  - id: krylov-methods
+    name: Krylov subspace methods
+    domain: numerical-methods
+    summary: Iterative linear solvers such as CG, BiCG, CGS and BiCGSTAB.
+  - id: preconditioning
+    name: Preconditioning
+    domain: numerical-methods
+    broader: krylov-methods
+    summary: Transforming a linear system so that iterative solvers converge faster (Gauss-Seidel, incomplete Cholesky, ILU).
+  - id: monte-carlo-methods
+    name: Monte Carlo methods
+    domain: numerical-methods
+    summary: Estimating quantities by random sampling.
+  - id: convolution
+    name: Convolution
+    domain: numerical-methods
+    summary: Combining a signal with a kernel by sliding weighted sums.
+  - id: fast-fourier-transform
+    name: Fast Fourier transform
+    domain: numerical-methods
+    summary: An O(n log n) algorithm for the discrete Fourier transform; makes large convolutions cheap.
+  - id: diffusion
+    name: Diffusion
+    domain: numerical-methods
+    summary: Spreading of a quantity down its gradient, approximated on grids by repeated local averaging.
+
+  # Number theory and algebra
+  - id: complex-numbers
+    name: Complex numbers
+    domain: number-theory
+    summary: Numbers a + bi and the geometry of the complex plane.
+  - id: euclidean-algorithm
+    name: Euclidean algorithm
+    domain: number-theory
+    summary: Computes gcd(a, b) by repeated division; the extended version also finds Bezout coefficients.
+  - id: modular-arithmetic
+    name: Modular arithmetic
+    domain: number-theory
+    summary: Arithmetic on remainders, including congruences, modular inverses and Fermat's little theorem.
+  - id: modular-exponentiation
+    name: Modular exponentiation
+    domain: number-theory
+    broader: modular-arithmetic
+    summary: Computes a^b mod m with O(log b) multiplications by repeated squaring.
+  - id: prime-sieves
+    name: Prime sieves
+    domain: number-theory
+    summary: The sieve of Eratosthenes and its segmented variant for listing primes.
+  - id: primality-testing
+    name: Primality testing
+    domain: number-theory
+    summary: Deciding whether n is prime, by trial division or probabilistic tests such as Miller-Rabin.
+  - id: eulers-totient
+    name: Euler's totient function
+    domain: number-theory
+    summary: phi(n) counts the integers from 1 to n that are coprime to n.
+  - id: arithmetic-functions
+    name: Arithmetic functions
+    domain: number-theory
+    summary: Functions on the positive integers, such as the divisor function and sums over divisors.
+  - id: linear-recurrences
+    name: Linear recurrences
+    domain: number-theory
+    summary: Sequences such as Fibonacci defined by linear rules, computed quickly by matrix exponentiation.
+  - id: finite-fields
+    name: Finite fields
+    domain: number-theory
+    summary: Fields with finitely many elements, such as GF(2^8), the field used inside AES.
+  - id: big-integer-arithmetic
+    name: Arbitrary-precision arithmetic
+    domain: number-theory
+    summary: Integer arithmetic on numbers larger than a machine word, as needed for RSA.
+  - id: golden-ratio
+    name: Golden ratio
+    domain: number-theory
+    summary: phi = (1 + sqrt 5) / 2; its continued fraction [1; 1, 1, ...] makes it the hardest number to approximate by fractions.
+
+  # Cryptography
+  - id: block-ciphers
+    name: Block ciphers
+    domain: cryptography
+    summary: Keyed permutations of fixed-size blocks, such as AES, used through modes of operation like CBC.
+  - id: hash-functions
+    name: Cryptographic hash functions
+    domain: cryptography
+    summary: Compress messages to fixed-size digests; SHA-256 uses the Merkle-Damgard construction.
+  - id: message-authentication
+    name: Message authentication codes
+    domain: cryptography
+    summary: HMAC and CMAC, keyed tags that detect tampering.
+  - id: public-key-cryptography
+    name: Public-key cryptography
+    domain: cryptography
+    summary: Schemes with separate public and private keys for encryption, key exchange and signatures.
+  - id: rsa
+    name: RSA
+    domain: cryptography
+    broader: public-key-cryptography
+    summary: Public-key encryption and signatures whose security rests on the difficulty of factoring n = pq.
+  - id: elliptic-curve-cryptography
+    name: Elliptic-curve cryptography
+    domain: cryptography
+    broader: public-key-cryptography
+    summary: Public-key schemes built on the group of points of an elliptic curve over a finite field.
+  - id: post-quantum-cryptography
+    name: Post-quantum cryptography
+    domain: cryptography
+    broader: public-key-cryptography
+    summary: Schemes believed secure against quantum computers, built on lattices (ML-KEM, ML-DSA), codes and other problems.
+  - id: cryptanalysis
+    name: Cryptanalysis
+    domain: cryptography
+    summary: Attacking ciphers; integral cryptanalysis and the division property search for distinguishers.
+
+  # Optimisation and search
+  - id: metaheuristics
+    name: Metaheuristics
+    domain: optimisation
+    summary: General-purpose randomised search strategies for hard optimisation problems.
+  - id: swarm-intelligence
+    name: Swarm intelligence
+    domain: optimisation
+    broader: metaheuristics
+    summary: Optimisers inspired by collective animal behaviour, such as fireflies and bats.
+  - id: levy-flights
+    name: Levy flights
+    domain: optimisation
+    summary: Random walks with heavy-tailed step lengths that mix local search with occasional long jumps.
+  - id: multi-objective-optimisation
+    name: Multi-objective optimisation
+    domain: optimisation
+    summary: Optimising several conflicting objectives at once, comparing solutions by Pareto dominance.
+  - id: benchmark-functions
+    name: Optimisation benchmark functions
+    domain: optimisation
+    summary: Standard test landscapes such as the sphere, Rastrigin and Rosenbrock functions.
+  - id: gradient-descent
+    name: Gradient descent
+    domain: optimisation
+    summary: Moving against the gradient of a function to reach a minimum.
+  - id: path-planning
+    name: Path planning
+    domain: optimisation
+    summary: Finding collision-free paths, for example with rapidly-exploring random trees or artificial potential fields.
+
+  # Logic, discrete mathematics and algorithms
+  - id: boolean-algebra
+    name: Boolean algebra
+    domain: discrete-maths
+    summary: The algebra of true and false; its normal forms underlie logic minimisation and cipher models.
+  - id: logic-minimisation
+    name: Logic minimisation
+    domain: discrete-maths
+    broader: boolean-algebra
+    summary: Finding the smallest sum-of-products form of a Boolean function, as in the Quine-McCluskey method.
+  - id: set-cover
+    name: Set cover
+    domain: discrete-maths
+    summary: Choosing the fewest sets that cover every element; NP-hard, and the core of selecting prime implicants.
+  - id: sat-solving
+    name: SAT solving
+    domain: discrete-maths
+    broader: boolean-algebra
+    summary: Deciding whether a Boolean formula can be satisfied; used to search for integral distinguishers.
+  - id: sorting-algorithms
+    name: Sorting algorithms
+    domain: discrete-maths
+    summary: Comparison sorts such as bubble, insertion, selection, merge, heap and quick sort.
+  - id: algorithmic-complexity
+    name: Algorithmic complexity
+    domain: discrete-maths
+    summary: Big-O analysis of running time and memory, such as O(n^2) against O(n log n) sorting.
+
+  # Calculus and symbolic computation
+  - id: symbolic-differentiation
+    name: Symbolic differentiation
+    domain: calculus
+    summary: Applying the sum, product, quotient and chain rules to expression trees.
+  - id: taylor-series
+    name: Taylor series
+    domain: calculus
+    summary: Approximating a function near a point by a polynomial built from its derivatives.
+  - id: expression-parsing
+    name: Expression parsing
+    domain: calculus
+    summary: Turning formulas into trees using a grammar and operator precedence.
+  - id: function-plotting
+    name: Function plotting
+    domain: calculus
+    summary: Sampling and drawing y = f(x), including the handling of poles and discontinuities.
+
+  # Geometry and computer graphics
+  - id: phyllotaxis
+    name: Phyllotaxis
+    domain: geometry-graphics
+    summary: The arrangement of leaves and seeds; organs placed at the golden angle (about 137.5 degrees) pack most evenly.
+  - id: bezier-curves
+    name: Bezier curves
+    domain: geometry-graphics
+    summary: Polynomial curves defined by control points and evaluated with de Casteljau's algorithm.
+  - id: delaunay-triangulation
+    name: Delaunay triangulation
+    domain: geometry-graphics
+    summary: A triangulation that maximises the smallest angle; constrained versions keep prescribed edges.
+  - id: quaternions
+    name: Quaternions
+    domain: geometry-graphics
+    summary: Four-dimensional numbers that represent 3D rotations without gimbal lock.
+  - id: ray-marching
+    name: Ray marching
+    domain: geometry-graphics
+    summary: Rendering implicit surfaces by stepping along each ray by a safe distance from a signed distance function.
+  - id: procedural-noise
+    name: Procedural noise
+    domain: geometry-graphics
+    summary: Smooth pseudo-random functions such as Perlin noise, layered in octaves to imitate natural textures.
+  - id: colour-mapping
+    name: Colour mapping
+    domain: geometry-graphics
+    summary: Turning numbers such as iteration counts or densities into colours with palettes and histogram equalisation.
+
+  # Signals, coding and compression
+  - id: discrete-cosine-transform
+    name: Discrete cosine transform
+    domain: signals-coding
+    summary: Expresses a block of samples as a sum of cosines; the core transform of JPEG.
+  - id: huffman-coding
+    name: Huffman coding
+    domain: signals-coding
+    summary: Optimal prefix-free codes built from symbol frequencies.
+  - id: lossy-compression
+    name: Lossy compression
+    domain: signals-coding
+    summary: Quantisation, chroma subsampling and other ways to discard detail the eye barely notices.
+  - id: colour-spaces
+    name: Colour spaces
+    domain: signals-coding
+    summary: RGB, HSV and YCbCr representations of colour and the conversions between them.
+  - id: binary-encoding
+    name: Binary encodings and protocols
+    domain: signals-coding
+    summary: Laying out structured data as bytes, including byte order, length fields and DNS name compression.

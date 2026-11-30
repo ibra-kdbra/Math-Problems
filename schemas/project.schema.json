@@ -1,0 +1,98 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/ibra-kdbra/Math-Problems/schemas/project.schema.json",
+  "title": "Project manifest",
+  "description": "Machine-readable description of one project in the repository (project.yaml). Commands run from the project's own directory.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "id", "name", "summary", "domain", "languages", "build", "run", "license", "concepts", "status"],
+  "properties": {
+    "schema": { "const": 1, "description": "Manifest format version." },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "description": "Unique, stable slug used by the docs site and the knowledge graph."
+    },
+    "name": { "type": "string", "minLength": 1 },
+    "summary": { "type": "string", "minLength": 20, "maxLength": 400, "description": "One or two plain sentences: what it does and how." },
+    "domain": { "type": "string", "description": "A domain id from knowledge/concepts.yaml." },
+    "languages": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string" } },
+    "build": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["system"],
+      "properties": {
+        "system": { "enum": ["cmake", "make", "qmake", "msbuild", "gradle", "go", "python", "static", "manual"] },
+        "commands": { "type": "array", "items": { "type": "string" } },
+        "requires": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Dependencies by installer.",
+          "properties": {
+            "apt": { "type": "array", "items": { "type": "string" } },
+            "pip": { "type": "array", "items": { "type": "string" } },
+            "other": { "type": "array", "items": { "type": "string" } }
+          }
+        }
+      }
+    },
+    "run": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["command", "gui"],
+      "properties": {
+        "command": { "type": "string" },
+        "gui": { "type": "boolean", "description": "Opens a window or browser page." },
+        "headless": { "type": ["string", "null"], "description": "A command that exercises the program without a display, for CI smoke tests." }
+      }
+    },
+    "test": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["command"],
+      "properties": { "command": { "type": "string" } }
+    },
+    "license": {
+      "type": "string",
+      "description": "SPDX identifier for this directory, or LicenseRef-* / NOASSERTION when unresolved."
+    },
+    "upstream": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["url", "author"],
+      "properties": {
+        "url": { "type": "string", "format": "uri" },
+        "author": { "type": "string" },
+        "ref": { "type": "string", "description": "Tag or commit the copy was taken from." }
+      }
+    },
+    "vendored": {
+      "type": "array",
+      "description": "Third-party components bundled inside the project directory.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "name", "license"],
+        "properties": {
+          "path": { "type": "string" },
+          "name": { "type": "string" },
+          "license": { "type": "string" },
+          "url": { "type": "string", "format": "uri" }
+        }
+      }
+    },
+    "concepts": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "type": "string" },
+      "description": "Concept ids from knowledge/concepts.yaml."
+    },
+    "related": { "type": "array", "uniqueItems": true, "items": { "type": "string" }, "description": "Ids of related projects." },
+    "docs": { "type": "string", "description": "Docs page path relative to docs/src/content/docs, without extension." },
+    "status": {
+      "enum": ["working", "broken"],
+      "description": "Whether the documented build and run commands work from a clean checkout."
+    }
+  }
+}

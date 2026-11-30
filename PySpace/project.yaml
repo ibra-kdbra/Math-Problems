@@ -1,0 +1,23 @@
+# Project manifest: read by CI, the docs site and the knowledge graph.
+# Schema: schemas/project.schema.json  ·  Concepts: knowledge/concepts.yaml
+schema: 1
+id: pyspace
+name: PySpace
+summary: 'A real-time ray marcher: Python objects describing space folds, primitives and orbit traps compile into
+  a GLSL distance-estimator shader that renders the Mandelbox, Menger sponge and other 3D fractals.'
+domain: fractals
+languages: [Python]
+build:
+  system: python
+  commands: [python3 -m venv .venv, .venv/bin/pip install -r requirements.txt]
+  requires:
+    pip: [PyOpenGL, pygame, numpy]
+run: {command: python3 ray_marcher_demo.py, gui: true, headless: timeout 30 xvfb-run -a -s '-screen 0 1280x1024x24'
+    python3 ray_marcher_demo.py}
+test: null
+license: MIT
+upstream: {url: 'https://github.com/HackerPoet/PySpace', author: CodeParade}
+concepts: [ray-marching, distance-estimated-fractals, iterated-function-systems]
+related: [chaos-patterns, fractal-gh]
+docs: pyspace/ray-marching
+status: working

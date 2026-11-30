@@ -1,0 +1,25 @@
+# Project manifest: read by CI, the docs site and the knowledge graph.
+# Schema: schemas/project.schema.json  ·  Concepts: knowledge/concepts.yaml
+schema: 1
+id: chaos-patterns
+name: Chaos Patterns
+summary: 'Five small programs: a Barnsley fern, a Burning Ship renderer, a Mandelbrot renderer and a chaos-game
+  Sierpinski triangle that write PPM images, and a Tinkerbell map plotted with OpenGL.'
+domain: fractals
+languages: [C++]
+build:
+  system: manual
+  commands: [g++ -std=c++17 -O2 barnsley-fern/barnsley-fern.cpp -o fern, g++ -std=c++17 -O2 burning-ship-fractal/main.cpp
+      -o burning-ship, g++ -std=c++17 -O2 mandelbrot-set/mandelbrot-set.cpp -o mandelbrot, g++ -std=c++17 -O2 sierpinski-gasket/sierpinski-gasket.cpp
+      -o sierpinski, make -C tinkerbell-map]
+  requires:
+    apt: [libeigen3-dev, libglfw3-dev]
+run: {command: ./fern, gui: false, headless: ./sierpinski}
+test: null
+license: MIT
+upstream: null
+concepts: [iterated-function-systems, barnsley-fern, chaos-game, sierpinski-triangle, burning-ship-fractal, mandelbrot-set,
+  escape-time-algorithm, tinkerbell-map, strange-attractors]
+related: [chaos-dotter, buddhabrot, mandelbrot-explorer, fractal-gh]
+docs: math-chaos/chaos-patterns
+status: working

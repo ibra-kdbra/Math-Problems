@@ -1,0 +1,23 @@
+# Project manifest: read by CI, the docs site and the knowledge graph.
+# Schema: schemas/project.schema.json  ·  Concepts: knowledge/concepts.yaml
+schema: 1
+id: number-theory
+name: Number Theory Explorer
+summary: A Qt 6 desktop app that runs number-theory algorithms (GCD, modular inverse and exponentiation, sieves,
+  Euler's phi, Fibonacci by matrix power, divisor counts) plus a collection of standalone algorithm programs.
+domain: number-theory
+languages: [C++, QML]
+build:
+  system: cmake
+  commands: [cmake -S . -B build -G Ninja, cmake --build build]
+  requires:
+    apt: [qt6-base-dev, qt6-declarative-dev, qml6-module-qtquick-controls, qml6-module-qtquick-layouts, qml6-module-qtquick-window]
+run: {command: ./build/NumberTheoryGUI, gui: true, headless: timeout 10 xvfb-run -a ./build/NumberTheoryGUI}
+test: null
+license: MIT
+upstream: null
+concepts: [euclidean-algorithm, modular-arithmetic, modular-exponentiation, prime-sieves, primality-testing, eulers-totient,
+  arithmetic-functions, linear-recurrences]
+related: [cryptographic-clang, cryptography-analysis, sorting-visualization]
+docs: number-theory/number-theory
+status: working

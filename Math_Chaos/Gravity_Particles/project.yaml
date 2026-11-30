@@ -1,0 +1,22 @@
+# Project manifest: read by CI, the docs site and the knowledge graph.
+# Schema: schemas/project.schema.json  ·  Concepts: knowledge/concepts.yaml
+schema: 1
+id: gravity-particles
+name: Gravity Particles
+summary: 'A raylib particle toy: 100,000 particles are pulled toward the mouse cursor with an inverse-distance acceleration,
+  damped every frame and wrapped around the screen edges.'
+domain: complex-systems
+languages: [C++]
+build:
+  system: cmake
+  commands: [cmake --preset=default, cmake --build --preset=default]
+  requires:
+    other: [raylib >= 4.0, Ninja]
+run: {command: ./build/raylib-particle-toy, gui: true, headless: timeout 10 xvfb-run -a ./build/raylib-particle-toy}
+test: null
+license: MIT
+upstream: null
+concepts: [particle-systems, euler-method]
+related: [particle-life, primordial-particle-system, physarum]
+docs: math-chaos/gravity-particles
+status: working

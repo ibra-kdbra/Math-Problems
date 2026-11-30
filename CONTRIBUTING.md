@@ -27,10 +27,11 @@ If you are ready to write code, follow these steps:
 3. **Write your code.**
     * *If you are adding a Python script:* Ensure it runs smoothly and include a `requirements.txt` if needed.
     * *If you are adding C++ code:* Ensure your `CMakeLists.txt` is updated and builds correctly.
-4. **Update the Documentation.** If you add a new algorithm, please add a brief explanation to the appropriate section in the Astro documentation (`docs/src/content/docs/`).
-5. **Commit your changes:** `git commit -m "Add some feature"`
-6. **Push to the branch:** `git push origin feature/your-feature-name`
-7. **Submit a Pull Request.**
+4. **Update the project manifest.** Every project has a `project.yaml` (see *Project manifests* below). Add one for a new project, and keep build, run and test commands current.
+5. **Update the Documentation.** If you add a new algorithm, please add a brief explanation to the appropriate section in the Astro documentation (`docs/src/content/docs/`).
+6. **Commit your changes:** `git commit -m "Add some feature"`
+7. **Push to the branch:** `git push origin feature/your-feature-name`
+8. **Submit a Pull Request.**
 
 ## 🎓 For Students
 
@@ -40,5 +41,42 @@ We especially welcome contributions from students learning algorithms and chaos 
 
 * Try to keep your code well-commented. Mathematical algorithms can be dense, so explain *why* the code does what it does, not just *what* it does.
 * If you are writing interactive visualizations, strive for real-time performance (e.g., 60 FPS for OpenGL applications).
+
+
+## 🗂️ Project manifests
+
+Each project directory contains a `project.yaml` that describes it in a machine-readable way. CI, the
+documentation site and the knowledge graph all read these files, so they are the single source of truth.
+
+```yaml
+schema: 1
+id: lorenz-attractor              # unique slug
+name: Lorenz Attractor
+summary: One or two sentences on what it does and how.
+domain: dynamical-systems         # a domain id from knowledge/concepts.yaml
+languages: [C++]
+build:
+  system: make                    # cmake | make | qmake | msbuild | gradle | go | python | static | manual
+  commands: [make]                # run from the project directory
+  requires: { apt: [freeglut3-dev] }
+run: { command: ./lorenz, gui: true, headless: timeout 10 xvfb-run -a ./lorenz }
+test: null                        # or { command: ctest --test-dir build }
+license: MIT                      # SPDX id for this directory
+upstream: null                    # or { url, author, ref } for work derived from another project
+concepts: [lorenz-system, runge-kutta-methods, strange-attractors]
+related: [theories-visuals]       # ids of other projects
+docs: math-chaos/lorenz-attractor # page under docs/src/content/docs
+status: working                   # working | broken
+```
+
+- The full schema is [`schemas/project.schema.json`](schemas/project.schema.json).
+- Concepts must exist in [`knowledge/concepts.yaml`](knowledge/concepts.yaml); add a new concept there (with a
+  one-line summary and its domain) before using it.
+- Validate before opening a pull request:
+
+  ```sh
+  pip install pyyaml jsonschema
+  python3 scripts/validate_manifests.py
+  ```
 
 Thank you for being part of the journey!

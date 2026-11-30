@@ -1,0 +1,19 @@
+# Project manifest: read by CI, the docs site and the knowledge graph.
+# Schema: schemas/project.schema.json  ·  Concepts: knowledge/concepts.yaml
+schema: 1
+id: quine-mccluskey
+name: Quine-McCluskey Minimiser
+summary: 'Minimises Boolean functions: merges minterms and don''t-cares into prime implicants, picks the essential
+  ones and searches for minimum sum-of-products covers.'
+domain: discrete-maths
+languages: [Python]
+build: {system: python}
+run: {command: python3 main.py 4 0 1 2 3 4 -d 8 9 10 11, gui: false, headless: python3 main.py 4 0 1 2 3 4 -d 8
+    9 10 11}
+test: null
+license: MIT
+upstream: null
+concepts: [boolean-algebra, logic-minimisation, set-cover]
+related: []
+docs: unique-algorithms/quine-mccluskey
+status: working

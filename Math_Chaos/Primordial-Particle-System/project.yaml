@@ -1,0 +1,18 @@
+# Project manifest: read by CI, the docs site and the knowledge graph.
+# Schema: schemas/project.schema.json  ·  Concepts: knowledge/concepts.yaml
+schema: 1
+id: primordial-particle-system
+name: Primordial Particle System
+summary: Particles turn by alpha + beta * N * sign(R - L) from the neighbours on each side and move at constant
+  speed, producing cell-like structures that grow and divide (Schmickl and Stefanec).
+domain: complex-systems
+languages: [JavaScript, HTML]
+build: {system: static}
+run: {command: python3 -m http.server 8000, gui: true, headless: null}
+test: null
+license: MIT
+upstream: null
+concepts: [particle-systems, self-organisation, agent-based-models]
+related: [particle-life, physarum, lenia]
+docs: math-chaos/primordial-particle-system
+status: working
