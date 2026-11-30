@@ -1,6 +1,9 @@
 # 🦠 Particle Life App
 
-A GUI for the Particle Life Framework.
+A GUI for the [Particle Life Framework](https://github.com/tom-mohr/particle-life).
+
+- [Download](https://particle-life.com)
+- [Documentation](https://particle-life.com/docs)
 
 ![Screenshot of the App](./images/demo.png)
 
@@ -28,3 +31,10 @@ Then, execute these lines in the terminal:
 - Use the description to summarize the changes of all commits since the last release.
 - Add the generated `particle-life-app.zip` as an asset to the release.
 - Click `Publish release`. -->
+
+## Origin and licence
+
+This app is [tom-mohr/particle-life-app](https://github.com/tom-mohr/particle-life-app) by Tom Mohr, at tag
+`v1.2.0` (commit `4b49898`). It is licensed under the GNU General Public License v3.0, included in
+[`LICENSE.md`](LICENSE.md), which applies to this directory and takes precedence over the repository's
+root licence. The only local change is added Javadoc in `utils/MathUtils.java`.
