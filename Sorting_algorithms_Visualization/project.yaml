@@ -19,4 +19,4 @@ upstream: {url: 'https://github.com/letelete/visualization-of-sorting-algorithms
 concepts: [sorting-algorithms, algorithmic-complexity]
 related: [number-theory]
 docs: sorting-algorithms/sorting-visualization
-status: broken
+status: working

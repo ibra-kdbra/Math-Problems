@@ -109,7 +109,7 @@ background-color:rgb(31, 31, 31)</string>
         <set>Qt::AlignCenter</set>
        </property>
        <property name="renderHints">
-        <set>QPainter::Antialiasing|QPainter::HighQualityAntialiasing|QPainter::TextAntialiasing</set>
+        <set>QPainter::Antialiasing|QPainter::TextAntialiasing</set>
        </property>
       </widget>
      </item>
