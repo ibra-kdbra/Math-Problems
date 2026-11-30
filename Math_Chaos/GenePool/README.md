@@ -42,3 +42,11 @@ Since the whole simulation is now open (and not just the UI and UX that is tethe
 -Jeffrey Ventrella
 <jeffrey@ventrella.com>
 ventrella.com
+
+## Provenance
+
+GenePool Swimbots was created by Jeffrey Ventrella ([swimbots.com](https://swimbots.com)). This directory
+is the [mbrotz/GenePool](https://github.com/mbrotz/GenePool) fork at commit `f879a07` (September 2022), unchanged
+apart from this README. It is licensed under the MIT licence with the Commons Clause, included in
+[`LICENSE.md`](LICENSE.md): you may use, modify and share it, but not sell it. That condition applies to
+this directory regardless of the repository's root licence.
