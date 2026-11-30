@@ -12,7 +12,7 @@ build:
   commands: [cmake -S . -B build, cmake --build build]
   requires:
     apt: [libssl-dev]
-    other: [liboqs]
+    other: ['liboqs (optional; pass -DCMAKE_PREFIX_PATH=<prefix>) for the post-quantum benchmarks']
 run: {command: ./build/RSA_analysis, gui: false, headless: null}
 test: null
 license: MIT
@@ -20,4 +20,4 @@ upstream: null
 concepts: [public-key-cryptography, rsa, elliptic-curve-cryptography, post-quantum-cryptography]
 related: [cryptographic-clang]
 docs: security-algorithms/cryptography-analysis
-status: broken
+status: working

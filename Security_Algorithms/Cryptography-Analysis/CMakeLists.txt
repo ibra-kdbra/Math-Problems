@@ -1,80 +1,42 @@
-cmake_minimum_required(VERSION 3.25)
-project(dissertation_project C)
+cmake_minimum_required(VERSION 3.16)
+project(cryptography_analysis C)
 
 set(CMAKE_C_STANDARD 11)
+set(CMAKE_C_STANDARD_REQUIRED ON)
 
 find_package(OpenSSL REQUIRED)
 
-# include directories for liboqs
-include_directories(/usr/local/include)
+# Timing, memory and CSV helpers shared by every benchmark.
+add_library(bench_common STATIC measure_performance.c utils.c)
+target_include_directories(bench_common PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(bench_common PUBLIC OpenSSL::SSL OpenSSL::Crypto)
 
-link_directories(/usr/local/lib)
+# Classical schemes: OpenSSL only.
+add_executable(RSA_analysis RSA/main.c RSA/rsa.c)
+target_link_libraries(RSA_analysis PRIVATE bench_common)
 
-add_executable(RSA_analysis RSA/main.c RSA/rsa.c RSA/rsa.h
-        measure_performance.c
-        measure_performance.h
-        utils.c
-        utils.h
-)
-target_link_libraries(RSA_analysis liboqs.a OpenSSL::SSL OpenSSL::Crypto)
+add_executable(ECC_analysis ECC/main.c)
+target_link_libraries(ECC_analysis PRIVATE bench_common)
 
-add_executable(ECC_analysis ECC/main.c
-        measure_performance.c
-        measure_performance.h
-        utils.c
-        utils.h)
-target_link_libraries(ECC_analysis liboqs.a OpenSSL::SSL OpenSSL::Crypto)
+# Post-quantum schemes: liboqs (https://github.com/open-quantum-safe/liboqs).
+# Point CMake at an installed liboqs with -DCMAKE_PREFIX_PATH=<prefix>.
+find_package(liboqs CONFIG QUIET)
+if(liboqs_FOUND)
+    add_executable(Kyber_analysis KEM/kyber.c KEM/kem.c)
+    add_executable(NTRU_analysis KEM/NTRU.c KEM/kem.c)
+    add_executable(FrodoKEM_analysis KEM/FrodoKEM.c KEM/kem.c)
+    add_executable(BIKE_analysis KEM/BIKE.c KEM/kem.c)
+    foreach(target Kyber_analysis NTRU_analysis FrodoKEM_analysis BIKE_analysis)
+        target_link_libraries(${target} PRIVATE bench_common OQS::oqs)
+    endforeach()
 
-add_executable(Kyber_analysis KEM/kyber.c
-        measure_performance.c
-        measure_performance.h
-        utils.c
-        utils.h
-        KEM/kem.c
-        KEM/kem.h)
-target_link_libraries(Kyber_analysis liboqs.a OpenSSL::SSL OpenSSL::Crypto)
+    add_executable(Falcon_analysis Signature_Schemes/Falcon.c Signature_Schemes/signature.c)
+    target_link_libraries(Falcon_analysis PRIVATE bench_common OQS::oqs)
 
-add_executable(NTRU_analysis KEM/NTRU.c
-        measure_performance.c
-        measure_performance.h
-        utils.c
-        utils.h
-        KEM/kem.c
-        KEM/kem.h)
-target_link_libraries(NTRU_analysis liboqs.a OpenSSL::SSL OpenSSL::Crypto)
-
-add_executable(FrodoKEM_analysis KEM/FrodoKEM.c
-        measure_performance.c
-        measure_performance.h
-        utils.c
-        utils.h
-        KEM/kem.c
-        KEM/kem.h)
-target_link_libraries(FrodoKEM_analysis liboqs.a OpenSSL::SSL OpenSSL::Crypto)
-
-add_executable(BIKE_analysis KEM/BIKE.c
-        measure_performance.c
-        measure_performance.h
-        utils.c
-        utils.h
-        KEM/kem.c
-        KEM/kem.h)
-target_link_libraries(BIKE_analysis liboqs.a OpenSSL::SSL OpenSSL::Crypto)
-
-add_executable(Falcon_analysis Signature_Schemes/Falcon.c
-        measure_performance.c
-        measure_performance.h
-        utils.c
-        utils.h
-    Signature_Schemes/signature.c
-    Signature_Schemes/signature.h)
-target_link_libraries(Falcon_analysis liboqs.a OpenSSL::SSL OpenSSL::Crypto)
-
-add_executable(CRYSTALS_Dilithium_analysis Signature_Schemes/CRYSTALS-Dilithium.c
-        measure_performance.c
-        measure_performance.h
-        utils.c
-        utils.h
-    Signature_Schemes/signature.c
-    Signature_Schemes/signature.h)
-target_link_libraries(CRYSTALS_Dilithium_analysis liboqs.a OpenSSL::SSL OpenSSL::Crypto)
+    add_executable(CRYSTALS_Dilithium_analysis Signature_Schemes/CRYSTALS-Dilithium.c Signature_Schemes/signature.c)
+    target_link_libraries(CRYSTALS_Dilithium_analysis PRIVATE bench_common OQS::oqs)
+else()
+    message(WARNING
+        "liboqs was not found, so only RSA_analysis and ECC_analysis will be built. "
+        "Install liboqs and configure with -DCMAKE_PREFIX_PATH=<liboqs prefix> to build the post-quantum benchmarks.")
+endif()
