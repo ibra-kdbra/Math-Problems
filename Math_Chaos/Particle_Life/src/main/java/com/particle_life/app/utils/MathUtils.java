@@ -98,8 +98,6 @@ public final class MathUtils {
      * @param value the value to adjust
      * @param threshold a positive value like 0.001
      * @return the adjusted value
-     * @param threshold
-     * @return
      */
     public static double tolerantCeil(double value, double threshold) {
         double x = Math.round(value);

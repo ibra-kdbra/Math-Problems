@@ -7,9 +7,9 @@ import com.particle_life.app.selection.InfoWrapper;
 import com.particle_life.app.selection.InfoWrapperProvider;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.net.URISyntaxException;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -63,7 +63,7 @@ public class ShaderProvider implements InfoWrapperProvider<ParticleShader> {
                         if (!files.contains(filename)) {
                             System.err.printf(
                                     "Shader file '%s' used by shader '%s' doesn't exist. %n",
-                                    config.name, filename
+                                    filename, config.name
                             );
                             return false;
                         }
@@ -105,9 +105,11 @@ public class ShaderProvider implements InfoWrapperProvider<ParticleShader> {
             return ResourceAccess.listFiles(SHADERS_DIRECTORY).stream()
                     .map(p -> p.getFileName().toString())
                     .collect(Collectors.toList());
-        } catch (IOException | URISyntaxException e) {
-            e.printStackTrace();
-            return Collections.emptyList();
+        } catch (IOException e) {
+            // without shaders the app cannot draw anything: stop with the reason
+            throw new UncheckedIOException(e.getMessage(), e);
+        } catch (URISyntaxException e) {
+            throw new IllegalStateException(e);
         }
     }
 }
