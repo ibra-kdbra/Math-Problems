@@ -56,6 +56,19 @@ int lineMode = 1;
 int moveIncrement = 100;
 
 int counter = 0;
+extern int points;
+
+// Keep the animation start index inside the VBO, also after the number of points changes.
+static void clampCounter() {
+	const int span = points > NUM_SHOW ? points - NUM_SHOW : 1;
+	counter = ((counter % span) + span) % span;
+}
+
+// Number of vertices in the moving trail; never runs past the end of the VBO.
+static int trailLength() {
+	const int available = points - counter;
+	return available < NUM_SHOW ? (available > 0 ? available : 0) : NUM_SHOW;
+}
 
 int usingVBO=1;
 
@@ -199,7 +212,7 @@ void drawFigure() {
 	} else if(showAll==1){
 		drawVBO(0, counter, lineMode);
 	} else {
-		drawVBO(counter, NUM_SHOW, lineMode);
+		drawVBO(counter, trailLength(), lineMode);
 	}
 	
 	glPopMatrix();
@@ -214,7 +227,7 @@ void drawComponents() {
 	} else if(showAll==1) {
 		drawVBOComponents(0, counter);
 	} else {
-		drawVBOComponents(counter, NUM_SHOW);
+		drawVBOComponents(counter, trailLength());
 	}
 	glPopMatrix();
 }
@@ -225,9 +238,9 @@ void draw() {
 	fps++;
 	if(running) {
 		counter+=moveIncrement;
-		counter = counter % (points-NUM_SHOW);
         roty += autorotate;
 	}
+	clampCounter();
 	
 	if(time(NULL)-lastime>2) {
 		sprintf(fps_str,"FPS: %d",fps/2);

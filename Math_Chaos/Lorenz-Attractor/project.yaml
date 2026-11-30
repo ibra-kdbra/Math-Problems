@@ -13,7 +13,7 @@ build:
   requires:
     apt: [freeglut3-dev, libglu1-mesa-dev]
 run: {command: ./lorenz, gui: true, headless: timeout 10 xvfb-run -a ./lorenz}
-test: null
+test: {command: make test}
 license: MIT
 upstream: null
 concepts: [lorenz-system, ordinary-differential-equations, euler-method, runge-kutta-methods, strange-attractors,

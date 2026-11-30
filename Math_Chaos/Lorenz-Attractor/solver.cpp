@@ -36,9 +36,11 @@ Lorenz::Lorenz(double sigma, double r, double b) {
 Vector initial(0.0, 1.0, 1.0, 1.0);
 Vector currentPoint(initial);
 
-#define x currentPoint[1]
-#define y currentPoint[2]
-#define z currentPoint[3]
+// The right-hand sides below read the state they are given (previousPoint), not the global
+// currentPoint; otherwise every Runge-Kutta stage would see the same point and reduce to Euler.
+#define x previousPoint[1]
+#define y previousPoint[2]
+#define z previousPoint[3]
 
 
 Vector fLorenz(double t, Vector previousPoint) {
@@ -179,26 +181,36 @@ void RK4Step(double t, Vector& y, double h) {
     y += (k1 + 2 * k2 + 2 * k3 + k4) / 6.0;
 }
 
-void RKF45Step(double t, Vector& y, double &h) {
-    Vector k1 = h * f(t, y);
-    Vector k2 = h * f(t + 0.25*h, y + 0.25 * k1);
-    Vector k3 = h * f(t + (3.0/8.0)*h, y + (3.0/32.0)*k1 + (9.0/32.0) * k2);
-    Vector k4 = h * f(t + (12.0/13.0)*h, y + (1932.0/2197.0)*k1 - (7200.0/2197.0)*k2 + (7296.0/2197.0) * k3);
-	Vector k5 = h * f(t + h, y + (439.0/216.0)*k1 - 8*k2 + (3680.0/513.0) * k3 - (845.0/4104.0) * k4);
-	Vector k6 = h * f(t + 0.5*h, y - (8.0/27.0)*k1 + 2*k2 - (3544.0/2565.0)*k3 + (1859.0/4104.0)*k4 - (11.0/40.0)*k5);
-	
-	Vector ord4(4);
-	Vector ord5(4);
-	ord4 = y + (25.0/216.0)*k1 + (1408.0/2565.0)*k3 + (2197/4101)*k4 - (1.0/5.0)*k5;
-	ord5 = y + (16.0/135.0)*k1 + (6656.0/12825.0)*k3 + (28561.0/56430.0)*k4 - (9.0/50.0)*k5 + (2.0/55.0) * k6;
-	
-	y = ord4;
-	
-	double s = pow( (error * h * 0.5) / (ord5-ord4).abs(), 0.25);
-	
-	h = clamp(minh, s * h, maxh);
-	
-	//std::cout << ord4 << " ¡ " << ord5 << " ¡ " << (ord5-ord4).abs() << " s="<< s << " h="<<h<<std::endl;
+// Runge-Kutta-Fehlberg 4(5): advances y from t to t + h with adaptive substeps. The embedded
+// fifth-order solution estimates the local error of the fourth-order one; substeps whose error
+// exceeds the tolerance are rejected and retried with a smaller step. The caller's h (the output
+// interval) is not modified, so the plotted points stay evenly spaced in time.
+const double rkfTolerance = 1e-9;
+
+void RKF45Step(double t, Vector& y, double h) {
+	double done = 0.0;
+	double sub = h;
+	while (done < h) {
+		sub = min(sub, h - done);
+		const double tt = t + done;
+		Vector k1 = sub * f(tt, y);
+		Vector k2 = sub * f(tt + 0.25*sub, y + 0.25*k1);
+		Vector k3 = sub * f(tt + (3.0/8.0)*sub, y + (3.0/32.0)*k1 + (9.0/32.0)*k2);
+		Vector k4 = sub * f(tt + (12.0/13.0)*sub, y + (1932.0/2197.0)*k1 - (7200.0/2197.0)*k2 + (7296.0/2197.0)*k3);
+		Vector k5 = sub * f(tt + sub, y + (439.0/216.0)*k1 - 8.0*k2 + (3680.0/513.0)*k3 - (845.0/4104.0)*k4);
+		Vector k6 = sub * f(tt + 0.5*sub, y - (8.0/27.0)*k1 + 2.0*k2 - (3544.0/2565.0)*k3 + (1859.0/4104.0)*k4 - (11.0/40.0)*k5);
+
+		Vector ord4 = y + (25.0/216.0)*k1 + (1408.0/2565.0)*k3 + (2197.0/4104.0)*k4 - (1.0/5.0)*k5;
+		Vector ord5 = y + (16.0/135.0)*k1 + (6656.0/12825.0)*k3 + (28561.0/56430.0)*k4 - (9.0/50.0)*k5 + (2.0/55.0)*k6;
+		const double err = (ord5 - ord4).abs();
+
+		if (err <= rkfTolerance || sub <= 1e-12) {
+			y = ord4;
+			done += sub;
+		}
+		const double scale = (err == 0.0) ? 4.0 : 0.84 * pow(rkfTolerance / err, 0.25);
+		sub *= clamp(0.1, scale, 4.0);
+	}
 }
 
 void step(double &t, Vector &y, double &h) {
