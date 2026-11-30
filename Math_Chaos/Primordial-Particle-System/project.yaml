@@ -8,11 +8,12 @@ summary: Particles turn by alpha + beta * N * sign(R - L) from the neighbours on
 domain: complex-systems
 languages: [JavaScript, HTML]
 build: {system: static}
-run: {command: python3 -m http.server 8000, gui: true, headless: null}
-test: null
+run: {command: python3 -m http.server 8000, gui: true, headless: node --test test/browser.test.js}
+test: {command: node --test}
 license: MIT
 upstream: null
 concepts: [particle-systems, self-organisation, agent-based-models]
 related: [particle-life, physarum, lenia]
 docs: math-chaos/primordial-particle-system
+ci: {toolchains: [node]}
 status: working
