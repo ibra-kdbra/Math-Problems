@@ -435,18 +435,20 @@ std::string RDataNAPTR::asString()
 /////////// RDataSRV /////////////////
 void RDataSRV::decode(Buffer &buffer, const uint size)
 {
+    // Priority, weight and port take 6 bytes; the target is a domain name of at least one byte.
+    if (size < 7)
+        throw(Exception("Decoding of SRV record failed - RDATA is shorter than 7 bytes."));
+
+    const uint posStart = buffer.getPos();
     mPriority = buffer.get16bits();
     mWeight = buffer.get16bits();
     mPort = buffer.get16bits();
 
-    mTarget.clear();
-    uint posStart = buffer.getPos();
-    while (buffer.getPos() - posStart < size - 6) {
-        mTarget.append(buffer.getDnsCharacterString());
-        mTarget.append(".");
-    }
-    mTarget.pop_back();
-    mTarget.pop_back();
+    // RFC 2782: the target is a domain name and name compression is not allowed.
+    mTarget = buffer.getDnsDomainName(false);
+
+    if (buffer.getPos() - posStart != size)
+        throw(Exception("Decoding of SRV record failed - target does not match the RDATA length."));
 }
 
 void RDataSRV::encode(Buffer &buffer)
@@ -454,7 +456,7 @@ void RDataSRV::encode(Buffer &buffer)
     buffer.put16bits(mPriority);
     buffer.put16bits(mWeight);
     buffer.put16bits(mPort);
-    buffer.putDnsCharacterString(mTarget);
+    buffer.putDnsDomainName(mTarget, false);
 }
 
 std::string RDataSRV::asString()

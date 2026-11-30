@@ -323,7 +323,7 @@ std::string Buffer::getDnsDomainName(const bool compressionAllowed)
     */
     mLinkPos.pop_back();
 
-    if (domain.length() > MAX_DOMAIN_LEN)
+    if (domain.length() > MAX_DOMAIN_TEXT_LEN)
         throw(Exception("Decoding of domain name failed - domain name is too long."));
 
     return domain;
@@ -331,10 +331,14 @@ std::string Buffer::getDnsDomainName(const bool compressionAllowed)
 
 void Buffer::putDnsDomainName(const std::string& value, const bool compressionAllowed)
 {
-    char domain[MAX_DOMAIN_LEN + 1]; // one additional byte for teminating zero byte
-    uint domainLabelIndexes[MAX_DOMAIN_LEN + 1]; // one additional byte for teminating zero byte
+    char domain[MAX_DOMAIN_LEN + 1]; // wire form: at most MAX_DOMAIN_LEN bytes, enforced below
+    uint domainLabelIndexes[MAX_DOMAIN_LEN + 1];
 
-    if (value.length() > MAX_DOMAIN_LEN)
+    // The wire form needs one length byte before the first label and a terminating zero byte, unless the
+    // text already ends with a dot (which takes the place of the terminator).
+    const bool dotEnded = !value.empty() && value[value.length() - 1] == '.';
+    const size_t wireLength = value.length() + (dotEnded ? 1 : 2);
+    if (wireLength > MAX_DOMAIN_LEN)
         throw(Exception("Domain name too long to be stored in dns message"));
 
     // write empty domain
@@ -357,6 +361,9 @@ void Buffer::putDnsDomainName(const std::string& value, const bool compressionAl
         {
             if (labelLen > MAX_LABEL_LEN)
                 throw(Exception("Encoding failed because of too long domain label (max length is 63 characters)"));
+            // an empty label is only valid as the root name "."
+            if (labelLen == 0 && value != ".")
+                throw(Exception("Encoding failed because the domain name contains an empty label"));
             domain[labelLenPos] = labelLen;
             domainLabelIndexes[domainLabelIndexesCount++] = labelLenPos;
 

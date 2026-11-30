@@ -473,7 +473,7 @@ class RDataNAPTR : public RData {
  */
 class RDataSRV : public RData {
     public:
-        RDataSRV() { };
+        RDataSRV() : mPriority(0), mWeight(0), mPort(0) { };
         virtual ~RDataSRV() { };
         virtual eRDataType getType() { return RDATA_SRV; };
         virtual void decode(Buffer &buffer, const uint size);

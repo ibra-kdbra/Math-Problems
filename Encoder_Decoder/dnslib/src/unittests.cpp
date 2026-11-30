@@ -40,6 +40,8 @@
 #include "rr.h"
 #include "buffer.h"
 #include "assert.h"
+#include <algorithm>
+#include <cstring>
 
 using namespace std;
 
@@ -305,6 +307,103 @@ void testSRV()
     assert (r.getTarget() == "alt2.xmpp-server.l.google.com");
 }
 
+// returns true if fn() throws dns::Exception
+template <typename F> static bool throwsDnsException(F fn)
+{
+    try
+    {
+        fn();
+    }
+    catch (dns::Exception const&)
+    {
+        return true;
+    }
+    return false;
+}
+
+// SRV RDATA shorter than 7 bytes (priority, weight, port and at least a root target) must be rejected, not crash
+void testSRVShortRdata()
+{
+    char rdata[] = "\x00\x01\x00\x02\x13\xc4";
+    for (uint size = 0; size <= 6; size++)
+    {
+        dns::RDataSRV r;
+        dns::Buffer b(rdata, size);
+        assert (throwsDnsException([&] { r.decode(b, size); }));
+    }
+}
+
+// encoding a decoded SRV record must reproduce the original bytes
+void testSRVRoundTrip()
+{
+    char dasrv[] = "\x00\x14\x00\x00\x14\x95\x04\x61\x6c\x74\x32\x0b\x78\x6d\x70\x70\x2d\x73\x65\x72\x76\x65\x72\x01\x6c\x06\x67\x6f\x6f\x67\x6c\x65\x03\x63\x6f\x6d\x00";
+    const uint size = sizeof(dasrv) - 1;
+    dns::RDataSRV r;
+    dns::Buffer in(dasrv, size);
+    r.decode(in, size);
+
+    char out[64];
+    dns::Buffer b(out, sizeof(out));
+    r.encode(b);
+    assert (b.getPos() == size);
+    assert (memcmp(out, dasrv, size) == 0);
+}
+
+// a name of n characters made of 63-character labels
+static std::string nameOfLength(size_t n)
+{
+    std::string name;
+    while (name.length() < n)
+    {
+        if (!name.empty())
+            name += '.';
+        name.append(std::min<size_t>(63, n - name.length()), 'a');
+    }
+    return name;
+}
+
+// RFC 1035 limits names to 255 bytes on the wire, which is 253 text characters
+void testDomainNameLimits()
+{
+    char buffer[300];
+
+    // 253 characters fit exactly
+    {
+        dns::Buffer w(buffer, sizeof(buffer));
+        w.putDnsDomainName(nameOfLength(253), false);
+        assert (w.getPos() == 255);
+        dns::Buffer r(buffer, sizeof(buffer));
+        assert (r.getDnsDomainName(false) == nameOfLength(253));
+    }
+
+    // 254 and 255 characters would need 256 and 257 bytes
+    for (size_t n : {254, 255})
+    {
+        dns::Buffer w(buffer, sizeof(buffer));
+        assert (throwsDnsException([&] { w.putDnsDomainName(nameOfLength(n), false); }));
+    }
+
+    // a 255-character name on the wire (257 bytes) is rejected when decoding
+    {
+        uint pos = 0;
+        for (uint label = 0; label < 4; label++)
+        {
+            buffer[pos++] = 63;
+            memset(buffer + pos, 'a', 63);
+            pos += 63;
+        }
+        buffer[pos++] = 0;
+        dns::Buffer r(buffer, pos);
+        assert (throwsDnsException([&] { r.getDnsDomainName(false); }));
+    }
+
+    // empty labels are invalid
+    {
+        dns::Buffer w(buffer, sizeof(buffer));
+        assert (throwsDnsException([&] { w.putDnsDomainName("a..b", false); }));
+    }
+}
+
 void testPacket()
 {
     // check header without any queries and records
@@ -462,6 +561,15 @@ int main()
 
     cout << "testSRV" << endl;
     testSRV();
+
+    cout << "testSRVShortRdata" << endl;
+    testSRVShortRdata();
+
+    cout << "testSRVRoundTrip" << endl;
+    testSRVRoundTrip();
+
+    cout << "testDomainNameLimits" << endl;
+    testDomainNameLimits();
 
     cout << "testPacket" << endl;
     testPacket();

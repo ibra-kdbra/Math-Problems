@@ -49,9 +49,11 @@ typedef unsigned char byte;
 const uint MAX_MSG_LEN = 512;
 const uint MAX_LABEL_LEN = 63;
 const uint MAX_DOMAIN_LEN = 255;
+// A name of N text characters (without a trailing dot) takes N + 2 bytes on the wire (RFC 1035 limit: 255).
+const uint MAX_DOMAIN_TEXT_LEN = MAX_DOMAIN_LEN - 2;
 
 // CLASS types
-enum eClass {
+enum eClass : unsigned int {
     // the Internet
     CLASS_IN = 1,
     // the CSNET class (Obsolete)
@@ -64,7 +66,7 @@ enum eClass {
 
 
 // QCLASS types
-enum eQClass {
+enum eQClass : unsigned int {
     // the Internet
     QCLASS_IN = 1,
     // the CSNET class (Obsolete)
@@ -78,7 +80,7 @@ enum eQClass {
 };
 
 // RData types
-enum eRDataType {
+enum eRDataType : unsigned int {
    // a host address
     RDATA_A = 1,
     // an authoritative name server
