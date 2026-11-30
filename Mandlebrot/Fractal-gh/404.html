@@ -6,7 +6,25 @@
   </head>
   <body>
     <script type="text/javascript">
-      window.location.replace(window.location.origin);
+      // A static host (e.g. GitHub Pages) shows this page for any missing URL. Go back to the
+      // app: the nearest parent folder of the requested path that holds app/fractal.js, so this
+      // works wherever the app is hosted, not only at the root of a domain.
+      (function() {
+        'use strict';
+        var folders = window.location.pathname.split('/').slice(0, -1);
+        function tryFolder() {
+          if (folders.length === 0) {
+            window.location.replace(window.location.origin + '/');
+            return;
+          }
+          var folder = folders.join('/') + '/';
+          var next = function() { folders.pop(); tryFolder(); };
+          fetch(folder + 'app/fractal.js', { method: 'HEAD' }).then(function(response) {
+            if (response.ok) window.location.replace(folder); else next();
+          }, next);
+        }
+        tryFolder();
+      }());
     </script>
   </body>
 </html>

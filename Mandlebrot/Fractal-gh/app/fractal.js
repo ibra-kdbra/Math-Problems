@@ -10,6 +10,7 @@
   window.mandelbrotFractal.Fractal = Fractal;
 
   function Fractal(canvas){
+    this.debug = false; // set to true to log every draw to the console
     this.canvas = canvas;
     this.ctx = canvas.getContext("2d");
     this.cords = {};
@@ -147,11 +148,13 @@
 
 
   Fractal.prototype.convertPxCordsToCartCords = function(pxCords){
+    // pixel rows grow downwards and the imaginary axis upwards, so the
+    // bottom pixel edge (yPxMax) gives yCartMin
     var newCartCords = {
       xCartMin: this.pixelToCartX(pxCords.xPxMin),
       xCartMax: this.pixelToCartX(pxCords.xPxMax),
-      yCartMin: this.pixelToCartY(pxCords.yPxMin),
-      yCartMax: this.pixelToCartY(pxCords.yPxMax)
+      yCartMin: this.pixelToCartY(pxCords.yPxMax),
+      yCartMax: this.pixelToCartY(pxCords.yPxMin)
     };
 
     this.setCords(newCartCords);
@@ -194,10 +197,12 @@
   };
 
 
+  // row 0 is the top of the canvas, which shows the largest imaginary part
+  // (yCartMax), so the image is the right way up and not the complex conjugate
   Fractal.prototype.pixelToCartY = function(y){
     var pxRatio = y / this.canvas.height;
     var cartHeight = this.cords.yCartMax - this.cords.yCartMin;
-    return this.cords.yCartMin + (cartHeight * pxRatio);
+    return this.cords.yCartMax - (cartHeight * pxRatio);
   };
 
 
@@ -237,10 +242,12 @@
       }
     }
 
-    console.log("max escape time: " + this.maxEscapeTime);
-    console.log("cords: ", this.cords);
-    console.log("pixels: width: " + imageData.width + ", height: " +imageData.height);
-    console.log("done drawToImageData");
+    if (this.debug) {
+      console.log("max escape time: " + this.maxEscapeTime);
+      console.log("cords: ", this.cords);
+      console.log("pixels: width: " + imageData.width + ", height: " +imageData.height);
+      console.log("done drawToImageData");
+    }
     return imageData;
   };
 

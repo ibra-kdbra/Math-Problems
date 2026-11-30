@@ -1,19 +1,26 @@
 ---
-title: Fractal Gh
-description: JavaScript app that draws the Mandelbrot fractal and allows you to zoom in and explore the fractal (uses zero libraries).
+title: Mandelbrot Fractal (web)
+description: A browser app in plain JavaScript (no libraries or build step) that draws the Mandelbrot set on a canvas and lets you zoom in and explore it, with fullscreen and multi-touch support.
 ---
 
-import { Album, GroupName, NumberWrapper, TextBlock } from '../../../components/components'
-import { Aside } from '@astrojs/starlight/components'
+import { Album, ControlsTable, GroupName, Math, NumberWrapper, TextBlock } from '../../../components/components'
 import { fractalghSamples} from '../../../data/albumImages.ts'
 
+export const fractalControls = [
+  { key: 'Launch Fractal', description: 'Open the fractal in fullscreen (448, 896 or 1792 for a higher maximum escape time)' },
+  { key: 'Click / 1-finger tap', description: 'Zoom in 5x on that point' },
+  { key: 'Option-click / 2-finger tap', description: 'Zoom out 5x (from the clicked point, or the centre for a tap)' },
+  { key: 'Shift-click / 3-finger tap', description: 'Back to the starting view' },
+  { key: 'Esc / 4-finger tap', description: 'Leave fullscreen and return to the launch page' },
+];
+
 <div class="space-y-0">
-<GroupName>Mandlebrot</GroupName>
+<GroupName>Mandelbrot</GroupName>
 # Mandelbrot Fractal Generator
 </div>
 
 <TextBlock size="lg" maxWidth="3xl" isProse invertInDark>
-JavaScript app that draws the Mandelbrot fractal and allows you to zoom in and explore the fractal (uses zero libraries). 
+JavaScript app that draws the Mandelbrot fractal and allows you to zoom in and explore the fractal (no libraries or build step). 
 Launches in fullscreen mode for maximum impact on desktop, and has a responsive mobile compatible design with 
 a multi-touch interface on mobile devices.
 </TextBlock>
@@ -25,8 +32,33 @@ The coloring algorithm adjusts to the number of colors needed (i.e. the maximum 
 See below for more info on the coloring algorithm.
 </TextBlock>
 
-<Aside type='note'>Note/default</Aside>
-<br></br>
+## Run Locally
+
+Serve the `Mandlebrot/Fractal-gh` folder with any static web server and open it in a browser:
+
+```bash
+cd Mandlebrot/Fractal-gh
+python3 -m http.server 8000
+# open http://localhost:8000/
+```
+
+<TextBlock size="sm" maxWidth="3xl" isProse invertInDark>
+All paths in the page are relative, so the app also works from a sub-folder of a web site or straight from disk (`index.html`).
+</TextBlock>
+
+## Controls
+
+<ControlsTable controls={fractalControls} />
+
+## The Maths
+
+<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
+Each canvas pixel is a point <Math formula="c = x + iy" /> of the complex plane, with the largest imaginary part at the top. The app iterates
+
+<Math formula="z_{n+1} = z_n^2 + c" displayMode={true} />
+
+starting from <Math formula="z = c" /> and counts the steps while <Math formula="|z| < 2" />, up to the maximum escape time (224 by default). Points that reach the maximum are taken to be in the set and drawn dark green, escape times of 2 or less are black, and the rest are coloured by the algorithm below. The default view, <Math formula="-2.1 \le x \le 0.8" /> and <Math formula="-1.2 \le y \le 1.2" />, is widened along one axis to match the canvas aspect ratio, and every zoom keeps that ratio.
+</TextBlock>
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
 <NumberWrapper content={`By default the maximum escape time is 224, but you can select 448, 896, or 1792 via the higher escape time links on the launch page. Note that if you zoom in on the fractal and exit back to the launch page, and then select a different escape time, it will launch and redraw the fractal in the same place that you had zoomed in on, just with a different maximum escape time (and different coloring). The code is split into two independent parts: app.js and fractal.js. The app handles all the setup and user interaction, and communicates these to the fractal using the fractal's api. The fractal just calculates and draws itself based on the settings it receives from the app.`} />
@@ -198,6 +230,16 @@ Fractal.prototype.rgbNum = function(escapeTime){
 };
 ```
 
+## Tests
+
+```bash
+node --test tests/fractal.test.js tests/smoke.test.js
+```
+
+<TextBlock size="sm" maxWidth="3xl" isProse invertInDark>
+The unit tests run `app/fractal.js` in Node and check escape times of known points (0, -1, -1.5, 1/4 and i are in the set), the escape-time limits, the colours and the pixel-to-plane mapping. The smoke test serves the app under a sub-path and drives it in headless Chromium with Playwright; it is skipped when Playwright is not installed.
+</TextBlock>
+
 ## Credits
 
-The app and its colouring algorithm are [rafgraph/fractal](https://github.com/rafgraph/fractal) by Rafael Pedicini, licensed under GPL-3.0.
+The app and its colouring algorithm are [rafgraph/fractal](https://github.com/rafgraph/fractal) by Rafael Pedicini, licensed under GPL-3.0, with small fixes in this repository (relative paths, the imaginary axis pointing up, tests).

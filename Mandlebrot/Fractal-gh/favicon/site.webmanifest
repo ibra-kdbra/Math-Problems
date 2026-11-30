@@ -2,7 +2,7 @@
     "name": "Mandelbrot Fractal",
     "icons": [
         {
-            "src": "/favicon/green-grid-144-168-192-512x512.png",
+            "src": "green-grid-144-168-192-512x512.png",
             "sizes": "512x512",
             "type": "image/png"
         }

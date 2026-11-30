@@ -1,6 +1,6 @@
 # Mandelbrot Fractal Generator
 
-JavaScript app that draws the Mandelbrot fractal and allows you to zoom in and explore the fractal (uses zero libraries). Launches in fullscreen mode for maximum impact on desktop, and has a responsive mobile compatible design with a multi-touch interface on mobile devices.
+JavaScript app that draws the Mandelbrot fractal and allows you to zoom in and explore the fractal (no libraries or build step: plain HTML, CSS and JavaScript). Launches in fullscreen mode for maximum impact on desktop, and has a responsive mobile compatible design with a multi-touch interface on mobile devices.
 
 ![fractal-screenshot-from-iphone6-1](./screenshots/fractal-1.jpg)
 
@@ -9,6 +9,50 @@ The coloring algorithm adjusts to the number of colors needed (i.e. the maximum 
 By default the maximum escape time is 224, but you can select 448, 896, or 1792 via the higher escape time links on the launch page. Note that if you zoom in on the fractal and exit back to the launch page, and then select a different escape time, it will launch and redraw the fractal in the same place that you had zoomed in on, just with a different maximum escape time (and different coloring).
 
 The code is split into two independent parts: app.js and fractal.js. The app handles all the setup and user interaction, and communicates these to the fractal using the fractal's api. The fractal just calculates and draws itself based on the settings it receives from the app.
+
+## Run locally
+
+Serve this folder with any static web server and open it in a browser, for example:
+
+```sh
+python3 -m http.server 8000
+# then open http://localhost:8000/
+```
+
+All paths in the page are relative, so it also works from a sub-folder of a web site, and opening
+`index.html` directly from disk works too. `404.html` is for static hosts such as GitHub Pages: it sends
+a missing URL back to the nearest folder that holds the app.
+
+## Controls
+
+| Action | Mouse and keyboard | Touch |
+| --- | --- | --- |
+| Launch | "Launch Fractal" (or 448 / 896 / 1792 for a higher escape time) | tap |
+| Zoom in 5x on a point | click | tap with 1 finger |
+| Zoom out 5x | option-click (alt-click) on a point | tap with 2 fingers (zooms out from the centre) |
+| Reset to the starting view | shift-click | tap with 3 fingers |
+| Back to the launch page | Esc (leaves fullscreen) | tap with 4 fingers |
+
+## The maths
+
+Each pixel is a point c = x + iy of the complex plane; the top of the canvas shows the largest
+imaginary part. The escape time counts the steps of z<sub>n+1</sub> = z<sub>n</sub><sup>2</sup> + c,
+starting from z = c, while |z| < 2, up to the maximum escape time. Points that reach the maximum are
+taken to be in the set and drawn dark green; escape times of 2 or less are drawn black and the rest
+with the colouring algorithm below. The default view, x from -2.1 to 0.8 and y from -1.2 to 1.2, is
+widened along one axis to match the canvas aspect ratio.
+
+## Tests
+
+```sh
+node --test tests/fractal.test.js tests/smoke.test.js
+```
+
+`tests/fractal.test.js` checks the escape times, colours and coordinate mapping of `app/fractal.js` in
+Node (version 20 or newer, no packages needed). `tests/smoke.test.js` serves the app under a sub-path and
+drives it in headless Chromium through [Playwright](https://playwright.dev/) (icons and manifest load,
+the canvas is drawn, a click near the top zooms into Im(c) > 0, no console output or errors, a missing
+URL leads back to the app); it is skipped when the `playwright` package is not installed.
 
 ## Screenshots
 
@@ -201,5 +245,7 @@ Fractal.prototype.rgbNum = function(escapeTime){
 ## Origin and licence
 
 This app is [rafgraph/fractal](https://github.com/rafgraph/fractal) by Rafael Pedicini, licensed under the
-GNU General Public License v3.0 ([`LICENSE`](LICENSE)), which applies to this directory. Local changes: the
-favicon path and a code comment in `app/fractal.js`.
+GNU General Public License v3.0 ([`LICENSE`](LICENSE)), which applies to this directory. Local changes:
+relative favicon and manifest paths, a `404.html` that works under any path, the imaginary axis pointing
+up (the image was drawn as its complex conjugate), draw logging behind a `debug` flag in `app/fractal.js`,
+small HTML fixes and the tests in `tests/`.
