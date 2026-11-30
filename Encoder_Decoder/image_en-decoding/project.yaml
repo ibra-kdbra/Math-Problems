@@ -9,7 +9,7 @@ domain: signals-coding
 languages: [C++]
 build:
   system: make
-  commands: [make]
+  commands: [make, python3 -m venv .venv, .venv/bin/pip install -r requirements.txt]
   requires:
     # Only for `make test` and `make demo`; the codec itself needs nothing but a C++17 compiler.
     pip: [Pillow==13.0.0, pytest==9.2.0]

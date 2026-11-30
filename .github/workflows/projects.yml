@@ -78,9 +78,8 @@ jobs:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     env:
+      # GUI programs get a display from `xvfb-run` in their manifest's headless command.
       MPLBACKEND: Agg
-      QT_QPA_PLATFORM: offscreen
-      SDL_VIDEODRIVER: dummy
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
