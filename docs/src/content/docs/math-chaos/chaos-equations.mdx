@@ -22,7 +22,7 @@ the equation is applied to the point many times, and each iteration is drawn in 
 This is [Chaos Equations](https://github.com/HackerPoet/Chaos-Equations) by HackerPoet (CodeParade),
 presented in [the original video](https://youtu.be/fDSIRXmnVvk), used under the MIT licence. This copy
 adds a portable CMake build, unit tests and a fixed reverse mode.
-Explore the source at [Math_Chaos/Chaos-Equations(Art)](https://github.com/ibra-kdbra/Math-Problems/tree/main/Math_Chaos/Chaos-Equations(Art)).
+Explore the source at [Math_Chaos/Chaos-Equations](https://github.com/ibra-kdbra/Math-Problems/tree/main/Math_Chaos/Chaos-Equations).
 </Aside>
 
 ## The Math
@@ -78,7 +78,7 @@ executable at build time. On Windows, pass `-DSFML_DIR=<SFML>/lib/cmake/SFML` to
 
 ```bash
 sudo apt install cmake g++ libsfml-dev libgl1-mesa-dev   # Ubuntu / Debian
-cd "Math_Chaos/Chaos-Equations(Art)"
+cd Math_Chaos/Chaos-Equations
 cmake -S . -B build
 cmake --build build
 ctest --test-dir build                 # code format and time-step tests

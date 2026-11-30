@@ -15,7 +15,7 @@ body:
         - Mandlebrot/Mandelbrot-Coloring
         - Mandlebrot/Mandelbrot-set-explorer
         - Math_Chaos/Buddhabrot_Computation
-        - Math_Chaos/Chaos-Equations(Art)
+        - Math_Chaos/Chaos-Equations
         - Math_Chaos/Chaos_Dotter
         - Math_Chaos/Chaos_Patterns
         - Math_Chaos/GenePool

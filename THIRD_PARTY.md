@@ -16,7 +16,7 @@ licence file and credits the author in its README.
 | [`Mandlebrot/Fractal-gh`](Mandlebrot/Fractal-gh) | [rafgraph/fractal](https://github.com/rafgraph/fractal) | Rafael Pedicini | GNU GPL v3.0 |
 | [`Mandlebrot/Mandelbrot-Coloring`](Mandlebrot/Mandelbrot-Coloring) | [ChrisThrasher/mandelbrot](https://github.com/ChrisThrasher/mandelbrot) | Chris Thrasher | MIT |
 | [`Mandlebrot/Mandelbrot-set-explorer`](Mandlebrot/Mandelbrot-set-explorer) | [rosslh/Mandelbrot-set-explorer](https://github.com/rosslh/Mandelbrot-set-explorer) | Ross Hill | GNU GPL v3.0 |
-| [`Math_Chaos/Chaos-Equations(Art)`](Math_Chaos/Chaos-Equations%28Art%29) | [HackerPoet/Chaos-Equations](https://github.com/HackerPoet/Chaos-Equations) | HackerPoet (CodeParade) | MIT |
+| [`Math_Chaos/Chaos-Equations`](Math_Chaos/Chaos-Equations) | [HackerPoet/Chaos-Equations](https://github.com/HackerPoet/Chaos-Equations) | HackerPoet (CodeParade) | MIT |
 | [`Math_Chaos/GenePool`](Math_Chaos/GenePool) | [mbrotz/GenePool](https://github.com/mbrotz/GenePool) (`f879a07`) | Jeffrey Ventrella | MIT with the Commons Clause (no selling) |
 | [`Math_Chaos/Lenia`](Math_Chaos/Lenia) | [Chakazul/Lenia](https://github.com/Chakazul/Lenia) | Bert Wang-Chak Chan | MIT |
 | [`Math_Chaos/Lorenz-Attractor`](Math_Chaos/Lorenz-Attractor) | [MarioAriasGa/lorenz](https://github.com/MarioAriasGa/lorenz) | Mario Arias | MIT |
@@ -42,7 +42,7 @@ Conditions to be aware of when reusing these directories:
 | Directory | Component | Licence |
 | --- | --- | --- |
 | [`Mandlebrot/Mandelbrot-Coloring/data/font.ttf`](Mandlebrot/Mandelbrot-Coloring/data/font.ttf) | Roboto Mono | Apache 2.0 |
-| [`Math_Chaos/Chaos-Equations(Art)/Roboto-Regular.ttf`](Math_Chaos/Chaos-Equations%28Art%29/Roboto-Regular.ttf) | Roboto | Apache 2.0 |
+| [`Math_Chaos/Chaos-Equations/Roboto-Regular.ttf`](Math_Chaos/Chaos-Equations/Roboto-Regular.ttf) | Roboto | Apache 2.0 |
 | [`Math_Chaos/LeaPHI/lib/ImGui`](Math_Chaos/LeaPHI/lib/ImGui) | [Dear ImGui 1.92.9b](https://github.com/ocornut/imgui) | MIT |
 | [`Math_Chaos/Lenia/JavaScript/libs/MersenneTwister19937.js`](Math_Chaos/Lenia/JavaScript/libs/MersenneTwister19937.js) | Mersenne Twister MT19937 (JavaScript port) | BSD-3-Clause |
 | [`Math_Chaos/Lenia/JavaScript/libs/jsgif`](Math_Chaos/Lenia/JavaScript/libs/jsgif) | [jsgif (GIFEncoder, LZWEncoder, NeuQuant)](https://github.com/antimatter15/jsgif) | unresolved |
