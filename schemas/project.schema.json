@@ -90,6 +90,22 @@
     },
     "related": { "type": "array", "uniqueItems": true, "items": { "type": "string" }, "description": "Ids of related projects." },
     "docs": { "type": "string", "description": "Docs page path relative to docs/src/content/docs, without extension." },
+    "ci": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Hints for the CI matrix built by scripts/mp.py.",
+      "properties": {
+        "skip": { "type": "string", "minLength": 5, "description": "Why CI does not build this project (e.g. it needs Windows)." },
+        "toolchains": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "enum": ["python", "node", "go", "java"] },
+          "description": "Extra toolchains to set up; python, go and java are implied by the build system."
+        },
+        "python": { "type": "string", "pattern": "^3\\.[0-9]+$", "description": "Python version for the CI job (default 3.12)." },
+        "timeout": { "type": "integer", "minimum": 5, "maximum": 120, "description": "Job timeout in minutes (default 30)." }
+      }
+    },
     "status": {
       "enum": ["working", "broken"],
       "description": "Whether the documented build and run commands work from a clean checkout."

@@ -66,6 +66,7 @@ upstream: null                    # or { url, author, ref } for work derived fro
 concepts: [lorenz-system, runge-kutta-methods, strange-attractors]
 related: [theories-visuals]       # ids of other projects
 docs: math-chaos/lorenz-attractor # page under docs/src/content/docs
+ci: { timeout: 20 }               # optional CI hints: skip (with a reason), toolchains, python, timeout
 status: working                   # working | broken
 ```
 
@@ -75,8 +76,29 @@ status: working                   # working | broken
 - Validate before opening a pull request:
 
   ```sh
-  pip install pyyaml jsonschema
+  pip install -r scripts/requirements.txt
   python3 scripts/validate_manifests.py
   ```
+
+## 🛠️ Building any project with `scripts/mp.py`
+
+`scripts/mp.py` runs a project's build, test and headless commands straight from its manifest. CI runs the
+same commands, so a project that passes locally passes in CI.
+
+```sh
+python3 scripts/mp.py list                    # every project with its status and build system
+python3 scripts/mp.py deps lorenz-attractor   # apt packages it needs
+python3 scripts/mp.py ci lorenz-attractor     # build, test, then a headless smoke run
+python3 scripts/mp.py run lorenz-attractor    # start it
+python3 scripts/mp.py all build               # build everything, then print a summary table
+```
+
+A project is named by its `id` or its directory. Commands run in the project directory; a Python project's
+`.venv/bin` comes first on `PATH` once its build step has created the environment.
+
+The **Projects** workflow builds, tests and smoke-runs each project that a push or pull request changes
+(every project when `scripts/`, `schemas/` or the workflow change, on the weekly schedule, and on a manual
+run). Projects marked `status: broken` are still built and reported but do not fail the run. The `ci-ok`
+job summarises the result.
 
 Thank you for being part of the journey!

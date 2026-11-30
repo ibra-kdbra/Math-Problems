@@ -1,0 +1,163 @@
+# Builds, tests and smoke-runs every project from its project.yaml through scripts/mp.py, so CI runs
+# exactly the commands a contributor runs locally. Pushes and pull requests build only the projects
+# whose files changed (all of them when scripts/, schemas/ or this workflow change); a manual run
+# with "all" or the weekly schedule builds everything.
+name: Projects
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+  schedule:
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+    inputs:
+      all:
+        description: Build every project, not only the changed ones
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    # explicit bash adds -o pipefail, so `cmd | tee log` fails when cmd fails
+    shell: bash
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  plan:
+    name: Plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      count: ${{ steps.plan.outputs.count }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: scripts/requirements.txt
+      - run: python -m pip install -r scripts/requirements.txt
+      - name: Select projects
+        id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          ALL: ${{ inputs.all }}
+          BEFORE: ${{ github.event.before }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          since=""
+          if [ "$EVENT" = push ]; then since="$BEFORE"; fi
+          if [ "$EVENT" = pull_request ]; then since="$BASE"; fi
+          if [ "$EVENT" = workflow_dispatch ] && [ "$ALL" != true ]; then since="HEAD~1"; fi
+          matrix=$(python scripts/mp.py matrix ${since:+--since "$since"})
+          count=$(echo "$matrix" | python -c "import json,sys; print(len(json.load(sys.stdin)['include']))")
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+          echo "count=$count" >> "$GITHUB_OUTPUT"
+          echo "Projects selected: $count" >> "$GITHUB_STEP_SUMMARY"
+          python scripts/mp.py list | grep "CI skip" | sed 's/^/- not built in CI: /' >> "$GITHUB_STEP_SUMMARY" || true
+
+  project:
+    name: ${{ matrix.name }}
+    needs: plan
+    if: needs.plan.outputs.count != '0'
+    runs-on: ubuntu-24.04
+    timeout-minutes: ${{ matrix.timeout }}
+    # Projects marked `status: broken` in their manifest are built and reported, but do not fail CI.
+    continue-on-error: ${{ matrix.broken }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    env:
+      MPLBACKEND: Agg
+      QT_QPA_PLATFORM: offscreen
+      SDL_VIDEODRIVER: dummy
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Set up Node.js
+        if: matrix.node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Set up Go
+        if: matrix.go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: ${{ matrix.path }}/go.mod
+      - name: Set up Java
+        if: matrix.java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Validate the Gradle wrapper
+        if: matrix.java
+        uses: gradle/actions/wrapper-validation@v4
+      - name: Install system packages
+        if: matrix.apt != ''
+        env:
+          PACKAGES: ${{ matrix.apt }}
+        run: |
+          sudo apt-get update -qq
+          # shellcheck disable=SC2086
+          sudo apt-get install -y -qq --no-install-recommends $PACKAGES
+      - name: Install runner dependencies
+        run: python -m pip install -r scripts/requirements.txt
+      - name: Build
+        env:
+          ID: ${{ matrix.id }}
+        run: python scripts/mp.py build "$ID" 2>&1 | tee build.log
+      - name: Test
+        env:
+          ID: ${{ matrix.id }}
+        run: python scripts/mp.py test "$ID"
+      - name: Smoke run
+        env:
+          ID: ${{ matrix.id }}
+        run: python scripts/mp.py smoke "$ID"
+      - name: Summary
+        if: always()
+        env:
+          ID: ${{ matrix.id }}
+          BROKEN: ${{ matrix.broken }}
+          STATUS: ${{ job.status }}
+        run: |
+          warnings=0
+          if [ -f build.log ]; then warnings=$(grep -c 'warning:' build.log || true); fi
+          note=""
+          if [ "$BROKEN" = true ]; then note=" (marked broken in project.yaml)"; fi
+          {
+            echo "**$ID**: $STATUS, $warnings compiler warning(s)$note"
+            if [ "$warnings" != 0 ]; then
+              echo '```'
+              grep 'warning:' build.log | sort | uniq -c | sort -rn | head -20
+              echo '```'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  ci-ok:
+    name: ci-ok
+    needs: [plan, project]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: All selected projects passed
+        env:
+          PLAN: ${{ needs.plan.result }}
+          PROJECTS: ${{ needs.project.result }}
+        run: |
+          echo "plan: $PLAN, projects: $PROJECTS"
+          [ "$PLAN" = success ] && { [ "$PROJECTS" = success ] || [ "$PROJECTS" = skipped ]; }
