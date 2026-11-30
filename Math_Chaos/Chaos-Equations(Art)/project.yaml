@@ -8,12 +8,12 @@ summary: Iterates random two-dimensional quadratic maps whose coefficients are -
 domain: dynamical-systems
 languages: [C++]
 build:
-  system: msbuild
-  commands: ['msbuild ChaosEquations.vcxproj /p:Configuration=Release']
+  system: cmake
+  commands: [cmake -S . -B build, cmake --build build]
   requires:
-    other: [Windows with Visual Studio, 'SFML 2 in C:\Program Files\SFML']
-run: {command: ChaosEquations.exe, gui: true, headless: null}
-test: null
+    apt: [libsfml-dev, libgl1-mesa-dev]
+run: {command: ./build/ChaosEquations, gui: true, headless: timeout 10 xvfb-run -a ./build/ChaosEquations}
+test: {command: ctest --test-dir build --output-on-failure}
 license: MIT
 upstream: {url: 'https://github.com/HackerPoet/Chaos-Equations', author: HackerPoet (CodeParade)}
 vendored:
@@ -21,4 +21,4 @@ vendored:
 concepts: [quadratic-maps, iterated-maps, strange-attractors, sensitive-dependence]
 related: [chaos-patterns, lorenz-attractor]
 docs: math-chaos/chaos-equations
-status: broken
+status: working
