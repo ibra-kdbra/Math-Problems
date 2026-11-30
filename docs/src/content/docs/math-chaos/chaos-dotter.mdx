@@ -28,14 +28,6 @@ It generates fractal patterns by repeatedly plotting a point that moves a certai
     </ul>
   </Card>
 
-  <Card title="Audio Integration" icon="music">
-    <ul>
-      <li>Ambient background music</li>
-      <li>Loop-enabled playback</li>
-      <li>Enhances the chaotic atmosphere</li>
-    </ul>
-  </Card>
-
   <Card title="User Controls" icon="settings">
     <ul>
       <li>Vertex count input (minimum 3)</li>
@@ -52,19 +44,16 @@ For optimal results, experiment with different vertex counts and ratios. Try the
 </Aside>
 
 <Steps>
-  1. **Initialize Audio**
-     Audio playback begins automatically with `Gesaffelstei-Aleph.mp3` looped in the background.
-
-  2. **Setup Parameters**
+  1. **Setup Parameters**
      - Choose polygon vertex count (≥3)
      - Set movement ratio (e.g., 0.618 for golden ratio)
 
-  3. **Canvas Preparation**
+  2. **Canvas Preparation**
      - Position vertices equidistantly on a circle
      - Initialize starting point randomly
      - Clear previous drawings
 
-  4. **Chaos Generation**
+  3. **Chaos Generation**
      - Select random vertex
      - Move current point toward vertex by specified ratio
      - Plot new point
@@ -80,7 +69,6 @@ For optimal results, experiment with different vertex counts and ratios. Try the
 - **Canvas**: Primary drawing surface
 - **Inputs**: Parameter collection
 - **Button**: Trigger generation
-- **Audio**: Background ambiance
 
 ### Key Functions
 <ul>
