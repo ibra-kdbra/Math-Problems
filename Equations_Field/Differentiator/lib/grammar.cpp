@@ -59,19 +59,24 @@ LexStack lexify(const char* line) {
 
         if (isblank(letter)) continue;
 
+        bool is_operator = false;
         for (size_t id = 0; id < OP_TYPE_COUNT; id++) {
             if (strncmp(iter, OP_TEXT_REPS[id], strlen(OP_TEXT_REPS[id])))
                 continue;
             LexStack_push(&stack, { .type = (LexType)id, .address = iter });
             shift = (int)strlen(OP_TEXT_REPS[id]);
+            is_operator = true;
             break;
         }
 
-        if (isalpha(letter)) {
-            if (!isalpha(iter[1]))
+        if (isalpha(letter) && !is_operator) {
+            if (!isalpha(iter[1])) {
                 LexStack_push(&stack, { .type = LEX_VAR, .value = { .ch = letter }, .address = iter });
-            else
-                while (isalpha(iter[shift])) ++shift;
+            } else {
+                // a multi-letter name that is not a known function, e.g. tan or a typo
+                stack.error_at = iter;
+                break;
+            }
         }
 
         if (isdigit(letter)) {

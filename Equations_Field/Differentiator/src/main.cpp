@@ -68,6 +68,16 @@ int main(const int argc, const char** argv) {
     LexStack eq_lex_stack = lexify(source_equation);
     int lex_caret = 0;
 
+    if (eq_lex_stack.error_at) {
+        size_t length = 0;
+        while (isalpha(eq_lex_stack.error_at[length])) ++length;
+        fprintf(stderr, "Error: unknown function '%.*s' at column %td (supported: sin, cos, ln).\n",
+                (int)length, eq_lex_stack.error_at, (eq_lex_stack.error_at - source_equation) + 1);
+        LexStack_dtor(&eq_lex_stack);
+        free(source_equation);
+        return_clean(EXIT_FAILURE);
+    }
+
     log_printf(STATUS_REPORTS, "status", "Lexeme stack size = %ld.\n", (long int)eq_lex_stack.size);
     _log_printf(STATUS_REPORTS, "status", "Lexeme stack capacity = %ld.\n", (long int)eq_lex_stack.capacity);
 

@@ -137,37 +137,44 @@ void describe_series(ArticleProject* article, const Equation* equation, double p
     FILL_PRINT_BUFFER(equation);
     PUT("\\[%s=", formula_buffer);
 
-    unsigned long long divisor = 1;
+    // f(x) = sum_k f^(k)(a) / k! * (x - a)^k + o((x - a)^n). k! overflows 64 bits beyond k = 20.
+    unsigned long long factorial = 1;
     Equation* current_stage = Equation_copy(equation);
-    unsigned int cur_power = 0;
-    for (; cur_power < power; divisor *= ++cur_power + 1) {
-        diff_in_place(&current_stage);
+    bool any_term = false;
+    for (unsigned int k = 0; k <= power && k <= 20; ++k) {
+        if (k > 0) {
+            factorial *= k;
+            diff_in_place(&current_stage);
+        }
 
-        double value = Equation_calculate(current_stage, 'x');
-
+        const double value = Equation_calculate(current_stage, point);
         if (is_equal(value, 0.0)) continue;
 
-        double top = value;
-        unsigned long long bottom = divisor;
-
-        if (is_equal(top, round(top))) {
-            unsigned long long div = gcd((unsigned long long)abs(top), bottom);
-            top /= (double)div;
-            bottom /= div;
+        double top = fabs(value);
+        unsigned long long bottom = factorial;
+        if (is_equal(top, round(top)) && top < 9.0e18) {
+            const unsigned long long div = gcd((unsigned long long)round(top), bottom);
+            if (div > 1) {
+                top /= (double)div;
+                bottom /= div;
+            }
         }
 
-        if (cur_power) {
-            if (bottom != 1) PUT("+\\frac{%lg}{%lld}", top, (long long)bottom);
-            else if (!is_equal(value, 1.0)) PUT("%+lg", top);
+        if (value < 0) PUT("-");
+        else if (any_term) PUT("+");
 
+        const bool unit = bottom == 1 && is_equal(top, 1.0);
+        if (bottom != 1) PUT("\\frac{%lg}{%llu}", top, bottom);
+        else if (k == 0 || !unit) PUT("%lg", top);
+
+        if (k > 0) {
             if (is_equal(point, 0.0)) PUT("x");
             else PUT("(x%+lg)", -point);
-
-            if (cur_power > 1) PUT("^{%d}", (int)cur_power);
-        } else {
-            PUT("%lg", value);
+            if (k > 1) PUT("^{%u}", k);
         }
+        any_term = true;
     }
+    if (!any_term) PUT("0");
 
     if (power > 0) {
         if (!is_equal(point, 0.0)) PUT("+o((x%+lg)", -point);

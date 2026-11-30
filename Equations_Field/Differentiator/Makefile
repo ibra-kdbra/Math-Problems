@@ -54,10 +54,15 @@ run:
 parser_test.o:
 	$(CC) $(CFLAGS) -c test/parser_test.cpp
 
-test: $(LIB_OBJECTS) parser_test.o
+diff_test.o:
+	$(CC) $(CFLAGS) -c test/diff_test.cpp
+
+test: $(LIB_OBJECTS) parser_test.o diff_test.o
 	mkdir -p $(BLD_FOLDER)
 	$(CC) parser_test.o $(LIB_OBJECTS) $(CFLAGS) -o $(BLD_FOLDER)/parser_test$(BLD_FORMAT)
+	$(CC) diff_test.o $(LIB_OBJECTS) $(CFLAGS) -o $(BLD_FOLDER)/diff_test$(BLD_FORMAT)
 	./$(BLD_FOLDER)/parser_test$(BLD_FORMAT)
+	./$(BLD_FOLDER)/diff_test$(BLD_FORMAT)
 
 install:
 	sudo apt install espeak -y

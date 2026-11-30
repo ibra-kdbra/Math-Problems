@@ -48,6 +48,7 @@ struct LexStack {
     Lex* buffer = NULL;
     size_t size = 0;
     size_t capacity = 0;
+    const char* error_at = NULL;  // first unknown identifier, if any (lexing stops there)
 };
 
 void LexStack_ctor(LexStack* stack, size_t start_size);

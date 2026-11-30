@@ -297,10 +297,8 @@ Equation* Equation_diff(const Equation* equation, const uintptr_t var_id, int* c
     if (!equation) return NULL;
     switch (equation->type) {
     case TYPE_VAR:
-        if (equation->value.id == var_id)
-            return eq_const(1);
-        else
-            return Equation_copy(equation);
+        // d/dx x = 1; any other variable is a constant with respect to x
+        return eq_const(equation->value.id == var_id ? 1 : 0);
     
     case TYPE_CONST: return eq_const(0);
 
@@ -482,9 +480,16 @@ static void rm_useless(Equation* equation) {
 
     switch (equation->value.op) {
     case OP_ADD:
-    case OP_SUB:
         if (is_equal(const_branch->value.dbl, 0.0))
             replace_node(equation, undef_branch);
+        break;
+    case OP_SUB:
+        if (eq_t_const(eq_R) && is_equal(eq_R->value.dbl, 0.0)) {
+            replace_node(equation, eq_L);               // f - 0 = f
+        } else if (eq_t_const(eq_L) && is_equal(eq_L->value.dbl, 0.0)) {
+            equation->value.op = OP_MUL;                // 0 - f = (-1) * f
+            eq_L->value.dbl = -1.0;
+        }
         break;
     case OP_MUL:
         if (is_equal(const_branch->value.dbl, 1.0))
