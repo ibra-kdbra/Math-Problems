@@ -31,6 +31,11 @@ Because every step of the generation is rooted in a parametric model, the result
 
 ## Results
 
+Successive leaves are rotated by the golden angle, pi(3 - sqrt 5) ~ 137.5 degrees (`inc/phyllotaxis.hpp`):
+![Golden angle](pics/result_golden_angle.png "leaves placed at the golden angle")
+
+Earlier versions used 0.618 * pi ~ 111.25 degrees between leaves.
+
 First results:
 ![F](pics/result_0.png "first results")
 

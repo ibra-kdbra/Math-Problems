@@ -9,9 +9,9 @@
 #include "mesh.hpp"
 #include "shader.hpp"
 #include "util.hpp"
+#include "phyllotaxis.hpp"
 
 #define N_LEAFS 32
-#define PHI float(0.618034f * M_PI)
 
 typedef std::vector<Leaf> leaf_vector_t;
 
@@ -62,7 +62,7 @@ void render(const Camera& cam, const leaf_vector_t& leafs) {
 
         Mesh mesh = leaf.mesh(g);
         glm::mat4 m = mesh.model_matrix();
-        m = glm::rotate(glm::mat4(1.0f), i*PHI, glm::vec3(0.0f, 0.0f, 1.0f)) * m;
+        m = glm::rotate(glm::mat4(1.0f), float(i * GOLDEN_ANGLE), glm::vec3(0.0f, 0.0f, 1.0f)) * m;
         mesh.shader().uniform("u_matrix", pv*m);
 
         mesh.draw();
