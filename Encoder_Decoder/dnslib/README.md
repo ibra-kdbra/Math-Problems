@@ -40,3 +40,10 @@ Build binaries::
 Run unittests::
 
     ./unittests
+
+Origin and licence
+==================
+
+This library is [mnezerka/dnslib](https://github.com/mnezerka/dnslib) by Michal Nezerka, distributed
+under the University of Illinois/NCSA Open Source License. The licence text is in `LICENSE` and at the
+top of every source file.
