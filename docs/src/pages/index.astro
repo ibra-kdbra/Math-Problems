@@ -1,0 +1,462 @@
+---
+/**
+ * Landing page: what the repository is, entry points by mathematical domain with counts, a preview
+ * of the knowledge graph, featured projects, a chart computed at build time and a quick start.
+ */
+import Chart from '../components/chart/Chart.astro';
+import CodeBlock from '../components/CodeBlock.astro';
+import Icon from '../components/Icon.astro';
+import GraphPreview from '../components/landing/GraphPreview.astro';
+import LorenzArt from '../components/landing/LorenzArt.astro';
+import CardList from '../components/project/CardList.astro';
+import ProjectCard from '../components/project/ProjectCard.astro';
+import SiteFooter from '../components/shell/SiteFooter.astro';
+import SiteHeader from '../components/shell/SiteHeader.astro';
+import { REPO_URL, SITE_DESCRIPTION, SITE_NAME, SITE_URL } from '../config';
+import { t } from '../i18n/ui';
+import { lorenzTrajectory } from '../lib/dynamics';
+import { getKnowledge } from '../lib/knowledge';
+import BaseLayout from '../layouts/BaseLayout.astro';
+
+const k = await getKnowledge();
+const featuredIds = ['lorenz-attractor', 'mandelbrot-explorer', 'lenia', 'number-theory', 'quine-mccluskey', 'path-planning'];
+const featured = featuredIds.map((id) => k.projectById.get(id)).filter((p) => p !== undefined);
+
+// Two Lorenz trajectories 1e-6 apart: x(t) for t in [0, 30].
+const h = 0.01;
+const a = lorenzTrajectory([1, 1, 1], 3000, h);
+const b = lorenzTrajectory([1 + 1e-6, 1, 1], 3000, h);
+const sensitivity = [
+  { name: 'x(0) = 1', points: a.map((s, i) => [i * h, s[0]] as [number, number]) },
+  { name: 'x(0) = 1 + 10⁻⁶', points: b.map((s, i) => [i * h, s[0]] as [number, number]) },
+];
+
+const jsonLd = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    name: SITE_NAME,
+    url: SITE_URL,
+    description: SITE_DESCRIPTION,
+    inLanguage: 'en',
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'SoftwareSourceCode',
+    name: SITE_NAME,
+    codeRepository: REPO_URL,
+    programmingLanguage: k.languages,
+    description: SITE_DESCRIPTION,
+  },
+];
+
+const quickstart = [
+  `git clone ${REPO_URL}.git && cd Math-Problems`,
+  'pip install -r scripts/requirements.txt',
+  'python3 scripts/mp.py list                    # every project, its status and build system',
+  'python3 scripts/mp.py deps lorenz-attractor   # the system packages it needs',
+  'python3 scripts/mp.py ci lorenz-attractor     # build, test and smoke-run it',
+  'python3 scripts/mp.py run lorenz-attractor    # open it',
+].join('\n');
+---
+
+<BaseLayout title={`${SITE_NAME} · ${t('site.tagline')}`} bareTitle description={SITE_DESCRIPTION} ogType="website" jsonLd={jsonLd} bodyClass="landing">
+  <SiteHeader />
+  <main id="main" tabindex="-1" data-pagefind-ignore="all">
+    <section class="hero">
+      <div class="hero__inner">
+        <div class="hero__text">
+          <p class="eyebrow">{t('landing.eyebrow')}</p>
+          <h1 class="hero__title">{t('landing.title')}</h1>
+          <p class="hero__lead">{t('landing.lead', { projects: k.projects.length, concepts: k.concepts.length })}</p>
+          <div class="hero__actions">
+            <a class="button button--primary hero__button" href="/getting-started/introduction/">
+              {t('landing.ctaStart')}
+              <Icon name="arrow-right" />
+            </a>
+            <a class="button hero__button" href="/graph/">
+              <Icon name="graph" />
+              {t('landing.ctaGraph')}
+            </a>
+          </div>
+          <dl class="hero__stats">
+            <div><dt>{t('landing.stats.projects')}</dt><dd>{k.projects.length}</dd></div>
+            <div><dt>{t('landing.stats.concepts')}</dt><dd>{k.concepts.length}</dd></div>
+            <div><dt>{t('landing.stats.domains')}</dt><dd>{k.domains.length}</dd></div>
+            <div><dt>{t('landing.stats.languages')}</dt><dd>{k.languages.length}</dd></div>
+          </dl>
+        </div>
+        <figure class="hero__art">
+          <LorenzArt />
+          <figcaption>
+            {t('landing.heroCaption')}
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="domains-title">
+      <div class="band__inner">
+        <header class="band__head">
+          <h2 id="domains-title">{t('landing.domains')}</h2>
+          <p>{t('landing.domainsLead')}</p>
+        </header>
+        <ul class="domain-grid" role="list">
+          {
+            k.domains.map((d) => (
+              <li>
+                <a class="domain-card" href={d.url} style={`--hue: var(--domain-${d.hue})`}>
+                  <span class="domain-card__name">{d.name}</span>
+                  <span class="domain-card__counts">
+                    <span>
+                      <strong>{d.projects.length}</strong> {d.projects.length === 1 ? t('landing.project') : t('landing.projects')}
+                    </span>
+                    <span>
+                      <strong>{d.concepts.length}</strong> {t('landing.stats.concepts')}
+                    </span>
+                  </span>
+                  <span class="domain-card__projects">
+                    {d.projects
+                      .slice(0, 3)
+                      .map((p) => p.name)
+                      .join(' · ')}
+                    {d.projects.length > 3 && ' …'}
+                  </span>
+                </a>
+              </li>
+            ))
+          }
+        </ul>
+      </div>
+    </section>
+
+    <section class="band band--alt" aria-labelledby="graph-title">
+      <div class="band__inner band__inner--split">
+        <header class="band__head">
+          <h2 id="graph-title">{t('landing.graph')}</h2>
+          <p>{t('landing.graphLead')}</p>
+          <ul class="graph-facts">
+            <li><strong>{k.graph.edges.filter((e) => e.type === 'uses').length}</strong> {t('landing.factUses')}</li>
+            <li><strong>{k.graph.edges.filter((e) => e.type === 'related').length}</strong> {t('landing.factRelated')}</li>
+            <li><strong>{k.concepts.filter((c) => c.usedBy.length > 1).length}</strong> {t('landing.factShared')}</li>
+          </ul>
+          <a class="button" href="/concepts/"><Icon name="sigma" />{t('nav.concepts')}</a>
+        </header>
+        <GraphPreview />
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="featured-title">
+      <div class="band__inner">
+        <header class="band__head">
+          <h2 id="featured-title">{t('landing.featured')}</h2>
+        </header>
+        <CardList>
+          {
+            featured.map((p) => (
+              <li>
+                <ProjectCard project={p} />
+              </li>
+            ))
+          }
+        </CardList>
+      </div>
+    </section>
+
+    <section class="band band--alt" aria-labelledby="chaos-title">
+      <div class="band__inner band__inner--split band__inner--chart">
+        <header class="band__head">
+          <h2 id="chaos-title">{t('landing.chaos')}</h2>
+          <p>{t('landing.chaosLead')}</p>
+          <a class="button" href="/math-chaos/lorenz-attractor/">{t('landing.readMore')} <Icon name="arrow-right" /></a>
+        </header>
+        <Chart
+          type="line"
+          title="x(t) for two nearby starting points"
+          series={sensitivity}
+          xLabel="time t"
+          yLabel="x"
+          aspect={1.7}
+          maxPoints={900}
+        />
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="quickstart-title">
+      <div class="band__inner band__inner--split">
+        <header class="band__head">
+          <h2 id="quickstart-title">{t('landing.quickstart')}</h2>
+          <p>{t('landing.quickstartLead')}</p>
+          <a class="button" href="/getting-started/quickstart/">{t('landing.readMore')} <Icon name="arrow-right" /></a>
+        </header>
+        <div class="quickstart">
+          <CodeBlock code={quickstart} lang="bash" label="Shell" />
+        </div>
+      </div>
+    </section>
+  </main>
+  <SiteFooter />
+</BaseLayout>
+
+<style>
+  main {
+    outline: none;
+  }
+
+  .hero {
+    position: relative;
+    overflow: hidden;
+    border-block-end: 1px solid var(--color-border);
+    background:
+      radial-gradient(60rem 30rem at 85% 30%, color-mix(in srgb, var(--color-accent) 9%, transparent), transparent 70%),
+      var(--color-bg);
+  }
+
+  .hero__inner {
+    display: grid;
+    gap: var(--space-8);
+    align-items: center;
+    max-inline-size: var(--page-max);
+    margin-inline: auto;
+    padding: var(--space-12) var(--gutter) var(--space-12);
+  }
+
+  @media (min-width: 64rem) {
+    .hero__inner {
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+      gap: var(--space-12);
+      padding-block: var(--space-20) var(--space-16);
+    }
+  }
+
+  .hero__title {
+    margin-block: var(--space-3) var(--space-5);
+    color: var(--color-heading);
+    font-family: var(--font-serif);
+    font-size: var(--text-5xl);
+    font-weight: 650;
+    line-height: 1.02;
+    letter-spacing: -0.025em;
+  }
+
+  .hero__lead {
+    max-inline-size: 36rem;
+    color: var(--color-fg-muted);
+    font-family: var(--font-serif);
+    font-size: var(--text-xl);
+    line-height: 1.55;
+  }
+
+  .hero__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    margin-block-start: var(--space-8);
+  }
+
+  .hero__button {
+    min-block-size: 2.75rem;
+    padding-inline: var(--space-5);
+    font-size: var(--text-base);
+  }
+
+  .hero__stats {
+    display: grid;
+    grid-template-columns: repeat(4, auto);
+    justify-content: start;
+    gap: var(--space-2) var(--space-8);
+    margin-block-start: var(--space-10);
+    padding-block-start: var(--space-6);
+    border-block-start: 1px solid var(--color-border);
+  }
+
+  .hero__stats div {
+    display: flex;
+    flex-direction: column-reverse;
+  }
+
+  .hero__stats dt {
+    color: var(--color-fg-muted);
+    font-size: var(--text-sm);
+  }
+
+  .hero__stats dd {
+    margin: 0;
+    color: var(--color-heading);
+    font-family: var(--font-serif);
+    font-size: var(--text-3xl);
+    font-weight: 600;
+    line-height: 1.1;
+    font-variant-numeric: lining-nums;
+  }
+
+  @media (max-width: 30rem) {
+    .hero__stats {
+      grid-template-columns: repeat(2, auto);
+    }
+  }
+
+  .hero__art {
+    margin: 0;
+    max-inline-size: min(30rem, 100%);
+    justify-self: center;
+    inline-size: 100%;
+  }
+
+  .hero__art figcaption {
+    margin-block-start: var(--space-2);
+    color: var(--color-fg-muted);
+    font-size: var(--text-xs);
+    text-align: center;
+  }
+
+  .band {
+    border-block-end: 1px solid var(--color-border);
+  }
+
+  .band--alt {
+    background: var(--color-surface-2);
+  }
+
+  .band__inner {
+    max-inline-size: var(--page-max);
+    margin-inline: auto;
+    padding: var(--space-16) var(--gutter);
+  }
+
+  @media (min-width: 64rem) {
+    .band__inner--split {
+      display: grid;
+      grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+      gap: var(--space-12);
+      align-items: center;
+    }
+
+    .band__inner--chart {
+      grid-template-columns: minmax(0, 0.7fr) minmax(0, 1.3fr);
+    }
+  }
+
+  .band__head {
+    margin-block-end: var(--space-8);
+  }
+
+  .band__inner--split .band__head {
+    margin-block-end: var(--space-8);
+  }
+
+  .band__head h2 {
+    color: var(--color-heading);
+    font-family: var(--font-serif);
+    font-size: var(--text-3xl);
+    font-weight: 620;
+    line-height: 1.15;
+    letter-spacing: var(--tracking-tight);
+  }
+
+  .band__head p {
+    max-inline-size: 40rem;
+    margin-block: var(--space-3) var(--space-5);
+    color: var(--color-fg-muted);
+    font-family: var(--font-serif);
+    font-size: var(--text-lg);
+    line-height: 1.6;
+  }
+
+  .domain-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+    gap: var(--space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .domain-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    block-size: 100%;
+    padding: var(--space-5) var(--space-5) var(--space-4);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface);
+    color: var(--color-fg);
+    overflow: hidden;
+    text-decoration: none;
+    transition:
+      border-color var(--duration-fast) var(--ease-out),
+      box-shadow var(--duration) var(--ease-out),
+      transform var(--duration) var(--ease-out);
+  }
+
+  .domain-card::before {
+    content: '';
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline: 0;
+    block-size: 3px;
+    background: var(--hue);
+  }
+
+  .domain-card:hover {
+    border-color: color-mix(in srgb, var(--hue) 50%, var(--color-border));
+    box-shadow: var(--shadow-md);
+    color: var(--color-fg);
+    transform: translateY(-2px);
+  }
+
+  .domain-card__name {
+    color: var(--color-heading);
+    font-family: var(--font-serif);
+    font-size: var(--text-lg);
+    font-weight: 620;
+    line-height: var(--leading-snug);
+  }
+
+  .domain-card__counts {
+    display: flex;
+    gap: var(--space-4);
+    color: var(--color-fg-muted);
+    font-size: var(--text-sm);
+  }
+
+  .domain-card__counts strong {
+    color: var(--color-fg);
+    font-weight: 700;
+  }
+
+  .domain-card__projects {
+    margin-block-start: auto;
+    padding-block-start: var(--space-2);
+    color: var(--color-fg-muted);
+    font-size: var(--text-xs);
+    line-height: var(--leading-snug);
+  }
+
+  .graph-facts {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0 0 var(--space-6);
+    padding: 0;
+    color: var(--color-fg-muted);
+    list-style: none;
+  }
+
+  .graph-facts strong {
+    color: var(--color-heading);
+    font-family: var(--font-serif);
+    font-size: var(--text-xl);
+    font-weight: 650;
+  }
+
+  .quickstart {
+    min-inline-size: 0;
+  }
+
+  .quickstart :global(.code-block) {
+    margin: 0;
+    box-shadow: var(--shadow-sm);
+  }
+</style>

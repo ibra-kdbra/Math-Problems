@@ -1,93 +1,68 @@
 ---
 title: Quickstart
-description: A deep dive into algorithms, problem-solving, and mathematical thinking.
+description: Clone the repository, list the projects, then build, test and run any of them with one command.
 ---
 
 import { Steps } from '@astrojs/starlight/components'
-import { GroupName, TextBlock } from '../../../components/components'
+import { Callout } from '../../../components/components'
 
-<div class="space-y-0">
-<GroupName>Getting Started</GroupName>
-# Quickstart
-</div>
+Every project carries a `project.yaml` manifest with its build, run and test commands, so a single
+task runner, `scripts/mp.py`, can drive all 33 of them the same way.
 
-<TextBlock size="lg" maxWidth="3xl" weight="medium" isProse invertInDark>
-Get into the world of algorithms and mathematical problem-solving.
-</TextBlock>
+## Build and run a project
 
-## Setting Up Your Problem-Solving Environment
-<TextBlock size="lg" maxWidth="3xl" weight="medium" isProse invertInDark>
-Prepare your workspace for tackling complex problems and experimenting with algorithms.
-</TextBlock>
-
-<br></br>
 <Steps>
 
-1. **Set up a coding environment**  
-   Choose a programming language suited for algorithmic problem-solving.
+1. **Clone the repository and install the runner's one dependency** (PyYAML).
 
-       ```shell frame="none"
-       # Setting up a Python environment
-       python -m venv algolab
-       source algolab/bin/activate  # On Windows use: algolab\Scripts\activate
-       pip install numpy sympy matplotlib
-       ```
-       ```shell frame="none"
-       # Installing a C++ compiler (GCC for Linux/macOS, MinGW for Windows)
-       sudo apt install g++   # Linux
-       brew install gcc       # macOS
-       winget install -e --id MSYS2.MSYS2  # Windows (using MSYS2)
-       ```
-   
+   ```sh
+   git clone https://github.com/ibra-kdbra/Math-Problems.git
+   cd Math-Problems
+   pip install -r scripts/requirements.txt
+   ```
 
-2. **Create and test a basic function**  
-   Implement a prime-checking algorithm in your chosen language.
+2. **List the projects** with their status, build system and directory.
 
-       ```python
-       import math
+   ```sh
+   python3 scripts/mp.py list
+   ```
 
-       def is_prime(n):
-           if n < 2:
-               return False
-           for i in range(2, int(math.sqrt(n)) + 1):
-               if n % i == 0:
-                   return False
-           return True
+3. **Install what a project needs.** `deps` prints the system packages from the manifest.
 
-       print(is_prime(19))  # Output: True
-       ```
+   ```sh
+   sudo apt-get install -y $(python3 scripts/mp.py deps lorenz-attractor)
+   ```
 
-       ```cpp
-       #include <iostream>
-       #include <cmath>
+4. **Build it, test it and run it.** `ci` builds the project, then runs its tests and a headless
+   smoke run when the manifest defines them; `run` opens the program.
 
-       bool is_prime(int n) {
-           if (n < 2) return false;
-           for (int i = 2; i <= sqrt(n); i++) {
-               if (n % i == 0) return false;
-           }
-           return true;
-       }
+   ```sh
+   python3 scripts/mp.py ci lorenz-attractor
+   python3 scripts/mp.py run lorenz-attractor
+   ```
 
-       int main() {
-           std::cout << std::boolalpha << is_prime(19) << std::endl; // Output: true
-           return 0;
-       }
-       ```
-   
-
-3. **Compile and run your code**  
-   Execute the program to verify correctness.
-   
-       ```shell frame="none"
-       python test_algorithm.py
-       ```
-       ```shell frame="none"
-       g++ -o test_algorithm test_algorithm.cpp
-       ./test_algorithm
-       ```
 </Steps>
 
-<TextBlock size="base" maxWidth="2xl" isProse invertInDark>
-Once your setup is complete, explore deeper algorithms, mathematical proofs, and computational problems.
-</TextBlock>
+A project can be named by its id (`lorenz-attractor`) or by its directory
+(`Math_Chaos/Lorenz-Attractor`). `python3 scripts/mp.py show ID` prints the manifest's commands if
+you prefer to run them by hand; every project page lists them too, under **Build and run**.
+
+<Callout type="note" title="Python projects">
+Projects built with pip create a virtual environment in their own `.venv/`; the runner puts it
+first on `PATH`, so `python3` and `pytest` in a project's commands use that environment.
+</Callout>
+
+## Work on this documentation
+
+The site lives in `docs/` and needs Node.js 22.23.4 or newer.
+
+```sh
+cd docs
+npm ci
+npm run dev        # http://localhost:4321, reloads as you edit
+npm run build      # type-check, build every page and the search index
+npm run test:e2e   # browser tests against the built site
+```
+
+The [writing guide](/getting-started/writing-pages/) explains where pages live and how to write
+mathematics, theorems, algorithms, figures, diagrams and charts.

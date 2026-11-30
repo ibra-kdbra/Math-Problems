@@ -1,0 +1,772 @@
+---
+/**
+ * /graph/: the interactive knowledge graph (issue #386). The layout is computed at build time
+ * (d3-force) so the first frame is stable; the client script (src/scripts/graph-view.ts) adds pan,
+ * zoom, dragging, neighbourhood highlighting, search, filters and click-through. A list view
+ * below exposes the same nodes and links to keyboard and screen-reader users.
+ */
+import Icon from '../components/Icon.astro';
+import SiteFooter from '../components/shell/SiteFooter.astro';
+import SiteHeader from '../components/shell/SiteHeader.astro';
+import { t } from '../i18n/ui';
+import { getKnowledge } from '../lib/knowledge';
+import { fullGraphLayout, NODE_RADIUS } from '../lib/graph-layout';
+import BaseLayout from '../layouts/BaseLayout.astro';
+
+const k = await getKnowledge();
+const laid = fullGraphLayout(k);
+const index = new Map(laid.map((n, i) => [n.id, i]));
+const data = {
+  nodes: laid.map((n) => ({
+    id: n.id,
+    type: n.type,
+    label: n.label,
+    url: n.url,
+    domain: n.type === 'domain' ? n.id.slice(7) : n.domain,
+    hue: n.hue,
+    x: n.x,
+    y: n.y,
+    r: Math.round(NODE_RADIUS[n.type](n.degree) * 10) / 10,
+    degree: n.degree,
+    summary: n.summary ?? '',
+    languages: n.languages ?? [],
+  })),
+  edges: k.graph.edges.map((e) => ({ s: index.get(e.source)!, t: index.get(e.target)!, type: e.type })),
+};
+const counts = {
+  project: k.projects.length,
+  concept: k.concepts.length,
+  domain: k.domains.length,
+};
+const typeLabels = { project: t('graph.type.project'), concept: t('graph.type.concept'), domain: t('graph.type.domain') };
+const byId = new Map(laid.map((n) => [n.id, n]));
+const edgeLabel = (type: string) => t(`graph.edge.${type}` as 'graph.edge.uses');
+const neighboursOf = (id: string) =>
+  k.graph.edges
+    .filter((e) => e.source === id || e.target === id)
+    .map((e) => ({ other: byId.get(e.source === id ? e.target : e.source)!, type: e.type, outgoing: e.source === id }));
+---
+
+<BaseLayout title={t('graph.title')} description={t('graph.description')} ogType="website" bodyClass="graph-body">
+  <SiteHeader />
+  <main id="main" class="graph-page" tabindex="-1">
+    <div
+      class="graph-app"
+      data-graph-app
+      data-no-match={t('graph.noMatch')}
+      data-label-link={t('graph.link')}
+      data-label-links={t('graph.links')}
+      data-label-project={t('graph.typeOne.project')}
+      data-label-concept={t('graph.typeOne.concept')}
+      data-label-domain={t('graph.typeOne.domain')}
+    >
+      <aside class="graph-panel graph-panel--intro" aria-label={t('graph.title')}>
+        <div class="graph-panel__intro">
+          <h1>{t('graph.title')}</h1>
+          <p>{t('graph.description')}</p>
+          <p class="graph-panel__stats">{t('graph.stats', { nodes: laid.length, edges: k.graph.edges.length })}</p>
+        </div>
+
+        <div class="graph-search">
+          <label for="graph-search-input">{t('graph.search')}</label>
+          <div class="graph-search__field">
+            <Icon name="search" size={16} />
+            <input
+              id="graph-search-input"
+              type="search"
+              autocomplete="off"
+              placeholder={t('graph.searchPlaceholder')}
+              role="combobox"
+              aria-expanded="false"
+              aria-controls="graph-search-results"
+              aria-autocomplete="list"
+              data-graph-search
+            />
+          </div>
+          <ul id="graph-search-results" class="graph-search__results" role="listbox" aria-label={t('graph.search')} hidden data-graph-results></ul>
+        </div>
+      </aside>
+
+      <aside class="graph-panel graph-panel--filters" aria-label={t('graph.filters')}>
+        <details class="graph-filters" open data-graph-filters>
+          <summary>{t('graph.filters')}</summary>
+          <fieldset>
+            <legend>{t('graph.types')}</legend>
+            {
+              (['project', 'concept', 'domain'] as const).map((type) => (
+                <label class="graph-check">
+                  <input type="checkbox" checked data-graph-type={type} />
+                  <svg width="14" height="14" aria-hidden="true">
+                    <circle cx="7" cy="7" r={type === 'concept' ? 4.5 : 5.5} class={`key key--${type}`} />
+                  </svg>
+                  <span>{typeLabels[type]}</span>
+                  <span class="graph-check__count">{counts[type]}</span>
+                </label>
+              ))
+            }
+          </fieldset>
+          <fieldset>
+            <legend>
+              {t('graph.domains')}
+              <span class="graph-filters__bulk">
+                <button type="button" data-graph-domains="all">{t('graph.all')}</button>
+                <button type="button" data-graph-domains="none">{t('graph.none')}</button>
+              </span>
+            </legend>
+            {
+              k.domains.map((d) => (
+                <label class="graph-check">
+                  <input type="checkbox" checked data-graph-domain={d.id} />
+                  <span class="dot" style={`--dot-color: var(--domain-${d.hue})`} aria-hidden="true" />
+                  <span>{d.name}</span>
+                  <span class="graph-check__count">{d.projects.length + d.concepts.length}</span>
+                </label>
+              ))
+            }
+          </fieldset>
+        </details>
+
+        <div class="graph-legend" aria-label={t('graph.legend')}>
+          <span><svg width="30" height="8" aria-hidden="true"><line x1="0" y1="4" x2="30" y2="4" class="lk lk--uses" /></svg>{edgeLabel('uses')}</span>
+          <span><svg width="30" height="8" aria-hidden="true"><line x1="0" y1="4" x2="30" y2="4" class="lk lk--related" /></svg>{edgeLabel('related')}</span>
+          <span><svg width="30" height="8" aria-hidden="true"><line x1="0" y1="4" x2="30" y2="4" class="lk lk--broader" /></svg>{edgeLabel('broader')}</span>
+          <span><svg width="30" height="8" aria-hidden="true"><line x1="0" y1="4" x2="30" y2="4" class="lk lk--in-domain" /></svg>{edgeLabel('in-domain')}</span>
+        </div>
+      </aside>
+
+      <div class="graph-stage" data-graph-stage>
+        <svg class="graph-svg" data-graph-svg role="img" aria-label={t('graph.canvasLabel')}>
+          <g data-graph-viewport>
+            <g class="g-edges" data-graph-edges></g>
+            <g class="g-nodes" data-graph-nodes></g>
+          </g>
+        </svg>
+        <div class="graph-controls" role="group" aria-label="Zoom">
+          <button type="button" class="icon-button" data-graph-zoom="in" aria-label={t('graph.zoomIn')}><span aria-hidden="true">+</span></button>
+          <button type="button" class="icon-button" data-graph-zoom="out" aria-label={t('graph.zoomOut')}><span aria-hidden="true">−</span></button>
+          <button type="button" class="icon-button" data-graph-zoom="reset" aria-label={t('graph.reset')}><Icon name="monitor" size={16} /></button>
+        </div>
+        <div class="graph-card" data-graph-card hidden aria-live="polite">
+          <p class="graph-card__type" data-card-type></p>
+          <p class="graph-card__title" data-card-title></p>
+          <p class="graph-card__summary" data-card-summary></p>
+          <p class="graph-card__meta" data-card-meta></p>
+          <a class="button button--primary button--sm" data-card-link href="/">{t('graph.open')} <Icon name="arrow-right" /></a>
+        </div>
+        <noscript><p class="graph-noscript">{t('graph.listHint')}</p></noscript>
+      </div>
+    </div>
+
+    <section class="graph-list" aria-labelledby="graph-list-title">
+      <h2 id="graph-list-title">{t('graph.listView')}</h2>
+      <p>{t('graph.listHint')}</p>
+      {
+        k.domains.map((d) => {
+          const members = [byId.get(`domain:${d.id}`)!, ...d.concepts.map((c) => byId.get(`concept:${c.id}`)!), ...d.projects.map((p) => byId.get(`project:${p.id}`)!)];
+          return (
+            <details class="graph-list__domain" style={`--hue: var(--domain-${d.hue})`}>
+              <summary>
+                <span class="dot" style="--dot-color: var(--hue)" aria-hidden="true" />
+                <h3>{d.name}</h3>
+                <span class="graph-list__count">{members.length}</span>
+              </summary>
+              <ul>
+                {members.map((n) => (
+                  <li id={`list-${n.id.replace(':', '-')}`}>
+                    <a href={n.url}>{n.label}</a> <span class="graph-list__type">{n.type}</span>
+                    <ul class="graph-list__links">
+                      {neighboursOf(n.id).map(({ other, type, outgoing }) => (
+                        <li>
+                          {outgoing ? edgeLabel(type) : `${edgeLabel(type)} ←`} <a href={other.url}>{other.label}</a>
+                        </li>
+                      ))}
+                    </ul>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          );
+        })
+      }
+    </section>
+    <script type="application/json" id="graph-data" set:html={JSON.stringify(data)} />
+  </main>
+  <SiteFooter />
+</BaseLayout>
+
+<script>
+  import { initGraphView } from '../scripts/graph-view';
+  initGraphView();
+</script>
+
+<style>
+  .graph-page {
+    outline: none;
+  }
+
+  .graph-app {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    border-block-end: 1px solid var(--color-border);
+  }
+
+  .graph-panel--intro {
+    grid-area: intro;
+  }
+
+  .graph-panel--filters {
+    grid-area: filters;
+  }
+
+  .graph-stage {
+    grid-area: stage;
+  }
+
+  .graph-app {
+    grid-template-areas: 'intro' 'stage' 'filters';
+  }
+
+  @media (min-width: 64rem) {
+    .graph-app {
+      grid-template-columns: 20rem minmax(0, 1fr);
+      grid-template-rows: auto minmax(0, 1fr);
+      grid-template-areas: 'intro stage' 'filters stage';
+      block-size: calc(100dvh - var(--header-height));
+      min-block-size: 34rem;
+    }
+
+    .graph-panel--intro {
+      padding-block-end: var(--space-2) !important;
+    }
+
+    .graph-panel--filters {
+      padding-block-start: var(--space-2) !important;
+    }
+  }
+
+  .graph-panel {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-5);
+    padding: var(--space-5) var(--gutter);
+    border-block-end: 1px solid var(--color-border);
+    background: var(--color-surface);
+    font-family: var(--font-sans);
+    font-size: var(--text-sm);
+  }
+
+  @media (min-width: 64rem) {
+    .graph-panel {
+      padding: var(--space-6) var(--space-5);
+      border-block-end: 0;
+      border-inline-end: 1px solid var(--color-border);
+    }
+
+    .graph-panel--filters {
+      overflow-y: auto;
+      scrollbar-width: thin;
+    }
+  }
+
+  @media (max-width: 63.999rem) {
+    .graph-panel--intro {
+      gap: var(--space-3);
+      padding-block: var(--space-4);
+    }
+
+    .graph-panel__intro p:not(.graph-panel__stats) {
+      display: none;
+    }
+  }
+
+  .graph-panel__intro h1 {
+    color: var(--color-heading);
+    font-family: var(--font-serif);
+    font-size: var(--text-3xl);
+    font-weight: 650;
+    line-height: 1.1;
+    letter-spacing: var(--tracking-tight);
+  }
+
+  .graph-panel__intro p {
+    margin-block-start: var(--space-2);
+    color: var(--color-fg-muted);
+    line-height: var(--leading-snug);
+  }
+
+  .graph-panel__stats {
+    font-size: var(--text-xs);
+    font-weight: 600;
+  }
+
+  .graph-search {
+    position: relative;
+  }
+
+  .graph-search label,
+  .graph-filters legend,
+  .graph-filters summary {
+    color: var(--color-heading);
+    font-size: var(--text-xs);
+    font-weight: 700;
+    letter-spacing: var(--tracking-wide);
+    text-transform: uppercase;
+  }
+
+  .graph-search__field {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin-block-start: var(--space-2);
+    padding: 0 var(--space-3);
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-md);
+    background: var(--color-bg);
+    color: var(--color-fg-muted);
+  }
+
+  .graph-search__field:focus-within {
+    border-color: var(--color-accent);
+    box-shadow: 0 0 0 3px var(--color-accent-soft);
+  }
+
+  .graph-search__field input {
+    flex: 1;
+    min-inline-size: 0;
+    padding: var(--space-2) 0;
+    border: 0;
+    background: none;
+    outline: none;
+  }
+
+  .graph-search__results {
+    position: absolute;
+    inset-inline: 0;
+    inset-block-start: 100%;
+    z-index: 5;
+    max-block-size: 18rem;
+    margin: var(--space-1) 0 0;
+    padding: var(--space-1);
+    overflow-y: auto;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-md);
+    list-style: none;
+  }
+
+  .graph-search__results :global(li) {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-2);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+  }
+
+  .graph-search__results :global(li[aria-selected='true']),
+  .graph-search__results :global(li:hover) {
+    background: var(--color-accent-soft);
+    color: var(--color-accent-strong);
+  }
+
+  .graph-search__results :global(.gs-type) {
+    margin-inline-start: auto;
+    color: var(--color-fg-muted);
+    font-size: var(--text-2xs);
+  }
+
+  .graph-filters summary {
+    cursor: pointer;
+  }
+
+  .graph-filters fieldset {
+    display: grid;
+    gap: var(--space-0-5);
+    margin: var(--space-3) 0 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .graph-filters legend {
+    display: flex;
+    align-items: center;
+    inline-size: 100%;
+    margin-block-end: var(--space-1);
+    color: var(--color-fg-muted);
+  }
+
+  .graph-filters__bulk {
+    display: inline-flex;
+    gap: var(--space-1);
+    margin-inline-start: auto;
+  }
+
+  .graph-filters__bulk button {
+    padding: 0 var(--space-1-5);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface);
+    color: var(--color-fg-muted);
+    font-size: var(--text-2xs);
+    font-weight: 600;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+
+  .graph-check {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-1) var(--space-1-5);
+    border-radius: var(--radius-sm);
+    color: var(--color-fg);
+    cursor: pointer;
+    line-height: var(--leading-snug);
+  }
+
+  .graph-check:hover {
+    background: var(--color-surface-2);
+  }
+
+  .graph-check input {
+    accent-color: var(--color-accent);
+  }
+
+  .graph-check svg {
+    flex: none;
+  }
+
+  .graph-check__count {
+    margin-inline-start: auto;
+    color: var(--color-fg-muted);
+    font-size: var(--text-2xs);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .key {
+    fill: var(--color-fg-muted);
+  }
+
+  .key--concept {
+    fill: var(--color-surface);
+    stroke: var(--color-fg-muted);
+    stroke-width: 1.6;
+  }
+
+  .key--domain {
+    fill: var(--color-surface-3);
+    stroke: var(--color-fg-muted);
+    stroke-width: 2;
+  }
+
+  .graph-legend {
+    display: grid;
+    gap: var(--space-1);
+    color: var(--color-fg-muted);
+    font-size: var(--text-xs);
+  }
+
+  .graph-legend span {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .lk {
+    stroke: var(--color-fg-muted);
+    stroke-width: 1.5;
+  }
+
+  .lk--related {
+    stroke-dasharray: 4 3;
+  }
+
+  .lk--broader {
+    stroke-width: 2.6;
+  }
+
+  .lk--in-domain {
+    stroke-opacity: 0.45;
+  }
+
+  .graph-stage {
+    position: relative;
+    block-size: min(78dvh, 40rem);
+    overflow: hidden;
+    background:
+      radial-gradient(circle at 1px 1px, var(--color-border) 1px, transparent 0) 0 0 / 24px 24px,
+      var(--color-bg);
+    touch-action: none;
+  }
+
+  @media (min-width: 64rem) {
+    .graph-stage {
+      block-size: auto;
+    }
+  }
+
+  .graph-svg {
+    inline-size: 100%;
+    block-size: 100%;
+    cursor: grab;
+    user-select: none;
+  }
+
+  .graph-svg:active {
+    cursor: grabbing;
+  }
+
+  .graph-svg :global(.ge) {
+    stroke: var(--graph-edge);
+    stroke-width: 1;
+    vector-effect: non-scaling-stroke;
+    transition: opacity var(--duration) var(--ease-out);
+  }
+
+  .graph-svg :global(.ge--related) {
+    stroke-dasharray: 4 3;
+  }
+
+  .graph-svg :global(.ge--broader) {
+    stroke-width: 2;
+  }
+
+  .graph-svg :global(.ge--in-domain) {
+    stroke-opacity: 0.6;
+  }
+
+  .graph-svg :global(.gn) {
+    cursor: pointer;
+    transition: opacity var(--duration) var(--ease-out);
+  }
+
+  .graph-svg :global(.gn circle.gn-dot) {
+    fill: var(--node-color);
+    stroke: var(--color-bg);
+    stroke-width: 1.5;
+    vector-effect: non-scaling-stroke;
+  }
+
+  .graph-svg :global(.gn--concept circle.gn-dot) {
+    fill: var(--color-bg);
+    stroke: var(--node-color);
+    stroke-width: 2;
+  }
+
+  .graph-svg :global(.gn--domain circle.gn-dot) {
+    fill: color-mix(in srgb, var(--node-color) 22%, var(--color-bg));
+    stroke: var(--node-color);
+    stroke-width: 2.5;
+  }
+
+  .graph-svg :global(.gn circle.gn-hit) {
+    fill: transparent;
+  }
+
+  .graph-svg :global(.gn text) {
+    fill: var(--color-fg);
+    font-family: var(--font-sans);
+    font-size: calc(11.5px / var(--k, 1));
+    font-weight: 500;
+    paint-order: stroke;
+    stroke: var(--color-bg);
+    stroke-width: calc(3.5px / var(--k, 1));
+    stroke-linejoin: round;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity var(--duration) var(--ease-out);
+  }
+
+  .graph-svg :global(.gn--domain text) {
+    font-size: calc(13px / var(--k, 1));
+    font-weight: 700;
+    opacity: 1;
+  }
+
+  .graph-svg :global(.gn-short),
+  .graph-svg :global(.zoomed-out .gn--domain .gn-full) {
+    display: none;
+  }
+
+  .graph-svg :global(.zoomed-out .gn--domain .gn-short) {
+    display: inline;
+  }
+
+  .graph-svg :global(.show-project-labels .gn--project text),
+  .graph-svg :global(.show-all-labels .gn text) {
+    opacity: 1;
+  }
+
+  .graph-svg :global(.is-focused .gn),
+  .graph-svg :global(.is-focused .ge) {
+    opacity: 0.12;
+  }
+
+  .graph-svg :global(.is-focused .gn.is-lit),
+  .graph-svg :global(.is-focused .ge.is-lit) {
+    opacity: 1;
+  }
+
+  .graph-svg :global(.is-focused .gn.is-lit text) {
+    opacity: 1;
+  }
+
+  .graph-svg :global(.ge.is-lit) {
+    stroke: var(--graph-edge-strong);
+    stroke-width: 1.6;
+  }
+
+  .graph-svg :global(.gn.is-current circle.gn-dot) {
+    stroke: var(--color-heading);
+    stroke-width: 3;
+  }
+
+  .graph-svg :global(.gn.is-current text) {
+    font-weight: 750;
+  }
+
+  .graph-controls {
+    position: absolute;
+    inset-block-start: var(--space-3);
+    inset-inline-end: var(--space-3);
+    display: grid;
+    gap: var(--space-1);
+    padding: var(--space-1);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-sm);
+  }
+
+  .graph-controls .icon-button {
+    inline-size: 2.25rem;
+    block-size: 2.25rem;
+    color: var(--color-fg);
+    font-size: var(--text-lg);
+    font-weight: 600;
+  }
+
+  .graph-card {
+    position: absolute;
+    inset-block-end: var(--space-3);
+    inset-inline: var(--space-3);
+    max-inline-size: 24rem;
+    padding: var(--space-4);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    background: color-mix(in srgb, var(--color-surface) 94%, transparent);
+    box-shadow: var(--shadow-md);
+    backdrop-filter: blur(8px);
+    font-family: var(--font-sans);
+    font-size: var(--text-sm);
+  }
+
+  .graph-card__type {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1-5);
+    color: var(--color-fg-muted);
+    font-size: var(--text-xs);
+    font-weight: 600;
+  }
+
+  .graph-card__title {
+    margin-block: var(--space-1);
+    color: var(--color-heading);
+    font-family: var(--font-serif);
+    font-size: var(--text-xl);
+    font-weight: 650;
+    line-height: var(--leading-snug);
+  }
+
+  .graph-card__summary {
+    color: var(--color-fg-muted);
+    line-height: var(--leading-snug);
+  }
+
+  .graph-card__meta {
+    margin-block: var(--space-2) var(--space-3);
+    color: var(--color-fg-muted);
+    font-size: var(--text-xs);
+  }
+
+  .graph-noscript {
+    position: absolute;
+    inset: auto var(--space-4) var(--space-4);
+    padding: var(--space-3);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+  }
+
+  .graph-list {
+    max-inline-size: 60rem;
+    margin-inline: auto;
+    padding: var(--space-12) var(--gutter) var(--space-16);
+    font-family: var(--font-sans);
+  }
+
+  .graph-list > h2 {
+    color: var(--color-heading);
+    font-family: var(--font-serif);
+    font-size: var(--text-2xl);
+    font-weight: 620;
+  }
+
+  .graph-list > p {
+    margin-block: var(--space-2) var(--space-6);
+    color: var(--color-fg-muted);
+  }
+
+  .graph-list__domain {
+    border-block-start: 1px solid var(--color-border);
+  }
+
+  .graph-list__domain summary {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding-block: var(--space-3);
+    cursor: pointer;
+  }
+
+  .graph-list__domain h3 {
+    display: inline;
+    color: var(--color-heading);
+    font-family: var(--font-serif);
+    font-size: var(--text-lg);
+    font-weight: 620;
+  }
+
+  .graph-list__count {
+    margin-inline-start: auto;
+    color: var(--color-fg-muted);
+    font-size: var(--text-xs);
+  }
+
+  .graph-list__domain > ul {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+    gap: var(--space-4);
+    margin: 0 0 var(--space-6);
+    padding: 0;
+    list-style: none;
+    font-size: var(--text-sm);
+  }
+
+  .graph-list__type {
+    color: var(--color-fg-muted);
+    font-size: var(--text-2xs);
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-wide);
+  }
+
+  .graph-list__links {
+    margin: var(--space-1) 0 0;
+    padding-inline-start: var(--space-3);
+    border-inline-start: 2px solid color-mix(in srgb, var(--hue) 40%, var(--color-border));
+    color: var(--color-fg-muted);
+    font-size: var(--text-xs);
+    list-style: none;
+  }
+</style>

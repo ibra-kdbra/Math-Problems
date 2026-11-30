@@ -1,0 +1,76 @@
+---
+/** A highlighted note: `note`, `tip`, `caution` or `danger`, with an icon and a visible label. */
+import { t } from '../../i18n/ui';
+import Icon from '../Icon.astro';
+
+interface Props {
+  type?: 'note' | 'tip' | 'caution' | 'danger';
+  title?: string;
+}
+
+const { type = 'note', title } = Astro.props;
+const kind = (['note', 'tip', 'caution', 'danger'] as const).includes(type) ? type : 'note';
+const icons = { note: 'info', tip: 'lightbulb', caution: 'alert-triangle', danger: 'alert-octagon' };
+const label = title ?? t(`aside.${kind}`);
+---
+
+<aside class:list={['callout', `callout--${kind}`]} aria-label={label}>
+  <p class="callout__title">
+    <Icon name={icons[kind]} size={18} />
+    <span>{label}</span>
+  </p>
+  <div class="callout__body">
+    <slot />
+  </div>
+</aside>
+
+<style>
+  .callout {
+    --callout-color: var(--color-note);
+    --callout-bg: var(--color-note-bg);
+    margin-block: var(--space-6);
+    padding: var(--space-4) var(--space-5);
+    border: 1px solid color-mix(in srgb, var(--callout-color) 28%, transparent);
+    border-inline-start: 4px solid var(--callout-color);
+    border-radius: var(--radius-md);
+    background: var(--callout-bg);
+  }
+
+  .callout--tip {
+    --callout-color: var(--color-tip);
+    --callout-bg: var(--color-tip-bg);
+  }
+
+  .callout--caution {
+    --callout-color: var(--color-caution);
+    --callout-bg: var(--color-caution-bg);
+  }
+
+  .callout--danger {
+    --callout-color: var(--color-danger);
+    --callout-bg: var(--color-danger-bg);
+  }
+
+  .callout__title {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin: 0 0 var(--space-2) !important;
+    color: var(--callout-color);
+    font-family: var(--font-sans);
+    font-size: var(--text-sm);
+    font-weight: 700;
+  }
+
+  .callout__body {
+    font-size: var(--text-md);
+  }
+
+  .callout__body > :global(* + *) {
+    margin-block-start: 0.8em;
+  }
+
+  .callout__body :global(a) {
+    color: var(--color-fg);
+  }
+</style>

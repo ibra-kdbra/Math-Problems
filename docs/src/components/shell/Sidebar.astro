@@ -1,0 +1,272 @@
+---
+/**
+ * Sidebar navigation grouped by mathematical domain (issue #318), generated from the manifests.
+ * Below 1024px it becomes the navigation drawer opened by the header's menu button.
+ */
+import { REPO_URL } from '../../config';
+import { t } from '../../i18n/ui';
+import { getNavigation } from '../../lib/nav';
+import { normalisePath } from '../../lib/urls';
+import Icon from '../Icon.astro';
+
+const nav = await getNavigation();
+const current = normalisePath(Astro.url.pathname);
+const isCurrent = (href: string) => normalisePath(href) === current;
+---
+
+<div class="sidebar-backdrop" data-nav-backdrop hidden></div>
+<nav id="site-nav" class="sidebar" aria-label={t('nav.label')} data-nav>
+  <div class="sidebar__scroll">
+    <ul class="sidebar__explore">
+      <li>
+        <a href="/graph/" aria-current={isCurrent('/graph/') ? 'page' : undefined}>
+          <Icon name="graph" size={16} />{t('nav.graph')}
+        </a>
+      </li>
+      <li>
+        <a href="/concepts/" aria-current={isCurrent('/concepts/') ? 'page' : undefined}>
+          <Icon name="sigma" size={16} />{t('nav.concepts')}
+        </a>
+      </li>
+    </ul>
+    {
+      nav.groups.map((group) => {
+        const open = group.key === 'guides' || group.links.some((l) => isCurrent(l.href)) || (group.href && isCurrent(group.href));
+        return (
+          <details class="sidebar__group" open={open} data-nav-group={group.key}>
+            <summary>
+              {group.hue && <span class="dot" style={`--dot-color: var(--domain-${group.hue})`} aria-hidden="true" />}
+              <span class="sidebar__group-label">{group.label}</span>
+              <span class="sidebar__count" aria-hidden="true">{group.links.length}</span>
+              <Icon name="chevron-right" size={14} class="sidebar__chevron" />
+            </summary>
+            <ul>
+              {group.href && (
+                <li>
+                  <a href={group.href} class="sidebar__overview" aria-current={isCurrent(group.href) ? 'page' : undefined}>
+                    {t('nav.overview')}
+                  </a>
+                </li>
+              )}
+              {group.links.map((link) => (
+                <li>
+                  <a href={link.href} aria-current={isCurrent(link.href) ? 'page' : undefined}>
+                    <span>{link.label}</span>
+                    {link.badge && <span class="sidebar__badge">{link.badge}</span>}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </details>
+        );
+      })
+    }
+    <div class="sidebar__footer">
+      <a href={REPO_URL}><Icon name="github" size={16} />{t('header.githubLabel')}</a>
+    </div>
+  </div>
+</nav>
+
+<style>
+  .sidebar {
+    font-family: var(--font-sans);
+    font-size: var(--text-sm);
+  }
+
+  .sidebar__scroll {
+    padding: var(--space-6) var(--space-3) var(--space-12) 0;
+  }
+
+  .sidebar ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .sidebar a {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-1-5) var(--space-3);
+    border-radius: var(--radius-md);
+    color: var(--color-fg-muted);
+    line-height: var(--leading-snug);
+    text-decoration: none;
+  }
+
+  .sidebar a:hover {
+    background: var(--color-surface-2);
+    color: var(--color-fg);
+  }
+
+  .sidebar a[aria-current='page'] {
+    background: var(--color-accent-soft);
+    color: var(--color-accent-strong);
+    font-weight: 600;
+  }
+
+  .sidebar__explore {
+    display: grid;
+    gap: var(--space-0-5);
+    padding-block-end: var(--space-4);
+    margin-block-end: var(--space-3) !important;
+    border-block-end: 1px solid var(--color-border);
+  }
+
+  .sidebar__explore a {
+    color: var(--color-fg);
+    font-weight: 550;
+  }
+
+  .sidebar__group + .sidebar__group {
+    margin-block-start: var(--space-1);
+  }
+
+  .sidebar__group summary {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-md);
+    color: var(--color-heading);
+    font-size: var(--text-xs);
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    cursor: pointer;
+    list-style: none;
+    user-select: none;
+  }
+
+  .sidebar__group summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .sidebar__group summary:hover {
+    background: var(--color-surface-2);
+  }
+
+  .sidebar__group-label {
+    flex: 1;
+  }
+
+  .sidebar__count {
+    color: var(--color-fg-subtle);
+    font-size: var(--text-2xs);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .sidebar :global(.sidebar__chevron) {
+    color: var(--color-fg-subtle);
+    transition: transform var(--duration) var(--ease-out);
+  }
+
+  .sidebar__group[open] :global(.sidebar__chevron) {
+    transform: rotate(90deg);
+  }
+
+  .sidebar__group ul {
+    display: grid;
+    gap: var(--space-0-5);
+    margin-block: var(--space-1) var(--space-2) !important;
+    margin-inline-start: var(--space-4) !important;
+    padding-inline-start: var(--space-2) !important;
+    border-inline-start: 1px solid var(--color-border);
+  }
+
+  .sidebar__overview {
+    font-style: italic;
+  }
+
+  .sidebar__badge {
+    margin-inline-start: auto;
+    padding: 0 var(--space-1-5);
+    border-radius: var(--radius-full);
+    background: var(--color-caution-bg);
+    color: var(--color-caution);
+    font-size: var(--text-2xs);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .sidebar__footer {
+    margin-block-start: var(--space-6);
+    padding-block-start: var(--space-4);
+    border-block-start: 1px solid var(--color-border);
+  }
+
+  /* Desktop: a sticky column. */
+  @media (min-width: 64rem) {
+    .sidebar {
+      position: sticky;
+      inset-block-start: var(--header-height);
+      block-size: calc(100dvh - var(--header-height));
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      scrollbar-width: thin;
+      scrollbar-color: var(--color-border-strong) transparent;
+    }
+
+    .sidebar__footer {
+      display: none;
+    }
+  }
+
+  /* Below 1024px: an off-canvas drawer. */
+  @media (max-width: 63.999rem) {
+    .sidebar {
+      position: fixed;
+      inset-block: var(--header-height) 0;
+      inset-inline-start: 0;
+      z-index: 60;
+      inline-size: min(20rem, 86vw);
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      background: var(--color-surface);
+      border-inline-end: 1px solid var(--color-border);
+      box-shadow: var(--shadow-lg);
+      transform: translateX(-105%);
+      visibility: hidden;
+      transition:
+        transform var(--duration-slow) var(--ease-out),
+        visibility 0s linear var(--duration-slow);
+    }
+
+    :global([dir='rtl']) .sidebar {
+      transform: translateX(105%);
+    }
+
+    .sidebar[data-open] {
+      transform: none;
+      visibility: visible;
+      transition: transform var(--duration-slow) var(--ease-out);
+    }
+
+    .sidebar__scroll {
+      padding: var(--space-4) var(--space-3) var(--space-8);
+    }
+
+    .sidebar-backdrop {
+      position: fixed;
+      inset: var(--header-height) 0 0;
+      z-index: 55;
+      background: var(--color-overlay);
+    }
+
+    /* Without JavaScript the navigation is shown after the page content. */
+    :global(.no-js) .sidebar {
+      position: static;
+      inline-size: auto;
+      transform: none;
+      visibility: visible;
+      box-shadow: none;
+      border: 0;
+    }
+  }
+
+  @media (min-width: 64rem) {
+    .sidebar-backdrop {
+      display: none;
+    }
+  }
+</style>

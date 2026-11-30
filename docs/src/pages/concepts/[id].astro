@@ -1,0 +1,173 @@
+---
+/**
+ * /concepts/<id>/: one page per concept (issue #387) with its summary, domain, broader and narrower
+ * concepts, every project that uses it (backlinks), concepts it is used with, and a local graph.
+ */
+import type { GetStaticPaths } from 'astro';
+import { getCollection } from 'astro:content';
+import LocalGraph from '../../components/graph/LocalGraph.astro';
+import CardList from '../../components/project/CardList.astro';
+import ProjectCard from '../../components/project/ProjectCard.astro';
+import { SITE_NAME, SITE_URL } from '../../config';
+import { t } from '../../i18n/ui';
+import { getKnowledge } from '../../lib/knowledge';
+import DocsLayout from '../../layouts/DocsLayout.astro';
+
+export const getStaticPaths = (async () => {
+  const concepts = await getCollection('concepts');
+  return concepts.map((c) => ({ params: { id: c.id } }));
+}) satisfies GetStaticPaths;
+
+const k = await getKnowledge();
+const concept = k.conceptById.get(Astro.params.id!)!;
+const domain = k.domainById.get(concept.domain)!;
+const broader = concept.broader ? k.conceptById.get(concept.broader) : undefined;
+const narrower = concept.narrower.map((id) => k.conceptById.get(id)!);
+const projects = concept.usedBy.map((id) => k.projectById.get(id)!).sort((a, b) => a.name.localeCompare(b.name));
+
+// Concepts that appear in the same projects, most shared first.
+const shared = new Map<string, number>();
+for (const p of projects) for (const c of p.concepts) if (c !== concept.id) shared.set(c, (shared.get(c) ?? 0) + 1);
+const usedWith = [...shared.entries()]
+  .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+  .slice(0, 12)
+  .map(([id]) => k.conceptById.get(id)!);
+const siblings = domain.concepts.filter((c) => c.id !== concept.id && c.id !== concept.broader && !concept.narrower.includes(c.id));
+
+const headings = [
+  { depth: 2, slug: 'used-by', text: t('concept.usedBy') },
+  ...(usedWith.length ? [{ depth: 2, slug: 'used-with', text: t('concept.usedWith') }] : []),
+  { depth: 2, slug: 'neighbourhood', text: t('project.localGraph') },
+  ...(siblings.length ? [{ depth: 2, slug: 'siblings', text: t('concept.siblings') }] : []),
+];
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'DefinedTerm',
+  name: concept.name,
+  description: concept.summary,
+  url: new URL(concept.url, Astro.site ?? SITE_URL).href,
+  inDefinedTermSet: { '@type': 'DefinedTermSet', name: `${SITE_NAME} concepts`, url: new URL('/concepts/', Astro.site ?? SITE_URL).href },
+};
+---
+
+<DocsLayout
+  title={concept.name}
+  description={concept.summary}
+  headings={headings}
+  eyebrow={domain.name}
+  eyebrowHue={domain.hue}
+  crumbs={[{ label: t('concept.index.title'), href: '/concepts/' }, { label: domain.name, href: domain.url }, { label: concept.name }]}
+  filters={{ domain: domain.name, type: 'Concept' }}
+  jsonLd={jsonLd}
+  ogImage={`/og/concepts/${concept.id}.png`}
+  pageType="Concept"
+>
+  <dl class="concept-facts not-prose">
+    <div>
+      <dt>{t('concept.domain')}</dt>
+      <dd><a class="chip" href={domain.url}><span class="dot" style={`--dot-color: var(--domain-${domain.hue})`} aria-hidden="true"></span>{domain.name}</a></dd>
+    </div>
+    {
+      broader && (
+        <div>
+          <dt>{t('concept.broader')}</dt>
+          <dd><a class="chip" href={broader.url}>{broader.name}</a></dd>
+        </div>
+      )
+    }
+    {
+      narrower.length > 0 && (
+        <div>
+          <dt>{t('concept.narrower')}</dt>
+          <dd class="concept-facts__chips">{narrower.map((c) => <a class="chip" href={c.url}>{c.name}</a>)}</dd>
+        </div>
+      )
+    }
+  </dl>
+
+  <h2 id="used-by">{t('concept.usedBy')} <span class="count">{projects.length}</span></h2>
+  {
+    projects.length ? (
+      <CardList>
+        {projects.map((p) => (
+          <li>
+            <ProjectCard project={p} />
+          </li>
+        ))}
+      </CardList>
+    ) : (
+      <p>{t('concept.notUsed')}</p>
+    )
+  }
+
+  {
+    usedWith.length > 0 && (
+      <>
+        <h2 id="used-with">{t('concept.usedWith')}</h2>
+        <p class="chips">{usedWith.map((c) => <a class="chip" href={c.url}><span class="dot" style={`--dot-color: var(--domain-${k.domainById.get(c.domain)!.hue})`} aria-hidden="true" />{c.name}</a>)}</p>
+      </>
+    )
+  }
+
+  <h2 id="neighbourhood">{t('project.localGraph')}</h2>
+  <LocalGraph focus={`concept:${concept.id}`} depth={2} />
+
+  {
+    siblings.length > 0 && (
+      <>
+        <h2 id="siblings">{t('concept.siblings')}</h2>
+        <p class="chips">{siblings.map((c) => <a class="chip" href={c.url}>{c.name}</a>)}</p>
+      </>
+    )
+  }
+</DocsLayout>
+
+<style>
+  .concept-facts {
+    display: flex !important;
+    flex-wrap: wrap;
+    gap: var(--space-4) var(--space-8);
+    margin-block: 0 var(--space-8);
+    padding: var(--space-4) var(--space-5);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface);
+    font-family: var(--font-sans);
+  }
+
+  .concept-facts dt {
+    margin-block-end: var(--space-1);
+    color: var(--color-fg-muted);
+    font-size: var(--text-xs);
+    font-weight: 600;
+  }
+
+  .concept-facts dd {
+    margin: 0;
+  }
+
+  .concept-facts__chips,
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1-5);
+  }
+
+  .chips .chip,
+  .concept-facts .chip {
+    font-size: var(--text-sm);
+  }
+
+  .count {
+    margin-inline-start: var(--space-2);
+    padding: 0.1em 0.5em;
+    border-radius: var(--radius-full);
+    background: var(--color-surface-3);
+    color: var(--color-fg-muted);
+    font-family: var(--font-sans);
+    font-size: 0.55em;
+    font-weight: 650;
+    vertical-align: 0.3em;
+  }
+</style>

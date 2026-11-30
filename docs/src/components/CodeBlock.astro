@@ -1,0 +1,26 @@
+---
+/** A highlighted code block with the same frame and copy button as fenced code in Markdown. */
+import { Code } from 'astro:components';
+import { t } from '../i18n/ui';
+import Icon from './Icon.astro';
+
+interface Props {
+  code: string;
+  lang?: string;
+  label?: string;
+}
+
+const { code, lang = 'bash', label } = Astro.props;
+const names: Record<string, string> = { bash: 'Shell', sh: 'Shell', shell: 'Shell', cpp: 'C++', python: 'Python' };
+---
+
+<div class="code-block" data-lang={lang}>
+  <div class="code-block__bar" data-pagefind-ignore>
+    <span class="code-block__lang">{label ?? names[lang] ?? lang}</span>
+    <button type="button" class="code-copy" aria-label={t('code.copyLabel')} data-copied-label={t('code.copied')}>
+      <Icon name="copy" size={15} />
+      <span class="code-copy__text">{t('code.copy')}</span>
+    </button>
+  </div>
+  <Code code={code} lang={lang as any} themes={{ light: 'github-light-high-contrast', dark: 'github-dark-default' }} defaultColor={false} />
+</div>

@@ -1,0 +1,63 @@
+---
+import { t } from '../../i18n/ui';
+
+export interface Crumb {
+  label: string;
+  href?: string;
+}
+
+interface Props {
+  items: Crumb[];
+}
+
+const { items } = Astro.props;
+---
+
+<nav class="breadcrumbs" aria-label={t('breadcrumbs.label')}>
+  <ol>
+    <li><a href="/">{t('breadcrumbs.home')}</a></li>
+    {
+      items.map((c, i) => (
+        <li>
+          {c.href && i < items.length - 1 ? <a href={c.href}>{c.label}</a> : <span aria-current={i === items.length - 1 ? 'page' : undefined}>{c.label}</span>}
+        </li>
+      ))
+    }
+  </ol>
+</nav>
+
+<style>
+  .breadcrumbs ol {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1);
+    margin: 0 0 var(--space-5);
+    padding: 0;
+    list-style: none;
+    color: var(--color-fg-muted);
+    font-family: var(--font-sans);
+    font-size: var(--text-xs);
+  }
+
+  .breadcrumbs li + li::before {
+    content: '/';
+    margin-inline-end: var(--space-1);
+    color: var(--color-fg-subtle);
+  }
+
+  .breadcrumbs a {
+    color: var(--color-fg-muted);
+    text-decoration: none;
+  }
+
+  .breadcrumbs a:hover {
+    color: var(--color-accent-strong);
+    text-decoration: underline;
+  }
+
+  .breadcrumbs [aria-current] {
+    color: var(--color-fg);
+    font-weight: 550;
+  }
+</style>

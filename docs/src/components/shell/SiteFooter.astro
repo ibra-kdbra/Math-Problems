@@ -1,0 +1,79 @@
+---
+/** Site footer: licence note (THIRD_PARTY.md), repository and issue links. */
+import { ISSUES_URL, REPO_URL, SITE_NAME, THIRD_PARTY_URL } from '../../config';
+import { t } from '../../i18n/ui';
+import Logo from './Logo.astro';
+---
+
+<footer class="site-footer">
+  <div class="site-footer__inner">
+    <div class="site-footer__brand">
+      <Logo size={24} />
+      <span>{SITE_NAME}</span>
+    </div>
+    <p class="site-footer__licence">
+      {t('footer.licence')} <a href={THIRD_PARTY_URL}>{t('footer.thirdParty')}</a>.
+    </p>
+    <ul class="site-footer__links">
+      <li><a href={REPO_URL}>{t('footer.source')}</a></li>
+      <li><a href={ISSUES_URL}>{t('footer.issues')}</a></li>
+      <li><a href="/graph/">{t('nav.graph')}</a></li>
+      <li><a href="/concepts/">{t('nav.concepts')}</a></li>
+    </ul>
+  </div>
+</footer>
+
+<style>
+  .site-footer {
+    border-block-start: 1px solid var(--color-border);
+    background: var(--color-surface-2);
+    color: var(--color-fg-muted);
+    font-size: var(--text-sm);
+  }
+
+  .site-footer__inner {
+    display: grid;
+    gap: var(--space-4);
+    max-inline-size: var(--page-max);
+    margin-inline: auto;
+    padding: var(--space-10) var(--gutter);
+  }
+
+  @media (min-width: 64rem) {
+    .site-footer__inner {
+      grid-template-columns: auto 1fr auto;
+      align-items: center;
+      gap: var(--space-8);
+    }
+  }
+
+  .site-footer__brand {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--color-heading);
+    font-family: var(--font-serif);
+    font-weight: 650;
+  }
+
+  .site-footer__licence {
+    max-inline-size: 48rem;
+  }
+
+  .site-footer__links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-5);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .site-footer a {
+    color: var(--color-fg-muted);
+  }
+
+  .site-footer a:hover {
+    color: var(--color-accent-strong);
+  }
+</style>

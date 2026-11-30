@@ -1,0 +1,86 @@
+---
+/** Not-found page with search and the main entry points. */
+import Icon from '../components/Icon.astro';
+import SiteFooter from '../components/shell/SiteFooter.astro';
+import SiteHeader from '../components/shell/SiteHeader.astro';
+import { t } from '../i18n/ui';
+import { getKnowledge } from '../lib/knowledge';
+import BaseLayout from '../layouts/BaseLayout.astro';
+
+const k = await getKnowledge();
+---
+
+<BaseLayout title={t('notFound.title')} noindex>
+  <SiteHeader />
+  <main id="main" class="not-found" tabindex="-1">
+    <p class="not-found__code" aria-hidden="true">404</p>
+    <h1>{t('notFound.title')}</h1>
+    <p class="not-found__lead">{t('notFound.body')}</p>
+    <div class="not-found__actions">
+      <button type="button" class="button button--primary" data-search-open><Icon name="search" />{t('header.searchShortcut')}</button>
+      <a class="button" href="/">{t('notFound.home')}</a>
+      <a class="button" href="/graph/"><Icon name="graph" />{t('nav.graph')}</a>
+    </div>
+    <ul class="not-found__domains" role="list">
+      {
+        k.domains.map((d) => (
+          <li>
+            <a class="chip" href={d.url}>
+              <span class="dot" style={`--dot-color: var(--domain-${d.hue})`} aria-hidden="true" />
+              {d.name}
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+  </main>
+  <SiteFooter />
+</BaseLayout>
+
+<style>
+  .not-found {
+    max-inline-size: 44rem;
+    margin-inline: auto;
+    padding: var(--space-20) var(--gutter);
+    text-align: center;
+    outline: none;
+  }
+
+  .not-found__code {
+    color: var(--color-accent);
+    font-family: var(--font-serif);
+    font-size: clamp(4rem, 3rem + 6vw, 7rem);
+    font-weight: 650;
+    line-height: 1;
+  }
+
+  .not-found h1 {
+    margin-block: var(--space-4) var(--space-3);
+    color: var(--color-heading);
+    font-family: var(--font-serif);
+    font-size: var(--text-3xl);
+  }
+
+  .not-found__lead {
+    color: var(--color-fg-muted);
+    font-family: var(--font-serif);
+    font-size: var(--text-lg);
+  }
+
+  .not-found__actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--space-3);
+    margin-block: var(--space-8);
+  }
+
+  .not-found__domains {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--space-2);
+    padding: 0;
+    list-style: none;
+  }
+</style>

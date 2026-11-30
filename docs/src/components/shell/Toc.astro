@@ -1,0 +1,134 @@
+---
+/**
+ * "On this page" table of contents. The rail variant is a sticky right column with scrollspy
+ * (src/scripts/toc.ts); the inline variant is a disclosure at the top of the article on narrower
+ * screens. Lists h2 and h3.
+ */
+import { t } from '../../i18n/ui';
+
+export interface TocItem {
+  depth: number;
+  slug: string;
+  text: string;
+}
+
+interface Props {
+  items: TocItem[];
+  variant: 'rail' | 'inline';
+}
+
+const { items, variant } = Astro.props;
+const entries = items.filter((h) => h.depth === 2 || h.depth === 3);
+const id = `toc-${variant}`;
+---
+
+{
+  entries.length > 1 &&
+    (variant === 'rail' ? (
+      <nav class="toc toc--rail" aria-labelledby={`${id}-title`} data-toc>
+        <h2 id={`${id}-title`} class="toc__title">
+          {t('toc.title')}
+        </h2>
+        <ul>
+          {entries.map((h) => (
+            <li class={`toc__item toc__item--${h.depth}`}>
+              <a href={`#${h.slug}`} data-toc-link={h.slug}>
+                {h.text}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+    ) : (
+      <details class="toc toc--inline">
+        <summary class="toc__title">{t('toc.title')}</summary>
+        <nav aria-label={t('toc.title')}>
+          <ul>
+            {entries.map((h) => (
+              <li class={`toc__item toc__item--${h.depth}`}>
+                <a href={`#${h.slug}`}>{h.text}</a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      </details>
+    ))
+}
+
+<style>
+  .toc {
+    font-family: var(--font-sans);
+    font-size: var(--text-sm);
+  }
+
+  .toc ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .toc__title {
+    margin-block-end: var(--space-3);
+    color: var(--color-heading);
+    font-size: var(--text-xs);
+    font-weight: 700;
+    letter-spacing: var(--tracking-wide);
+    text-transform: uppercase;
+  }
+
+  .toc a {
+    display: block;
+    padding: var(--space-1) 0 var(--space-1) var(--space-3);
+    border-inline-start: 2px solid var(--color-border);
+    color: var(--color-fg-muted);
+    line-height: var(--leading-snug);
+    text-decoration: none;
+    transition:
+      color var(--duration-fast) var(--ease-out),
+      border-color var(--duration-fast) var(--ease-out);
+  }
+
+  .toc__item--3 a {
+    padding-inline-start: var(--space-6);
+    font-size: var(--text-xs);
+  }
+
+  .toc a:hover {
+    color: var(--color-fg);
+  }
+
+  .toc a[aria-current='true'] {
+    border-inline-start-color: var(--color-accent);
+    color: var(--color-accent-strong);
+    font-weight: 600;
+  }
+
+  .toc--rail {
+    max-block-size: calc(100dvh - var(--header-height) - var(--space-16));
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+
+  .toc--inline {
+    margin-block: var(--space-6);
+    padding: var(--space-3) var(--space-4);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+  }
+
+  .toc--inline summary {
+    margin: 0;
+    cursor: pointer;
+  }
+
+  .toc--inline[open] summary {
+    margin-block-end: var(--space-3);
+  }
+
+  @media (min-width: 80rem) {
+    .toc--inline {
+      display: none;
+    }
+  }
+</style>

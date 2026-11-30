@@ -1,0 +1,240 @@
+/*
+ * Reading typography for page content (.prose): a serif text face sized for mathematics, sans for
+ * interface elements inside the content (tables, captions, labels), monospace for code.
+ */
+.prose {
+  color: var(--color-fg);
+  font-family: var(--font-serif);
+  font-size: var(--text-lg);
+  line-height: var(--leading-prose);
+  font-variant-numeric: oldstyle-nums proportional-nums;
+  overflow-wrap: break-word;
+}
+
+.prose > * + *,
+.prose .flow > * + * {
+  margin-block-start: 1.1em;
+}
+
+.prose :where(h1, h2, h3, h4, h5, h6) {
+  color: var(--color-heading);
+  font-family: var(--font-serif);
+  font-weight: 620;
+  line-height: var(--leading-tight);
+  letter-spacing: var(--tracking-tight);
+  font-variant-numeric: lining-nums;
+  scroll-margin-block-start: calc(var(--header-height) + var(--space-6));
+}
+
+.prose :where(h1) {
+  font-size: var(--text-4xl);
+  font-weight: 650;
+  margin-block: 0 var(--space-4);
+}
+
+.prose :where(h2) {
+  font-size: var(--text-2xl);
+  margin-block-start: 2.2em;
+  margin-block-end: 0.2em;
+  padding-block-start: var(--space-4);
+  border-block-start: 1px solid var(--color-border);
+}
+
+.prose :where(h3) {
+  font-size: var(--text-xl);
+  margin-block-start: 1.8em;
+}
+
+.prose :where(h4) {
+  font-size: var(--text-lg);
+  margin-block-start: 1.5em;
+}
+
+.prose :where(h2 + *, h3 + *, h4 + *) {
+  margin-block-start: 0.6em;
+}
+
+.prose :where(h2, h3, h4)[id] {
+  position: relative;
+}
+
+.prose .heading-anchor {
+  margin-inline-start: 0.35em;
+  padding-inline: 0.1em;
+  color: var(--color-fg-subtle);
+  font-family: var(--font-sans);
+  font-size: 0.7em;
+  font-weight: 500;
+  text-decoration: none;
+  opacity: 0;
+  transition: opacity var(--duration-fast) var(--ease-out);
+}
+
+.prose .heading-anchor::after {
+  content: '#';
+}
+
+.prose :where(h2, h3, h4):hover .heading-anchor,
+.prose .heading-anchor:focus-visible {
+  opacity: 1;
+}
+
+.prose :where(p, li) {
+  text-wrap: pretty;
+}
+
+.prose :where(strong, b) {
+  font-weight: 650;
+  color: var(--color-heading);
+}
+
+.prose a:not([class]),
+.prose a.ref {
+  color: var(--color-accent);
+  text-decoration-line: underline;
+  text-decoration-color: var(--color-accent-border);
+  text-decoration-thickness: 1px;
+}
+
+.prose a:not([class]):hover,
+.prose a.ref:hover {
+  color: var(--color-accent-strong);
+  text-decoration-color: currentColor;
+}
+
+.prose :where(ul, ol) {
+  padding-inline-start: 1.4em;
+}
+
+.prose :where(li) + :where(li) {
+  margin-block-start: 0.35em;
+}
+
+.prose :where(li) > :where(ul, ol) {
+  margin-block-start: 0.35em;
+}
+
+.prose :where(ul > li)::marker {
+  color: var(--color-fg-subtle);
+}
+
+.prose :where(ol > li)::marker {
+  color: var(--color-fg-muted);
+  font-family: var(--font-sans);
+  font-size: 0.85em;
+  font-weight: 600;
+}
+
+.prose :where(blockquote) {
+  padding-inline-start: var(--space-5);
+  border-inline-start: 3px solid var(--color-border-strong);
+  color: var(--color-fg-muted);
+  font-style: italic;
+}
+
+.prose :where(hr) {
+  margin-block: var(--space-12);
+  border: 0;
+  border-block-start: 1px solid var(--color-border);
+}
+
+.prose :where(img, video):not(.album-media) {
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  block-size: auto;
+}
+
+.prose :where(table) {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums lining-nums;
+  line-height: var(--leading-snug);
+}
+
+.prose .table-scroll {
+  overflow-x: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.prose :where(th, td) {
+  padding: var(--space-2) var(--space-3);
+  border-block-end: 1px solid var(--color-border);
+  text-align: start;
+  vertical-align: top;
+}
+
+.prose :where(thead th) {
+  background: var(--color-surface-2);
+  color: var(--color-heading);
+  font-weight: 650;
+}
+
+.prose :where(tbody tr:last-child) > :where(td, th) {
+  border-block-end: 0;
+}
+
+.prose :where(mark) {
+  background: var(--color-mark);
+  color: inherit;
+  padding-inline: 0.15em;
+  border-radius: var(--radius-xs);
+}
+
+.prose :where(figure) {
+  margin-block: var(--space-8);
+}
+
+.prose :where(figcaption) {
+  margin-block-start: var(--space-2);
+  color: var(--color-fg-muted);
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  line-height: var(--leading-snug);
+}
+
+.prose :where(dl) {
+  display: grid;
+  gap: var(--space-1) var(--space-4);
+}
+
+.prose :where(dt) {
+  font-weight: 650;
+}
+
+/* Lead paragraph (TextBlock size="lg" and the description under layout titles). */
+.lead {
+  color: var(--color-fg-muted);
+  font-family: var(--font-serif);
+  font-size: var(--text-xl);
+  line-height: 1.55;
+}
+
+/* ---- Mathematics (KaTeX) ------------------------------------------------------------------ */
+.katex {
+  font-size: 1.08em;
+  text-rendering: auto;
+}
+
+.katex-display {
+  margin-block: 1.1em;
+  padding-block: var(--space-1);
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.katex-display > .katex {
+  max-inline-size: 100%;
+}
+
+.katex .katex-mathml {
+  /* keep MathML for screen readers without affecting layout */
+  clip: rect(1px, 1px, 1px, 1px);
+}
+
+.katex-error {
+  color: var(--color-danger);
+}

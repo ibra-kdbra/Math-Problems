@@ -1,31 +1,30 @@
 ---
+/**
+ * Renders a TeX formula with KaTeX at build time. Kept for existing pages; new content should use
+ * `$...$` and `$$...$$` (remark-math). The KaTeX stylesheet is loaded once by the layout (#364).
+ */
 import katex from 'katex';
+import { katexOptions } from '../plugins/katex-macros.mjs';
 
 interface Props {
   formula: string;
-  displayMode?: boolean; // Use true for block ($$...$$), false for inline ($...$)
+  /** true for a displayed (block) formula, false for inline. */
+  displayMode?: boolean;
 }
 
 const { formula, displayMode = false } = Astro.props;
-
-// Render the LaTeX formula to an HTML string
-const renderedFormula = katex.renderToString(formula, {
-  throwOnError: false, // Don't break the page on a LaTeX error
-  displayMode: displayMode,
+const html = katex.renderToString(formula, {
+  ...(katexOptions as katex.KatexOptions),
+  macros: { ...katexOptions.macros },
+  displayMode,
+  throwOnError: false,
 });
 ---
-{/* 
-  STEP 1: Import the KaTeX CSS directly into the component.
-  The 'is:global' attribute is CRITICAL. It tells Astro not to scope these
-  styles, because KaTeX relies on global class names like '.katex'.
-*/}
-<style is:global>
-  @import "katex/dist/katex.min.css";
+
+<span class={displayMode ? 'math-display' : 'math-inline'} set:html={html} />
+
+<style>
+  .math-display {
+    display: block;
+  }
 </style>
-
-{/* 
-  STEP 2: Render the HTML from KaTeX.
-  This part remains the same.
-*/}
-<span set:html={renderedFormula} />
-

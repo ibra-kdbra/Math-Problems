@@ -1,0 +1,142 @@
+---
+/**
+ * Inline SVG icons drawn on a 24px grid with a 1.75px stroke. Also accepts the icon names used by
+ * existing pages (Starlight names such as `rocket` or `seti:python`, and the capitalised names the old
+ * Card used, such as `Puzzle`); language icons (`seti:*`) render as a small monogram.
+ */
+interface Props {
+  name: string;
+  size?: number | string;
+  class?: string;
+  label?: string;
+}
+
+const { name, size = 20, class: className, label } = Astro.props;
+
+const paths: Record<string, string> = {
+  search: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>',
+  menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+  close: '<path d="M6 6l12 12M18 6 6 18"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
+  moon: '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/>',
+  monitor: '<rect x="3" y="4" width="18" height="12.5" rx="2"/><path d="M8.5 20.5h7M12 16.5v4"/>',
+  github:
+    '<path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"/>',
+  graph:
+    '<circle cx="5.5" cy="6" r="2.5"/><circle cx="18.5" cy="5" r="2"/><circle cx="17" cy="18" r="3"/><circle cx="6" cy="17.5" r="2"/><path d="M7.8 7.1l7.4 8.8M8 6l8.5-.8M7.8 16.7l6.2.8M18.3 7l-.8 8"/>',
+  'arrow-right': '<path d="M5 12h14M13 6l6 6-6 6"/>',
+  'arrow-left': '<path d="M19 12H5M11 6l-6 6 6 6"/>',
+  external: '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
+  edit: '<path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/>',
+  code: '<path d="m8 7-5 5 5 5M16 7l5 5-5 5M13.5 4l-3 16"/>',
+  folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/>',
+  copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>',
+  check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+  'chevron-down': '<path d="m6 9 6 6 6-6"/>',
+  'chevron-right': '<path d="m9 6 6 6-6 6"/>',
+  book: '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5v-15Z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/>',
+  terminal: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M13 15h4"/>',
+  sigma: '<path d="M18 5H6l6 7-6 7h12"/>',
+  layers: '<path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 13 9 5 9-5"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.5v.5"/>',
+  lightbulb: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1 2V16h5.2v-.2c0-.8.4-1.5 1-2A6 6 0 0 0 12 3Z"/>',
+  'alert-triangle': '<path d="M10.3 4.3 2.6 18a2 2 0 0 0 1.7 3h15.4a2 2 0 0 0 1.7-3L13.7 4.3a2 2 0 0 0-3.4 0Z"/><path d="M12 9.5v4M12 17v.5"/>',
+  'alert-octagon': '<path d="M8 3h8l5 5v8l-5 5H8l-5-5V8l5-5Z"/><path d="M12 8v5M12 16.5v.5"/>',
+  hash: '<path d="M5 9h15M4 15h15M10 4 8 20M16 4l-2 16"/>',
+  play: '<path d="M7 4.5v15l12-7.5-12-7.5Z"/>',
+  random: '<path d="M3 7h3.5c3 0 4.5 10 8 10H21M3 17h3.5c1.4 0 2.4-2 3.3-4.3M14.2 11.3C15 9 16 7 17.5 7H21M18 4l3 3-3 3M18 14l3 3-3 3"/>',
+  settings:
+    '<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/>',
+  rocket:
+    '<path d="M12 15.5 8.5 12C10 7 13.5 3.5 20.5 3.5c0 7-3.5 10.5-8.5 12Z"/><path d="M8.5 12H5l2.5-3.5h4M12 15.5V19l3.5-2.5v-4M4.5 19.5c.5-2 1.5-3 3-3.5"/><circle cx="15.5" cy="8.5" r="1.3"/>',
+  star: '<path d="m12 3 2.7 5.6 6.1.8-4.4 4.3 1 6.1L12 17l-5.4 2.8 1-6.1-4.4-4.3 6.1-.8L12 3Z"/>',
+  eye: '<path d="M2.5 12S6 5 12 5s9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7Z"/><circle cx="12" cy="12" r="3"/>',
+  bars: '<path d="M5 20V11M12 20V4M19 20v-6"/>',
+  laptop: '<rect x="4" y="5" width="16" height="11" rx="1.5"/><path d="M2 19.5h20"/>',
+  triangle: '<path d="M12 4 21 19.5H3L12 4Z"/>',
+  tree: '<circle cx="12" cy="5" r="2"/><circle cx="6" cy="18" r="2"/><circle cx="18" cy="18" r="2"/><path d="M12 7v4M6 16v-2.5h12V16M12 11v2.5"/>',
+  shield: '<path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.3 7.5 9.5 4.3-1.2 7.5-4.9 7.5-9.5V6L12 3Z"/><path d="m9 12 2.2 2.2L15.5 10"/>',
+  puzzle:
+    '<path d="M10 4.5a2 2 0 1 1 4 0V6h4v4h-1.5a2 2 0 1 0 0 4H18v4h-4v-1.5a2 2 0 1 0-4 0V18H6v-4h1.5a2 2 0 1 0 0-4H6V6h4V4.5Z"/>',
+  pencil: '<path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4Z"/>',
+  pen: '<path d="M12 19.5 19.5 12l2 2-7.5 7.5-2-2Z"/><path d="m18 13-1.5-7.5L3 2.5l3 13.5 7.5 1.5L18 13ZM3 2.5l7.5 7.5"/><circle cx="11.5" cy="11" r="1.5"/>',
+  magnifier: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>',
+  key: '<circle cx="7.5" cy="15.5" r="4"/><path d="m10.5 12.5 9-9M16 6l2.5 2.5M14 8l2 2"/>',
+  heart: '<path d="M12 20s-7.5-4.5-7.5-10A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 7.5 3c0 5.5-7.5 10-7.5 10Z"/>',
+  document: '<path d="M6 3h8l4 4v13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z"/><path d="M14 3v4h4M8.5 12h7M8.5 16h7"/>',
+  'add-document': '<path d="M6 3h8l4 4v13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z"/><path d="M14 3v4h4M12 11v6M9 14h6"/>',
+  'check-circle': '<circle cx="12" cy="12" r="9"/><path d="m8 12.3 2.7 2.7L16 9.5"/>',
+  sparkles: '<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/>',
+  atom: '<circle cx="12" cy="12" r="1.5"/><ellipse cx="12" cy="12" rx="9" ry="3.8"/><ellipse cx="12" cy="12" rx="9" ry="3.8" transform="rotate(60 12 12)"/><ellipse cx="12" cy="12" rx="9" ry="3.8" transform="rotate(120 12 12)"/>',
+};
+
+const aliases: Record<string, string> = {
+  Puzzle: 'puzzle',
+  Code: 'code',
+  Star: 'star',
+  Rocket: 'rocket',
+  'right-arrow': 'arrow-right',
+  'left-arrow': 'arrow-left',
+  'open-book': 'book',
+  information: 'info',
+  warning: 'alert-triangle',
+  error: 'alert-octagon',
+  approve: 'check-circle',
+};
+
+const monograms: Record<string, string> = {
+  'seti:c': 'C',
+  'seti:cpp': 'C++',
+  'seti:python': 'Py',
+  'seti:javascript': 'JS',
+  'seti:typescript': 'TS',
+  'seti:go': 'Go',
+  'seti:java': 'Jv',
+  'seti:html': '</>',
+  'seti:css': 'CSS',
+};
+
+const key = aliases[name] ?? name;
+const monogram = monograms[name] ?? (name.startsWith('seti:') ? name.slice(5, 7).toUpperCase() : undefined);
+const body = paths[key] ?? (monogram ? undefined : paths.sparkles);
+const a11y = label ? { role: 'img' as const, 'aria-label': label } : { 'aria-hidden': 'true' as const };
+---
+
+{
+  monogram ? (
+    <span class:list={['icon-monogram', className]} {...a11y} style={`--icon-size:${typeof size === 'number' ? `${size}px` : size}`}>
+      {monogram}
+    </span>
+  ) : (
+    <svg
+      class:list={['icon', className]}
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.75"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      focusable="false"
+      {...a11y}
+      set:html={body}
+    />
+  )
+}
+
+<style>
+  .icon-monogram {
+    display: inline-grid;
+    place-items: center;
+    inline-size: var(--icon-size);
+    block-size: var(--icon-size);
+    border: 1.5px solid currentColor;
+    border-radius: var(--radius-sm);
+    font-family: var(--font-mono);
+    font-size: calc(var(--icon-size) * 0.4);
+    font-weight: 700;
+    letter-spacing: -0.04em;
+    line-height: 1;
+  }
+</style>

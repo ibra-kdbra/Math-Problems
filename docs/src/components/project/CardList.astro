@@ -1,0 +1,20 @@
+---
+/** Responsive grid for project cards. */
+---
+
+<ul class="card-list" role="list"><slot /></ul>
+
+<style>
+  .card-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 16.5rem), 1fr));
+    gap: var(--space-3);
+    margin-block: var(--space-4) var(--space-8) !important;
+    padding: 0 !important;
+    list-style: none;
+  }
+
+  .card-list > :global(li) {
+    margin: 0 !important;
+  }
+</style>

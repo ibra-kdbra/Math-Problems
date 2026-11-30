@@ -1,0 +1,188 @@
+---
+/**
+ * Documentation shell (issue #372): header, domain sidebar (a drawer below 1024px), article with
+ * breadcrumbs, the page title as the only H1, "On this page" rail with scrollspy (1280px and up),
+ * previous/next links and footer.
+ */
+import Breadcrumbs, { type Crumb } from '../components/shell/Breadcrumbs.astro';
+import PageFooterNav from '../components/shell/PageFooterNav.astro';
+import Sidebar from '../components/shell/Sidebar.astro';
+import SiteFooter from '../components/shell/SiteFooter.astro';
+import SiteHeader from '../components/shell/SiteHeader.astro';
+import Toc, { type TocItem } from '../components/shell/Toc.astro';
+import BaseLayout from './BaseLayout.astro';
+
+interface Props {
+  title: string;
+  description: string;
+  headings?: TocItem[];
+  /** Render the title as the page's H1 (false when the page body has its own H1). */
+  renderTitle?: boolean;
+  eyebrow?: string;
+  eyebrowHue?: number;
+  crumbs?: Crumb[];
+  editUrl?: string;
+  /** Pagefind filters, e.g. { domain: 'Fractal geometry', language: ['C++'] }. */
+  filters?: Record<string, string | string[]>;
+  /** Index the page for search. */
+  searchable?: boolean;
+  /** Show the inline (narrow-screen) table of contents above the content. */
+  inlineToc?: boolean;
+  jsonLd?: Record<string, unknown> | Record<string, unknown>[];
+  ogImage?: string;
+  pageType?: string;
+}
+
+const {
+  title,
+  description,
+  headings = [],
+  renderTitle = true,
+  eyebrow,
+  eyebrowHue,
+  crumbs = [],
+  editUrl,
+  filters = {},
+  searchable = true,
+  inlineToc = true,
+  jsonLd,
+  ogImage,
+  pageType = 'page',
+} = Astro.props;
+
+const filterEntries = Object.entries(filters).flatMap(([name, value]) =>
+  (Array.isArray(value) ? value : [value]).map((v) => [name, v] as const),
+);
+---
+
+<BaseLayout title={title} description={description} jsonLd={jsonLd} ogImage={ogImage}>
+  <SiteHeader hasSidebar />
+  <div class="docs-shell">
+    <Sidebar />
+    <main id="main" class="docs-main" tabindex="-1">
+      <article class="docs-article" data-pagefind-body={searchable ? '' : undefined} data-page-type={pageType}>
+        <div data-pagefind-ignore>
+          {crumbs.length > 0 && <Breadcrumbs items={crumbs} />}
+        </div>
+        {
+          renderTitle && (
+            <header class="page-header">
+              {eyebrow && (
+                <p class="eyebrow page-header__eyebrow">
+                  {eyebrowHue && <span class="dot" style={`--dot-color: var(--domain-${eyebrowHue})`} aria-hidden="true" />}
+                  {eyebrow}
+                </p>
+              )}
+              <h1 class="page-title">{title}</h1>
+              <p class="lead page-header__lead">{description}</p>
+            </header>
+          )
+        }
+        {
+          inlineToc && (
+            <div data-pagefind-ignore>
+              <Toc items={headings} variant="inline" />
+            </div>
+          )
+        }
+        <div class="prose page-content">
+          <slot />
+        </div>
+        <slot name="after" />
+        <div data-pagefind-ignore>
+          <PageFooterNav editUrl={editUrl} />
+        </div>
+        {filterEntries.map(([name, value]) => <span data-pagefind-filter={name} hidden>{value}</span>)}
+        <span data-pagefind-meta="type" hidden>{pageType}</span>
+      </article>
+    </main>
+    <aside class="docs-rail" aria-label="Page tools">
+      <div class="docs-rail__inner">
+        <Toc items={headings} variant="rail" />
+        <slot name="rail" />
+      </div>
+    </aside>
+  </div>
+  <SiteFooter />
+</BaseLayout>
+
+<style>
+  .docs-shell {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    max-inline-size: var(--page-max);
+    margin-inline: auto;
+    padding-inline: var(--gutter);
+  }
+
+  @media (min-width: 64rem) {
+    .docs-shell {
+      grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+      column-gap: var(--space-8);
+    }
+  }
+
+  @media (min-width: 80rem) {
+    .docs-shell {
+      grid-template-columns: var(--sidebar-width) minmax(0, 1fr) var(--toc-width);
+      column-gap: var(--space-10);
+    }
+  }
+
+  .docs-main {
+    min-inline-size: 0;
+    padding-block: var(--space-8) var(--space-16);
+    outline: none;
+  }
+
+  @media (max-width: 63.999rem) {
+    .docs-main {
+      grid-row: 1;
+    }
+  }
+
+  .docs-article {
+    max-inline-size: var(--content-max);
+    margin-inline: auto;
+  }
+
+  .page-header {
+    margin-block-end: var(--space-8);
+  }
+
+  .page-header__eyebrow {
+    margin-block-end: var(--space-3);
+  }
+
+  .page-title {
+    color: var(--color-heading);
+    font-family: var(--font-serif);
+    font-size: var(--text-4xl);
+    font-weight: 650;
+    line-height: 1.12;
+    letter-spacing: var(--tracking-tight);
+  }
+
+  .page-header__lead {
+    margin-block-start: var(--space-4);
+    max-inline-size: 40rem;
+  }
+
+  .docs-rail {
+    display: none;
+  }
+
+  @media (min-width: 80rem) {
+    .docs-rail {
+      display: block;
+    }
+
+    .docs-rail__inner {
+      position: sticky;
+      inset-block-start: calc(var(--header-height) + var(--space-8));
+      display: grid;
+      gap: var(--space-8);
+      padding-block: var(--space-8);
+    }
+  }
+</style>

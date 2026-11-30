@@ -1,0 +1,38 @@
+---
+interface Props {
+  text: string;
+  variant?: 'note' | 'danger' | 'success' | 'caution' | 'tip' | 'default';
+  size?: 'small' | 'medium' | 'large';
+}
+
+const { text, variant = 'default', size = 'small' } = Astro.props;
+---
+
+<span class:list={['badge', `badge--${variant}`, `badge--${size}`]}>{text}</span>
+
+<style>
+  .badge {
+    --badge-color: var(--color-fg-muted);
+    --badge-bg: var(--color-surface-2);
+    display: inline-block;
+    padding: 0.1em 0.55em;
+    border: 1px solid color-mix(in srgb, var(--badge-color) 30%, transparent);
+    border-radius: var(--radius-full);
+    background: var(--badge-bg);
+    color: var(--badge-color);
+    font-family: var(--font-sans);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    line-height: 1.5;
+    vertical-align: 0.1em;
+    white-space: nowrap;
+  }
+
+  .badge--note { --badge-color: var(--color-note); --badge-bg: var(--color-note-bg); }
+  .badge--tip,
+  .badge--success { --badge-color: var(--color-tip); --badge-bg: var(--color-tip-bg); }
+  .badge--caution { --badge-color: var(--color-caution); --badge-bg: var(--color-caution-bg); }
+  .badge--danger { --badge-color: var(--color-danger); --badge-bg: var(--color-danger-bg); }
+  .badge--medium { font-size: var(--text-sm); }
+  .badge--large { font-size: var(--text-md); }
+</style>

@@ -1,0 +1,15 @@
+---
+import Environment from './Environment.astro';
+
+interface Props {
+  /** The term being defined (shown in parentheses after "Definition n"). */
+  term?: string;
+  name?: string;
+  id?: string;
+  number?: string | number;
+}
+
+const { term, name, ...rest } = Astro.props;
+---
+
+<Environment kind="definition" name={term ?? name} {...rest}><slot /></Environment>

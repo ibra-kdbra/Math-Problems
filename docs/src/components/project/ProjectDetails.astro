@@ -1,0 +1,78 @@
+---
+/**
+ * Rendered after a project page's own content: how to build, run and test the project (from its
+ * manifest) and how it connects to the rest of the repository (related projects and the local
+ * knowledge graph).
+ */
+import { t } from '../../i18n/ui';
+import { getKnowledge, relatedProjects } from '../../lib/knowledge';
+import CodeBlock from '../CodeBlock.astro';
+import LocalGraph from '../graph/LocalGraph.astro';
+import CardList from './CardList.astro';
+import ProjectCard from './ProjectCard.astro';
+
+interface Props {
+  id: string;
+}
+
+const k = await getKnowledge();
+const p = k.projectById.get(Astro.props.id)!;
+const related = relatedProjects(k, p.id);
+const requires = p.build.requires ?? {};
+
+const buildLines = [
+  `cd ${/[\s()]/.test(p.path) ? `'${p.path}'` : p.path}`,
+  ...(requires.apt?.length ? [`sudo apt-get install -y ${requires.apt.join(' ')}`] : []),
+  ...(requires.pip?.length ? [`python3 -m pip install ${requires.pip.map((x) => (/[<>=\s]/.test(x) ? `'${x}'` : x)).join(' ')}`] : []),
+  ...(p.build.commands ?? []),
+];
+const runLines = [p.run.command, ...(p.run.headless ? [`# ${t('project.headless')}`, p.run.headless] : [])];
+const runner = [`python3 scripts/mp.py deps ${p.id}`, `python3 scripts/mp.py ci ${p.id}`, `python3 scripts/mp.py run ${p.id}`];
+---
+
+<section class="project-details prose" aria-labelledby="project-build-run">
+  <h2 id="project-build-run">{t('project.buildRun')}</h2>
+  {
+    requires.other?.length ? (
+      <p>
+        <strong>{t('project.otherRequires')}:</strong> {requires.other.join('; ')}
+      </p>
+    ) : null
+  }
+  <CodeBlock code={buildLines.join('\n')} lang="bash" label={t('project.buildCommands')} />
+  <CodeBlock code={runLines.join('\n')} lang="bash" label={t('project.run')} />
+  {p.test ? <CodeBlock code={p.test.command} lang="bash" label={t('project.test')} /> : <p class="project-details__muted">{t('project.noTest')}</p>}
+  <p>{t('project.runner')}</p>
+  <CodeBlock code={runner.join('\n')} lang="bash" label="mp.py" />
+
+  <h2 id="project-connections">{t('project.connections')}</h2>
+  {
+    related.length > 0 && (
+      <>
+        <h3 id="project-related">{t('project.related')}</h3>
+        <CardList>
+          {related.map((r) => (
+            <li>
+              <ProjectCard project={r} />
+            </li>
+          ))}
+        </CardList>
+      </>
+    )
+  }
+  <h3 id="project-local-graph">{t('project.localGraph')}</h3>
+  <p class="project-details__muted">{t('project.localGraphHint')}</p>
+  <LocalGraph focus={`project:${p.id}`} depth={2} />
+</section>
+
+<style>
+  .project-details {
+    margin-block-start: var(--space-4);
+  }
+
+  .project-details__muted {
+    color: var(--color-fg-muted);
+    font-size: var(--text-md);
+  }
+
+</style>

@@ -1,0 +1,90 @@
+/*
+ * Mermaid diagrams are rendered to SVG at build time with neutral colours; these rules re-theme
+ * them with the design tokens so they follow the light/dark switch (issue #380).
+ */
+.diagram {
+  margin-block: var(--space-6);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  overflow-x: auto;
+}
+
+.figure .diagram {
+  margin: 0;
+}
+
+.diagram svg {
+  display: block;
+  margin-inline: auto;
+  block-size: auto;
+  font-family: var(--font-sans) !important;
+}
+
+.diagram svg :is(.node rect, .node circle, .node ellipse, .node polygon, .node path, .node .label-container) {
+  fill: var(--color-accent-soft) !important;
+  stroke: var(--color-accent) !important;
+  stroke-width: 1.4px !important;
+}
+
+.diagram svg .cluster rect {
+  fill: var(--color-surface-2) !important;
+  stroke: var(--color-border-strong) !important;
+}
+
+.diagram svg :is(.flowchart-link, .edgePath path, .relation, .messageLine0, .messageLine1, .transition) {
+  stroke: var(--color-fg-muted) !important;
+}
+
+.diagram svg :is(marker path, .arrowheadPath, .arrowMarkerPath, marker circle) {
+  fill: var(--color-fg-muted) !important;
+  stroke: var(--color-fg-muted) !important;
+}
+
+.diagram svg :is(text, tspan, .nodeLabel, .edgeLabel, .label, .cluster-label text, .messageText, .noteText, .actor) {
+  fill: var(--color-fg) !important;
+  color: var(--color-fg) !important;
+}
+
+.diagram svg :is(.edgeLabel rect, .labelBkg, .edgeLabel .label rect) {
+  fill: var(--color-surface) !important;
+  background: var(--color-surface) !important;
+  opacity: 1 !important;
+}
+
+.diagram svg :is(.actor, .note, rect.actor) {
+  fill: var(--color-surface-2) !important;
+  stroke: var(--color-border-strong) !important;
+}
+
+/* Swatches on the "Writing pages" guide. */
+.token-swatches {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr));
+  gap: var(--space-2);
+  padding: 0 !important;
+  list-style: none;
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+}
+
+.token-swatches li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 !important;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.token-swatches li::before {
+  content: '';
+  inline-size: 1.4rem;
+  block-size: 1.4rem;
+  flex: none;
+  border-radius: var(--radius-sm);
+  background: var(--sw);
+}

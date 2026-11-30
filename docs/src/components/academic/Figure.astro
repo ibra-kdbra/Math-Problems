@@ -1,0 +1,78 @@
+---
+/**
+ * A numbered figure with a caption ("Figure n. caption"). Wraps any content (a diagram, a chart, an
+ * image) or shows `src` as a responsive image when it lives in src/assets/imgs/.
+ */
+import type { ImageMetadata } from 'astro';
+import { Image } from 'astro:assets';
+import { t } from '../../i18n/ui';
+import { inlineMath } from '../../lib/inline-math';
+
+interface Props {
+  caption: string;
+  id?: string;
+  number?: string | number;
+  src?: string;
+  alt?: string;
+  credit?: string;
+  /** Maximum width of the figure body, e.g. "32rem". */
+  width?: string;
+}
+
+const { caption, id, number, src, alt = '', credit, width } = Astro.props;
+let asset: ImageMetadata | undefined;
+if (src) {
+  const assets = import.meta.glob<{ default: ImageMetadata }>('../../assets/imgs/**/*.{png,jpg,jpeg,webp,avif}', { eager: true });
+  const stem = src.replace(/\.[a-z0-9]+$/i, '');
+  asset = Object.entries(assets).find(([p]) => p.replace(/^\.\.\/\.\.\/assets/, '').replace(/\.[a-z]+$/i, '') === stem)?.[1].default;
+}
+---
+
+<figure class="figure" id={id}>
+  <div class="figure__body" style={width ? `max-inline-size:${width}` : undefined}>
+    {asset ? <Image src={asset} alt={alt} widths={[480, 800, 1200].filter((w) => w <= asset.width)} sizes="(min-width: 64rem) 736px, 92vw" format="webp" loading="lazy" decoding="async" /> : src ? <img src={src} alt={alt} loading="lazy" decoding="async" /> : <slot />}
+  </div>
+  <figcaption class="figure__caption">
+    {id ? <a class="figure__label" href={`#${id}`}>{t('env.figure')} {number}.</a> : <span class="figure__label">{t('env.figure')} {number}.</span>}
+    <Fragment set:html={inlineMath(caption)} />
+    {credit && <span class="figure__credit">{credit}</span>}
+  </figcaption>
+</figure>
+
+<style>
+  .figure {
+    margin-block: var(--space-8) !important;
+  }
+
+  .figure__body {
+    margin-inline: auto;
+  }
+
+  .figure__body > :global(*) {
+    margin-block: 0 !important;
+  }
+
+  .figure__body :global(img) {
+    inline-size: 100%;
+  }
+
+  .figure__caption {
+    margin-block-start: var(--space-3) !important;
+    text-align: center;
+    text-wrap: balance;
+  }
+
+  .figure__label {
+    margin-inline-end: 0.35em;
+    color: var(--color-fg);
+    font-weight: 700;
+    text-decoration: none;
+  }
+
+  .figure__credit {
+    display: block;
+    margin-block-start: var(--space-1);
+    color: var(--color-fg-subtle);
+    font-size: var(--text-xs);
+  }
+</style>

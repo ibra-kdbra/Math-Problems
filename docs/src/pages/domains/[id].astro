@@ -1,0 +1,89 @@
+---
+/** /domains/<id>/: a mathematical domain with its projects, concepts and local graph. */
+import type { GetStaticPaths } from 'astro';
+import { getCollection } from 'astro:content';
+import LocalGraph from '../../components/graph/LocalGraph.astro';
+import CardList from '../../components/project/CardList.astro';
+import ProjectCard from '../../components/project/ProjectCard.astro';
+import { t } from '../../i18n/ui';
+import { getKnowledge } from '../../lib/knowledge';
+import DocsLayout from '../../layouts/DocsLayout.astro';
+
+export const getStaticPaths = (async () => {
+  const domains = await getCollection('domains');
+  return domains.map((d) => ({ params: { id: d.id } }));
+}) satisfies GetStaticPaths;
+
+const k = await getKnowledge();
+const domain = k.domainById.get(Astro.params.id!)!;
+const projects = [...domain.projects].sort((a, b) => a.name.localeCompare(b.name));
+const description = t('domain.description', {
+  projects: projects.length === 1 ? t('nav.projectCount', { n: 1 }) : t('nav.projectsCount', { n: projects.length }),
+  concepts: t('concept.count', { n: domain.concepts.length }),
+  name: domain.name.toLowerCase(),
+});
+const headings = [
+  { depth: 2, slug: 'projects', text: t('domain.projects') },
+  { depth: 2, slug: 'concepts', text: t('project.concepts') },
+  { depth: 2, slug: 'neighbourhood', text: t('project.localGraph') },
+];
+---
+
+<DocsLayout
+  title={domain.name}
+  description={description}
+  headings={headings}
+  eyebrow={t('domain.eyebrow')}
+  eyebrowHue={domain.hue}
+  crumbs={[{ label: domain.name }]}
+  filters={{ domain: domain.name, type: 'Domain' }}
+  ogImage={`/og/domains/${domain.id}.png`}
+  pageType="Domain"
+>
+  <h2 id="projects">{t('domain.projects')}</h2>
+  <CardList>
+    {
+      projects.map((p) => (
+        <li>
+          <ProjectCard project={p} />
+        </li>
+      ))
+    }
+  </CardList>
+
+  <h2 id="concepts">{t('project.concepts')}</h2>
+  <ul class="domain-concepts" role="list">
+    {
+      domain.concepts.map((c) => (
+        <li>
+          <a href={c.url}>{c.name}</a>
+          <span> — {c.summary}</span>
+        </li>
+      ))
+    }
+  </ul>
+
+  <h2 id="neighbourhood">{t('project.localGraph')}</h2>
+  <LocalGraph focus={`domain:${domain.id}`} depth={2} height={460} />
+</DocsLayout>
+
+<style>
+  .domain-concepts {
+    padding: 0 !important;
+    list-style: none;
+  }
+
+  .domain-concepts li {
+    padding-block: var(--space-1-5);
+    border-block-end: 1px solid var(--color-border);
+    font-size: var(--text-md);
+  }
+
+  .domain-concepts a {
+    font-weight: 620;
+  }
+
+  .domain-concepts span {
+    color: var(--color-fg-muted);
+  }
+</style>

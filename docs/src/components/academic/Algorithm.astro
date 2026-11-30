@@ -1,0 +1,170 @@
+---
+/**
+ * Pseudo-code with numbered lines and a caption ("Algorithm n: caption"). Write the steps as a
+ * Markdown ordered list; nest lists to indent blocks. Lines are numbered continuously.
+ */
+import { t } from '../../i18n/ui';
+import { inlineMath } from '../../lib/inline-math';
+
+interface Props {
+  caption: string;
+  id?: string;
+  number?: string | number;
+  input?: string;
+  output?: string;
+  complexity?: string;
+}
+
+const { caption, id, number, input, output, complexity } = Astro.props;
+---
+
+<figure class="algorithm" id={id}>
+  <figcaption class="algorithm__caption">
+    {id ? <a href={`#${id}`} class="algorithm__label">{t('env.algorithm')} {number}</a> : <span class="algorithm__label">{t('env.algorithm')} {number}</span>}
+    <span class="algorithm__title" set:html={inlineMath(caption)} />
+  </figcaption>
+  {
+    (input || output) && (
+      <dl class="algorithm__io">
+        {input && (
+          <div>
+            <dt>{t('algorithm.input')}</dt>
+            <dd set:html={inlineMath(input)} />
+          </div>
+        )}
+        {output && (
+          <div>
+            <dt>{t('algorithm.output')}</dt>
+            <dd set:html={inlineMath(output)} />
+          </div>
+        )}
+      </dl>
+    )
+  }
+  <div class="algorithm__lines">
+    <slot />
+  </div>
+  {
+    complexity && (
+      <p class="algorithm__complexity">
+        <span>{t('algorithm.complexity')}:</span> <Fragment set:html={inlineMath(complexity)} />
+      </p>
+    )
+  }
+</figure>
+
+<style>
+  .algorithm {
+    margin-block: var(--space-8) !important;
+    border-block: 2px solid var(--env-algorithm);
+    background: var(--env-algorithm-bg);
+    font-size: var(--text-md);
+    counter-reset: algo-line;
+  }
+
+  .algorithm__caption {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    align-items: baseline;
+    margin: 0 !important;
+    padding: var(--space-2) var(--space-4);
+    border-block-end: 1px solid color-mix(in srgb, var(--env-algorithm) 40%, transparent);
+    color: var(--color-fg) !important;
+    font-family: var(--font-serif) !important;
+    font-size: var(--text-md) !important;
+  }
+
+  .algorithm__label {
+    color: var(--env-algorithm);
+    font-family: var(--font-sans);
+    font-size: 0.8em;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    text-decoration: none;
+  }
+
+  .algorithm__title {
+    font-weight: 600;
+  }
+
+  .algorithm__io {
+    display: grid !important;
+    gap: var(--space-1);
+    margin: 0;
+    padding: var(--space-2) var(--space-4) 0;
+  }
+
+  .algorithm__io div {
+    display: flex;
+    gap: var(--space-2);
+  }
+
+  .algorithm__io dt {
+    min-inline-size: 4.5rem;
+    color: var(--color-fg-muted);
+    font-family: var(--font-sans);
+    font-size: var(--text-sm);
+    font-weight: 650;
+  }
+
+  .algorithm__io dd {
+    margin: 0;
+  }
+
+  .algorithm__lines {
+    position: relative;
+    padding: var(--space-2) var(--space-4) var(--space-3) 3.2em;
+  }
+
+  .algorithm__lines :global(ol),
+  .algorithm__lines :global(ul) {
+    margin: 0 !important;
+    padding-inline-start: 0 !important;
+    list-style: none;
+  }
+
+  .algorithm__lines :global(li ol),
+  .algorithm__lines :global(li ul) {
+    margin-inline-start: 0.4em !important;
+    padding-inline-start: 1.1em !important;
+    border-inline-start: 1px solid color-mix(in srgb, var(--env-algorithm) 35%, transparent);
+  }
+
+  .algorithm__lines :global(li) {
+    margin: 0 !important;
+    line-height: 1.75;
+    counter-increment: algo-line;
+  }
+
+  .algorithm__lines :global(li)::before {
+    content: counter(algo-line);
+    position: absolute;
+    inset-inline-start: 0;
+    inline-size: 2.2em;
+    color: var(--color-fg-muted);
+    font-family: var(--font-mono);
+    font-size: 0.78em;
+    line-height: 2.25;
+    text-align: end;
+  }
+
+  .algorithm__lines :global(li > p) {
+    display: inline;
+    margin: 0;
+  }
+
+  .algorithm__complexity {
+    margin: 0 !important;
+    padding: var(--space-2) var(--space-4);
+    border-block-start: 1px solid color-mix(in srgb, var(--env-algorithm) 40%, transparent);
+    font-size: var(--text-sm);
+  }
+
+  .algorithm__complexity span {
+    color: var(--color-fg-muted);
+    font-family: var(--font-sans);
+    font-weight: 650;
+  }
+</style>

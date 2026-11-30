@@ -1,73 +1,64 @@
 ---
+import CodeBlock from './CodeBlock.astro';
+
 export interface Props {
-  title?: string
-  commands: { label: string; code: string }[]
-  size?: 'sm' | 'md' | 'lg'
-  theme?: 'light' | 'dark'
+  title?: string;
+  commands: { label: string; code: string }[];
+  size?: 'sm' | 'md' | 'lg';
+  theme?: 'light' | 'dark';
 }
-const { title, commands, size = 'md', theme = 'light' } = Astro.props
+
+const { title, commands } = Astro.props;
 ---
-<div class={`command-checklist ${theme} ${size}`}>
-  {title && <h3>{title}</h3>}
-  <ul>
-    {commands.map(cmd => (
-      <li>
-        <span class="command-label">{cmd.label}</span>
-        <pre><code>{cmd.code}</code></pre>
-      </li>
-    ))}
-  </ul>
+
+<div class="checklist">
+  {title && <h3 class="checklist__title">{title}</h3>}
+  <ol class="checklist__steps">
+    {
+      commands.map((cmd) => (
+        <li>
+          <span class="checklist__label">{cmd.label}</span>
+          <CodeBlock code={cmd.code} lang="bash" />
+        </li>
+      ))
+    }
+  </ol>
 </div>
 
 <style>
-.command-checklist {
-  padding: 1.5rem;
-  border-left: 4px solid hsl(var(--primary));
-  background: linear-gradient(135deg, hsl(var(--secondary) / 0.3), hsl(var(--background)));
-  border-radius: 0.75rem;
-  border: 1px solid hsl(var(--border) / 0.5);
-  box-shadow: var(--shadow-sm);
-  margin-block: 1.5rem;
-}
+  .checklist {
+    margin-block: var(--space-6);
+    padding: var(--space-5);
+    border: 1px solid var(--color-border);
+    border-inline-start: 3px solid var(--color-accent);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface);
+  }
 
-.command-checklist h3 {
-  margin-top: 0;
-  margin-bottom: 1rem;
-  color: var(--sl-color-white);
-  font-size: 1.15rem;
-}
+  .checklist__title {
+    margin: 0 0 var(--space-4) !important;
+    padding: 0 !important;
+    border: 0 !important;
+  }
 
-.command-checklist ul { 
-  list-style: none; 
-  padding: 0; 
-  margin: 0; 
-  display: flex;
-  flex-direction: column;
-  gap: 1.25rem;
-}
+  .checklist__steps {
+    display: grid;
+    gap: var(--space-4);
+    margin: 0;
+    padding-inline-start: 1.4em !important;
+  }
 
-.command-label {
-  font-weight: 600;
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  margin-bottom: 0.5rem;
-  color: hsl(var(--foreground));
-  font-size: 0.95rem;
-}
+  .checklist__steps > li {
+    min-inline-size: 0;
+  }
 
-pre {
-  background: hsl(var(--muted-foreground) / 0.1);
-  padding: 0.75rem 1rem;
-  border-radius: 0.5rem;
-  overflow-x: auto;
-  border: 1px solid hsl(var(--border) / 0.5);
-  box-shadow: inset 0 1px 3px rgba(0,0,0,0.1);
-}
+  .checklist__label {
+    font-family: var(--font-sans);
+    font-size: var(--text-sm);
+    font-weight: 650;
+  }
 
-pre code {
-  font-family: 'JetBrains Mono', 'Fira Code', monospace;
-  font-size: 0.85em;
-  color: var(--sl-color-text-accent);
-}
+  .checklist__steps :global(.code-block) {
+    margin-block: var(--space-2) 0;
+  }
 </style>

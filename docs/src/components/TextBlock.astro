@@ -1,4 +1,9 @@
 ---
+/**
+ * Prose wrapper kept for existing pages. Every prop maps to a real style (issue #366); the default
+ * alignment is now start-aligned rather than justified. `isProse` and `invertInDark` are accepted for
+ * compatibility: content is always set in the reading typography and follows the theme.
+ */
 export interface Props {
   size?: 'sm' | 'base' | 'lg' | 'xl';
   weight?: 'light' | 'normal' | 'medium' | 'bold';
@@ -14,56 +19,79 @@ export interface Props {
 const {
   size = 'base',
   weight = 'normal',
-  maxWidth = '2xl',
-  textAlign = 'justify',
+  maxWidth = 'full',
+  textAlign = 'left',
   lineHeight = 'relaxed',
   spacing = 'normal',
-  isProse = true,
-  tag = 'section',
-  invertInDark = true
+  tag = 'div',
 } = Astro.props;
 
-const Tag = tag as keyof HTMLElementTagNameMap;
-
-const sizeMap = {
-  sm: 'text-sm',
-  base: 'text-base',
-  lg: 'text-lg',
-  xl: 'text-xl'
-};
-
-const weightMap = {
-  light: 'font-light',
-  normal: 'font-normal',
-  medium: 'font-medium',
-  bold: 'font-bold'
-};
-
-const lineHeightMap = {
-  normal: 'leading-normal',
-  relaxed: 'leading-relaxed',
-  loose: 'leading-loose'
-};
-
-const spacingMap = {
-  tight: 'space-y-2',
-  normal: 'space-y-4',
-  wide: 'space-y-6'
-};
-
-const classes = [
-  'mx-auto reveal-on-scroll',
-  `max-w-${maxWidth}`,
-  sizeMap[size],
-  weightMap[weight],
-  `text-${textAlign}`,
-  lineHeightMap[lineHeight],
-  spacingMap[spacing],
-  isProse ? 'prose' : '',
-  isProse && invertInDark ? 'dark:prose-invert' : ''
-].join(' ');
+const Tag = tag as 'div';
 ---
 
-<Tag class={classes}>
+<Tag
+  class:list={[
+    'text-block',
+    `text-block--${size}`,
+    `text-block--w-${weight}`,
+    `text-block--max-${maxWidth}`,
+    `text-block--align-${textAlign}`,
+    `text-block--lh-${lineHeight}`,
+    `text-block--gap-${spacing}`,
+  ]}
+>
   <slot />
 </Tag>
+
+<style>
+  .text-block > :global(* + *) {
+    margin-block-start: var(--tb-gap);
+  }
+
+  .text-block--gap-tight { --tb-gap: 0.6em; }
+  .text-block--gap-normal { --tb-gap: 1.1em; }
+  .text-block--gap-wide { --tb-gap: 1.6em; }
+
+  .text-block--sm { font-size: var(--text-md); }
+  .text-block--base { font-size: inherit; }
+  .text-block--lg {
+    color: var(--color-fg-muted);
+    font-size: var(--text-xl);
+    line-height: 1.55;
+  }
+  .text-block--xl {
+    color: var(--color-fg-muted);
+    font-size: var(--text-2xl);
+    line-height: 1.45;
+  }
+
+  .text-block--w-light { font-weight: 300; }
+  .text-block--w-normal { font-weight: 400; }
+  .text-block--w-medium { font-weight: 450; }
+  .text-block--w-bold { font-weight: 650; }
+
+  .text-block--max-sm { max-inline-size: 24rem; }
+  .text-block--max-md { max-inline-size: 28rem; }
+  .text-block--max-lg { max-inline-size: 32rem; }
+  .text-block--max-xl { max-inline-size: 36rem; }
+  .text-block--max-2xl { max-inline-size: 42rem; }
+  .text-block--max-3xl { max-inline-size: 48rem; }
+  .text-block--max-4xl { max-inline-size: 56rem; }
+  .text-block--max-full { max-inline-size: none; }
+
+  .text-block--align-left { text-align: start; }
+  .text-block--align-center { text-align: center; }
+  .text-block--align-justify {
+    text-align: justify;
+    hyphens: auto;
+  }
+
+  @media (max-width: 40rem) {
+    .text-block--align-justify {
+      text-align: start;
+    }
+  }
+
+  .text-block--lh-normal { line-height: var(--leading-normal); }
+  .text-block--lh-loose { line-height: 1.9; }
+</style>

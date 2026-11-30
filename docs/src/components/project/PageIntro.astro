@@ -1,0 +1,26 @@
+---
+/**
+ * Rendered where the remark-page-meta plugin inserts `<PageMeta />` (right under the page title):
+ * the project metadata panel generated from the manifest (issue #375), then the narrow-screen
+ * table of contents.
+ */
+import Toc from '../shell/Toc.astro';
+import ProjectFacts from './ProjectFacts.astro';
+
+const page = Astro.locals.page;
+---
+
+{
+  page && (
+    <div class="page-intro not-prose" data-pagefind-ignore>
+      {page.projectId && <ProjectFacts id={page.projectId} />}
+      <Toc items={page.headings} variant="inline" />
+    </div>
+  )
+}
+
+<style>
+  .page-intro {
+    margin-block: var(--space-6) var(--space-8);
+  }
+</style>

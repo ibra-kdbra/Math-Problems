@@ -1,79 +1,64 @@
 ---
-title: 'Introduction'
-description: 'Math Problems'
+title: Introduction
+description: What the Math-Problems repository contains, how it is organised and how to find your way around this site.
 ---
 
-import { Card, CardGrid, GroupName, TextBlock } from '../../../components/components'
+import RepoFacts from '../../../components/RepoFacts.astro'
+import { Card, CardGrid } from '../../../components/components'
 
-<div class="space-y-0">
-<GroupName>Getting Started</GroupName>
-# Introduction
-</div>
+Math-Problems is a collection of programs that implement mathematics. Some are small and
+classical, such as Euclid's algorithm, sieves for primes and the Quine–McCluskey method for
+minimising Boolean functions. Others are full simulations: strange attractors integrated with
+Runge–Kutta, escape-time fractals rendered on every CPU core, continuous cellular automata, swarm
+optimisers and slime-mould transport networks. Every program can be built and run, and every one
+has a page here that explains the mathematics behind it.
 
-<TextBlock size="lg" maxWidth="3xl" isProse invertInDark>
-Mathematics is more than just numbers—it is the language that powers programming.
-From shaping algorithms and optimizing code to securing data through cryptography,
-math provides the tools needed to tackle challenges with precision and creativity.
-Key concepts such as logic, sets, functions, relations, graphs, matrices, calculus,
-and discrete mathematics form the foundation upon which modern software is built.
-</TextBlock>
-![Astro-docs](../../../assets/hero.svg)
+## How the repository is organised
 
-## Technologies used
+Each project is a directory with its own build and a `project.yaml` manifest that records what it
+is: its mathematical domain, the concepts it implements, its languages, how to build, run and test
+it, its licence, and where it came from when it is based on someone else's work. This site is
+generated from those manifests, so the sidebar, the project facts on every page, the concept pages
+and the knowledge graph always agree with the code.
 
-<p align="center">
-  <a href="https://skillicons.dev">
-    <img src="https://skillicons.dev/icons?i=cpp,c,qt,python,cmake,js,java,matlab,html,css" style= "border: none; baground: transparent; display: inline-block;" />
-  </a>
-</p>
+<CardGrid>
+  <Card title="Browse by domain" icon="layers">
+    The sidebar groups projects by area of mathematics, from number theory to complex systems.
+    [The Math-Problems Journey](/journey-intro/) suggests an order.
+  </Card>
+  <Card title="Follow a concept" icon="sigma">
+    [Concept pages](/concepts/) collect every project that uses an idea such as the Lorenz system,
+    modular exponentiation or Lévy flights.
+  </Card>
+  <Card title="See the connections" icon="graph">
+    The [knowledge graph](/graph/) shows projects, concepts and domains together; hover a node to
+    see its neighbourhood.
+  </Card>
+  <Card title="Build and run" icon="terminal">
+    The [quickstart](/getting-started/quickstart/) shows the task runner that builds, tests and runs
+    any project from its manifest.
+  </Card>
+</CardGrid>
 
-## OS that can run on
+## Languages and tools
 
-<p align="center">
-  <a href="https://skillicons.dev">
-    <img src="https://skillicons.dev/icons?i=arch,debian,windows" style="border: none; background: transparent; display: inline-block;" />
-  </a>
-</p>
+The projects are written in the language that suits them, so the repository is deliberately
+multilingual. Counted from the manifests:
 
-### From Theory to Code: Math Essentials
+<RepoFacts />
 
-### Functions
-<TextBlock size="base" maxWidth="2xl" isProse invertInDark>
-Functions are reusable blocks of code that perform specific tasks. They help in breaking down complex problems into manageable pieces.
-</TextBlock>
-```python
-def greet(name):
-    return f"Welcome, {name}!"
-print(greet("ibra-kdbra"))
-```
+The programs run on Linux; most also build on macOS and Windows. Each project page lists the
+system packages its build needs.
 
-### Graphs
-<TextBlock size="base" maxWidth="2xl" isProse invertInDark>
-Graphs are used to represent relationships between objects. They are fundamental in various algorithms and data structures.
-</TextBlock>
-```c++
-#include <bits/stdc++.h>
-using namespace std;
+## Reading a project page
 
-int main() {
-    // Create a graph using adjacency list
-    int vertices = 5;
-    vector<vector<int>> adjList(vertices);
+A project page starts with a facts panel: the domain, whether the build works, the languages,
+the build system, the licence and the upstream author for projects based on other people's work,
+then links to the source and to the concepts the project implements. The body explains the
+mathematics and the implementation. At the end of the page you will find the exact commands to
+build, run and test the project, related projects, and a small map of the project's neighbourhood in
+the knowledge graph.
 
-    // Adding edges
-    adjList[0].push_back(1);
-    adjList[0].push_back(2);
-    adjList[1].push_back(3);
-    adjList[2].push_back(4);
-
-    // Display the adjacency list
-    for(int i = 0; i < vertices; ++i){
-        cout << "Vertex " << i << ": ";
-        for(auto &v : adjList[i]){
-            cout << v << " ";
-        }
-        cout << endl;
-    }
-    return 0;
-}
-```
+Mathematics is typeset with KaTeX, definitions and theorems are numbered, and code blocks can be
+copied with one click. The [writing guide](/getting-started/writing-pages/) shows every component a
+page can use.

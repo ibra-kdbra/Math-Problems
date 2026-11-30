@@ -1,0 +1,182 @@
+/*
+ * Design tokens (issue #371): the single source of colour, type, spacing, radius, elevation and
+ * motion for the site. Components use the semantic tokens (--color-*, --space-*, ...), never raw
+ * values.
+ *
+ * Theming: every colour is written once with light-dark(). The used colour scheme follows the
+ * operating system by default and is pinned by <html data-theme="light|dark">, which the inline
+ * script in BaseLayout sets from the persisted choice before first paint (no flash).
+ * Text/background pairs are AA (>= 4.5:1) in both themes; see the "Writing pages" guide.
+ */
+:root {
+  color-scheme: light dark;
+
+  /* ---- Typography ---------------------------------------------------------------------- */
+  --font-serif: 'Source Serif 4 Variable', 'Source Serif 4', 'Iowan Old Style', Georgia, 'Times New Roman', serif;
+  --font-sans: 'Inter Variable', Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --text-2xs: 0.6875rem;
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-md: 1.0625rem;
+  --text-lg: 1.1875rem;
+  --text-xl: clamp(1.1875rem, 1.05rem + 0.5vw, 1.375rem);
+  --text-2xl: 1.625rem;
+  --text-3xl: clamp(1.75rem, 1.4rem + 1.4vw, 2.25rem);
+  --text-4xl: clamp(2.125rem, 1.6rem + 2.2vw, 3rem);
+  --text-5xl: clamp(2.5rem, 1.7rem + 3.6vw, 4.25rem);
+
+  --leading-tight: 1.2;
+  --leading-snug: 1.35;
+  --leading-normal: 1.55;
+  --leading-prose: 1.7;
+  --tracking-tight: -0.015em;
+  --tracking-wide: 0.06em;
+
+  --measure: 44rem; /* comfortable line length for prose */
+
+  /* ---- Spacing (4px grid) -------------------------------------------------------------- */
+  --space-0-5: 0.125rem;
+  --space-1: 0.25rem;
+  --space-1-5: 0.375rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-10: 2.5rem;
+  --space-12: 3rem;
+  --space-16: 4rem;
+  --space-20: 5rem;
+  --space-24: 6rem;
+
+  /* ---- Radius ---------------------------------------------------------------------------- */
+  --radius-xs: 3px;
+  --radius-sm: 5px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 18px;
+  --radius-full: 999px;
+
+  /* ---- Layout ---------------------------------------------------------------------------- */
+  --header-height: 3.75rem;
+  --sidebar-width: 17.5rem;
+  --toc-width: 15rem;
+  --content-max: 46rem;
+  --page-max: 92rem;
+  --gutter: clamp(1rem, 0.6rem + 1.6vw, 2rem);
+
+  /* ---- Motion ---------------------------------------------------------------------------- */
+  --duration-fast: 120ms;
+  --duration: 200ms;
+  --duration-slow: 360ms;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+
+  /* ---- Colour: surfaces and text --------------------------------------------------------- */
+  --color-bg: light-dark(#fbfaf6, #111317);
+  --color-surface: light-dark(#ffffff, #171a1f);
+  --color-surface-2: light-dark(#f4f2ec, #1d2027);
+  --color-surface-3: light-dark(#ebe8e0, #262a32);
+  --color-overlay: light-dark(rgb(28 27 25 / 0.42), rgb(0 0 0 / 0.62));
+  --color-border: light-dark(#e2ded4, #2b2f37);
+  --color-border-strong: light-dark(#c9c3b6, #414753);
+  --color-fg: light-dark(#1d1c1a, #ebe9e4);
+  --color-fg-muted: light-dark(#55524b, #b4b0a7);
+  --color-fg-subtle: light-dark(#6b675e, #9d998f);
+  --color-heading: light-dark(#121110, #f5f4f0);
+
+  /* Accent: an ink blue for links and focus. */
+  --color-accent: light-dark(#2c4bb0, #9eb1ff);
+  --color-accent-strong: light-dark(#1f3a8f, #c3cfff);
+  --color-accent-soft: light-dark(#e9edfb, #1e2645);
+  --color-accent-border: light-dark(#bcc8f1, #34407a);
+  --color-on-accent: light-dark(#ffffff, #0d1330);
+  --color-focus: light-dark(#2c4bb0, #a9bbff);
+  --color-selection: light-dark(#cfd9fb, #2f3d78);
+  --color-mark: light-dark(#fdf0b8, #4b4113);
+
+  /* Code */
+  --color-code-bg: light-dark(#f5f3ee, #1a1d23);
+  --color-code-inline-bg: light-dark(#efece5, #252931);
+  --color-code-fg: light-dark(#262421, #e4e2dd);
+  --color-code-border: light-dark(#e4e0d6, #2c3139);
+
+  /* Status (always paired with an icon and a label) */
+  --color-note: light-dark(#2c4bb0, #9eb1ff);
+  --color-note-bg: light-dark(#eef1fc, #192038);
+  --color-tip: light-dark(#17703f, #6fd39c);
+  --color-tip-bg: light-dark(#eaf6ef, #13261c);
+  --color-caution: light-dark(#8a5200, #f1bd59);
+  --color-caution-bg: light-dark(#fcf3e2, #2b2112);
+  --color-danger: light-dark(#b42323, #ff9a92);
+  --color-danger-bg: light-dark(#fcecea, #321818);
+  --color-success: light-dark(#17703f, #6fd39c);
+
+  /* Mathematical environments */
+  --env-theorem: light-dark(#2c4bb0, #9eb1ff);
+  --env-theorem-bg: light-dark(#f1f3fc, #181e33);
+  --env-definition: light-dark(#0f6b5a, #63d1b8);
+  --env-definition-bg: light-dark(#ecf6f3, #132622);
+  --env-example: light-dark(#8a5200, #f1bd59);
+  --env-example-bg: light-dark(#fbf5ea, #251e12);
+  --env-remark: light-dark(#5c5850, #b4b0a7);
+  --env-algorithm: light-dark(#6a3fb5, #c5a8ff);
+  --env-algorithm-bg: light-dark(#f5f0fc, #211a33);
+
+  /* Categorical palette for domains (graph, chips, charts): fixed order, never cycled. Slots 1-8
+     pass the CVD checks; with 11 domains, slots 9-11 rely on secondary encoding (labels, position
+     in the graph, legend and filters), never on colour alone. */
+  --domain-1: light-dark(#2a72cf, #4b9af0);
+  --domain-2: light-dark(#d65f1d, #ec7a3c);
+  --domain-3: light-dark(#00957a, #13b896);
+  --domain-4: light-dark(#b07800, #dba32a);
+  --domain-5: light-dark(#cc4f86, #ea6fa0);
+  --domain-6: light-dark(#18802c, #3cba52);
+  --domain-7: light-dark(#6a4ce2, #a594f2);
+  --domain-8: light-dark(#d23b3c, #f07374);
+  --domain-9: light-dark(#0089b0, #34b4d8);
+  --domain-10: light-dark(#9c5a2c, #cc8c5e);
+  --domain-11: light-dark(#5e7a10, #a2b53a);
+
+  /* Chart series (first slots of the same palette) and chart chrome */
+  --series-1: var(--domain-1);
+  --series-2: var(--domain-2);
+  --series-3: var(--domain-3);
+  --series-4: var(--domain-7);
+  --chart-grid: light-dark(#e9e6de, #2a2e35);
+  --chart-axis: light-dark(#b9b3a6, #4b515c);
+
+  /* Graph */
+  --graph-edge: light-dark(rgb(60 56 48 / 0.28), rgb(220 216 205 / 0.22));
+  --graph-edge-strong: light-dark(rgb(44 75 176 / 0.85), rgb(158 177 255 / 0.9));
+  --graph-label: var(--color-fg);
+  --graph-halo: var(--color-bg);
+
+  /* ---- Elevation ------------------------------------------------------------------------- */
+  --shadow-xs: 0 1px 2px light-dark(rgb(28 27 25 / 0.06), rgb(0 0 0 / 0.4));
+  --shadow-sm: 0 1px 2px light-dark(rgb(28 27 25 / 0.05), rgb(0 0 0 / 0.35)),
+    0 2px 6px light-dark(rgb(28 27 25 / 0.05), rgb(0 0 0 / 0.25));
+  --shadow-md: 0 2px 4px light-dark(rgb(28 27 25 / 0.05), rgb(0 0 0 / 0.35)),
+    0 8px 24px light-dark(rgb(28 27 25 / 0.08), rgb(0 0 0 / 0.4));
+  --shadow-lg: 0 12px 48px light-dark(rgb(28 27 25 / 0.16), rgb(0 0 0 / 0.55));
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 0ms;
+    --duration: 0ms;
+    --duration-slow: 0ms;
+  }
+}

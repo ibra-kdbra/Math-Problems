@@ -1,0 +1,97 @@
+---
+/**
+ * WCAG contrast of the text/background token pairs in both themes, computed at build time from
+ * src/styles/tokens.css (issue #371). The build fails if a pair drops below AA (4.5:1).
+ */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+const css = readFileSync(join(process.cwd(), 'src', 'styles', 'tokens.css'), 'utf8');
+const tokens = new Map<string, [string, string]>();
+for (const m of css.matchAll(/--([a-z0-9-]+):\s*light-dark\((#[0-9a-f]{6}),\s*(#[0-9a-f]{6})\)/gi)) tokens.set(m[1]!, [m[2]!, m[3]!]);
+
+const lum = (hex: string) => {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+};
+const ratio = (a: string, b: string) => {
+  const [l1, l2] = [lum(a), lum(b)].sort((x, y) => y - x);
+  return (l1! + 0.05) / (l2! + 0.05);
+};
+
+const pairs: [string, string][] = [
+  ['color-fg', 'color-bg'],
+  ['color-heading', 'color-bg'],
+  ['color-fg-muted', 'color-bg'],
+  ['color-fg-subtle', 'color-bg'],
+  ['color-fg-muted', 'color-surface-2'],
+  ['color-accent', 'color-bg'],
+  ['color-accent', 'color-surface'],
+  ['color-accent-strong', 'color-accent-soft'],
+  ['color-on-accent', 'color-accent'],
+  ['color-code-fg', 'color-code-bg'],
+  ['color-note', 'color-note-bg'],
+  ['color-tip', 'color-tip-bg'],
+  ['color-caution', 'color-caution-bg'],
+  ['color-danger', 'color-danger-bg'],
+  ['env-theorem', 'env-theorem-bg'],
+  ['env-definition', 'env-definition-bg'],
+  ['env-example', 'env-example-bg'],
+  ['env-algorithm', 'env-algorithm-bg'],
+];
+const rows = pairs.map(([fg, bg]) => {
+  const f = tokens.get(fg);
+  const b = tokens.get(bg);
+  if (!f || !b) throw new Error(`ContrastTable: token --${!f ? fg : bg} not found in tokens.css`);
+  const light = ratio(f[0], b[0]);
+  const dark = ratio(f[1], b[1]);
+  if (light < 4.5 || dark < 4.5) throw new Error(`--${fg} on --${bg} is below WCAG AA (${light.toFixed(2)} / ${dark.toFixed(2)})`);
+  return { fg, bg, f, b, light, dark };
+});
+---
+
+<div class="table-scroll" tabindex="0" role="region" aria-label="Contrast of text tokens">
+  <table class="contrast">
+    <thead>
+      <tr>
+        <th scope="col">Text token</th>
+        <th scope="col">Background token</th>
+        <th scope="col">Light</th>
+        <th scope="col">Dark</th>
+      </tr>
+    </thead>
+    <tbody>
+      {
+        rows.map((r) => (
+          <tr>
+            <td><code>--{r.fg}</code></td>
+            <td><code>--{r.bg}</code></td>
+            <td>
+              <span class="contrast__sample" style={`color:${r.f[0]};background:${r.b[0]}`}>Aa</span> {r.light.toFixed(1)}:1
+            </td>
+            <td>
+              <span class="contrast__sample" style={`color:${r.f[1]};background:${r.b[1]}`}>Aa</span> {r.dark.toFixed(1)}:1
+            </td>
+          </tr>
+        ))
+      }
+    </tbody>
+  </table>
+</div>
+
+<style>
+  .contrast td {
+    white-space: nowrap;
+  }
+
+  .contrast__sample {
+    display: inline-block;
+    min-inline-size: 2.2em;
+    margin-inline-end: var(--space-2);
+    padding: 0 var(--space-1);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-xs);
+    font-weight: 650;
+    text-align: center;
+  }
+</style>

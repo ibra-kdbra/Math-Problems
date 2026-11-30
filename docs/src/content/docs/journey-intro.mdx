@@ -1,24 +1,40 @@
 ---
-title: "The Math-Problems Journey"
-description: "How to use this repository as a learning path."
+title: The Math-Problems Journey
+description: A suggested path through the repository, domain by domain, from integer arithmetic to chaos and artificial life.
 ---
 
 import { JourneyRoadmap } from '../../components/components'
 
-Welcome to the **Math-Problems Journey**.
+The repository is organised by area of mathematics rather than by difficulty, but the areas build
+on each other. The diagram suggests one way through: start with arithmetic and algorithms, move to
+calculus and numerical methods, and then to dynamical systems, where iteration and integration meet
+chaos, fractals and self-organisation.
 
-This repository is not just a collection of code snippets; it is a structured exploration of computational mathematics. Whether you are a student, a researcher, or just a curious programmer, this guide will help you navigate the complex systems contained within.
+```mermaid
+flowchart TD
+  accTitle: Suggested order of the domains
+  accDescr: Number theory leads to cryptography. Discrete mathematics leads to optimisation and to signals and coding. Calculus leads to numerical methods, which lead to dynamical systems, then to fractals and to complex systems; geometry and graphics supports fractals.
+  NT[Number theory and algebra] --> CR[Cryptography]
+  DM[Logic, discrete maths and algorithms] --> OP[Optimisation and search]
+  DM --> SC[Signals, coding and compression]
+  CA[Calculus and symbolic computation] --> NM[Numerical methods and linear algebra]
+  NM --> DS[Dynamical systems and chaos]
+  DS --> FR[Fractal geometry]
+  DS --> CS[Complex systems and artificial life]
+  GG[Geometry and computer graphics] --> FR
+  NT --> DM
+```
 
-## Why a Journey?
+## Domains and their projects
 
-Mathematics and computer science are deeply interconnected. To truly understand concepts like **Evolutionary Dynamics** or **Deterministic Chaos**, you must first understand the fundamental algorithms that make simulating them possible.
-
-We have structured this repository into four distinct stages. We recommend exploring them in order:
+Every domain links to an overview with its projects, concepts and a map of how they connect. The
+projects of each domain are listed below.
 
 <JourneyRoadmap />
 
----
+## Going sideways
 
-## Ready?
-
-Pick a stage from the sidebar on the left, or head straight to **[Stage 1: Getting Started](/getting-started/quickstart)** to begin!
+Many ideas cross domains. Escape-time iteration links five fractal renderers; particle systems
+connect Particle Life, Gravity Particles, Physarum and the Primordial Particle System; the Lorenz
+system appears in two projects written in different languages. The [concept index](/concepts/) and
+the [knowledge graph](/graph/) are the quickest way to follow those threads.
