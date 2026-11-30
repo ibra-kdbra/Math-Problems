@@ -11,9 +11,9 @@ body:
         - Encoder_Decoder/image_en-decoding
         - Equations_Field/Differentiator
         - Equations_Field/Equa_Plot
-        - Mandlebrot/Fractal-gh
-        - Mandlebrot/Mandelbrot-Coloring
-        - Mandlebrot/Mandelbrot-set-explorer
+        - Mandelbrot/Fractal-gh
+        - Mandelbrot/Mandelbrot-Coloring
+        - Mandelbrot/Mandelbrot-set-explorer
         - Math_Chaos/Buddhabrot_Computation
         - Math_Chaos/Chaos-Equations
         - Math_Chaos/Chaos_Dotter
