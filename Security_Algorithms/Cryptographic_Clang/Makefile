@@ -17,11 +17,13 @@ aes_cbc.o: aes_cbc.c aes_cbc.h
 
 SANITIZE ?= -fsanitize=address,undefined -fno-omit-frame-pointer
 
-test: aes.c aes.h aes_cbc.c aes_cbc.h aes_cmac.c aes_cmac.h hmac.c hmac.h sha256.c sha256.h test_aes_cbc.c test_mac.c
+test: aes.c aes.h aes_cbc.c aes_cbc.h aes_cmac.c aes_cmac.h hmac.c hmac.h sha256.c sha256.h bignum.c bignum.h test_aes_cbc.c test_mac.c test_bignum.c
 	$(CC) -std=c11 -g -Wall -Wextra $(SANITIZE) test_aes_cbc.c aes.c aes_cbc.c -o test_aes_cbc
 	$(CC) -std=c11 -g -Wall -Wextra -Wno-pointer-sign $(SANITIZE) test_mac.c aes.c aes_cmac.c hmac.c sha256.c -o test_mac
+	$(CC) -std=c11 -g -Wall -Wextra -Wno-pointer-sign $(SANITIZE) test_bignum.c bignum.c -o test_bignum
 	./test_aes_cbc
 	./test_mac
+	./test_bignum
 
 .PHONY: all test clean
 

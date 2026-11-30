@@ -154,38 +154,25 @@ void bignum_iadd_2(bignum* source)
 
 //result = b1 + b2
 void bignum_add(bignum* result, bignum* b1, bignum* b2) {
-	uint32_t sum, carry = 0;
+	uint64_t sum, carry = 0;
 	int i;
-    int n = MAX(b1->length, b2->length);
+	int n = MAX(b1->length, b2->length);
 	if(n + 1 > result->capacity)
-    {
+	{
 		result->capacity = n + 1;
 		result->data = realloc(result->data, result->capacity * sizeof(uint32_t));
 	}
+	/* Add limb by limb in 64 bits so the carry is exact, also when a limb is 0xFFFFFFFF. */
 	for(i = 0; i < n; i++)
-    {
+	{
 		sum = carry;
 		if(i < b1->length) sum += b1->data[i];
 		if(i < b2->length) sum += b2->data[i];
-		result->data[i] = sum; /* Already taken mod 2^32 by unsigned wrap around */
-
-		if(i < b1->length)
-        {
-			if(sum < b1->data[i])
-                carry = 1; /* Result must have wrapped 2^32 */
-			else
-                carry = 0;
-		}
-		else
-        {
-			if(sum < b2->data[i])
-                carry = 1; /* Result must have wrapped 2^32 */
-			else
-                carry = 0;
-		}
+		result->data[i] = (uint32_t)sum;
+		carry = sum >> 32;
 	}
-	if(carry == 1)
-    {
+	if(carry)
+	{
 		result->length = n + 1;
 		result->data[n] = 1;
 	}
@@ -215,20 +202,19 @@ void bignum_subtract(bignum* result, bignum* b1, bignum* b2)
 		result->data = realloc(result->data, result->capacity * sizeof(uint32_t));
 	}
 
+	/* Subtract limb by limb in 64 bits so the borrow is exact, also when a limb of b2 is 0xFFFFFFFF
+	 * (carry + 0xFFFFFFFF used to wrap to 0 in 32 bits and lose the borrow). Requires b1 >= b2. */
 	for(i = 0; i < b1->length; i++)
     {
-		temp = carry;
-		if(i < b2->length)
-            temp = temp + b2->data[i]; /* Auto wrapped mod RADIX */
-		diff = b1->data[i] - temp;
-		if(temp > b1->data[i])
-            carry = 1;
-		else
-            carry = 0;
+		const uint64_t sub = (uint64_t)carry + (i < b2->length ? b2->data[i] : 0);
+		const uint64_t limb = b1->data[i];
+		diff = (uint32_t)(limb - sub);
+		carry = sub > limb ? 1 : 0;
 		result->data[i] = diff;
 		if(result->data[i] != 0)
             length = i + 1;
 	}
+	(void)temp;
 	result->length = length;
 }
 
@@ -275,10 +261,10 @@ void bignum_multiply(bignum* result, bignum* b1, bignum* b2)
 			result->data[i+j] = prod; /* Add */
 		}
 	}
-	if(b1->length + b2->length > 0 && result->data[b1->length + b2->length - 1] == 0)
-        result->length = b1->length + b2->length - 1;
-	else
-        result->length = b1->length + b2->length;
+	/* Drop every leading zero limb (a zero operand leaves several); comparisons rely on it. */
+	result->length = b1->length + b2->length;
+	while(result->length > 0 && result->data[result->length - 1] == 0)
+        result->length--;
 }
 
 //source = source / div
@@ -326,145 +312,137 @@ void bignum_imod(bignum* source, bignum* modulus) {
 	bignum_free(r);
 }
 
+/* Knuth, TAOCP vol. 2, section 4.3.1, Algorithm D: divides u (m limbs) by v (n limbs, n >= 2,
+ * v[n-1] != 0, m >= n), little-endian 32-bit limbs. Writes m - n + 1 quotient limbs to q and n
+ * remainder limbs to r. */
+static void divide_limbs(const uint32_t *u, int m, const uint32_t *v, int n, uint32_t *q, uint32_t *r)
+{
+	const uint64_t b = RADIX;
+	uint32_t *un = malloc((size_t)(m + 1) * sizeof(uint32_t));
+	uint32_t *vn = malloc((size_t)n * sizeof(uint32_t));
+	int i, j;
+
+	/* D1: normalise so that the divisor's top limb has its high bit set. */
+	const int s = __builtin_clz(v[n - 1]);
+	for(i = n - 1; i > 0; i--)
+		vn[i] = (uint32_t)((v[i] << s) | (s ? (uint64_t)v[i - 1] >> (32 - s) : 0));
+	vn[0] = v[0] << s;
+	un[m] = s ? (uint32_t)((uint64_t)u[m - 1] >> (32 - s)) : 0;
+	for(i = m - 1; i > 0; i--)
+		un[i] = (uint32_t)((u[i] << s) | (s ? (uint64_t)u[i - 1] >> (32 - s) : 0));
+	un[0] = u[0] << s;
+
+	for(j = m - n; j >= 0; j--)
+	{
+		/* D3: estimate the quotient digit from the top two limbs, then refine it with the third so
+		 * that it is at most one too large. */
+		const uint64_t top = ((uint64_t)un[j + n] << 32) | un[j + n - 1];
+		uint64_t qhat = top / vn[n - 1];
+		uint64_t rhat = top - qhat * vn[n - 1];
+		while(qhat >= b || qhat * vn[n - 2] > ((rhat << 32) | un[j + n - 2]))
+		{
+			qhat--;
+			rhat += vn[n - 1];
+			if(rhat >= b)
+				break;
+		}
+
+		/* D4: multiply and subtract qhat * vn from the current window of un. */
+		int64_t borrow = 0, t;
+		for(i = 0; i < n; i++)
+		{
+			const uint64_t p = qhat * vn[i];
+			t = (int64_t)un[i + j] - borrow - (int64_t)(p & 0xFFFFFFFFu);
+			un[i + j] = (uint32_t)t;
+			borrow = (int64_t)(p >> 32) - (t >> 32);
+		}
+		t = (int64_t)un[j + n] - borrow;
+		un[j + n] = (uint32_t)t;
+
+		/* D5/D6: if the subtraction went negative, qhat was one too large; add v back. */
+		q[j] = (uint32_t)qhat;
+		if(t < 0)
+		{
+			uint64_t carry = 0;
+			q[j]--;
+			for(i = 0; i < n; i++)
+			{
+				carry += (uint64_t)un[i + j] + vn[i];
+				un[i + j] = (uint32_t)carry;
+				carry >>= 32;
+			}
+			un[j + n] = (uint32_t)(un[j + n] + carry);
+		}
+	}
+
+	/* D8: unnormalise the remainder. */
+	for(i = 0; i < n - 1; i++)
+		r[i] = (uint32_t)((un[i] >> s) | (s ? (uint64_t)un[i + 1] << (32 - s) : 0));
+	r[n - 1] = un[n - 1] >> s;
+
+	free(un);
+	free(vn);
+}
+
+/* Copies `len` limbs into b, dropping leading zero limbs (zero becomes the single limb 0). */
+static void bignum_set_limbs(bignum *b, const uint32_t *limbs, int len)
+{
+	while(len > 1 && limbs[len - 1] == 0)
+		len--;
+	if(len < 1)
+		len = 1;
+	if(b->capacity < len)
+	{
+		b->capacity = len;
+		b->data = realloc(b->data, (size_t)len * sizeof(uint32_t));
+	}
+	memmove(b->data, limbs, (size_t)len * sizeof(uint32_t));
+	b->length = len;
+	if(len == 1 && limbs[0] == 0)
+		b->data[0] = 0;
+}
+
 //quotient = b1 // b2
 //remainder = b1 % b2
 void bignum_divide(bignum* quotient, bignum* remainder, bignum* b1, bignum* b2) {
-	bignum *b2copy = bignum_alloc(), *b1copy = bignum_alloc();
-	bignum *temp = bignum_alloc(), *temp2 = bignum_alloc(), *temp3 = bignum_alloc();
-	bignum* quottemp = bignum_alloc();
-	uint32_t carry = 0;
-	uint64_t factor = 1;
-	uint64_t gquot, gtemp, grem;
-    int n, m, i, j, length = 0;
-
-	if(bignum_isless(b1, b2)) { /* Trivial case, b1/b2 = 0 iff b1 < b2. */
-		quotient->length = 0;
+	if(bignum_iszero(b2))
+	{
+		fprintf(stderr, "bignum_divide: division by zero\n");
+		abort();
+	}
+	if(bignum_isless(b1, b2))
+	{
 		bignum_copy(b1, remainder);
+		bignum_fromint(quotient, 0);
+		return;
 	}
-	else if(bignum_iszero(b1)) { /* 0/x = 0.. assuming b2 is nonzero */
-		quotient->length = 0;
-		bignum_fromint(remainder, 0);
-	}
-	else if(b2->length == 1) { /* Division by a single limb means we can do simple division */
-		if(quotient->capacity < b1->length) {
-			quotient->capacity = b1->length;
-			quotient->data = realloc(quotient->data, quotient->capacity * sizeof(uint32_t));
+
+	const int m = b1->length, n = b2->length;
+	uint32_t *q = calloc((size_t)(m - n + 1 + 1), sizeof(uint32_t));
+	uint32_t *r = calloc((size_t)n + 1, sizeof(uint32_t));
+	if(n == 1)
+	{
+		/* single-limb divisor: schoolbook division */
+		uint64_t rem = 0;
+		int i;
+		for(i = m - 1; i >= 0; i--)
+		{
+			const uint64_t cur = (rem << 32) | b1->data[i];
+			q[i] = (uint32_t)(cur / b2->data[0]);
+			rem = cur % b2->data[0];
 		}
-		for(i = b1->length - 1; i >= 0; i--) {
-			gtemp = carry * RADIX + b1->data[i];
-			gquot = gtemp / b2->data[0];
-			quotient->data[i] = gquot;
-			if(quotient->data[i] != 0 && length == 0) length = i + 1;
-			carry = gtemp % b2->data[0];
-		}
-		bignum_fromint(remainder, carry);
-		quotient->length = length;
+		r[0] = (uint32_t)rem;
+		bignum_set_limbs(quotient, q, m);
+		bignum_set_limbs(remainder, r, 1);
 	}
 	else
-    { /* do long division */
-		n = b1->length + 1;
-		m = b2->length;
-		if(quotient->capacity < n - m) {
-			quotient->capacity = n - m;
-			quotient->data = realloc(quotient->data, (n - m) * sizeof(uint32_t));
-		}
-		bignum_copy(b1, b1copy);
-		bignum_copy(b2, b2copy);
-		/* Normalize.. multiply by the divisor by 2 until MSB >= HALFRADIX. This ensures fast
-		 * convergence when guessing the quotient below. We also multiply the dividend by the
-		 * same amount to ensure the result does not change. */
-		while(b2copy->data[b2copy->length - 1] < HALFRADIX)
-        {
-			factor *= 2;
-			bignum_imultiply(b2copy, &NUMS[2]);
-		}
-		if(factor > 1)
-        {
-			bignum_fromint(temp, factor);
-			bignum_imultiply(b1copy, temp);
-		}
-		/* Ensure the dividend is longer than the original (pre-normalized) divisor. If it is not
-		 * we introduce a dummy zero uint32_t to artificially inflate it. */
-		if(b1copy->length != n)
-        {
-			b1copy->length++;
-			if(b1copy->length > b1copy->capacity) {
-				b1copy->capacity = b1copy->length;
-				b1copy->data = realloc(b1copy->data, b1copy->capacity * sizeof(uint32_t));
-			}
-			b1copy->data[n - 1] = 0;
-		}
-
-		/* Process quotient by long division */
-		for(i = n - m - 1; i >= 0; i--)
-        {
-			gtemp = RADIX * b1copy->data[i + m] + b1copy->data[i + m - 1];
-			gquot = gtemp / b2copy->data[m - 1];
-			if(gquot >= RADIX) gquot = UINT_MAX;
-			grem = gtemp % b2copy->data[m - 1];
-			while(grem < RADIX && gquot * b2copy->data[m - 2] > RADIX * grem + b1copy->data[i + m - 2])
-            { /* Should not overflow... ? */
-				gquot--;
-				grem += b2copy->data[m - 1];
-			}
-			quottemp->data[0] = gquot % RADIX;
-			quottemp->data[1] = (gquot / RADIX);
-			if(quottemp->data[1] != 0)
-                quottemp->length = 2;
-			else
-                quottemp->length = 1;
-
-			bignum_multiply(temp2, b2copy, quottemp);
-			if(m + 1 > temp3->capacity)
-            {
-				temp3->capacity = m + 1;
-				temp3->data = realloc(temp3->data, temp3->capacity * sizeof(uint32_t));
-			}
-			temp3->length = 0;
-			for(j = 0; j <= m; j++)
-            {
-				temp3->data[j] = b1copy->data[i + j];
-				if(temp3->data[j] != 0) temp3->length = j + 1;
-			}
-			if(bignum_isless(temp3, temp2)) {
-				bignum_iadd(temp3, b2copy);
-				gquot--;
-			}
-
-			bignum_isubtract(temp3, temp2);
-			for(j = 0; j < temp3->length; j++)
-                b1copy->data[i + j] = temp3->data[j];
-			for(j = temp3->length; j <= m; j++)
-                b1copy->data[i + j] = 0;
-			quotient->data[i] = gquot;
-			if(quotient->data[i] != 0)
-                quotient->length = i;
-		}
-
-		if(quotient->data[b1->length - b2->length] == 0)
-            quotient->length = b1->length - b2->length;
-		else
-            quotient->length = b1->length - b2->length + 1;
-
-		/* Divide by factor now to find final remainder */
-		carry = 0;
-		for(i = b1copy->length - 1; i >= 0; i--)
-        {
-			gtemp = carry * RADIX + b1copy->data[i];
-			b1copy->data[i] = gtemp/factor;
-			if(b1copy->data[i] != 0 && length == 0)
-                length = i + 1;
-			carry = gtemp % factor;
-		}
-		b1copy->length = length;
-		bignum_copy(b1copy, remainder);
+	{
+		divide_limbs(b1->data, m, b2->data, n, q, r);
+		bignum_set_limbs(quotient, q, m - n + 1);
+		bignum_set_limbs(remainder, r, n);
 	}
-	bignum_free(temp);
-	bignum_free(temp2);
-	bignum_free(temp3);
-	bignum_free(b1copy);
-	bignum_free(b2copy);
-	bignum_free(quottemp);
+	free(q);
+	free(r);
 }
 
 //dest = source
