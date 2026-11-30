@@ -30,6 +30,11 @@ LINK_LIBRARIES(${GLEW_LIBRARIES})
 LINK_LIBRARIES(${OPENGL_LIBRARIES})
 LINK_LIBRARIES(glfw)
 
+# Triangle is built from source rather than linked from a prebuilt object file.
+ADD_LIBRARY(triangle STATIC lib/Triangle/triangle.c)
+TARGET_COMPILE_DEFINITIONS(triangle PRIVATE TRILIBRARY ANSI_DECLARATORS)
+TARGET_COMPILE_OPTIONS(triangle PRIVATE -w)
+
 ADD_EXECUTABLE(${exec_name} ${source_files})
 TARGET_LINK_LIBRARIES(${exec_name} ImGui)
-TARGET_LINK_LIBRARIES(${exec_name} ${CMAKE_CURRENT_SOURCE_DIR}/lib/Triangle/triangle.o)
+TARGET_LINK_LIBRARIES(${exec_name} triangle m)

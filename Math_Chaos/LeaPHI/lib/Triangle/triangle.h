@@ -247,7 +247,9 @@
 /*  not used, `numberofsegments' will indicate the number of boundary edges. */
 /*                                                                           */
 /*****************************************************************************/
+#ifdef __cplusplus
 extern "C" {
+#endif
     struct triangulateio {
         REAL *pointlist;                                               /* In / out */
         REAL *pointattributelist;                                      /* In / out */
@@ -279,7 +281,10 @@ extern "C" {
         int numberofedges;                                             /* Out only */
     };
 
+#ifdef __cplusplus
+    /* C++ callers only: triangle.c provides its own K&R/ANSI definitions. */
     void triangulate(const char *, struct triangulateio *, struct triangulateio *,
             struct triangulateio *);
     void trifree(void *memptr);
 }
+#endif
