@@ -32,7 +32,7 @@ To mimic real plant development, the growth rate is adjusted using a **decadic l
 
 <CardGrid>
   <Card title="Delaunay Triangulation" icon="puzzle">
-    Uses Shewchuk's Triangle library to generate high-quality 2D meshes for the leaf surfaces.
+    Fills each leaf outline with a constrained Delaunay triangulation (ear clipping followed by Delaunay edge flips).
   </Card>
 
   <Card title="OpenGL Rendering" icon="rocket">

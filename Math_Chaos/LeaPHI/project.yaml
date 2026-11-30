@@ -13,12 +13,11 @@ build:
   requires:
     apt: [libglfw3-dev, libglew-dev, libglm-dev]
 run: {command: ./build/LeaPHI, gui: true, headless: timeout 10 xvfb-run -a ./build/LeaPHI}
-test: null
+test: {command: ctest --test-dir build}
 license: MIT
 upstream: null
 vendored:
 - {path: lib/ImGui, name: Dear ImGui 1.71, license: MIT, url: 'https://github.com/ocornut/imgui'}
-- {path: lib/Triangle, name: Triangle 1.6 (Jonathan Richard Shewchuk), license: LicenseRef-Triangle, url: 'https://www.cs.cmu.edu/~quake/triangle.html'}
 concepts: [phyllotaxis, golden-ratio, bezier-curves, delaunay-triangulation, quaternions]
 related: [perlin-noise]
 docs: math-chaos/leaphi

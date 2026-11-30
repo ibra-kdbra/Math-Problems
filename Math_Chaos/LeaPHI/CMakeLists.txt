@@ -23,18 +23,17 @@ INCLUDE_DIRECTORIES(${OPENGL_INCLUDE_DIR})
 INCLUDE_DIRECTORIES(${GLEW_INCLUDE_DIRS})
 INCLUDE_DIRECTORIES(${GLM_INCLUDE_DIR})
 INCLUDE_DIRECTORIES(${CMAKE_CURRENT_SOURCE_DIR}/lib/ImGui)
-INCLUDE_DIRECTORIES(${CMAKE_CURRENT_SOURCE_DIR}/lib/Triangle)
 INCLUDE_DIRECTORIES(${CMAKE_SOURCE_DIR}/inc)
 
 LINK_LIBRARIES(${GLEW_LIBRARIES})
 LINK_LIBRARIES(${OPENGL_LIBRARIES})
 LINK_LIBRARIES(glfw)
 
-# Triangle is built from source rather than linked from a prebuilt object file.
-ADD_LIBRARY(triangle STATIC lib/Triangle/triangle.c)
-TARGET_COMPILE_DEFINITIONS(triangle PRIVATE TRILIBRARY ANSI_DECLARATORS)
-TARGET_COMPILE_OPTIONS(triangle PRIVATE -w)
-
 ADD_EXECUTABLE(${exec_name} ${source_files})
 TARGET_LINK_LIBRARIES(${exec_name} ImGui)
-TARGET_LINK_LIBRARIES(${exec_name} triangle m)
+TARGET_LINK_LIBRARIES(${exec_name} m)
+
+# Unit tests that need no OpenGL context.
+ENABLE_TESTING()
+ADD_EXECUTABLE(triangulation_test test/triangulation_test.cpp src/triangulation.cpp)
+ADD_TEST(NAME triangulation COMMAND triangulation_test)

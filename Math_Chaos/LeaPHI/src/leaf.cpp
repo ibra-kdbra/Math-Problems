@@ -3,7 +3,7 @@
 #include <assert.h>
 
 #include "bezier_curve.hpp"
-#include "triangle_wrapper.hpp"
+#include "triangulation.hpp"
 #include "util.hpp"
 
 #define LEAF_ASPECT (2.0f / 3.0f)
