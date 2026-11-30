@@ -18,6 +18,8 @@ void hmac_sha256(uint8_t *data, unsigned long length, uint8_t *key, unsigned int
     }
     else
     {
+        // Keys longer than a block are replaced by their hash, zero-padded to the block size.
+        memset(ikey, 0, SHA256_BLOCK_SIZE);
         sha256_init(&ctx);
         sha256_update(&ctx, key, keylen);
         sha256_finish(&ctx, ikey);

@@ -114,7 +114,8 @@ static void compress(sha256_ctx_t *ctx)
     //copy chunk into first 16 words of the message schedule array
     for (i = j = 0; i < 16; i++, j+=4)
     {
-        w[i] = (ctx->buf[j] << 24) | (ctx->buf[j+1] << 16) | (ctx->buf[j+2] << 8) | (ctx->buf[j+3]);
+        // widen before shifting: a byte promoted to int and shifted by 24 overflows for values >= 0x80
+        w[i] = ((uint32_t)ctx->buf[j] << 24) | ((uint32_t)ctx->buf[j+1] << 16) | ((uint32_t)ctx->buf[j+2] << 8) | (uint32_t)ctx->buf[j+3];
     }
 
     //extend W array

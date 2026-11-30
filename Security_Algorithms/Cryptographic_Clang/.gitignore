@@ -2,3 +2,4 @@
 aes_client
 signature_client
 test_aes_cbc
+test_mac

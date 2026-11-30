@@ -12,58 +12,51 @@ static void gen_subkey(aes_ctx_t *aes_ctx, uint8_t *key, uint8_t *subkey_1, uint
 static void block_xor_triple(uint8_t *a, uint8_t *b, uint8_t *c);
 static void add_padding(uint8_t *block, int len);
 
+// AES-CMAC (RFC 4493, NIST SP 800-38B) with a 128-bit key.
 void aes_cmac(uint8_t *input, unsigned long length, uint8_t *key, uint8_t *mac_value)
 {
     uint8_t subkey_1[AES_BLOCKSIZE];
     uint8_t subkey_2[AES_BLOCKSIZE];
-    uint8_t previous_block_ciphertext[AES_BLOCKSIZE] = {};
-    uint8_t temp[AES_BLOCKSIZE];
+    uint8_t x[AES_BLOCKSIZE] = {0};   // CBC chaining value
+    uint8_t last[AES_BLOCKSIZE];
+    unsigned long blocks = (length + AES_BLOCKSIZE - 1) / AES_BLOCKSIZE;
     unsigned long i;
     aes_ctx_t *aes_ctx;
 
     aes_ctx = AES_ctx_alloc(key, 16);
-
     gen_subkey(aes_ctx, key, subkey_1, subkey_2);
 
-    for(i = 0; i < length; i+= AES_BLOCKSIZE)
+    // An empty message is treated as one incomplete block.
+    const int last_is_complete = blocks > 0 && length % AES_BLOCKSIZE == 0;
+    if (blocks == 0)
+        blocks = 1;
+
+    // Every block but the last: x = E(K, x XOR M_i). Never reads past the input.
+    for(i = 0; i + 1 < blocks; i++)
     {
-
-#ifdef DEBUG
-        printf("Position %lx\n", i);
-        printf("M:\n");
-        print_block(input);
-        printf("IV:\n");
-        print_block(previous_block_ciphertext);
-#endif
-        block_xor_triple(input, previous_block_ciphertext, temp);
-
-#ifdef DEBUG
-        printf("xored with IV:\n");
-        print_block(temp);
-#endif
-
-        if(i + AES_BLOCKSIZE == length)
-        {
-            //the last block if full, xor with subkey_1
-            block_xor_triple(temp, subkey_1, temp);
-        }
-        else if(i + AES_BLOCKSIZE > length)
-        {
-            //last block is not full, add padding
-            add_padding(temp, length - i);
-            block_xor_triple(temp, subkey_2, temp);
-        }
-
-#ifdef DEBUG
-        printf("xored with key:\n");
-        print_block(temp);
-#endif
-
-        AES_encrypt(aes_ctx, temp, previous_block_ciphertext);
-        input += AES_BLOCKSIZE;
+        block_xor_triple(input + i * AES_BLOCKSIZE, x, x);
+        AES_encrypt(aes_ctx, x, x);
     }
+
+    // The last block is XORed with K1 if complete, otherwise padded with 10...0 and XORed with K2.
+    const unsigned long tail = length - (blocks - 1) * AES_BLOCKSIZE;
+    if(last_is_complete)
+    {
+        block_xor_triple(input + (blocks - 1) * AES_BLOCKSIZE, subkey_1, last);
+    }
+    else
+    {
+        memset(last, 0, AES_BLOCKSIZE);
+        if (tail > 0)
+            memcpy(last, input + (blocks - 1) * AES_BLOCKSIZE, tail);
+        add_padding(last, (int)tail);
+        block_xor_triple(last, subkey_2, last);
+    }
+    block_xor_triple(last, x, x);
+    AES_encrypt(aes_ctx, x, x);
+
     free(aes_ctx);
-    memcpy(mac_value, previous_block_ciphertext, AES_BLOCKSIZE);
+    memcpy(mac_value, x, AES_BLOCKSIZE);
 }
 
 //put 0x80, 0x00, 0x00 after the first len bytes of block
