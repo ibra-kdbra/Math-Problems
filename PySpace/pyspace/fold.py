@@ -97,9 +97,9 @@ class FoldAbs:
         if p[0] < c[0]:
             q[0] = 2 * c[0] - q[0]
         if p[1] < c[1]:
-            q[1] = 2 * c[0] - q[1]
+            q[1] = 2 * c[1] - q[1]
         if p[2] < c[2]:
-            q[2] = 2 * c[0] - q[2]
+            q[2] = 2 * c[2] - q[2]
 
     def glsl(self):
         if vec3_eq(self.c, (0, 0, 0)):

@@ -35,8 +35,8 @@ class Object:
         for t in self.trans:
             undo.append((t, np.copy(p)))
             if hasattr(t, "fold"):
-                if hasattr(fold, "o"):
-                    fold.o = origin
+                if hasattr(t, "o"):
+                    t.o = origin
                 t.fold(p)
             elif hasattr(t, "NP"):
                 pass

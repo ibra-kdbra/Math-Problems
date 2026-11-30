@@ -67,7 +67,7 @@ look_y = 0.0
 # Hold down left-shift to decrease rate 10x
 # Hold down right-shift to increase rate 10x
 #
-# Set initial values of '0' through '6' below
+# Set initial values of '0' through '5' below
 # ----------------------------------------------
 keyvars = [1.5, 1.5, 2.0, 1.0, 1.0, 1.0]
 
@@ -215,6 +215,15 @@ def reorthogonalize(mat):
     return np.dot(u, v)
 
 
+def save_frame(path):
+    # The display surface of an OpenGL window holds no pixels (saving it gives a
+    # black image), so read the frame just drawn back from OpenGL, before the
+    # buffers are swapped.
+    data = glReadPixels(0, 0, win_size[0], win_size[1], GL_RGB, GL_UNSIGNED_BYTE)
+    image = pygame.image.frombuffer(data, win_size, "RGB")
+    pygame.image.save(pygame.transform.flip(image, False, True), path)
+
+
 # move the cursor back , only if the window is focused
 def center_mouse():
     if pygame.key.get_focused():
@@ -240,7 +249,8 @@ def center_mouse():
 # can import the image sequence to editing software
 # to convert it to a video.
 #
-#    You can press 's' anytime for a screenshot.
+#    You can press 'c' anytime for a screenshot
+# (saved as screenshot.png).
 # ---------------------------------------------------
 
 if __name__ == "__main__":
@@ -296,12 +306,16 @@ if __name__ == "__main__":
     playback_vars = None
     playback_ix = -1
     frame_num = 0
+    save_path = None  # where to save the next frame drawn (screenshot, playback)
 
     def start_playback():
         global playback
         global playback_vars
         global playback_ix
         global prevMat
+        if not (os.path.exists("recording.npy") and os.path.exists("rec_vars.npy")):
+            print("No recording found - press 'r' to start and stop recording first.")
+            return
         if not os.path.exists("playback"):
             os.makedirs("playback")
         playback = np.load("recording.npy")
@@ -331,7 +345,7 @@ if __name__ == "__main__":
                 elif event.key == pygame.K_p:
                     start_playback()
                 elif event.key == pygame.K_c:
-                    pygame.image.save(window, "screenshot.png")
+                    save_path = "screenshot.png"
                 elif event.key == pygame.K_ESCAPE:
                     sys.exit(0)
 
@@ -440,9 +454,6 @@ if __name__ == "__main__":
                 recording.append(np.copy(mat))
                 rec_vars.append(np.array(keyvars, dtype=np.float32))
         else:
-            if playback_ix >= 0:
-                ix_str = "%04d" % playback_ix
-                pygame.image.save(window, "playback/frame" + ix_str + ".png")
             if playback_ix >= playback.shape[0]:
                 playback = None
                 break
@@ -450,6 +461,7 @@ if __name__ == "__main__":
                 mat = prevMat * 0.98 + playback[playback_ix] * 0.02
                 mat[:3, :3] = reorthogonalize(mat[:3, :3])
                 keyvars = playback_vars[playback_ix].tolist()
+                save_path = "playback/frame%04d.png" % playback_ix
                 playback_ix += 1
 
         for i in range(3):
@@ -463,6 +475,10 @@ if __name__ == "__main__":
         prevMat = np.copy(mat)
 
         glDrawArrays(GL_TRIANGLE_STRIP, 0, 4)
+        if save_path is not None:
+            save_frame(save_path)
+            print("Saved", save_path)
+            save_path = None
         pygame.display.flip()
         clock.tick(max_fps)
         frame_num += 1
