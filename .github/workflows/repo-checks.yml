@@ -31,3 +31,5 @@ jobs:
         run: python scripts/validate_manifests.py
       - name: Check THIRD_PARTY.md is up to date
         run: python scripts/third_party.py --check
+      - name: Check the README project index is up to date
+        run: python scripts/readme_index.py --check
