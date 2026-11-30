@@ -3,19 +3,22 @@
 schema: 1
 id: bat-searching
 name: Many-Objective Cooperative Bat Searching
-summary: 'A many-objective bat algorithm: bats with frequency, loudness and pulse rate search cooperatively, keep
-  a Pareto archive and add an evolutionary step.'
+summary: 'A multi-objective bat algorithm: bats with frequency, loudness and pulse rate follow leaders from a
+  crowding-distance Pareto archive, cooperate over a ring topology and add an SBX/mutation step; checked on
+  ZDT and DTLZ2 by GD and IGD.'
 domain: optimisation
 languages: [Python]
 build:
   system: python
+  commands: [python3 -m venv .venv, .venv/bin/pip install -r requirements.txt]
   requires:
-    pip: [numpy, matplotlib]
-run: {command: python3 Main.py, gui: true, headless: MPLBACKEND=Agg python3 Main.py}
-test: null
-license: NOASSERTION
-upstream: {url: 'https://github.com/ashkanmradi/Many-Objective-Cooperative-Bat-Searching-Algorithm', author: ashkanmradi}
-concepts: [swarm-intelligence, multi-objective-optimisation, evolutionary-algorithms, metaheuristics]
+    pip: [numpy, matplotlib, pytest]
+run: {command: .venv/bin/python demo.py --problem zdt1 --seed 1, gui: false, headless: .venv/bin/python demo.py
+    --problem zdt1 --seed 1}
+test: {command: .venv/bin/python -m pytest}
+license: MIT
+upstream: null
+concepts: [swarm-intelligence, multi-objective-optimisation, evolutionary-algorithms, metaheuristics, benchmark-functions]
 related: [firefly-algorithm, flower-pollination]
 docs: unique-algorithms/bat-searching
 status: working

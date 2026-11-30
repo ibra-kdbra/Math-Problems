@@ -1,6 +1,6 @@
 ---
 title: Bat Searching Algorithm
-description: Implementation of a many-objective cooperative bat searching algorithm for numerical optimization.
+description: A multi-objective cooperative bat searching algorithm with a Pareto archive, inspired by the many-objective cooperative bat algorithm.
 ---
 
 import { Aside, Steps, Badge, Card, CardGrid } from '@astrojs/starlight/components'
@@ -12,46 +12,48 @@ import { GroupName, TextBlock } from '../../../components/components'
 </div>
 
 <TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
-This project implements a **Many-Objective Cooperative Bat Searching Algorithm**, a nature-inspired metaheuristic used for optimizing complex problems with multiple, often conflicting, objective functions.
+This project implements a **multi-objective cooperative bat searching algorithm**, a nature-inspired metaheuristic for problems with multiple, often conflicting, objective functions. It follows Yang's bat algorithm and borrows the cooperative and archive-based ideas of Zhang and Hui's many-objective cooperative bat algorithm (2019); it is tested with two and three objectives.
 </TextBlock>
 
 ## Optimization Strategy
 
-The algorithm is based on the echolocation behavior of microbats. In this cooperative variant, the swarm is designed to handle "many-objective" problems, where the goal is to find a set of optimal solutions (Pareto front) across a high-dimensional objective space.
+The algorithm is based on the echolocation behavior of microbats. In this multi-objective variant, the goal is a set of trade-off solutions that approximates the Pareto front: the objective vectors that no other solution beats in every objective at once.
 
 ### Key Mechanisms
-- **Echolocation Simulation**: Bats use frequency, loudness, and pulse emission rates to sense distance and find "prey" (optimal solutions).
-- **Cooperative Search**: Multiple swarms or sub-groups cooperate to explore different regions of the objective space.
-- **Fitness Evaluation**: Continuous monitoring of best-fit individuals to guide the swarm toward global optima.
+- **Echolocation Simulation**: Each bat draws a frequency $f_i = f_{\min} + (f_{\max} - f_{\min})\,b$ and updates its velocity toward a leader $x^*_i$: $v_i \leftarrow w\,v_i + f_i (x^*_i - x_i)$. With probability $1 - r_i$ it instead takes a local random walk around the leader, scaled by the mean loudness $\bar A$. A candidate that the bat's current position does not dominate is accepted with probability $A_i$; then the loudness falls, $A_i \leftarrow \alpha A_i$, and the pulse rate rises, $r_i = r_0 (1 - e^{-\gamma t})$.
+- **Cooperative Search**: One swarm whose bats sit on a ring (the communication topology); each bat is also pulled toward the mean position of its two neighbours.
+- **Pareto Archive**: All candidates are offered to an external archive of mutually non-dominated solutions, truncated by crowding distance. Leaders are drawn from the archive by crowding-distance tournaments, so the swarm spreads along the front.
+- **Evolutionary Step**: Each iteration, simulated binary crossover and polynomial mutation of archive members add new candidates.
 
 ## Implementation Details
 
 <CardGrid>
   <Card title="Python-Based" icon="seti:python">
-    Modular implementation using Python for flexible objective function definition.
+    NumPy implementation with a single seedable random generator; objectives are plain (vectorised) Python functions.
   </Card>
 
   <Card title="Swarm Dynamics" icon="random">
     Simulates complex group behaviors including velocity updates and local search near the current best solutions.
   </Card>
 
-  <Card title="Many-Objective Support" icon="bars">
-    Designed specifically to handle optimization problems with more than three objectives.
+  <Card title="Multi-Objective Benchmarks" icon="bars">
+    Ships ZDT1, ZDT2, DTLZ2 and Schaffer's problem with GD/IGD metrics. Tested with two and three objectives; beyond three, crowding distance loses selection pressure (the paper's balanceable fitness estimation is not implemented).
   </Card>
 
   <Card title="Performance Plotting" icon="eye">
-    Built-in support for visualizing fitness optimization and convergence over time.
+    Optional: `demo.py --plot PATH` writes one PNG with the final archive against the true front and the IGD per iteration.
   </Card>
 </CardGrid>
 
 ## Getting Started
 
 ### Prerequisites
-- Python 3.x
+- Python 3.12 or 3.13
 - `numpy`
-- `matplotlib`
+- `matplotlib` (only for `--plot`)
+- `pytest` (for the tests)
 
-Install dependencies:
+Install the pinned dependencies:
 ```shell
 pip install -r requirements.txt
 ```
@@ -60,25 +62,32 @@ pip install -r requirements.txt
 
 <Steps>
 1. **Define Objectives**
-   Modify `Objective.py` to specify the mathematical functions you wish to optimize.
+   Write a function that maps an `(n, D)` array of points to an `(n, m)` array of objective values (or use a problem from `problems.py`).
 
 2. **Configure Swarm**
-   Adjust bat population and iteration counts in `Main.py`.
+   Pass the bounds and parameters (`n_bats`, `archive_size`, `offspring`, `seed`, ...) to `MultiObjectiveBatSearch` and call `run(iterations)`; the result holds the archive's decision vectors `x` and objective vectors `f`.
 
 3. **Execute**
    ```bash
-   python Main.py
+   python demo.py --problem zdt1 --seed 1
+   python demo.py --problem dtlz2 --objectives 3 --plot /tmp/front.png
+   python -m pytest
    ```
+   The demo prints GD and IGD against the true front (ZDT1: IGD about 0.0075 after 200 iterations, about 1 s).
 </Steps>
 
 ## Architecture
 
-- **`Bat.py`**: Defines the individual agent's state (position, velocity, frequency).
-- **`Swarm.py`**: Manages the collection of bats and the cooperative logic.
-- **`EA.py`**: Contains the Evolutionary Algorithm framework and selection operators.
-- **`Objective.py`**: Repository of benchmark functions and custom optimization targets.
+- **`mobat.py`**: The bat search (`MultiObjectiveBatSearch`): frequency, velocity, random walk, loudness and pulse rate, the ring topology and the evolutionary step.
+- **`pareto.py`**: Pareto dominance, crowding distance, the bounded non-dominated archive, and the GD/IGD metrics.
+- **`operators.py`**: Simulated binary crossover, polynomial mutation and binary tournament selection.
+- **`problems.py`**: Benchmark problems (Schaffer, ZDT1, ZDT2, DTLZ2) with reference fronts.
+- **`demo.py`**: Command-line demo with optional plot output.
 
 <Aside type="note">
-Based on research into "Many objective cooperative bat searching algorithm."
+Inspired by H. Zhang and Q. Hui, "Many objective cooperative bat searching algorithm", Applied Soft Computing 77 (2019), and X.-S. Yang's bat algorithm (2010).
+This implementation was written from scratch for this repository (MIT licence); earlier versions of the folder held code adapted from
+[ashkanmradi/Many-Objective-Cooperative-Bat-Searching-Algorithm](https://github.com/ashkanmradi/Many-Objective-Cooperative-Bat-Searching-Algorithm), which has no licence
+([issue #31](https://github.com/ibra-kdbra/Math-Problems/issues/31)).
 Explore the source at [Unique_Algorithms/Many_Objective_Cooperative_Bat_Searching](https://github.com/ibra-kdbra/Math-Problems/tree/main/Unique_Algorithms/Many_Objective_Cooperative_Bat_Searching).
 </Aside>
