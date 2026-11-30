@@ -3,18 +3,23 @@
 schema: 1
 id: path-planning
 name: Path Planning
-summary: 'Two planners on a 2D world with circular obstacles: a bidirectional rapidly-exploring random tree and
-  a grid-based artificial potential field, with a Streamlit front end.'
+summary: 'Two planners for a point robot among circular obstacles in a 2D world: bidirectional RRT
+  (RRT-Connect) with exact segment-circle collision checks, and an artificial potential field descended
+  on a grid or in continuous space with local-minimum detection; command-line tools and a Streamlit app.'
 domain: optimisation
 languages: [Python]
 build:
   system: python
+  commands: [python3 -m pip install -r requirements-dev.txt]
   requires:
-    pip: [numpy, matplotlib, streamlit]
-run: {command: streamlit run app.py, gui: true, headless: MPLBACKEND=Agg python3 bi_rrt.py -i 100}
-test: null
-license: NOASSERTION
-upstream: {url: 'https://github.com/siddharth17196/path-planning-algorithms', author: siddharth17196}
+    pip: [numpy, matplotlib, streamlit, pytest]
+run:
+  command: streamlit run app.py
+  gui: true
+  headless: MPLBACKEND=Agg python3 bi_rrt.py --seed 1 && MPLBACKEND=Agg python3 pf.py
+test: {command: python3 -m pytest}
+license: MIT
+upstream: null
 concepts: [path-planning, gradient-descent]
 related: []
 docs: unique-algorithms/path-planning
