@@ -1,20 +1,31 @@
 # Interactive Mandelbrot set explorer
 # Originally by Ross Hill: https://github.com/rosslh/Mandelbrot-set-explorer
 # Licensed under the GNU General Public License v3.0; see LICENSE.
+# Modified in this repository (2026): __main__ guard, NumPy colouring, image
+# saving into output/, macOS button mapping, keyboard shortcuts, CLI help.
 
 import argparse
-import math
 import os
-import random
-import sys
 import time
-from tkinter import *
+import tkinter as tk
 
-from mandelbrot import Mandelbrot
 from PIL import Image, ImageTk
 
+from mandelbrot import Mandelbrot, colorize, random_palette
 
-class Framework(Frame):
+
+def mouse_buttons(windowing_system, tk_version):
+    """
+    (right, middle) mouse button numbers.  Tk 8.6 on macOS (Aqua) reports the
+    right button as 2 and the middle button as 3; X11, Windows and Tk 8.7+
+    on macOS use 3 for right and 2 for middle.
+    """
+    if windowing_system == "aqua" and tk_version < 8.7:
+        return 2, 3
+    return 3, 2
+
+
+class Framework(tk.Frame):
     def __init__(
         self,
         parent,
@@ -27,12 +38,13 @@ class Framework(Frame):
         imgHeight=None,
         save=False,
         multi=True,
+        outDir="output",
     ):
-        Frame.__init__(self, parent)
+        tk.Frame.__init__(self, parent)
         self.parent = parent
         self.parent.title("Mandelbrot")
-        self.pack(fill=BOTH, expand=1)
-        self.canvas = Canvas(self)
+        self.pack(fill=tk.BOTH, expand=1)
+        self.canvas = tk.Canvas(self)
 
         if None in {imgWidth, imgHeight}:
             imgWidth, imgHeight = h, h
@@ -55,16 +67,22 @@ class Framework(Frame):
             multi=multi,
         )
         self.setPalette()
-        self.pixelColors = []
         self.img = None
         self.save = save
+        self.outDir = outDir
         self.draw()
 
+        right, middle = mouse_buttons(
+            parent.tk.call("tk", "windowingsystem"), tk.TkVersion
+        )
         parent.bind("<Button-1>", self.zoomIn)
-        parent.bind("<Button-3>", self.zoomOut)
-        parent.bind("<Control-1>", self.shiftView)
-        parent.bind("<Control-3>", self.changePalette)
-        parent.bind("<Button-2>", self.saveImage)
+        parent.bind(f"<Button-{right}>", self.zoomOut)
+        parent.bind("<Control-Button-1>", self.shiftView)
+        parent.bind(f"<Control-Button-{right}>", self.changePalette)
+        parent.bind(f"<Button-{middle}>", self.saveImage)
+        parent.bind("<Key-s>", self.saveImage)
+        parent.bind("<Key-p>", self.changePalette)
+        parent.protocol("WM_DELETE_WINDOW", self.close)
 
     def zoomIn(self, event):
         self.fractal.zoomIn(event)
@@ -82,123 +100,105 @@ class Framework(Frame):
         print("-" * 20)
         start = time.time()
         self.fractal.getPixels()
-        self.getColors()
         self.drawPixels()
-        self.canvas.create_image(0, 0, image=self.background, anchor=NW)
-        self.canvas.pack(fill=BOTH, expand=1)
         print("Process took {} seconds".format(round(time.time() - start, 2)))
         print(
-            "Current coordinates (x, y, m): {}, {}, {}".format(
+            "Current coordinates (x, y, radius): {}, {}, {}".format(
                 self.fractal.xCenter, self.fractal.yCenter, self.fractal.delta
             )
         )
 
     def setPalette(self):
-        palette = [(0, 0, 0)]
-        redb = 2 * math.pi / (random.randint(0, 128) + 128)
-        redc = 256 * random.random()
-        greenb = 2 * math.pi / (random.randint(0, 128) + 128)
-        greenc = 256 * random.random()
-        blueb = 2 * math.pi / (random.randint(0, 128) + 128)
-        bluec = 256 * random.random()
-        for i in range(256):
-            r = clamp(int(256 * (0.5 * math.sin(redb * i + redc) + 0.5)))
-            g = clamp(int(256 * (0.5 * math.sin(greenb * i + greenc) + 0.5)))
-            b = clamp(int(256 * (0.5 * math.sin(blueb * i + bluec) + 0.5)))
-            palette.append((r, g, b))
-        self.palette = palette
+        self.palette = random_palette()
 
-    def changePalette(self, event):
+    def changePalette(self, event=None):
         self.setPalette()
-        self.pixelColors = []
-        self.getColors()
         self.drawPixels()
-        self.canvas.create_image(0, 0, image=self.background, anchor=NW)
-        self.canvas.pack(fill=BOTH, expand=1)
-
-    def getColors(self):
-        pixelColors = []
-        for p in self.fractal.pixels:
-            pixelColors.append(self.palette[p[2] % 256])
-        self.pixelColors = pixelColors
 
     def drawPixels(self):
-        img = Image.new("RGB", (self.fractal.w, self.fractal.h), "black")
-        pixels = img.load()  # create the pixel map
-        for index, p in enumerate(self.fractal.pixels):
-            pixels[int(p[0]), int(p[1])] = self.pixelColors[index]
-        self.img = img
+        self.img = Image.fromarray(colorize(self.fractal.pixels, self.palette))
         if self.save:
             self.saveImage(None)
-        photoimg = ImageTk.PhotoImage(img.resize((self.canvasW, self.canvasH)))
+        photoimg = ImageTk.PhotoImage(self.img.resize((self.canvasW, self.canvasH)))
         self.background = photoimg
+        self.canvas.create_image(0, 0, image=self.background, anchor=tk.NW)
+        self.canvas.pack(fill=tk.BOTH, expand=1)
 
-    def saveImage(self, event):
-        self.img.save(
-            "output/{}.png".format(time.strftime("%Y-%m-%d-%H:%M:%S")),
-            "PNG",
-            optimize=True,
-        )
+    def saveImage(self, event=None):
+        os.makedirs(self.outDir, exist_ok=True)
+        stamp = time.strftime("%Y-%m-%d_%H-%M-%S")
+        path = os.path.join(self.outDir, stamp + ".png")
+        n = 1
+        while os.path.exists(path):
+            n += 1
+            path = os.path.join(self.outDir, "{}_{}.png".format(stamp, n))
+        self.img.save(path, "PNG", optimize=True)
+        print("Saved", path)
+
+    def close(self):
+        self.fractal.close()
+        self.parent.destroy()
 
 
-def clamp(x):
-    return max(0, min(x, 255))
-
-
-def main():
-    master = Tk()
-    height = round(master.winfo_screenheight() * 0.9)
-    parser = argparse.ArgumentParser(description="Generate the Mandelbrot set")
+def parse_args(argv=None):
+    parser = argparse.ArgumentParser(
+        description="Explore the Mandelbrot set. Left-click zooms in, right-click zooms out, "
+        "Control+left-click recentres, Control+right-click or p changes the palette, "
+        "middle-click or s saves the image."
+    )
     parser.add_argument(
         "-i",
         "--iterations",
         type=int,
-        help="The number of iterations done for each pixel. Higher is more accurate but slower.",
+        help="Maximum number of iterations per pixel (default 200). Higher is more accurate but slower.",
     )
-    parser.add_argument("-x", type=float, help="The x-center coordinate of the frame.")
-    parser.add_argument("-y", type=float, help="The y-center coordinate of the frame.")
+    parser.add_argument("-x", type=float, help="Real part of the centre of the view (default -0.75).")
+    parser.add_argument("-y", type=float, help="Imaginary part of the centre of the view (default 0).")
     parser.add_argument(
+        "-r",
+        "--radius",
         "-m",
         "--magnification",
+        dest="radius",
         type=float,
-        help="The magnification level of the frame.",
+        help="Half of the shorter side of the view in the complex plane (default 1.5); smaller values zoom in, "
+        "scientific notation such as 3E-4 is accepted. -m/--magnification is the old name.",
     )
-    parser.add_argument("-wi", "--width", type=int, help="The width of the image.")
-    parser.add_argument("-he", "--height", type=int, help="The width of the image.")
+    parser.add_argument("-wi", "--width", type=int, help="The width of the image in pixels.")
+    parser.add_argument("-he", "--height", type=int, help="The height of the image in pixels.")
     parser.add_argument(
-        "-s", "--save", action="store_true", help="Save the generated image."
+        "-s", "--save", action="store_true", help="Save every generated image."
+    )
+    parser.add_argument(
+        "-o", "--out", default="output", help="Folder for saved images (default: output)."
     )
     parser.add_argument(
         "-nm", "--noMulti", action="store_false", help="Don't use multiprocessing."
     )
-    args = parser.parse_args()
-    if None not in [args.x, args.y, args.magnification]:
-        render = Framework(
-            master,
-            height,
-            x=args.x,
-            y=args.y,
-            m=args.magnification,
-            multi=args.noMulti,
-            iterations=args.iterations,
-            imgWidth=args.width,
-            imgHeight=args.height,
-            save=args.save,
-        )
+    return parser.parse_args(argv)
+
+
+def main():
+    args = parse_args()
+    master = tk.Tk()
+    height = round(master.winfo_screenheight() * 0.9)
+    options = dict(
+        multi=args.noMulti,
+        iterations=args.iterations,
+        imgWidth=args.width,
+        imgHeight=args.height,
+        save=args.save,
+        outDir=args.out,
+    )
+    if None not in [args.x, args.y, args.radius]:
+        render = Framework(master, height, x=args.x, y=args.y, m=args.radius, **options)
     else:
-        if not all(arg is None for arg in [args.x, args.y, args.magnification]):
-            print("Arguments ignored. Please provide all of x, y, & m.")
-        render = Framework(
-            master,
-            height,
-            multi=args.noMulti,
-            iterations=args.iterations,
-            imgWidth=args.width,
-            imgHeight=args.height,
-            save=args.save,
-        )
+        if not all(arg is None for arg in [args.x, args.y, args.radius]):
+            print("Arguments ignored. Please provide all of x, y & r.")
+        render = Framework(master, height, **options)
     master.geometry("{}x{}".format(render.canvasW, render.canvasH))
     master.mainloop()
 
 
-main()
+if __name__ == "__main__":
+    main()
