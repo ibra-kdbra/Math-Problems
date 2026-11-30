@@ -90,6 +90,21 @@ npm run build      # what CI builds
 - [ ] A docs page under `docs/src/content/docs/` and its path in the manifest's `docs` field.
 - [ ] `python3 scripts/mp.py ci <id>` passes from a clean checkout.
 
+## 🪝 Pre-commit hooks
+
+The hooks in [`.pre-commit-config.yaml`](.pre-commit-config.yaml) run the repository checks on the files
+you commit:
+* large files (over 1 MB), compiled binaries, case-only name clashes and private keys are rejected;
+* YAML and JSON must parse, and line endings must be consistent;
+* manifests are validated, and `THIRD_PARTY.md` and the README index must be up to date;
+* relative Markdown links must resolve.
+
+```sh
+pip install pre-commit
+pre-commit install            # run on every commit
+pre-commit run --all-files    # check the whole tree
+```
+
 ## 📦 Large files
 
 * Do not commit binaries, build outputs, virtual environments or `node_modules`.
