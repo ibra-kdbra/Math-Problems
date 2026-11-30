@@ -36,4 +36,6 @@ void updateVBO(Vertex *verts, int numvers);
 void destroyVBO();
 
 void drawVBO(int start, int numvers, int line);
+// Same output as drawVBO, from a CPU copy of the vertices with glBegin/glEnd.
+void drawImmediate(const Vertex *verts, int start, int numvers, int line);
 void drawVBOComponents(int start, int numvers);

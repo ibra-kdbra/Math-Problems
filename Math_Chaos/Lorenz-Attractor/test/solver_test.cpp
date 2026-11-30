@@ -3,6 +3,7 @@
 
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 
 #include "../vector.hpp"
 #include "../solver.h"
@@ -69,6 +70,12 @@ int main() {
     const double rkf_error = (integrate(5, 0.01, T) - reference).abs();
     std::printf("RKF45        h=0.01   error %.3e\n", rkf_error);
     CHECK(rkf_error < 1e-4, "RKF45 error %.3e at T = %g exceeds 1e-4", rkf_error, T);
+
+    // The status line prints solverNames[solver]; every index reachable with 'i' needs a name.
+    const char* expected_names[NUM_SOLVERS] = {"Euler", "EulerMod", "RungeKutta2", "RungeKutta3", "RungeKutta4", "RKF45"};
+    for (int k = 0; k < NUM_SOLVERS; ++k)
+        CHECK(solverNames[k] != nullptr && std::strcmp(solverNames[k], expected_names[k]) == 0,
+              "solverNames[%d] is \"%s\", expected \"%s\"", k, solverNames[k] ? solverNames[k] : "(null)", expected_names[k]);
 
     std::printf("%s (%d failure%s)\n", failures ? "FAILED" : "all solver tests passed", failures,
                 failures == 1 ? "" : "s");

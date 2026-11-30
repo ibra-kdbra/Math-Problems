@@ -1,11 +1,11 @@
 UNAME := $(shell uname)
 
-lorenz:	*.cpp *.h
+lorenz:	*.cpp *.h *.hpp
 ifeq ($(UNAME), Darwin)
-	clang++ -O3 -o lorenz *.cpp -framework OpenGL -framework GLUT
+	clang++ -std=c++17 -O3 -Wall -Wextra -o lorenz *.cpp -framework OpenGL -framework GLUT
 endif
 ifeq ($(UNAME), Linux)
-	g++ -O3 -o lorenz *.cpp -lGL -lGLU -lglut
+	g++ -std=c++17 -O3 -Wall -Wextra -o lorenz *.cpp -lGL -lGLU -lglut
 endif
 
 clean:

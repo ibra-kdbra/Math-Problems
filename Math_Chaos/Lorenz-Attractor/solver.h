@@ -1,17 +1,20 @@
-#include <vector>
-#include <string>
+#ifndef LORENZ_SOLVER_H
+#define LORENZ_SOLVER_H
 
-using namespace std;
+#include <string>
+#include <vector>
+
+#include "vector.hpp"
 
 class DiffFunction
 {
 protected:
-	vector<double> params;
-	vector<string> paramNames;
+	std::vector<double> params;
+	std::vector<std::string> paramNames;
 public:
 	virtual Vector applyFunction(double t, Vector previousPoint);
-	vector<double> &getParams();
-	vector<string> &getParamNames();
+	std::vector<double> &getParams();
+	std::vector<std::string> &getParamNames();
 };
 
 class Lorenz : public DiffFunction {
@@ -19,15 +22,6 @@ class Lorenz : public DiffFunction {
 public:
 	Lorenz(double sigma, double r, double b);
 	Vector applyFunction(double t, Vector previousPoint);
-/*	double getSigma() {
-		return params[0];
-	}
-	double getR() {
-		return params[1];
-	}
-	double getB() {
-		return params[2];
-	}*/
 };
 
 class Solver 
@@ -43,9 +37,12 @@ public:
 	void step(double &t, Vector &y, double &h);	
 };
 
+// Integrators selectable with the 'i' key: index into solverNames.
+const int NUM_SOLVERS = 6;
+extern const char *solverNames[NUM_SOLVERS];
+extern int solver;
 
-#define min(a,b) ((a<b)?(a):(b))
-#define max(a,b) ((a>b)?(a):(b))
-#define clamp(mn,v,mx) max(min(v,mx),mn)
-
+// Advances y from t to t + h with the current solver (h is not changed).
 void step(double &t, Vector &y, double &h);
+
+#endif
