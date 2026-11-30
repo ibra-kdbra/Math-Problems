@@ -1,5 +1,6 @@
 #include "AlgorithmResult.h"
 #include <QJsonArray>
+#include <QMetaType>
 
 AlgorithmResult::AlgorithmResult(AlgorithmType type)
     : m_algorithmType(type)
@@ -34,16 +35,26 @@ void AlgorithmResult::setExecutionTime(qint64 milliseconds)
 
 void AlgorithmResult::addExecutionStep(const QString& description, const QString& result)
 {
-    ExecutionStep step;
-    step.description = description;
-    step.result = result;
-    step.timestamp = QDateTime::currentMSecsSinceEpoch();
-    m_executionSteps.append(step);
+    if (m_executionSteps.size() >= MaxExecutionSteps) {
+        if (!m_stepsTruncated) {
+            m_stepsTruncated = true;
+            m_executionSteps.append({QStringLiteral("Further steps omitted"),
+                                     QStringLiteral("only the first %1 steps are recorded").arg(MaxExecutionSteps),
+                                     QDateTime::currentMSecsSinceEpoch()});
+        }
+        return;
+    }
+    m_executionSteps.append({description, result, QDateTime::currentMSecsSinceEpoch()});
 }
 
 void AlgorithmResult::setInputParameters(const QJsonObject& params)
 {
     m_inputParameters = params;
+}
+
+void AlgorithmResult::setDetails(const QVariantMap& details)
+{
+    m_details = details;
 }
 
 AlgorithmType AlgorithmResult::getAlgorithmType() const
@@ -81,6 +92,11 @@ QJsonObject AlgorithmResult::getInputParameters() const
     return m_inputParameters;
 }
 
+QVariantMap AlgorithmResult::getDetails() const
+{
+    return m_details;
+}
+
 QString AlgorithmResult::getAlgorithmName() const
 {
     return algorithmTypeToString(m_algorithmType);
@@ -97,55 +113,40 @@ QString AlgorithmResult::formatResult() const
         return QString("Error: %1").arg(m_errorMessage);
     }
 
-    QString result;
+    const QString value = m_mainResult.toString();  // exact for 64-bit integers
     switch (m_algorithmType) {
         case AlgorithmType::GCD:
-            result = QString("GCD = %1").arg(m_mainResult.toLongLong());
-            break;
+            return QString("GCD = %1").arg(value);
         case AlgorithmType::ExtendedGCD:
-            if (m_mainResult.type() == QVariant::Map) {
-                auto map = m_mainResult.toMap();
-                result = QString("GCD = %1, x = %2, y = %3")
-                        .arg(map["gcd"].toLongLong())
-                        .arg(map["x"].toLongLong())
-                        .arg(map["y"].toLongLong());
+            if (m_mainResult.typeId() == QMetaType::QVariantMap) {
+                const auto map = m_mainResult.toMap();
+                return QString("GCD = %1, x = %2, y = %3")
+                    .arg(map["gcd"].toString(), map["x"].toString(), map["y"].toString());
             }
             break;
         case AlgorithmType::ModularInverse:
-            result = QString("Inverse = %1").arg(m_mainResult.toLongLong());
-            break;
+            return QString("Inverse = %1").arg(value);
         case AlgorithmType::ModularExponentiation:
-            result = QString("Result = %1").arg(m_mainResult.toString());
-            break;
+            return QString("Result = %1").arg(value);
         case AlgorithmType::PrimalityTest:
-            result = m_mainResult.toBool() ? "Prime" : "Composite";
-            break;
+            return m_mainResult.toBool() ? "Prime" : "Not prime";
         case AlgorithmType::PrimeSieve:
-            if (m_mainResult.type() == QVariant::List) {
-                auto list = m_mainResult.toList();
-                result = QString("Found %1 primes").arg(list.size());
+            if (m_mainResult.typeId() == QMetaType::QVariantList) {
+                return QString("Found %1 primes").arg(m_mainResult.toList().size());
             }
             break;
         case AlgorithmType::EulerTotient:
-            result = QString("φ(n) = %1").arg(m_mainResult.toLongLong());
-            break;
+            return QString("φ(n) = %1").arg(value);
         case AlgorithmType::MatrixExponentiation:
-            result = QString("Result = %1").arg(m_mainResult.toString());
-            break;
+            return QString("a(n) = %1").arg(value);
         case AlgorithmType::CubeFreeCheck:
-            result = m_mainResult.toBool() ? "Cube Free" : "Not Cube Free";
-            break;
+            return m_mainResult.toBool() ? "Cube-free" : "Not cube-free";
         case AlgorithmType::DivisorFunction:
-            result = QString("Sum = %1").arg(m_mainResult.toString());
-            break;
+            return QString("d(n) = %1").arg(value);  // a count of divisors, not a sum
         case AlgorithmType::LCMSum:
-            result = QString("Sum = %1").arg(m_mainResult.toString());
-            break;
-        default:
-            result = m_mainResult.toString();
+            return QString("Sum = %1").arg(value);
     }
-
-    return result;
+    return value;
 }
 
 QJsonObject AlgorithmResult::toJson() const
@@ -158,6 +159,9 @@ QJsonObject AlgorithmResult::toJson() const
 
     if (m_status == ResultStatus::Success) {
         json["result"] = QJsonValue::fromVariant(m_mainResult);
+        if (!m_details.isEmpty()) {
+            json["details"] = QJsonObject::fromVariantMap(m_details);
+        }
     } else {
         json["error"] = m_errorMessage;
     }
@@ -177,34 +181,100 @@ QJsonObject AlgorithmResult::toJson() const
     return json;
 }
 
+static QString jsonValueText(const QJsonValue& value)
+{
+    if (value.isString()) {
+        return value.toString();
+    }
+    return value.toVariant().toString();  // keeps 64-bit integers exact
+}
+
 QString AlgorithmResult::toFormattedString() const
 {
-    QString output = QString("=== %1 ===\n").arg(getAlgorithmName());
-    output += QString("Status: %1\n").arg(getStatusString());
-    output += QString("Execution Time: %1 ms\n").arg(m_executionTime);
+    QString output = QString("# %1\n\n").arg(getAlgorithmName());
+    output += QString("- Status: %1\n").arg(getStatusString());
+    output += QString("- Computed: %1\n").arg(m_startTime.toString(Qt::ISODate));
+    output += QString("- Execution time: %1 ms\n").arg(m_executionTime);
 
     if (!m_inputParameters.isEmpty()) {
-        output += "Input Parameters:\n";
+        output += "\n## Input\n\n";
         for (auto it = m_inputParameters.begin(); it != m_inputParameters.end(); ++it) {
-            output += QString("  %1: %2\n").arg(it.key(), it.value().toString());
+            output += QString("- %1 = %2\n").arg(it.key(), jsonValueText(it.value()));
         }
     }
 
-    output += "\nResult: " + formatResult() + "\n";
+    output += "\n## Result\n\n" + formatResult() + "\n";
 
     if (!m_executionSteps.isEmpty()) {
-        output += "\nExecution Steps:\n";
+        output += "\n## Steps\n\n";
         for (int i = 0; i < m_executionSteps.size(); ++i) {
             const auto& step = m_executionSteps[i];
             output += QString("%1. %2").arg(i + 1).arg(step.description);
             if (!step.result.isEmpty()) {
-                output += QString(" → %1").arg(step.result);
+                output += QString(": `%1`").arg(step.result);
             }
             output += "\n";
         }
     }
 
     return output;
+}
+
+// Integers beyond 2^53 - 1 do not survive the conversion to a JavaScript number: pass them as text.
+static QVariant forQml(const QVariant& value)
+{
+    constexpr qlonglong exactInDouble = 9007199254740991LL;  // 2^53 - 1
+    switch (value.typeId()) {
+        case QMetaType::LongLong:
+        case QMetaType::Long:
+        case QMetaType::Int: {
+            const qlonglong v = value.toLongLong();
+            return (v > exactInDouble || v < -exactInDouble) ? QVariant(value.toString()) : value;
+        }
+        case QMetaType::ULongLong:
+        case QMetaType::ULong:
+        case QMetaType::UInt:
+            return value.toULongLong() > static_cast<qulonglong>(exactInDouble) ? QVariant(value.toString()) : value;
+        case QMetaType::QVariantMap: {
+            QVariantMap map = value.toMap();
+            for (auto it = map.begin(); it != map.end(); ++it) {
+                it.value() = forQml(it.value());
+            }
+            return map;
+        }
+        case QMetaType::QVariantList: {
+            QVariantList list = value.toList();
+            for (auto& item : list) {
+                item = forQml(item);
+            }
+            return list;
+        }
+        default:
+            return value;
+    }
+}
+
+QVariantMap AlgorithmResult::toVariantMap() const
+{
+    QVariantList stepList;
+    for (const auto& step : m_executionSteps) {
+        stepList.append(QVariantMap{{"description", step.description}, {"result", step.result}});
+    }
+
+    return {
+        {"algorithmName", getAlgorithmName()},
+        {"algorithmType", static_cast<int>(m_algorithmType)},
+        {"statusString", getStatusString()},
+        {"success", m_status == ResultStatus::Success},
+        {"errorMessage", m_errorMessage},
+        {"executionTime", m_executionTime},
+        {"inputParameters", forQml(m_inputParameters.toVariantMap())},
+        {"mainResult", forQml(m_mainResult)},
+        {"resultText", formatResult()},
+        {"executionSteps", stepList},
+        {"details", forQml(m_details)},
+        {"timestamp", m_startTime.toString("yyyy-MM-dd HH:mm:ss")},
+    };
 }
 
 QString AlgorithmResult::algorithmTypeToString(AlgorithmType type)
@@ -221,8 +291,8 @@ QString AlgorithmResult::algorithmTypeToString(AlgorithmType type)
         case AlgorithmType::CubeFreeCheck: return "Cube-Free Number Check";
         case AlgorithmType::DivisorFunction: return "Divisor Function";
         case AlgorithmType::LCMSum: return "LCM Sum";
-        default: return "Unknown Algorithm";
     }
+    return "Unknown Algorithm";
 }
 
 QString AlgorithmResult::resultStatusToString(ResultStatus status)
@@ -232,6 +302,6 @@ QString AlgorithmResult::resultStatusToString(ResultStatus status)
         case ResultStatus::Error: return "Error";
         case ResultStatus::Timeout: return "Timeout";
         case ResultStatus::InvalidInput: return "Invalid Input";
-        default: return "Unknown";
     }
+    return "Unknown";
 }

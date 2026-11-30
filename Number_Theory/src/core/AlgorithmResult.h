@@ -1,9 +1,9 @@
 #ifndef ALGORITHMRESULT_H
 #define ALGORITHMRESULT_H
 
-#include <QObject>
 #include <QString>
 #include <QVariant>
+#include <QVariantMap>
 #include <QVector>
 #include <QDateTime>
 #include <QJsonObject>
@@ -31,12 +31,6 @@ enum class ResultStatus {
 };
 
 struct ExecutionStep {
-    Q_GADGET
-    Q_PROPERTY(QString description MEMBER description)
-    Q_PROPERTY(QString result MEMBER result)
-    Q_PROPERTY(qint64 timestamp MEMBER timestamp)
-
-public:
     QString description;
     QString result;
     qint64 timestamp;
@@ -48,6 +42,9 @@ public:
     AlgorithmResult(AlgorithmType type = AlgorithmType::GCD);
     ~AlgorithmResult() = default;
 
+    // Most steps an algorithm records; longer runs end with one "... omitted" step.
+    static constexpr int MaxExecutionSteps = 200;
+
     // Setters
     void setStatus(ResultStatus status);
     void setMainResult(const QVariant& result);
@@ -55,22 +52,27 @@ public:
     void setExecutionTime(qint64 milliseconds);
     void addExecutionStep(const QString& description, const QString& result = QString());
     void setInputParameters(const QJsonObject& params);
+    void setDetails(const QVariantMap& details);
 
     // Getters
-    Q_INVOKABLE AlgorithmType getAlgorithmType() const;
-    Q_INVOKABLE ResultStatus getStatus() const;
-    Q_INVOKABLE QVariant getMainResult() const;
-    Q_INVOKABLE QString getErrorMessage() const;
-    Q_INVOKABLE qint64 getExecutionTime() const;
-    Q_INVOKABLE QVector<ExecutionStep> getExecutionSteps() const;
-    Q_INVOKABLE QJsonObject getInputParameters() const;
+    AlgorithmType getAlgorithmType() const;
+    ResultStatus getStatus() const;
+    QVariant getMainResult() const;
+    QString getErrorMessage() const;
+    qint64 getExecutionTime() const;
+    QVector<ExecutionStep> getExecutionSteps() const;
+    QJsonObject getInputParameters() const;
+    QVariantMap getDetails() const;
 
     // Utility methods
     QString getAlgorithmName() const;
     QString getStatusString() const;
     QString formatResult() const;
     QJsonObject toJson() const;
-    QString toFormattedString() const;
+    QString toFormattedString() const;  // Markdown report: inputs, result and steps
+    // Everything QML shows. 64-bit integers become decimal strings, because JavaScript numbers
+    // are doubles and lose precision above 2^53.
+    QVariantMap toVariantMap() const;
 
     // Static utility methods
     static QString algorithmTypeToString(AlgorithmType type);
@@ -84,7 +86,9 @@ private:
     qint64 m_executionTime;
     QVector<ExecutionStep> m_executionSteps;
     QJsonObject m_inputParameters;
+    QVariantMap m_details;
     QDateTime m_startTime;
+    bool m_stepsTruncated = false;
 };
 
 #endif // ALGORITHMRESULT_H

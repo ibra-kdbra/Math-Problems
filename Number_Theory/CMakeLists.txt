@@ -6,12 +6,11 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 # Find Qt6 packages
-find_package(Qt6 REQUIRED COMPONENTS Core Concurrent Widgets Quick Qml Test)
+find_package(Qt6 REQUIRED COMPONENTS Core Concurrent Gui Quick Qml Test)
 
-# Enable Qt6 automoc, autorcc, and autouic
+# Enable Qt6 automoc and autorcc
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
-set(CMAKE_AUTOUIC ON)
 
 # Add executable
 add_executable(${PROJECT_NAME}
@@ -33,31 +32,40 @@ add_executable(test_engine
     src/core/AlgorithmResult.h
 )
 target_include_directories(test_engine PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR}/src/core)
-target_link_libraries(test_engine PRIVATE Qt6::Core Qt6::Concurrent Qt6::Test)
+target_link_libraries(test_engine PRIVATE Qt6::Core Qt6::Concurrent Qt6::Gui Qt6::Test)
 add_test(NAME engine COMMAND test_engine)
+# The export test renders a PDF, which needs a QGuiApplication; the offscreen platform needs no display.
+set_tests_properties(engine PROPERTIES ENVIRONMENT QT_QPA_PLATFORM=offscreen)
+
+# Standalone algorithm programs (algorithms/) with sample-I/O tests; they do not need Qt.
+option(NUMBER_THEORY_ALGORITHMS "Build the programs in algorithms/ and their sample-I/O tests" ON)
+if(NUMBER_THEORY_ALGORITHMS)
+    add_subdirectory(algorithms)
+endif()
 
 # Include directories
 target_include_directories(${PROJECT_NAME} PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/src
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core
-    ${CMAKE_CURRENT_SOURCE_DIR}/algorithms
 )
 
 # Link Qt6 libraries
 target_link_libraries(${PROJECT_NAME} PRIVATE
     Qt6::Core
     Qt6::Concurrent
-    Qt6::Widgets
+    Qt6::Gui
     Qt6::Quick
     Qt6::Qml
 )
 
 # Set compiler warnings
-if(MSVC)
-    target_compile_options(${PROJECT_NAME} PRIVATE /W4)
-else()
-    target_compile_options(${PROJECT_NAME} PRIVATE -Wall -Wextra -Wpedantic)
-endif()
+foreach(target ${PROJECT_NAME} test_engine)
+    if(MSVC)
+        target_compile_options(${target} PRIVATE /W4)
+    else()
+        target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+endforeach()
 
 # Install targets
 include(GNUInstallDirs)

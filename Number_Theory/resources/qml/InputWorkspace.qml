@@ -14,6 +14,10 @@ Pane {
     
     signal computeRequested(string algorithm, var params)
 
+    // Fields accept only (partial) integers; the engine parses the text and reports empty input.
+    RegularExpressionValidator { id: integerValidator; regularExpression: /^[+-]?[0-9]*$/ }
+    RegularExpressionValidator { id: integerListValidator; regularExpression: /^[-+0-9, ]*$/ }
+
     // Helper to check visibility
     function isAlgo(list) {
         return list.includes(root.currentAlgorithm)
@@ -52,12 +56,14 @@ Pane {
 
             // Input Fields Container
             ScrollView {
+                id: inputScroll
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 clip: true
+                contentWidth: availableWidth  // fields span the panel; only vertical scrolling
 
                 ColumnLayout {
-                    width: parent.width
+                    width: inputScroll.availableWidth
                     spacing: 16
 
                     // Integer 'a'
@@ -68,6 +74,8 @@ Pane {
                         Label { text: "Integer 'a'"; color: Material.color(Material.Grey, Material.Shade700) }
                         TextField {
                             id: inputA
+                            validator: integerValidator
+                            inputMethodHints: Qt.ImhFormattedNumbersOnly
                             placeholderText: "99"
                             Layout.fillWidth: true
                             color: "black"
@@ -88,6 +96,8 @@ Pane {
                         Label { text: "Integer 'b'"; color: Material.color(Material.Grey, Material.Shade700) }
                         TextField {
                             id: inputB
+                            validator: integerValidator
+                            inputMethodHints: Qt.ImhFormattedNumbersOnly
                             placeholderText: "78"
                             Layout.fillWidth: true
                             color: "black"
@@ -108,6 +118,8 @@ Pane {
                         Label { text: "Modulus 'm'"; color: Material.color(Material.Grey, Material.Shade700) }
                         TextField {
                             id: inputM
+                            validator: integerValidator
+                            inputMethodHints: Qt.ImhFormattedNumbersOnly
                             placeholderText: "Enter modulus"
                             Layout.fillWidth: true
                             color: "black"
@@ -128,6 +140,8 @@ Pane {
                         Label { text: "Base"; color: Material.color(Material.Grey, Material.Shade700) }
                         TextField {
                             id: inputBase
+                            validator: integerValidator
+                            inputMethodHints: Qt.ImhFormattedNumbersOnly
                             placeholderText: "Enter base"
                             Layout.fillWidth: true
                             color: "black"
@@ -148,6 +162,8 @@ Pane {
                         Label { text: "Exponent"; color: Material.color(Material.Grey, Material.Shade700) }
                         TextField {
                             id: inputExponent
+                            validator: integerValidator
+                            inputMethodHints: Qt.ImhFormattedNumbersOnly
                             placeholderText: "Enter exponent"
                             Layout.fillWidth: true
                             color: "black"
@@ -168,7 +184,73 @@ Pane {
                         Label { text: "Modulus"; color: Material.color(Material.Grey, Material.Shade700) }
                         TextField {
                             id: inputModulus
+                            validator: integerValidator
+                            inputMethodHints: Qt.ImhFormattedNumbersOnly
                             placeholderText: "Enter modulus"
+                            Layout.fillWidth: true
+                            color: "black"
+                            selectByMouse: true
+                            background: Rectangle {
+                                color: Material.color(Material.Grey, Material.Shade100)
+                                radius: 8
+                                border.width: 0
+                            }
+                        }
+                    }
+
+                    // Recurrence coefficients (matrix exponentiation)
+                    ColumnLayout {
+                        visible: isAlgo(["MatrixExponentiation"])
+                        Layout.fillWidth: true
+                        spacing: 8
+                        Label { text: "Coefficients c1, c2, …, ck of a(n) = c1·a(n−1) + … + ck·a(n−k)"; color: Material.color(Material.Grey, Material.Shade700); wrapMode: Text.Wrap; Layout.fillWidth: true }
+                        TextField {
+                            id: inputCoefficients
+                            validator: integerListValidator
+                            placeholderText: "1, 1"
+                            Layout.fillWidth: true
+                            color: "black"
+                            selectByMouse: true
+                            background: Rectangle {
+                                color: Material.color(Material.Grey, Material.Shade100)
+                                radius: 8
+                                border.width: 0
+                            }
+                        }
+                    }
+
+                    // Initial terms (matrix exponentiation)
+                    ColumnLayout {
+                        visible: isAlgo(["MatrixExponentiation"])
+                        Layout.fillWidth: true
+                        spacing: 8
+                        Label { text: "Initial terms a(0), a(1), …, a(k−1)"; color: Material.color(Material.Grey, Material.Shade700) }
+                        TextField {
+                            id: inputInitialTerms
+                            validator: integerListValidator
+                            placeholderText: "0, 1"
+                            Layout.fillWidth: true
+                            color: "black"
+                            selectByMouse: true
+                            background: Rectangle {
+                                color: Material.color(Material.Grey, Material.Shade100)
+                                radius: 8
+                                border.width: 0
+                            }
+                        }
+                    }
+
+                    // Modulus (matrix exponentiation, optional)
+                    ColumnLayout {
+                        visible: isAlgo(["MatrixExponentiation"])
+                        Layout.fillWidth: true
+                        spacing: 8
+                        Label { text: "Modulus (optional; empty = exact 64-bit value)"; color: Material.color(Material.Grey, Material.Shade700) }
+                        TextField {
+                            id: inputRecurrenceModulus
+                            validator: integerValidator
+                            inputMethodHints: Qt.ImhFormattedNumbersOnly
+                            placeholderText: "1000000007"
                             Layout.fillWidth: true
                             color: "black"
                             selectByMouse: true
@@ -188,6 +270,8 @@ Pane {
                         Label { text: "Integer 'n'"; color: Material.color(Material.Grey, Material.Shade700) }
                         TextField {
                             id: inputN
+                            validator: integerValidator
+                            inputMethodHints: Qt.ImhFormattedNumbersOnly
                             placeholderText: "Enter n"
                             Layout.fillWidth: true
                             color: "black"
@@ -208,6 +292,8 @@ Pane {
                         Label { text: "Limit"; color: Material.color(Material.Grey, Material.Shade700) }
                         TextField {
                             id: inputLimit
+                            validator: integerValidator
+                            inputMethodHints: Qt.ImhFormattedNumbersOnly
                             placeholderText: "Enter limit"
                             Layout.fillWidth: true
                             color: "black"
@@ -247,7 +333,7 @@ Pane {
                     // Description Box
                     Rectangle {
                         Layout.fillWidth: true
-                        height: descriptionLabel.implicitHeight + 24
+                        Layout.preferredHeight: descriptionLabel.contentHeight + 24  // the wrapped height
                         color: Material.color(Material.Grey, Material.Shade100)
                         radius: 8
                         
@@ -309,33 +395,41 @@ Pane {
                     }
 
                     onClicked: {
+                        // Pass the text as typed: the engine parses it exactly (JavaScript numbers lose
+                        // precision above 2^53) and reports empty or invalid fields instead of
+                        // substituting defaults.
                         var params = {}
 
                         switch(root.currentAlgorithm) {
                             case "GCD":
                             case "ExtendedGCD":
-                                params.a = parseInt(inputA.text) || 0
-                                params.b = parseInt(inputB.text) || 0
+                                params.a = inputA.text
+                                params.b = inputB.text
                                 break
                             case "ModularInverse":
-                                params.a = parseInt(inputA.text) || 0
-                                params.m = parseInt(inputM.text) || 1
+                                params.a = inputA.text
+                                params.m = inputM.text
                                 break
                             case "ModularExponentiation":
-                                params.base = parseInt(inputBase.text) || 0
-                                params.exponent = parseInt(inputExponent.text) || 0
-                                params.modulus = parseInt(inputModulus.text) || 1
+                                params.base = inputBase.text
+                                params.exponent = inputExponent.text
+                                params.modulus = inputModulus.text
+                                break
+                            case "MatrixExponentiation":
+                                params.coefficients = inputCoefficients.text
+                                params.initialTerms = inputInitialTerms.text
+                                params.n = inputN.text
+                                params.modulus = inputRecurrenceModulus.text
                                 break
                             case "PrimalityTest":
                             case "EulerTotient":
-                            case "MatrixExponentiation":
                             case "DivisorFunction":
                             case "LCMSum":
                             case "CubeFreeCheck":
-                                params.n = parseInt(inputN.text) || 0
+                                params.n = inputN.text
                                 break
                             case "PrimeSieve":
-                                params.limit = parseInt(inputLimit.text) || 100
+                                params.limit = inputLimit.text
                                 break
                         }
 
@@ -405,6 +499,9 @@ Pane {
         inputModulus.text = ""
         inputN.text = ""
         inputLimit.text = ""
+        inputCoefficients.text = ""
+        inputInitialTerms.text = ""
+        inputRecurrenceModulus.text = ""
     }
 
     function getExampleText(algorithm) {
@@ -416,7 +513,7 @@ Pane {
             case "PrimalityTest": return "n=17"
             case "PrimeSieve": return "limit=100"
             case "EulerTotient": return "n=12"
-            case "MatrixExponentiation": return "n=10"
+            case "MatrixExponentiation": return "Fibonacci, n=10"
             case "DivisorFunction": return "n=12"
             case "LCMSum": return "n=5"
             case "CubeFreeCheck": return "n=12"
@@ -433,7 +530,7 @@ Pane {
             case "PrimalityTest": return "Determines if a number is prime."
             case "PrimeSieve": return "Generates all prime numbers up to the limit."
             case "EulerTotient": return "Counts positive integers up to n that are relatively prime to n."
-            case "MatrixExponentiation": return "Computes the nth Fibonacci number using matrix exponentiation."
+            case "MatrixExponentiation": return "Computes the term a(n) of a linear recurrence by raising its companion matrix to a power in O(k³ log n). Coefficients 1, 1 with initial terms 0, 1 give the Fibonacci numbers; add a modulus for large n."
             case "DivisorFunction": return "Counts the number of divisors of n."
             case "LCMSum": return "Computes the sum of LCM(i, n) for 1 <= i <= n."
             case "CubeFreeCheck": return "Checks if n is not divisible by any perfect cube > 1."
@@ -470,7 +567,10 @@ Pane {
                 inputN.text = "12"
                 break
             case "MatrixExponentiation":
+                inputCoefficients.text = "1, 1"
+                inputInitialTerms.text = "0, 1"
                 inputN.text = "10"
+                inputRecurrenceModulus.text = ""
                 break
             case "DivisorFunction":
                 inputN.text = "12"
