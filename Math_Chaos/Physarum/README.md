@@ -15,3 +15,13 @@ That's the magic of generative algorithms!
     go run cmd/physarum/main.go
 
 ## Examples
+
+## Origin and licence
+
+The code in this directory is [fogleman/physarum](https://github.com/fogleman/physarum) by Michael Fogleman
+(commit `704dda7`, December 2020). It is included under the MIT licence in [`LICENSE.md`](LICENSE.md),
+which applies to this directory.
+
+The model follows Sage Jenson's [Physarum write-up](https://sagejenson.com/physarum), which builds on
+Jeff Jones, *Characteristics of Pattern Formation and Evolution in Approximations of Physarum Transport
+Networks*, Artificial Life 16(2), 2010.
