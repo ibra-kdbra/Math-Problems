@@ -418,6 +418,7 @@ function SelectStatObj(obj) {
 }
 
 function SelectStat(id) {
+	if (lastStatTR === id) return;  // already on top
 	var t0 = document.getElementById("s_tr");
 	var p0 = t0.parentNode;
 	var t2 = document.getElementById("s_tr"+id);
@@ -2186,7 +2187,7 @@ function DrawAllPanels() {
 	//DrawArray(canvas4, fieldPh, 1, true);
 	//DrawArray(canvas4, kernelRe, 1, true);
 
-	if (plottingArr != null)
+	if (plottingArr != null && window.Plotly)
 		Plotly.redraw("PlotDiv");
 }
 
@@ -2583,7 +2584,41 @@ function DrawAllGraphs() {
 	CopyGraph("graphK", "graphK2");
 }
 
+//*** Plotly.js is loaded from a CDN the first time a 3D plot is requested
+var PLOTLY_URL = "https://cdn.jsdelivr.net/npm/plotly.js-dist-min@4.3.0/plotly.min.js";
+var PLOTLY_SRI = "sha384-AtW63zbFwwiEVUeSPFC1ydmqJUwWWoXmyZHP8OC449teZ+00wVajF4cFhd/hy7jG";
+var plotlyQueue = null;  // callbacks waiting for the script to load
+
+function WithPlotly(callback) {
+	if (window.Plotly) { callback(); return; }
+	if (plotlyQueue) { plotlyQueue.push(callback); return; }
+	plotlyQueue = [callback];
+	var div = document.getElementById("PlotDiv");
+	div.textContent = "Loading Plotly.js ...";
+	var script = document.createElement("script");
+	script.src = PLOTLY_URL;
+	script.integrity = PLOTLY_SRI;
+	script.crossOrigin = "anonymous";
+	script.onload = function () {
+		var queue = plotlyQueue;
+		plotlyQueue = null;
+		div.textContent = "";
+		for (var i=0; i<queue.length; i++) queue[i]();
+	};
+	script.onerror = function () {
+		plotlyQueue = null;
+		script.remove();
+		div.textContent = "3D plots need Plotly.js from cdn.jsdelivr.net, which could not be loaded (offline?).";
+	};
+	document.head.appendChild(script);
+}
+
 function PlotSurface(arr) {
+	if (!window.Plotly) {
+		if (arr) WithPlotly(function () { PlotSurface(arr); });
+		else plottingArr = null;  // nothing to clear yet
+		return;
+	}
 	if (arr) {
 		SwitchPanel(Panel_PLOT);
 		//var colorArr = new Array(11);
@@ -2610,6 +2645,7 @@ function PlotSurface(arr) {
 
 function PlotLine(isSwitch=true) {
 	if (isSwitch) SwitchPanel(Panel_PLOT);
+	if (!window.Plotly) { WithPlotly(function () { PlotLine(false); }); return; }
 	var arr1 = stat[plotStat[0]].arr;
 	var arr2 = stat[plotStat[1]].arr;
 	var arr3 = stat[plotStat[2]].arr;
@@ -2625,7 +2661,7 @@ function PlotLine(isSwitch=true) {
 		scene: {
 			aspectratio: { x: 1, y: 1, z: 1 },
 		    camera: { center: { x:0, y:0, z:-0.2 }, eye: { x:1, y:1, z:1 }, },
-			xaxis: { title: name1 }, yaxis: { title: name2 }, zaxis: { title: name3 }, 
+			xaxis: { title: { text: name1 } }, yaxis: { title: { text: name2 } }, zaxis: { title: { text: name3 } }, 
 		},
 	};
 	Plotly.newPlot("PlotDiv", data, layout);
@@ -2633,7 +2669,7 @@ function PlotLine(isSwitch=true) {
 }
 
 function RefreshPlot() {
-	if (plottingArr!=neigh) return;
+	if (plottingArr!=neigh || !window.Plotly) return;
 
 	var layout = PlotDiv.layout;
 	layout.scene.zaxis.range = [-0.01, 1.5/(neighLevel/neighDiv/delta_c)];

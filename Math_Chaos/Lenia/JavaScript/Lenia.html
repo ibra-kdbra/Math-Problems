@@ -10,20 +10,20 @@
 <script type="text/javascript" src="libs/jsgif/LZWEncoder.js"></script>
 <script type="text/javascript" src="libs/jsgif/NeuQuant.js"></script>
 <script type="text/javascript" src="libs/jsgif/GIFEncoder.js"></script>
-<script type="text/javascript" src="libs/plotly-latest.min.js"></script>
-<!-- https://plot.ly/javascript/ -->
+<!-- Plotly.js (https://plotly.com/javascript/) is loaded on demand by main.js for the 3D plots -->
 
 <!-- KaTeX local -->
 <!--<link type="text/css" rel="stylesheet" href="libs/katex/katex.min.css">
 <script type="text/javascript" src="libs/katex/katex.min.js"></script>
 <script type="text/javascript" src="libs/katex/contrib/auto-render.min.js"></script>-->
-<!-- KaTeX remote -->
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.7.1/katex.min.css">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.7.1/katex.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.7.1/contrib/auto-render.min.js"></script>
+<!-- KaTeX remote (pinned, with Subresource Integrity); the formulas stay as plain text when offline -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.css" integrity="sha384-WwGtaC6ywCHxA5cstpj/3+xIZvTez8dq2IcBQaXRkenHZ7FVVq1ZROtURwfbtTlG" crossorigin="anonymous">
+<script src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.js" integrity="sha384-a1WQdjRj162i159OYq041X6I4K8NenkrI09LlPmiHg0YOb7CR+wJOraXwK9abpnE" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/contrib/auto-render.min.js" integrity="sha384-bjyGPfbij8/NDKJhSGZNP/khQVgtHUE5exjm4Ydllo42FwIgYsdLO2lXGmRBf5Mz" crossorigin="anonymous"></script>
 <script>
 document.addEventListener("DOMContentLoaded", function (e) {
-	renderMathInElement(document.body, { delimiters: [ {left: "$", right: "$", display: false} ] });
+	if (typeof renderMathInElement === "function")
+		renderMathInElement(document.body, { delimiters: [ {left: "$", right: "$", display: false} ] });
 });
 </script>
 
@@ -493,7 +493,7 @@ CANVAS, IMG { image-rendering: pixelated; image-rendering: optimizeSpeed;
 	<tab/>$\displaystyle \color{magenta}d(n) = 2 e^{- \ell^2/k} - 1 \quad \text{where } \ell=|n-\color{blue}\mu|, k=2\color{blue}\sigma^2$</div>
 	<div id="eqD_quad4" style="display:none">
 	<tab/>$\displaystyle \color{magenta}d(n) = \begin{cases}
-		2 \left( 1 - \ell^2/k^2 \right)^\color{blue}\alpha - 1 & \quad \text{if } \ell \leq k \\
+		2 \left( 1 - \ell^2/k^2 \right)^{\color{blue}\alpha} - 1 & \quad \text{if } \ell \leq k \\
 		-1 & \quad \text{otherwise}
 	\end{cases} \quad \text{where } \ell=|n-\color{blue}\mu|, k=3\color{blue}\sigma$</div>
 	<div id="eqD_trap" style="display:none">
@@ -510,7 +510,7 @@ CANVAS, IMG { image-rendering: pixelated; image-rendering: optimizeSpeed;
 	<!--
 	<div id="eqD_bimo4" style="display:none">
 	<tab/>$\displaystyle \color{magenta}d(n) = \begin{cases}
-		2 \left( 1 - (\delta / \color{blue}\sigma - 1)^2 \right)^\color{blue}\alpha - 1 & \quad \text{if } \delta \leq k \\
+		2 \left( 1 - (\delta / \color{blue}\sigma - 1)^2 \right)^{\color{blue}\alpha} - 1 & \quad \text{if } \delta \leq k \\
 		-1 & \quad \text{otherwise}
 	\end{cases} \quad \text{where } \delta=|n-\color{blue}\mu|, k=2\color{blue}\sigma^2$</div>
 	-->
@@ -629,7 +629,7 @@ CANVAS, IMG { image-rendering: pixelated; image-rendering: optimizeSpeed;
 	<div id="eqC_bump4" style="display:none">
 	<tab/>$\displaystyle \color{magenta}c(r) = e^{\color{blue}\alpha ( 1 - 1 / k )} \quad \text{where } k=4 r (1-r)$</div>
 	<div id="eqC_quad4" style="display:none">
-	<tab/>$\displaystyle \color{magenta}c(r) = k^\color{blue}\alpha \quad \text{where } k=4 r (1-r)$</div>
+	<tab/>$\displaystyle \color{magenta}c(r) = k^{\color{blue}\alpha} \quad \text{where } k=4 r (1-r)$</div>
 	<div id="eqC_trap1/5" style="display:none">
 	<tab/>$\displaystyle \color{magenta}c(r) = \begin{cases}
 		(r-q) / q & \quad \text{if } q \leq r \leq 2q\\
@@ -650,7 +650,7 @@ CANVAS, IMG { image-rendering: pixelated; image-rendering: optimizeSpeed;
 	\end{cases} \quad \text{where } q=1/4$</div>
 	<!--
 	<div id="eqK_cosp4" style="display:none">
-	<tab/>$\displaystyle k(\mathbf u) = | \cos^\color{blue}\alpha (\pi r + \pi/2)| \quad \text{where } r=|\mathbf u|$</div>
+	<tab/>$\displaystyle k(\mathbf u) = | \cos^{\color{blue}\alpha} (\pi r + \pi/2)| \quad \text{where } r=|\mathbf u|$</div>
 	-->
 	<script>
 	var coreID = 0;
@@ -688,7 +688,7 @@ CANVAS, IMG { image-rendering: pixelated; image-rendering: optimizeSpeed;
 	<tab/>$\displaystyle \eta_{pq} = \mu_{pq} / \mu_{00}^\gamma \quad \text{where } \gamma = \frac{p+q}{2}+1, p+q \geq 2$<br>
 	-->
 	complex moments $\displaystyle c_{pq} = \sum_{x,y} (x+iy)^p (x-iy)^q f(x, y)$<br>
-	mass $m = m_{00}$, centroid $\displaystyle \bar\mathbf x = (\bar x, \bar y) = (\frac{m_{10}}{m_{00}}, \frac{m_{01}}{m_{00}})$<br>
+	mass $m = m_{00}$, centroid $\displaystyle \bar{\mathbf x} = (\bar x, \bar y) = (\frac{m_{10}}{m_{00}}, \frac{m_{01}}{m_{00}})$<br>
 	<!--<tab/><tab/>$\displaystyle = \sum_{r=0}^p \sum_{s=0}^q \binom{p}{r} \binom{q}{s} (-1)^{q-s} (i)^{p+q-r-s} m_{r+s,p+q-r-s}$<br>-->
 
 	<hr>
@@ -772,10 +772,10 @@ CANVAS, IMG { image-rendering: pixelated; image-rendering: optimizeSpeed;
 	<tr id="s_tr3" ><td><canvas id="stat3"  class="stat" onclick="SelectStatObj(this)"></canvas></td><td><div id="val3"  class="val"></div></td><td>Growth volume (log scale)<br><tab/>$\color{black}{V_g} = \sum_{d>0} 1 / R^2 \quad [\mu m^2]$</td></tr>
 	<tr id="s_tr4" ><td><canvas id="stat4"  class="stat" onclick="SelectStatObj(this)"></canvas></td><td><div id="val4"  class="val"></div></td><td>Mass density<br><tab/>$\color{black}\rho = m / V \quad [\mu g / \mu m^2]$</td></tr>
 	<tr id="s_tr5" ><td><canvas id="stat5"  class="stat" onclick="SelectStatObj(this)"></canvas></td><td><div id="val5"  class="val"></div></td><td>Growth density<br><tab/>$\color{black}{\rho_g} = g / V_g \quad [\mu g / (\mu m^2 \cdot \mu s)]$</td></tr>
-	<tr id="s_tr6" ><td><canvas id="stat6"  class="stat" onclick="SelectStatObj(this)"></canvas></td><td><div id="val6"  class="val"></div></td><td>Centroid speed <span style="color:#f70">&#9679;&rarr;</span><br><tab/>$\color{black}s = (|\Delta \bar\mathbf x_m| / R) / \Delta t \quad [\mu m / \mu s]$</td></tr>
-	<tr id="s_tr7" ><td><canvas id="stat7"  class="stat" onclick="SelectStatObj(this)"></canvas></td><td><div id="val7"  class="val"></div></td><td>Growth-centroid distance <span style="color:#ff0">&#9679;</span><br><tab/>$\color{black}{d_g} = |\bar\mathbf x_g - \bar\mathbf x_m| / R \quad [\mu m]$</td></tr>
-	<tr id="s_tr8" ><td><canvas id="stat8"  class="stat" onclick="SelectStatObj(this)"></canvas></td><td><div id="val8"  class="val"></div></td><td>Centroid rotate speed<br><tab/>$\color{black}\omega = \arg(\Delta \bar\mathbf x_m) / \Delta t \quad [rad / \mu s]$</td></tr>
-	<tr id="s_tr9" ><td><canvas id="stat9"  class="stat" onclick="SelectStatObj(this)"></canvas></td><td><div id="val9"  class="val"></div></td><td>Growth-centroid rotate speed<br><tab/>$\color{black}{\omega_g} = \Delta \arg(\bar\mathbf x_g - \bar\mathbf x_m) / \Delta t \quad [rad / \mu s]$</td></tr>
+	<tr id="s_tr6" ><td><canvas id="stat6"  class="stat" onclick="SelectStatObj(this)"></canvas></td><td><div id="val6"  class="val"></div></td><td>Centroid speed <span style="color:#f70">&#9679;&rarr;</span><br><tab/>$\color{black}s = (|\Delta \bar{\mathbf x}_m| / R) / \Delta t \quad [\mu m / \mu s]$</td></tr>
+	<tr id="s_tr7" ><td><canvas id="stat7"  class="stat" onclick="SelectStatObj(this)"></canvas></td><td><div id="val7"  class="val"></div></td><td>Growth-centroid distance <span style="color:#ff0">&#9679;</span><br><tab/>$\color{black}{d_g} = |\bar{\mathbf x}_g - \bar{\mathbf x}_m| / R \quad [\mu m]$</td></tr>
+	<tr id="s_tr8" ><td><canvas id="stat8"  class="stat" onclick="SelectStatObj(this)"></canvas></td><td><div id="val8"  class="val"></div></td><td>Centroid rotate speed<br><tab/>$\color{black}\omega = \arg(\Delta \bar{\mathbf x}_m) / \Delta t \quad [rad / \mu s]$</td></tr>
+	<tr id="s_tr9" ><td><canvas id="stat9"  class="stat" onclick="SelectStatObj(this)"></canvas></td><td><div id="val9"  class="val"></div></td><td>Growth-centroid rotate speed<br><tab/>$\color{black}{\omega_g} = \Delta \arg(\bar{\mathbf x}_g - \bar{\mathbf x}_m) / \Delta t \quad [rad / \mu s]$</td></tr>
 	<tr id="s_tr10"><td><canvas id="stat10" class="stat" onclick="SelectStatObj(this)"></canvas></td><td><div id="val10" class="val"></div></td><td>Major axis rotate speed<br><tab/>$\color{black}{\omega_\theta} = \Delta (1/2 \arctan (^{2 \mu_{11}} / _{\mu_{20} - \mu_{02}}) ) / \Delta t \quad [rad / \mu s]$</td></tr>
 	<tr id="s_tr11"><td><canvas id="stat11" class="stat" onclick="SelectStatObj(this)"></canvas></td><td><div id="val11" class="val"></div></td><td>Moment of inertia &sim; Hu's moment invariant 1 (log scale)<br><tab/>$\color{black}I \sim \varphi_1 = c_{11}$</td></tr>
 	<tr id="s_tr12"><td><canvas id="stat12" class="stat" onclick="SelectStatObj(this)"></canvas></td><td><div id="val12" class="val"></div></td><td>Skewness &sim; Hu's 4 (log scale)<br><tab/>$\color{black}\gamma \sim \varphi_4 = c_{21}c_{12}$</td></tr>
@@ -789,7 +789,7 @@ CANVAS, IMG { image-rendering: pixelated; image-rendering: optimizeSpeed;
 	<tr><td colspan=3>Period candidates: <span id="txt_periods"></span></td></tr>
 	<!--
 	<tr><td>$I = \sum f \cdot |\mathbf x|^2 / R^2$<br>Moment of inertia</td><td></td></tr>
-	<tr><td>$\bar\mathbf x_c = \sum f \cdot \mathbf x / \sum f$<br>Center of mass</td><td></td></tr>
+	<tr><td>$\bar{\mathbf x}_c = \sum f \cdot \mathbf x / \sum f$<br>Center of mass</td><td></td></tr>
 	<tr><td><canvas id="s12" class="stat"></canvas></td><td></td><td>Gyration radius<br><tab/>$k = \sqrt{I/m} \quad \text{where } I = \sum f(\mathbf x) |\mathbf x|^2 / R^2$</td></tr>
 	<tr id="s_tr19" onclick="SelectStatObj(this)"><td><canvas id="stat19" class="stat"></canvas></td><td><div id="val19" class="val"></div></td><td>Flusser's 11 (log scale)<br><tab/>$\color{black}{\psi_{11}} = \text{Im}(c_{40}c_{12}^4)$</td></tr>
 	-->
