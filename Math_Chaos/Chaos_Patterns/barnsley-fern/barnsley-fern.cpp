@@ -1,10 +1,15 @@
 // The ppm file will be over 450 MB, but it's amazing 
-// Include the header file for file operations
+// Include the header files for file operations, rounding and rand()
+#include <cmath>
+#include <cstdlib>
 #include <fstream>
+#include <vector>
 
-// Constants for the image dimensions and initial point location
-const int height = 10000; // Height of the generated image
-const int width = 5000 * 1.5; // Width of the generated image
+// The fern attractor lies in [-2.1820, 2.6558] x [0, 9.9983]. One scale for both axes keeps its
+// proportions (width / height ~ 0.48) and leaves no empty columns.
+const double scale = 1000;  // pixels per unit
+const int height = 10000;   // ceil(9.9983 * scale)
+const int width = 4839;     // ceil((2.6558 + 2.1820) * scale) + 1
 bool graph[height][width] = { 0 }; // Initialize 2D array to represent the image, initially set all values to 0
 
 // Define a structure for storing points
@@ -28,8 +33,8 @@ struct point {
 // Function to plot a point on the image
 void plot(const point& p) {
     // Convert coordinates to integer indices within the image array
-    int x = (int) ((p.x * 1000) + 2182) * 1.5; // Scale and offset x-coordinate
-    int y = abs((int) ((p.y * 1000) - 10000)); // Scale and absolute value of y-coordinate
+    int x = (int) std::lround((p.x + 2.1820) * scale);      // shift the left edge to column 0
+    int y = height - 1 - (int) std::lround(p.y * scale);    // row 0 is the top of the image
 
     // Check if the calculated coordinates are within the image bounds
     if (x >= 0 && x < width && y >= 0 && y < height) {
@@ -72,22 +77,22 @@ int main() {
     point a;
 
     // Set the starting point as part of the fern
-    graph[0][0] = 1;
+    plot(a);
 
     // Iterate 500 million times to generate the fern
     for (unsigned long i = 0; i < 500000000; i++) {
-        // Generate a random integer between 0 and 100
+        // Generate a random integer from 0 to 99
         int p = rand() % 100;
 
-        // Choose which function to apply based on the random number
-        if (p == 1) {
-            a = f1(a); // Apply f1 if p is 1
+        // Choose a map with Barnsley's probabilities: f1 1 %, f2 85 %, f3 7 %, f4 7 %
+        if (p < 1) {
+            a = f1(a); // stem
         } else if (p < 86) {
-            a = f2(a); // Apply f2 if p is between 2 and 85 inclusive
-        } else if (p < 94) {
-            a = f3(a); // Apply f3 if p is between 86 and 93 inclusive
+            a = f2(a); // successively smaller leaflets
+        } else if (p < 93) {
+            a = f3(a); // largest left-hand leaflet
         } else {
-            a = f4(a); // Apply f4 if p is between 94 and 100 inclusive
+            a = f4(a); // largest right-hand leaflet
         }
 
         // Plot the updated point on the image
@@ -95,25 +100,17 @@ int main() {
         plot(a);
     }
 
-    // Open a file to write the generated image data
-    std::ofstream img("fern.ppm");
-
-    // Write image header information
-    img << "P3" << std::endl; // Specification identifier for PPM format
-    img << width << " " << height << std::endl; // Image width and height
-    img << "255" << std::endl; // Maximum value of color components
-
-    // Loop through each pixel in the image
+    // Write a binary PPM (P6): dark green fern on black, one buffered row at a time
+    std::ofstream img("fern.ppm", std::ios::binary);
+    img << "P6\n" << width << ' ' << height << "\n255\n";
+    std::vector<unsigned char> row(3 * width);
     for (int i = 0; i < height; i++) {
         for (int j = 0; j < width; j++) {
-            if (graph[i][j] == 1) {
-                // If the pixel is part of the fern, write dark green color
-                img << "0 153 76" << std::endl;
-            } else {
-                // If the pixel is not part of the fern, write black color
-                img << "0 0 0" << std::endl;
-            }
+            row[3 * j] = 0;
+            row[3 * j + 1] = graph[i][j] ? 153 : 0;
+            row[3 * j + 2] = graph[i][j] ? 76 : 0;
         }
+        img.write((const char*) row.data(), (std::streamsize) row.size());
     }
 
     // Close the file
