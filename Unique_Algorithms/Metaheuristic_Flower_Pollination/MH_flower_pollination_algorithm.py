@@ -123,10 +123,8 @@ def flower_pollination_algorithm(
     while count <= iterations:
         print("Iteration = ", count, " f(x) = ", best_global[-1])
         for i in range(0, position.shape[0]):
-            nb_flower_1 = int(np.random.randint(position.shape[0], size=1))
-            nb_flower_2 = int(np.random.randint(position.shape[0], size=1))
-            while nb_flower_1 == nb_flower_2:
-                nb_flower_1 = int(np.random.randint(position.shape[0], size=1))
+            # two distinct neighbours for local pollination
+            nb_flower_1, nb_flower_2 = (int(k) for k in np.random.choice(position.shape[0], 2, replace=False))
             r = int.from_bytes(os.urandom(8), byteorder="big") / ((1 << 64) - 1)
             if r < p:
                 x = pollination_global(
