@@ -33,3 +33,17 @@ jobs:
         run: python scripts/third_party.py --check
       - name: Check the README project index is up to date
         run: python scripts/readme_index.py --check
+
+  lint:
+    name: Lint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Install linters
+        run: python -m pip install ruff==0.17.6
+      - name: ruff (Python errors that break programs at run time)
+        run: ruff check --output-format github .
