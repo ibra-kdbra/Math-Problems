@@ -2,7 +2,7 @@
 
 #include "params.h"
 #include "worker_thread.h"
-#include "bitmap.h"
+#include "bmp_writer.h"
 
 #include <vector>
 #include <thread>

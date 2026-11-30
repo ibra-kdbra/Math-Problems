@@ -1,3 +1,5 @@
+#include <algorithm>
+#include <iostream>
 #include "worker.h"
 
 Worker::Worker() :
@@ -175,7 +177,7 @@ std::vector<long> Worker::get_interval_points()
 
 void Worker::save_image(std::string filename)
 {
-    bitmap_image img(p.dim, p.dim);
+    BmpImage img(p.dim, p.dim);
 
     auto breakpoints = get_interval_points();
 
@@ -200,7 +202,9 @@ void Worker::save_image(std::string filename)
 
         }
     }
-    img.save_image("./images/" + filename + ".bmp");
+    const std::string path = "./images/" + filename + ".bmp";
+    if (!img.save(path))
+        std::cerr << "error: could not write " << path << " (does the images/ directory exist?)" << std::endl;
 }
 
 void Worker::update_points_from_thread(std::unique_ptr<WorkerThread>& t)

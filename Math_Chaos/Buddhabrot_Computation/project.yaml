@@ -14,8 +14,6 @@ run: {command: ./bin/buddhabrotter --threads 4, gui: false, headless: ./bin/budd
 test: null
 license: MIT
 upstream: null
-vendored:
-- {path: bitmap.h, name: Bitmap Image Reader Writer Library (Arash Partow), license: CPL-1.0, url: 'http://partow.net/programming/bitmap/index.html'}
 concepts: [buddhabrot, mandelbrot-set, monte-carlo-methods, complex-numbers, colour-mapping]
 related: [mandelbrot-explorer, fractal-gh, mandelbrot-coloring, chaos-patterns]
 docs: math-chaos/buddhabrot-computation
