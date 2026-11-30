@@ -197,3 +197,9 @@ Fractal.prototype.rgbNum = function(escapeTime){
   return [redNum, greenNum, blueNum];
 };
 ```
+
+## Origin and licence
+
+This app is [rafgraph/fractal](https://github.com/rafgraph/fractal) by Rafael Pedicini, licensed under the
+GNU General Public License v3.0 ([`LICENSE`](LICENSE)), which applies to this directory. Local changes: the
+favicon path and a code comment in `app/fractal.js`.
