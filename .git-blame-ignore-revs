@@ -1,0 +1,5 @@
+# Mechanical commits hidden from git blame.
+# Use with: git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# chore(repo): normalise line endings to LF
+cd3620e7a2475cafdc26d9e0d49a141bef3765bd
