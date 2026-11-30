@@ -10,8 +10,8 @@ languages: [C++]
 build:
   system: make
   commands: [make]
-run: {command: ./example, gui: false, headless: printf '8\n8\n12345\nn\n' | ./example}
-test: null
+run: {command: ./example 8 8 12345, gui: false, headless: ./example 8 8 12345}
+test: {command: make test}
 license: MIT
 upstream: {url: 'https://github.com/Reputeless/PerlinNoise', author: Ryo Suzuki, ref: v3.0.0}
 concepts: [procedural-noise]

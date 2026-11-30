@@ -11,9 +11,10 @@ build:
   system: cmake
   commands: [cmake --preset=default, cmake --build --preset=default]
   requires:
-    other: [raylib >= 4.0, Ninja]
+    apt: [cmake, ninja-build, git, libx11-dev, libxrandr-dev, libxinerama-dev, libxcursor-dev, libxi-dev, libgl1-mesa-dev]
+    other: [raylib >= 4.0 if installed; otherwise CMake fetches raylib 5.5 from GitHub (network access at configure time)]
 run: {command: ./build/raylib-particle-toy, gui: true, headless: timeout 10 xvfb-run -a ./build/raylib-particle-toy}
-test: null
+test: {command: ctest --test-dir build --output-on-failure}
 license: MIT
 upstream: null
 concepts: [particle-systems, euler-method]

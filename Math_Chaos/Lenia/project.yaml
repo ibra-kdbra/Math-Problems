@@ -7,14 +7,21 @@ summary: 'Continuous cellular automata: a real-valued grid is convolved with a s
   by a growth function, producing self-organising, moving lifeforms.'
 domain: complex-systems
 languages: [JavaScript, Python (Jupyter), MATLAB]
-build: {system: static}
-run: {command: python3 -m http.server -d JavaScript 8000, gui: true, headless: null}
-test: null
+build:
+  system: python
+  commands: [python3 -m venv .venv, .venv/bin/pip install -r Jupyter/requirements.txt]
+  requires:
+    pip: [numpy, matplotlib, ipython, ipywidgets, pytest, nbclient, nbformat, ipykernel]
+    other: [a web browser for JavaScript/Lenia.html; MATLAB for Matlab/Lenia.m]
+run: {command: python3 -m http.server -d JavaScript 8000, gui: true, headless: node --test 'JavaScript/test/*.test.js'}
+test: {command: .venv/bin/python -m pytest Jupyter}
 license: MIT
 upstream: {url: 'https://github.com/Chakazul/Lenia', author: Bert Wang-Chak Chan}
 vendored:
-- {path: JavaScript/libs/plotly-latest.min.js, name: plotly.js 1.30.0, license: MIT, url: 'https://github.com/plotly/plotly.js'}
+- {path: JavaScript/libs/MersenneTwister19937.js, name: Mersenne Twister MT19937 (JavaScript port), license: BSD-3-Clause}
+- {path: JavaScript/libs/jsgif, name: 'jsgif (GIFEncoder, LZWEncoder, NeuQuant)', license: NOASSERTION, url: 'https://github.com/antimatter15/jsgif'}
 concepts: [cellular-automata, convolution, fast-fourier-transform, self-organisation, euler-method]
 related: [particle-life, primordial-particle-system, genepool]
 docs: math-chaos/lenia
+ci: {toolchains: [node]}
 status: working

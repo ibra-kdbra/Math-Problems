@@ -1,235 +1,136 @@
 ---
 title: Mandelbrot Set Explorer
-description: Interactive Python-based Mandelbrot set explorer using PIL and Tkinter with multiprocessing support.
+description: A Tkinter Mandelbrot set explorer in Python that renders with NumPy across worker processes and colours escape times with random sinusoidal palettes.
 ---
 
-import { GroupName, TextBlock, Album, Math } from '../../../components/components'
+import { GroupName, TextBlock, Album, Math, ControlsTable } from '../../../components/components'
 
 
 export const mandelbrotExplorerImages = [
-  { src: '/imgs/mandlebrot_explorer/image.png', alt: 'Mandelbrot Set Explorer Sample' }
+  { src: '/imgs/mandelbrot_explorer/image.jpg', alt: 'A region near the main cardioid rendered by the explorer' }
+];
+
+export const explorerControls = [
+  { key: 'Left click', description: 'Zoom in 10x, centred on the clicked point' },
+  { key: 'Right click', description: 'Zoom out 10x, centred on the clicked point' },
+  { key: 'Ctrl + left click', description: 'Move the centre of the view to the clicked point' },
+  { key: 'Ctrl + right click / P', description: 'Draw the image again with a new random palette' },
+  { key: 'Middle click / S', description: 'Save the image as output/<date>_<time>.png' },
 ];
 
 <div class="space-y-0">
-<GroupName>Mandlebrot</GroupName>
+<GroupName>Mandelbrot</GroupName>
 # Mandelbrot Set Explorer
 </div>
 
 <TextBlock size="lg" maxWidth="3xl" weight="medium" isProse invertInDark>
-An interactive Mandelbrot set exploration tool built with Python 3, PIL, and Tkinter. This application features multiprocessing for accelerated computation and dynamically generated color palettes for visualizing the infinite complexity of fractal geometry.
+A clickable Mandelbrot set explorer written in Python with Tkinter, Pillow and NumPy. Each view is computed with a vectorised escape-time loop, split into bands that a pool of worker processes renders in parallel, and coloured with a randomly generated palette.
 </TextBlock>
 
-<Album title="Mandelbrot Explorer Interface" images={mandelbrotExplorerImages} columns={1} />
+<Album title="Sample render" images={mandelbrotExplorerImages} columns={1} />
 
 ## Mathematical Foundation
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-The Mandelbrot set is defined by the iterative complex function:
+The Mandelbrot set is the set of complex numbers <Math formula="c" /> for which the iteration
 
-<Math formula="z_{n+1} = z_n^2 + c" displayMode={true} />
+<Math formula="z_{n+1} = z_n^2 + c, \qquad z_0 = 0" displayMode={true} />
 
-Where:
-- <Math formula="z_0 = 0" displayMode={false} />
-- <Math formula="c" displayMode={false} /> is a complex constant representing a point in the complex plane
-- A point <Math formula="c" displayMode={false} /> belongs to the Mandelbrot set if the sequence remains bounded
+stays bounded. Once <Math formula="|z_n| > 2" /> the sequence is certain to diverge, so the program records the escape time: the first <Math formula="n" /> with <Math formula="|z_n| > 2" />, tested as <Math formula="x^2 + y^2 > 4" /> with <Math formula="z_n = x + iy" />. A point that has not escaped after the maximum number of iterations (200 by default) is treated as inside the set and drawn black.
 </TextBlock>
 
-### Convergence Criteria
+The escape-time loop for one point, from `mandelbrot.py`:
 
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-The algorithm tests for convergence using:
-<Math formula="|z_n| \leq 2" displayMode={true} />
-
-If the magnitude exceeds 2, the sequence diverges and the point is not in the set. The number of iterations before divergence determines the coloring scheme.
-</TextBlock>
-
-## Implementation Architecture
-
-<TextBlock size="lg" maxWidth="3xl" weight="medium" isProse invertInDark>
-The application combines efficient numerical computation with interactive visualization capabilities.
-</TextBlock>
-
-### Core Components
-
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-- **Computational Engine**: High-performance iteration using complex arithmetic
-- **Multiprocessing**: Parallel computation across CPU cores
-- **Interactive Interface**: Tkinter-based GUI with real-time updates
-- **Color Generation**: Dynamic palette creation for aesthetic visualization
-- **Image Processing**: PIL-based rendering and manipulation
-- **Zoom System**: Coordinate transformation and magnification control
-</TextBlock>
-
-### Performance Optimization
-
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-- **Parallel Processing**: Utilizes all available CPU cores
-- **Efficient Algorithms**: Optimized complex number operations
-- **Memory Management**: Strategic buffer allocation and reuse
-- **Adaptive Quality**: Dynamic iteration count based on zoom level
-- **Caching**: Intelligent result storage for repeated calculations
-</TextBlock>
-
-## Interactive Features
-
-<TextBlock size="lg" maxWidth="3xl" weight="medium" isProse invertInDark>
-The explorer provides comprehensive interaction capabilities for fractal investigation.
-</TextBlock>
-
-### Navigation Controls
-
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-- **Left Click**: Zoom in at selected point
-- **Right Click**: Zoom out from current view
-- **Control + Left Click**: Pan view to selected point
-- **Control + Right Click**: Generate new random color palette
-- **Middle Click**: Save current view as image
-- **Mouse Wheel**: Additional zoom control
-</TextBlock>
-
-### Command Line Options
-
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-```bash
-# Basic usage
-python3 framework.py
-
-# With custom parameters
-python3 framework.py -i 500 -x -0.5 -y 0.5 -m 1000 -wi 800 -he 600
-```
-
-**Available Options:**
-- `-i, --iterations`: Number of iterations per pixel (default varies)
-- `-x, --x-coordinate`: X center coordinate (default: 0)
-- `-y, --y-coordinate`: Y center coordinate (default: 0)
-- `-m, --magnification`: Zoom magnification level (scientific notation supported)
-- `-wi, --width`: Image width in pixels
-- `-he, --height`: Image height in pixels
-- `-nm, --noMulti`: Disable multiprocessing
-</TextBlock>
-
-## Color Palette Generation
-
-<TextBlock size="lg" maxWidth="3xl" weight="medium" isProse invertInDark>
-Dynamic color palettes enhance visual exploration through algorithmic color mapping.
-</TextBlock>
-
-### Palette Algorithm
-
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-1. **Base Colors**: Select complementary color pairs
-2. **Interpolation**: Create smooth transitions between colors
-3. **Iteration Mapping**: Map iteration counts to color spectrum
-4. **Enhancement**: Apply brightness and contrast adjustments
-5. **Randomization**: Generate unique palettes on demand
-</TextBlock>
-
-### Color Mapping Functions
-
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-- **Linear Mapping**: Direct iteration to color index conversion
-- **Logarithmic Scaling**: Enhanced detail for low iteration ranges
-- **Periodic Functions**: Create repeating color patterns
-- **HSV Manipulation**: Hue, saturation, and value transformations
-</TextBlock>
-
-## Computational Techniques
-
-<TextBlock size="lg" maxWidth="3xl" weight="medium" isProse invertInDark>
-The implementation employs advanced computational strategies for performance.
-</TextBlock>
-
-### Complex Arithmetic Optimization
-
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
 ```python
-def mandelbrot_iteration(c_real, c_imag, max_iter):
-    z_real = 0.0
-    z_imag = 0.0
-    
-    for i in range(max_iter):
-        z_real_squared = z_real * z_real
-        z_imag_squared = z_imag * z_imag
-        
-        if z_real_squared + z_imag_squared > 4.0:
-            return i
-            
-        z_imag = 2.0 * z_real * z_imag + c_imag
-        z_real = z_real_squared - z_imag_squared + c_real
-    
-    return max_iter
+def escape_time(re, im, iterations):
+    x = y = 0.0
+    for n in range(1, iterations + 1):
+        x, y = x * x - y * y + re, 2 * x * y + im
+        if x * x + y * y > BAILOUT:   # BAILOUT = 4.0
+            return n
+    return INSIDE                     # INSIDE = -1
 ```
-</TextBlock>
-### Multiprocessing Implementation
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-- **Process Pool**: Creates worker processes for parallel computation
-- **Work Distribution**: Divides image into horizontal strips
-- **Result Aggregation**: Combines partial results into final image
-- **Load Balancing**: Distributes work evenly across available cores
+The renderer `escape_times()` runs the same arithmetic on NumPy arrays holding every pixel of the view and drops points from the arrays as they escape; a test checks that it gives exactly the same escape times as the loop above.
 </TextBlock>
 
-## Advanced Features
+## The View
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-- **Progressive Refinement**: Higher iteration counts for deeper zooms
-- **Coordinate Tracking**: Real-time display of current center and magnification
-- **Quality Control**: Adjustable balance between speed and detail
-- **Export Options**: Multiple image format support
-- **Session Saving**: Store exploration positions for later review
+A view is a centre <Math formula="x + iy" /> (default <Math formula="-0.75 + 0i" />) and a radius <Math formula="r" /> (default 1.5): half the shorter side of the rectangle of the complex plane on screen, so a smaller radius means a deeper zoom. Pixel <Math formula="(p_x, p_y)" /> of a <Math formula="w \times h" /> image is the point
+
+<Math formula="c = x_{min} + \frac{p_x}{w}(x_{max} - x_{min}) + i\left(y_{max} - \frac{p_y}{h}(y_{max} - y_{min})\right)" displayMode={true} />
+
+so the top of the image has the largest imaginary part. Zooming multiplies or divides the radius by 10 around the clicked point. Every redraw prints the time it took and the view as `x, y, radius`, which can be passed back on the command line.
 </TextBlock>
 
-## Performance Characteristics
-
-<TextBlock size="lg" maxWidth="3xl" weight="medium" isProse invertInDark>
-The application demonstrates efficient fractal computation capabilities.
-</TextBlock>
-
-### Computational Complexity
+## Colouring
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-- **Time Complexity**: $O(w \cdot h \cdot i)$ where $w \times h$ is image width × height and $i$ is iterations
-- **Space Complexity**: $O(w \cdot h)$ for image buffer storage
-- **Parallel Speedup**: Near-linear scaling with CPU core count
-- **Memory Usage**: Optimized for large image sizes
+The palette has 257 entries. Entry 0 is black and is used only for points inside the set. Entries 1 to 256 are three sinusoids, one per RGB channel, each with a random period <Math formula="P" /> of 128 to 256 steps and a random phase <Math formula="\varphi" />:
+
+<Math formula="\text{channel}(i) = \min\left(255, \left\lfloor 256\left(\tfrac{1}{2}\sin\left(\tfrac{2\pi}{P}\,i + \varphi\right) + \tfrac{1}{2}\right)\right\rfloor\right), \qquad i = 0, \dots, 255" displayMode={true} />
+
+An escape time <Math formula="n" /> is drawn with entry <Math formula="1 + (n - 1) \bmod 256" />, so the colours cycle every 256 iterations and an escaping point never gets the inside colour (an entry that comes out pure black is replaced by (1, 1, 1)). Control + right click or the P key draws the same escape times with a new palette without recomputing them.
 </TextBlock>
 
-### Benchmarks
+## Controls
+
+<ControlsTable controls={explorerControls} />
+
+<TextBlock size="sm" maxWidth="3xl" isProse invertInDark>
+On macOS with Tk 8.6 the right mouse button is reported as button 2 and the middle button as button 3; the program detects this, so the table above holds on every platform.
+</TextBlock>
+
+## Command Line
+
+```bash
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+.venv/bin/python framework.py                                   # the whole set
+.venv/bin/python framework.py -x -0.7436 -y 0.1318 -r 3E-4 -i 1000   # a spiral near the seahorse valley
+```
+
+| Option | Meaning | Default |
+| --- | --- | --- |
+| `-i`, `--iterations` | Maximum iterations per pixel | 200 |
+| `-x` | Real part of the centre | -0.75 |
+| `-y` | Imaginary part of the centre | 0 |
+| `-r`, `--radius` (old name `-m`, `--magnification`) | Half of the shorter side of the view; smaller zooms in | 1.5 |
+| `-wi`, `--width` / `-he`, `--height` | Image size in pixels | 90% of the screen height, square |
+| `-s`, `--save` | Save every image that is drawn | off |
+| `-o`, `--out` | Folder for saved images | `output` |
+| `-nm`, `--noMulti` | Render in the main process only | off |
+
+<TextBlock size="sm" maxWidth="3xl" isProse invertInDark>
+`-x`, `-y` and `-r` are used only when all three are given. Tkinter comes from the operating system on Linux (`sudo apt install python3-tk`).
+</TextBlock>
+
+## Implementation
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-- **800×600 Image**: ~2 seconds at 1000 iterations on 4-core CPU
-- **Full HD (1920×1080)**: ~15 seconds at 2000 iterations
-- **4K Resolution**: ~60 seconds at 3000 iterations with multiprocessing
-- **Deep Zoom (10^12 magnification)**: Maintains performance with adaptive quality
+- **`mandelbrot.py`** (no GUI code): the `Mandelbrot` view class (zoom, pan, pixel-to-plane mapping), `escape_time()`, the NumPy renderer `escape_times()`, the palette and colour mapping.
+- **Parallel rendering**: the image is cut into horizontal bands (four per CPU core, because rows through the set take longer) that a `ProcessPoolExecutor`, created once per session, renders; workers receive only the view parameters.
+- **`framework.py`**: the Tkinter window, mouse and key bindings, Pillow image conversion and saving.
 </TextBlock>
 
-## Usage Instructions
+### Performance
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-1. Install required dependencies: `pip install -r requirements.txt`
-2. Run the application: `python3 framework.py`
-3. Use mouse controls to explore interesting regions
-4. Experiment with different color palettes using Control+Right Click
-5. Save interesting discoveries with Middle Click
-6. Adjust iteration count for desired detail level
+The work is <Math formula="O(w \cdot h \cdot i)" /> for a <Math formula="w \times h" /> image and at most <Math formula="i" /> iterations per pixel, less in practice because escaped points leave the arrays. Measured on a 4-core machine, the default view at 800 × 800 pixels and 200 iterations renders in about 0.25 s with worker processes and 0.35 s in one process, and redraws take the same time as the first render. Views that are mostly inside the set, or deep zooms that need many iterations, take proportionally longer.
 </TextBlock>
 
-## Applications
+## Tests
+
+```bash
+.venv/bin/python -m pytest
+```
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-- **Mathematical Research**: Exploration of fractal geometry and chaos theory
-- **Educational Tools**: Teaching complex dynamics and iterative functions
-- **Artistic Creation**: Generating abstract mathematical art
-- **Algorithm Demonstration**: Showcasing optimization techniques
-- **Performance Testing**: Benchmarking computational capabilities
-</TextBlock>
-
-## Implementation Notes
-
-<TextBlock size="sm" maxWidth="lg" isProse invertInDark>
-This Mandelbrot explorer serves as both an educational tool for understanding complex dynamics and a demonstration of efficient Python programming techniques for mathematical visualization and interactive applications.
+The tests check known escape times (0, -1, -2, 0.25 and i are inside; 2 escapes at n = 2), the NumPy renderer against the point-by-point loop, the single and multi-process paths, zooming in and out, the palette mapping, and, when Tkinter and a display or `xvfb-run` are available, the window with the `fork`, `spawn` and `forkserver` process start methods.
 </TextBlock>
 
 ## Credits
 
-The explorer is [rosslh/Mandelbrot-set-explorer](https://github.com/rosslh/Mandelbrot-set-explorer) by Ross Hill, licensed under GPL-3.0.
+The explorer is [rosslh/Mandelbrot-set-explorer](https://github.com/rosslh/Mandelbrot-set-explorer) by Ross Hill, modified in this repository, and licensed under GPL-3.0.

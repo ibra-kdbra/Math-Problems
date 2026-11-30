@@ -13,7 +13,7 @@ updates:
     directories:
       - /scripts
       - /Encoder_Decoder/image_en-decoding
-      - /Mandlebrot/Mandelbrot-set-explorer
+      - /Mandelbrot/Mandelbrot-set-explorer
       - /Math_Chaos/Theories_Visuals
       - /PySpace
       - /Unique_Algorithms/FireflyAlgorithm

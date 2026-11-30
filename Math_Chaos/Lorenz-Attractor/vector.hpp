@@ -57,7 +57,7 @@ class Vector {
         ...                
     );                     
 
-    const double           
+    double                 
     operator[](            
         const int i        
     ) const                

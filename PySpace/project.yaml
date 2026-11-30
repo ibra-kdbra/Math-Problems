@@ -11,10 +11,10 @@ build:
   system: python
   commands: [python3 -m venv .venv, .venv/bin/pip install -r requirements.txt]
   requires:
-    pip: [PyOpenGL, pygame, numpy]
+    pip: [PyOpenGL, pygame, numpy, pytest]
 run: {command: python3 ray_marcher_demo.py, gui: true, headless: timeout 30 xvfb-run -a -s '-screen 0 1280x1024x24'
     python3 ray_marcher_demo.py}
-test: null
+test: {command: .venv/bin/python -m pytest}
 license: MIT
 upstream: {url: 'https://github.com/HackerPoet/PySpace', author: CodeParade}
 concepts: [ray-marching, distance-estimated-fractals, iterated-function-systems]

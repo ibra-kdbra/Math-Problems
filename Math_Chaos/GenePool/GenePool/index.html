@@ -23,6 +23,8 @@
 	</head>
 	<body 
 		onload = "
+		     // seed the random numbers when the URL has ?seed=..., for a reproducible run
+		     gpSeedRandom( new URLSearchParams( window.location.search ).get( 'seed' ) );
 		     // perform renderer specific system configuration
 		     configureRenderer();
 		     // fire up the pool
@@ -79,16 +81,9 @@
 		<script type="text/javascript" src="renderCanvas/Renderer.js"></script>
 
 		<!-- -------------------------------------------------------------------------- -->
-		<!-- 3D render code																-->
+		<!-- (the unused 3D renderer, compiled WebAssembly without its source, was       -->
+		<!-- removed; see the upstream repository if you need it)                        -->
 		<!-- -------------------------------------------------------------------------- -->
-		<!--
-		<script type="text/javascript" src="render3d/GenePool3d/ext/jquery-3.4.1.min.js"></script>
-		<script type='text/javascript' src='render3d/GenePool3d/genePool3D.js'></script>
-		<script type="text/javascript" src="render3d/SwimbotRenderer.js"></script>
-		<script type="text/javascript" src="render3d/FoodBitRenderer.js"></script>
-		<script type="text/javascript" src="render3d/PoolRenderer.js"></script>
-		<script type="text/javascript" src="render3d/Renderer.js"></script>
-		-->
 		
 		<!-- ------------------------------------------------------------------------- -->
 		<!-- all the javascript files (other than the simulation) are loaded here...   -->

@@ -6,6 +6,7 @@
 #include "color_cube.hpp"
 #include "icu.hpp"
 #include "leaf.hpp"
+#include "leaf_shape.hpp"
 #include "mesh.hpp"
 #include "shader.hpp"
 #include "util.hpp"
@@ -18,10 +19,7 @@ typedef std::vector<Leaf> leaf_vector_t;
 global_t global;
 
 Mesh build_cube() {
-    Color_Cube g;
-    Shader s("base", "res/shaders/basic.vert", "res/shaders/basic.frag");
-    Mesh mesh(g, s);
-    return mesh;
+    return Mesh(Color_Cube(), basic_shader());
 }
 
 void reset_opengl() {
@@ -52,23 +50,25 @@ void render(const Camera& cam, const leaf_vector_t& leafs) {
 
     glm::mat4 pv = cam.proj_matrix() * cam.view_matrix();
 
-    for (float i = leafs.size()-1; i >= 0; --i) {
-        const Leaf& leaf = leafs.at(i);
-        float g = global.growth_rate * (global.time - i * global.spawn_rate);
-        if (g < 0.0f) {
-            continue;
+    for (int i = int(leafs.size()) - 1; i >= 0; --i) {
+        const Leaf& leaf = leafs[i];
+        const float g = growth_stage(global.time, i, global.growth_rate, global.spawn_rate);
+
+        float scale = 1.0f;
+        const Mesh* mesh = leaf.cached_mesh(g, scale);
+        if (mesh == nullptr) {
+            continue; // not sprouted yet
         }
-        g = log10(g+1);
 
-        Mesh mesh = leaf.mesh(g);
-        glm::mat4 m = mesh.model_matrix();
-        m = glm::rotate(glm::mat4(1.0f), float(i * GOLDEN_ANGLE), glm::vec3(0.0f, 0.0f, 1.0f)) * m;
-        mesh.shader().uniform("u_matrix", pv*m);
+        glm::mat4 m = glm::rotate(glm::mat4(1.0f), float(i * GOLDEN_ANGLE), glm::vec3(0.0f, 0.0f, 1.0f))
+                    * glm::scale(glm::mat4(1.0f), glm::vec3(scale))
+                    * mesh->model_matrix();
+        mesh->shader().uniform("u_matrix", pv*m);
 
-        mesh.draw();
-        if (mesh.n_children() >= 1) {
-            mesh.child(0).shader().uniform("u_matrix", pv*m);
-            mesh.child(0).draw();
+        mesh->draw();
+        if (mesh->n_children() >= 1) {
+            mesh->child(0).shader().uniform("u_matrix", pv*m);
+            mesh->child(0).draw();
         }
     }
 }

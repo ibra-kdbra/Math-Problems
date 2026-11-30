@@ -39,6 +39,33 @@ void destroyVBO() {
 }
 
 
+// Blending and point/line size for a line mode; returns the primitive to draw.
+static GLenum beginMode(int line) {
+	glBlendFunc (GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+	glHint (GL_LINE_SMOOTH_HINT, GL_NICEST);
+	glEnable (GL_BLEND);
+
+	if(line==0) {
+		return GL_TRIANGLE_STRIP;
+	} else if(line==1){
+		glEnable(GL_POINT_SMOOTH);
+		glPointSize(5.0);
+		return GL_POINTS;
+	} else if(line==2){
+		glLineWidth(3.0f);
+		return GL_LINE_STRIP;
+	}
+	return GL_LINES;
+}
+
+static void endMode(int line) {
+	if(line==1) {
+		glPointSize(1.0);
+	} else if(line==2) {
+		glLineWidth(1.0f);
+	}
+}
+
 void drawVBO(int start, int numvers, int line) {
 	glBindBufferARB(GL_ARRAY_BUFFER_ARB, vboId);
 	glEnableClientState(GL_VERTEX_ARRAY);
@@ -46,33 +73,26 @@ void drawVBO(int start, int numvers, int line) {
 	
 	glVertexPointer(3, GL_FLOAT, sizeof(Vertex), 0);
 	glColorPointer(4, GL_FLOAT, sizeof(Vertex), (char *)(3*sizeof(float)));
-		
-    glBlendFunc (GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-    glHint (GL_LINE_SMOOTH_HINT, GL_NICEST);
-    glEnable (GL_BLEND);
-    glEnable(GL_ALPHA);
-    
-	if(line==0) {
-		glDrawArrays(GL_TRIANGLE_STRIP, start, numvers);
-	} else if(line==1){
-		glEnable(GL_POINT_SMOOTH);
-		glPointSize(5.0);
-		
-		glDrawArrays(GL_POINTS, start, numvers);
-        glPointSize(1.0);
-    } else if(line==2){
-        glLineWidth(3.0f);
-        
-        glDrawArrays(GL_LINE_STRIP, start, numvers);
-        glLineWidth(1.0f);
-    }else{
-        glDrawArrays(GL_LINES, start, numvers);
-    }
+
+	const GLenum mode = beginMode(line);
+	glDrawArrays(mode, start, numvers);
+	endMode(line);
 
 	glDisableClientState(GL_COLOR_ARRAY);
 	glDisableClientState(GL_VERTEX_ARRAY);
 					
 	glBindBufferARB(GL_ARRAY_BUFFER_ARB, 0);
+}
+
+void drawImmediate(const Vertex *verts, int start, int numvers, int line) {
+	const GLenum mode = beginMode(line);
+	glBegin(mode);
+	for (int i = start; i < start + numvers; i++) {
+		glColor4fv(verts[i].colour);
+		glVertex3fv(verts[i].position);
+	}
+	glEnd();
+	endMode(line);
 }
 
 

@@ -1,12 +1,13 @@
 
-#include <math.h>
+#include <algorithm>
+#include <cmath>
 
 #include "vector.hpp"
 
 #include "solver.h"
 
 int solver = 3;
-const char *solverNames[] = { "Euler", "EulerMod", "RungeKutta2", "RungeKutta3", "RungeKutta4", "RKF" };
+const char *solverNames[NUM_SOLVERS] = { "Euler", "EulerMod", "RungeKutta2", "RungeKutta3", "RungeKutta4", "RKF45" };
 
 // Runge Kutta
 double error = 10000;
@@ -43,7 +44,7 @@ Vector currentPoint(initial);
 #define z previousPoint[3]
 
 
-Vector fLorenz(double t, Vector previousPoint) {
+Vector fLorenz(double /*t*/, Vector previousPoint) {
     Vector f(4);
     f[1] = - sigma * x + sigma * y;
     f[2] = - x * z + r * x - y;
@@ -52,7 +53,7 @@ Vector fLorenz(double t, Vector previousPoint) {
 }
 
 
-Vector fLorenz84(double t, Vector previousPoint) {
+Vector fLorenz84(double /*t*/, Vector previousPoint) {
 	
 	double A=sigma;
 	double B=b;
@@ -60,29 +61,24 @@ Vector fLorenz84(double t, Vector previousPoint) {
 	double G=1;
 	
     Vector f(4);
-    f[1] = - A * x - pow(y, 2) - pow(z, 2) + A*F;
+    f[1] = - A * x - std::pow(y, 2) - std::pow(z, 2) + A*F;
     f[2] = -y + x*y - B * x * z + G; 
     f[3] = -z + B * x*y + x*z;
     return f;
 }
 
 
-Vector fPickover(double t, Vector previousPoint) {
-	
-	sigma = 1;
-	b = 1.8;
-	r = 0.71;
-	
-	
-	double A = sigma;
-	double B = b;
-	double C = r;
-	double D = 1.51;
+Vector fPickover(double /*t*/, Vector previousPoint) {
+	// Its own constants: it must not overwrite the Lorenz parameters.
+	const double A = 1;
+	const double B = 1.8;
+	const double C = 0.71;
+	const double D = 1.51;
 	
 	Vector f(4);
-	f[1] = sin ( A*y) - z * cos(B * x);
-	f[2] = z * sin (C*x) - cos(D * y);
-	f[3] = sin(x);
+	f[1] = std::sin( A*y) - z * std::cos(B * x);
+	f[2] = z * std::sin(C*x) - std::cos(D * y);
+	f[3] = std::sin(x);
 	return f;
 }
 
@@ -91,9 +87,7 @@ double gam = 0.87;
 double alphavalue = 1.1;
 
 // http://en.wikipedia.org/wiki/Rabinovich-Fabrikant_equations
-Vector fRabinovich(double t, Vector previousPoint) {
-	double r = sqrt(x*x + y*y);
-	
+Vector fRabinovich(double /*t*/, Vector previousPoint) {
     Vector f(4);
     f[1] = y*(z-1+x*x)+gam*x;
     f[2] = x*(3*z+1-x*x)+gam*y;
@@ -103,12 +97,10 @@ Vector fRabinovich(double t, Vector previousPoint) {
 
 
 // http://en.wikipedia.org/wiki/R%C3%B6ssler_map
-Vector fRossler(double t, Vector previousPoint) {
+Vector fRossler(double /*t*/, Vector previousPoint) {
 	double a = 0.1;
 	double b = 0.1;
 	double c = 14;
-	
-	double r = sqrt(x*x + y*y);
 	
     Vector f(4);
     f[1] = -y-z;
@@ -121,16 +113,16 @@ Vector fRossler(double t, Vector previousPoint) {
 
 
 
-Vector fTest(double t, Vector previousPoint) {
-	double r = sqrt(x*x + y*y);
-	
+Vector fTest(double t, Vector /*previousPoint*/) {
     Vector f(4);
     f[1] = 1;
-    f[2] = sin(t);
-    f[3] = cos(t);
+    f[2] = std::sin(t);
+    f[3] = std::cos(t);
     return f;
 }
 
+// The system that is integrated. The others above can be tried by returning them here
+// instead (they need their own view scale and initial point).
 Vector f(double t, Vector previousPoint) {
 	return fLorenz(t, previousPoint);
 //	return fLorenz84(t, previousPoint);
@@ -191,7 +183,7 @@ void RKF45Step(double t, Vector& y, double h) {
 	double done = 0.0;
 	double sub = h;
 	while (done < h) {
-		sub = min(sub, h - done);
+		sub = std::min(sub, h - done);
 		const double tt = t + done;
 		Vector k1 = sub * f(tt, y);
 		Vector k2 = sub * f(tt + 0.25*sub, y + 0.25*k1);
@@ -208,8 +200,8 @@ void RKF45Step(double t, Vector& y, double h) {
 			y = ord4;
 			done += sub;
 		}
-		const double scale = (err == 0.0) ? 4.0 : 0.84 * pow(rkfTolerance / err, 0.25);
-		sub *= clamp(0.1, scale, 4.0);
+		const double scale = (err == 0.0) ? 4.0 : 0.84 * std::pow(rkfTolerance / err, 0.25);
+		sub *= std::clamp(scale, 0.1, 4.0);
 	}
 }
 

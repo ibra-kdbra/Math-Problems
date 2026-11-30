@@ -1,33 +1,17 @@
-import matplotlib
+"""Lorenz attractor integrated with forward Euler: a 3D view and the XY, YZ and XZ projections.
+
+Usage: python 2D_Lorenz_Attractor.py [--save [PATH]]   (parameters are in parameters.py)
+"""
+
 import matplotlib.pyplot as plt
-import numpy as np
-# import user input parameters
+
+from chaos import euler, lorenz_rhs, parse_args, show_or_save
 from parameters import beta, rho, sigma
 
 
-def main(inputs):
-    s = inputs["s"]
-    r = inputs["r"]
-    b = inputs["b"]
-
-    def attractor(axis_x, axis_y, axis_z):
-        x_coordinate = s * (axis_y - axis_x)
-        y_coordinate = r * axis_x - axis_y - axis_x * axis_z
-        z_coordinate = axis_x * axis_y - b * axis_z
-        return x_coordinate, y_coordinate, z_coordinate
-
-    dt = 0.01
-    diffcoord = 10000
-    xs = np.empty(diffcoord + 1)
-    ys = np.empty(diffcoord + 1)
-    zs = np.empty(diffcoord + 1)
-    xs[0], ys[0], zs[0] = (0.0, 1.0, 1.05)
-
-    for i in range(diffcoord):
-        x_coordinate, y_coordinate, z_coordinate = attractor(xs[i], ys[i], zs[i])
-        xs[i + 1] = xs[i] + (x_coordinate * dt)
-        ys[i + 1] = ys[i] + (y_coordinate * dt)
-        zs[i + 1] = zs[i] + (z_coordinate * dt)
+def make_figure(s, r, b, dt=0.01, steps=10000, start=(0.0, 1.0, 1.05)):
+    """Integrate the Lorenz system with forward Euler and return the figure."""
+    xs, ys, zs = euler(lorenz_rhs, start, dt, steps, args=(s, r, b)).T
 
     fig = plt.figure(figsize=(10, 7))
 
@@ -60,12 +44,14 @@ def main(inputs):
     ax4.set_ylabel("Z Axis")
     ax4.set_title("X vs Z")
 
-    plt.tight_layout()
+    fig.tight_layout()
+    return fig
 
-    fig.savefig("./assets/2d_lorenz.png")
-    # plt.show()
+
+def main(argv=None):
+    args = parse_args(__doc__.splitlines()[0], "2d_lorenz.png", argv)
+    show_or_save(make_figure(sigma, rho, beta), args.save)
 
 
 if __name__ == "__main__":
-    inputs = {"s": sigma, "r": rho, "b": beta}
-    main(inputs)
+    main()

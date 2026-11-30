@@ -20,13 +20,13 @@ LeaPHI is a procedural generation project that explores the emergence of natural
 The project aims to replicate the "natural and organic" look of plants by simulating several key biological and mathematical rules:
 
 ### 1. The Golden Ratio (Phi)
-New leaves and branches typically emerge at an angle related to the golden ratio (~137.5 degrees), which allows for optimal space filling and exposure to sunlight without overlap.
+Each new leaf is rotated from the previous one by the golden angle, π(3 − √5) ≈ 137.5 degrees (`inc/phyllotaxis.hpp`). It splits a full turn in the golden ratio, so no two leaves ever line up, which gives good space filling and exposure to sunlight.
 
 ### 2. Cubic Bézier Curves
-Leaf contours are procedurally generated using Bézier curves. The shape is controlled by a growth-stage factor and a random seed, ensuring each leaf is unique while maintaining a characteristic species look.
+Leaf contours are procedurally generated using cubic Bézier curves. The shape is controlled by a growth-stage factor and a per-leaf random factor that bends the vein, so each leaf is unique while keeping a characteristic species look.
 
 ### 3. Logarithmic Growth
-To mimic real plant development, the growth rate is adjusted using a **decadic logarithm**. This ensures that leaves grow rapidly in their early stages and slow down as they mature and increase in size.
+To mimic real plant development, the growth stage of a leaf is the **decadic logarithm** of its age: g = log10(growth rate × (time − i × spawn rate) + 1) for leaf i. Leaves grow rapidly in their early stages and slow down as they mature and increase in size.
 
 ## Technical Implementation
 
@@ -36,7 +36,7 @@ To mimic real plant development, the growth rate is adjusted using a **decadic l
   </Card>
 
   <Card title="OpenGL Rendering" icon="rocket">
-    Hardware-accelerated rendering using OpenGL 3.3+ for smooth growth animations.
+    OpenGL 3.3 core rendering with GLFW and GLEW; leaf meshes are cached and the shader is compiled once.
   </Card>
 
   <Card title="Parametric Modeling" icon="settings">
@@ -44,33 +44,48 @@ To mimic real plant development, the growth rate is adjusted using a **decadic l
   </Card>
 
   <Card title="Interactive Animation" icon="play">
-    Real-time timeline control for growth rate and leaf spawn frequency.
+    A Dear ImGui panel with growth time, growth rate and spawn rate sliders.
   </Card>
 </CardGrid>
 
 ## Building and Running
 
-LeaPHI requires a C++ compiler and several graphics libraries.
+LeaPHI needs CMake 3.16+, a C++17 compiler, OpenGL 3.3, GLEW, GLM and GLFW 3.3+. Dear ImGui is bundled.
 
 <Steps>
-1. **Prerequisites**
-   Install CMake, OpenGL, GLEW, GLM, and GLFW3.
-
-2. **Configure and Build**
-   The project includes a `run.sh` script to simplify the build process:
+1. **Prerequisites** (Ubuntu/Debian)
    ```bash
-   ./run.sh cmake
-   ./run.sh make
+   sudo apt install cmake g++ libglfw3-dev libglew-dev libglm-dev
+   ```
+
+2. **Configure, build and test**
+   ```bash
+   cd Math_Chaos/LeaPHI
+   ./run.sh cmake     # cmake -S . -B build
+   ./run.sh make      # cmake --build build
+   ./run.sh test      # ctest --test-dir build
    ```
 
 3. **Execution**
    ```bash
-   ./run.sh
+   ./run.sh           # or ./build/LeaPHI, from any directory
    ```
 </Steps>
 
+## Controls
+
+| Input | Action |
+|---|---|
+| `Space` | start / pause the growth animation |
+| `Q` | quit |
+| Mouse wheel | zoom (changes the field of view) |
+| Middle-drag, or `Shift` + left-drag | pan |
+| *growth time* slider | timeline position |
+| *growth rate* slider | how fast each leaf grows |
+| *spawn rate* slider | time between two new leaves |
+
 <Aside type="tip">
-Experiment with the random seed and growth rate parameters in the UI to discover a wide variety of plant-like structures!
+Press Space to watch the plant grow, then drag the growth rate and spawn rate sliders to see how the timing changes the rosette. Leaf shapes come from an unseeded `rand()`, so every run shows the same plant.
 </Aside>
 
 <Aside type="note">

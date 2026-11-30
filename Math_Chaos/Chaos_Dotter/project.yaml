@@ -8,11 +8,12 @@ summary: 'A browser demo of the chaos game: a point repeatedly jumps a chosen fr
 domain: fractals
 languages: [JavaScript, HTML]
 build: {system: static}
-run: {command: python3 -m http.server 8000, gui: true, headless: null}
-test: null
+run: {command: python3 -m http.server 8000, gui: true, headless: node --test test/browser.test.js}
+test: {command: node --test}
 license: MIT
 upstream: null
 concepts: [chaos-game, iterated-function-systems, sierpinski-triangle, golden-ratio]
 related: [chaos-patterns]
 docs: math-chaos/chaos-dotter
+ci: {toolchains: [node]}
 status: working

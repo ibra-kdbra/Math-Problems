@@ -1,13 +1,7 @@
-#include <fcntl.h>
-#include <stdarg.h>
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
-
-#include <unistd.h>
-#include <sys/types.h>
-#include <sys/stat.h>
-#include <sys/time.h>
+#include <algorithm>
+#include <cstdio>
+#include <cstdlib>
+#include <vector>
 
 #ifdef __APPLE__
 #include <OpenGL/OpenGL.h>
@@ -45,8 +39,8 @@ int screenWidth = WIDTH;
 int screenHeight = HEIGHT;
 
 int fps = 0;
-char fps_str[10]="";
-char param_str[500]="";
+char fps_str[32]="";
+char param_str[512]="";
 
 // Status
 bool running = 1;
@@ -75,9 +69,7 @@ int usingVBO=1;
 double minx, maxx, miny, maxy, minz, maxz;
 double alpha=0.8;
 
-// Runge Kutta
-extern int solver;
-extern char *solverNames[];
+// Runge Kutta (solver and solverNames are declared in solver.h)
 extern double error;
 extern double minh;
 extern double maxh;
@@ -92,11 +84,15 @@ extern double b;
 extern double r;
 
 
+// CPU copy of the trajectory, drawn by the immediate-mode renderer ('m').
+std::vector<Vertex> cpuVertices;
+
 void fillVBO() {
 
 	printf("Filling VBO\n");
 
-	Vertex *vertices = (Vertex *) malloc(points*sizeof(Vertex));
+	cpuVertices.assign(points, Vertex());
+	Vertex *vertices = cpuVertices.data();
 	COLOUR c;
 	
 	currentPoint = initial;	
@@ -112,14 +108,14 @@ void fillVBO() {
 		vertices[i].position[2] = currentPoint[3];
 //		vertices[i].position[3] = 1;//currentPoint[4];
 		
-		minx = min(vertices[i].position[0], minx);
-		maxx = max(vertices[i].position[0], maxx);
+		minx = std::min<double>(vertices[i].position[0], minx);
+		maxx = std::max<double>(vertices[i].position[0], maxx);
 
-		miny = min(vertices[i].position[1], miny);
-		maxy = max(vertices[i].position[1], maxy);
+		miny = std::min<double>(vertices[i].position[1], miny);
+		maxy = std::max<double>(vertices[i].position[1], maxy);
 		
-		minz = min(vertices[i].position[2], minz);
-		maxz = max(vertices[i].position[2], maxz);
+		minz = std::min<double>(vertices[i].position[2], minz);
+		maxz = std::max<double>(vertices[i].position[2], maxz);
 		
 		GetColour(i, 0, points, &c);
 		vertices[i].colour[0] = c.r;
@@ -134,58 +130,18 @@ void fillVBO() {
 	
 	updateVBO(vertices, points);
 	
-	free(vertices);
-	
 	printf("VBO Filled OK\n");
 }
 
-void drawDirect() {
-	/* render the scene here */
-	currentPoint = initial;
-	
-	COLOUR c;
-	
-    glPushMatrix();
-    
-    glLoadIdentity();
-    
-    // Rotar la camara
-    glRotatef(-rotx,1,0,0);
-    glRotatef(roty,0,1,0);
-    
-	glScaled(0.7, 0.7, 0.7);
-	glTranslated(0, 0, -20);
-	
-	
-	glBlendFunc (GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-	glHint (GL_LINE_SMOOTH_HINT, GL_NICEST);
-	glEnable (GL_BLEND);
-	glEnable(GL_ALPHA);
-    glLineWidth(2.0);
-	
-    skip=0;
-    dt=0.001;
-    
-    glBegin(GL_LINE_STRIP);
-	t=0.0;
-    
-	for (int i = 0; i <= points; i++) {
-		for (int j=0; j<skip; j++) {
-			step(t, currentPoint, dt);
-		}
-		step(t, currentPoint, dt);
-		
-		GetColour(i, 0, points, &c);
-		glColor4f(c.r, c.g, c.b, alpha);
-		glVertex3d(currentPoint[1], currentPoint[2], currentPoint[3]);
+// Draws vertices [start, start + count) with the VBO or, after 'm', in immediate mode
+// from the CPU copy. Both use the same data, transform and line mode.
+void drawTrajectory(int start, int count) {
+	if(usingVBO) {
+		drawVBO(start, count, lineMode);
+	} else {
+		drawImmediate(cpuVertices.data(), start, count, lineMode);
 	}
-    glEnd();
-	
-	glDisable(GL_LINE_SMOOTH);
-    
-    glPopMatrix();
 }
-
 
 void drawFigure() {
 	glPushMatrix();
@@ -196,23 +152,18 @@ void drawFigure() {
 	glRotatef(-rotx,1,0,0);
 	glRotatef(roty,0,1,0);
 	
-	
-	//printf("(%f,%f) (%f,%f) (%f,%f)\n", minx, maxx, miny, maxy, minz, maxz);
-	
 	drawCoords();
 	
 	glScaled(zoom, zoom, zoom);
 	
-	//glTranslated(-(maxx-minx)/2, 0, -(maxz-minz)/2);
 	glTranslated(0, 0, -(maxz-minz)/2);
-	//glTranslated(0, 0, -20);
 	
 	if(showAll==0) {
-		drawVBO(0, points, lineMode);
+		drawTrajectory(0, points);
 	} else if(showAll==1){
-		drawVBO(0, counter, lineMode);
+		drawTrajectory(0, counter);
 	} else {
-		drawVBO(counter, trailLength(), lineMode);
+		drawTrajectory(counter, trailLength());
 	}
 	
 	glPopMatrix();
@@ -234,17 +185,14 @@ void drawComponents() {
 
 /* render the scene */
 void draw() {
-	static int lastime=0;
+	// Frames per second over the last second or more.
+	static int lastTime = glutGet(GLUT_ELAPSED_TIME);
+	clampCounter();   // points may have changed since the last frame
 	fps++;
-	if(running) {
-		counter+=moveIncrement;
-        roty += autorotate;
-	}
-	clampCounter();
-	
-	if(time(NULL)-lastime>2) {
-		sprintf(fps_str,"FPS: %d",fps/2);
-		lastime = time(NULL);
+	const int now = glutGet(GLUT_ELAPSED_TIME);
+	if(now - lastTime >= 1000) {
+		snprintf(fps_str, sizeof fps_str, "FPS: %.1f", fps * 1000.0 / (now - lastTime));
+		lastTime = now;
 		fps=0;
 	}
 	
@@ -255,31 +203,36 @@ void draw() {
 	}	
 	
 	if(!(showComponents & 2)) {
-        if(usingVBO) {
-            drawFigure();
-        } else {
-            drawDirect();
-        }
+		drawFigure();
 	}
 	
 	drawText(fps_str, -29.5, -19.5, 0);
 	
-	sprintf(param_str,"solver=%d points=%d  skip=%d  dt=%.3f  T=%.2f  sigma=%.2f  b=%.2f  r=%.2f  (%.2f,%.2f,%.2f), running=%s",solver, points, skip, dt, t, sigma, b,r,initial[1], initial[2], initial[3], running ? "Y" : "n");
+	snprintf(param_str, sizeof param_str,
+		"solver=%s points=%d  skip=%d  dt=%.3f  T=%.2f  sigma=%.2f  b=%.2f  r=%.2f  (%.2f,%.2f,%.2f), running=%s%s",
+		solverNames[solver], points, skip, dt, t, sigma, b, r, initial[1], initial[2], initial[3],
+		running ? "Y" : "n", usingVBO ? "" : ", immediate mode");
 	drawText(param_str, -15, -19.5, 0);
 	
 	glutSwapBuffers();
 }
 
 
-void timer(int valor) {
-    if(running) {
-        glutPostRedisplay();
-        glutTimerFunc( TIMER_DELAY, timer, 1);
-    }
+// One timer chain for the whole run, started in main(): it advances the animation
+// while running and always re-arms itself, so pausing, resuming and presets never
+// start a second chain.
+void timer(int /*value*/) {
+	if(running) {
+		counter+=moveIncrement;
+		roty += autorotate;
+		clampCounter();
+		glutPostRedisplay();
+	}
+	glutTimerFunc(TIMER_DELAY, timer, 0);
 }
 
 /* executed when a regular key is pressed */
-void keyboardDown(unsigned char key, int x, int y) {
+void keyboardDown(unsigned char key, int /*x*/, int /*y*/) {
     printf("Key: %d\n",key);
 	switch(key) {
 		case '1':
@@ -458,7 +411,7 @@ void keyboardDown(unsigned char key, int x, int y) {
 			showAll = (showAll+1)%3;
 			break;
 		case 'i':
-			solver = (solver+1)%6;
+			solver = (solver+1)%NUM_SOLVERS;
 			fillVBO();			
 			break;
 		case 'o':
@@ -469,9 +422,6 @@ void keyboardDown(unsigned char key, int x, int y) {
 			break;
 		case ' ':
 			running	= !running;
-            if(running ) {
-                timer(1);
-            }
 			break;
         case 'm':
             usingVBO = !usingVBO;
@@ -509,7 +459,7 @@ void keyboardDown(unsigned char key, int x, int y) {
 static int lastx=0;
 static int lasty=0;
 
-void mouseClick(int button, int state, int x, int y) {
+void mouseClick(int /*button*/, int /*state*/, int x, int y) {
 	lastx=x;
 	lasty=y;
 }
@@ -561,10 +511,9 @@ void initGL(int width, int height) {
 	
 	glClearColor(0.0f, 0.0f, 0.0f, 0.0f);
 	
+#ifdef __APPLE__
 	// Vert sync
 	int swap_interval = 1;
-
-#ifdef __APPLE__
 	CGLContextObj ctx = CGLGetCurrentContext();
 	CGLSetParameter(ctx, kCGLCPSwapInterval, &swap_interval);
 #endif
@@ -586,9 +535,8 @@ int main(int argc, char** argv) {
 	glutDisplayFunc(draw);  
 	//glutIdleFunc(idle);
 
-    timer(1);
-	
 	keyboardDown('1', 0, 0);	
+	glutTimerFunc(TIMER_DELAY, timer, 0);
 
 	initGL(WIDTH, HEIGHT);
 	

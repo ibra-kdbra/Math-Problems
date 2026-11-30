@@ -4,7 +4,7 @@ description: A 2D cellular automata with continuous space, time, and states.
 ---
 
 import { Aside, Steps, Badge, Card, CardGrid } from '@astrojs/starlight/components'
-import { GroupName, TextBlock } from '../../../components/components'
+import { GroupName, TextBlock, Math } from '../../../components/components'
 
 <div class="space-y-0">
 <GroupName>Math Chaos</GroupName>
@@ -12,37 +12,44 @@ import { GroupName, TextBlock } from '../../../components/components'
 </div>
 
 <TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
-Lenia is a mathematical framework for **cellular automata** that operates with continuous space, time, and states. It produces a remarkably large variety of complex and lifelike structures, often referred to as "digital life forms."
+Lenia, created by Bert Wang-Chak Chan, is a family of **cellular automata** with continuous states, a smooth neighbourhood and small time steps. It produces a remarkably large variety of complex and lifelike structures, often referred to as "digital life forms."
 </TextBlock>
 
 ## Core Concept
 
-Unlike traditional cellular automata (such as Conway's Game of Life) which operate on a discrete grid with binary states, Lenia generalizes these rules into continuous domains. This continuity allows for smooth motion and the emergence of stable, mobile patterns with surprising biological resemblances.
+Unlike traditional cellular automata (such as Conway's Game of Life), whose cells are binary and look only at their 8 neighbours, Lenia generalizes these rules towards continuous domains. This allows for smooth motion and the emergence of stable, mobile patterns with surprising biological resemblances.
 
 ### Key Characteristics
-- **Continuous Space**: Particles can exist at any coordinate, not just discrete grid cells.
-- **Continuous States**: Cell values range smoothly from 0.0 to 1.0.
-- **Continuous Time**: State updates are calculated using differential equations or small time steps.
+- **Continuous States**: Cell values range smoothly from 0.0 to 1.0 on a grid that wraps around at the edges.
+- **Near-Continuous Space**: Each cell sees a smooth ring-shaped neighbourhood (the kernel) of radius R cells; space approaches a continuum as R grows.
+- **Near-Continuous Time**: Each step adds only a fraction dt of the growth; time approaches a continuum as dt shrinks.
+
+### The Update Rule
+
+Each step convolves the world A with the normalised kernel K (computed with FFTs) and applies the growth function G, which is +1 when the neighbourhood density is near μ and −1 far from it:
+
+<Math displayMode={true} formula={`A \\leftarrow \\mathrm{clip}\\big(A + \\Delta t \\cdot G(K * A),\\ 0,\\ 1\\big), \\qquad G(u) = 2\\max\\Big(0,\\ 1 - \\frac{(u-\\mu)^2}{9\\sigma^2}\\Big)^4 - 1`} />
+
+For example, the glider *Orbium* uses R = 13, μ = 0.15, σ = 0.014 and Δt = 0.1.
 
 ## Platform Support
 
 <CardGrid>
   <Card title="JavaScript" icon="seti:javascript">
-    The original implementation, feature-rich and interactive within the browser.
+    The original implementation, feature-rich and interactive within the browser: parameter controls, a catalogue of creatures, statistics, 3D plots and GIF export.
   </Card>
 
-  <Card title="Python" icon="seti:python">
-    The fastest version, optimized for performance and now featuring GPU acceleration.
+  <Card title="Matlab" icon="setting">
+    Interactive, with tools for statistical analysis and pattern categorization (needs MATLAB).
   </Card>
 
-  <Card title="Matlab" icon="settings">
-    Includes advanced tools for statistical analysis and pattern categorization.
-  </Card>
-
-  <Card title="Jupyter/R" icon="document">
-    Demonstration-focused versions for research and reproducibility.
+  <Card title="Jupyter" icon="document">
+    A short NumPy notebook for demonstration: kernel and growth plots, an animation of Orbium and a creature picker.
   </Card>
 </CardGrid>
+
+The upstream project also has Python (with GPU support) and R versions; they are not included in this repository.
+
 
 ## Simulation Variants
 
@@ -50,20 +57,35 @@ Depending on the version used, Lenia provides different tools for exploring thes
 
 1. **Interactive Mode**: Real-time manipulation of parameters and kernel functions to discover new life forms.
 2. **Statistical Analysis**: Tools for tracking the population dynamics and stability of generated patterns.
-3. **3D Rendering**: Visualization support using plotting libraries like `plot.ly` for higher-dimensional projections.
+3. **3D Rendering**: The JavaScript version draws 3D surface plots of the field, growth, potential and kernel, and 3D line plots of statistics, with Plotly.js (loaded from a CDN on first use).
 
 ## Getting Started
 
-### Python Version
-The Python implementation is recommended for the best performance.
+### JavaScript Version
 
 <Steps>
-1. **Prerequisites**
-   Ensure Python 3 is installed along with relevant libraries for numerical computation.
+1. **Open the Page**
+   Open `Math_Chaos/Lenia/JavaScript/Lenia.html` in a browser (it works from `file://`), or serve it with `python3 -m http.server -d JavaScript 8000` from `Math_Chaos/Lenia` and open http://localhost:8000/Lenia.html.
 
-2. **Execution**
-   Run the main script to start the simulation window. GPU support will be utilized if available.
+2. **Explore**
+   Pick a creature from the catalogue, change μ, σ, R and T, and use the tabs for statistics and 3D plots. The formulas and 3D plots need network access to cdn.jsdelivr.net; the simulation itself runs offline.
 </Steps>
+
+### Jupyter Version
+
+<Steps>
+1. **Install**
+   From `Math_Chaos/Lenia`: `python3 -m venv .venv` and `.venv/bin/pip install -r Jupyter/requirements.txt jupyterlab`.
+
+2. **Run**
+   `.venv/bin/jupyter lab Jupyter/Lenia.ipynb`. The model code is in `Jupyter/lenia.py`.
+
+3. **Test**
+   `.venv/bin/python -m pytest Jupyter` checks the kernel and growth functions and runs the notebook headless.
+</Steps>
+
+### MATLAB Version
+In MATLAB, `cd Math_Chaos/Lenia/Matlab` and run `Lenia`.
 
 <Aside type="tip">
 Try loading different "species" presets to see how subtle changes in the kernel function leads to drastically different behaviors, from static clusters to oscillating "pulsars" and mobile "gliders."

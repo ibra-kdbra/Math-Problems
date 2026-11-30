@@ -1,0 +1,5 @@
+# Python 3.10 or newer; tkinter comes from the OS (e.g. apt install python3-tk)
+Pillow==13.0.0
+numpy==2.5.5
+# Tests
+pytest==9.2.0

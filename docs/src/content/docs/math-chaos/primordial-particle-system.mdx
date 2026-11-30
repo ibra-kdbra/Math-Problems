@@ -17,7 +17,15 @@ The Primordial Particle System is a simple yet powerful simulation where large n
 
 ## Theoretical Background
 
-PPS is based on the idea that biological-like complexity can emerge from very simple kinetic rules. Particles in the system move with a constant speed and adjust their heading based on the number and orientation of neighboring particles within specific sensing radii.
+PPS is based on the idea that biological-like complexity can emerge from very simple kinetic rules. It was introduced by Thomas Schmickl, Martin Stefanec and Karl Crailsheim: "How a life-like system emerges from a simplistic particle motion law", *Scientific Reports* 6, 37969 (2016), [doi:10.1038/srep37969](https://doi.org/10.1038/srep37969).
+
+Particles move with a constant speed `v` and adjust their heading from the neighbours within one radius `r` per species. At every step each particle counts the neighbours on its left (`L`) and right (`R`), `N = L + R`, turns by
+
+```
+delta_phi = alpha + beta * N * sign(R - L)
+```
+
+and then moves `v` along its new heading, wrapping round the screen edges. The behaviour depends only on alpha, beta and gamma = v / r (a "species") and on the average density (neighbours per neighbourhood disc), not on the screen size.
 
 ### Emergent Behaviors
 - **String Formation**: Particles align to form long, flexible chains.
@@ -31,16 +39,16 @@ PPS is based on the idea that biological-like complexity can emerge from very si
     Implemented using HTML5 Canvas and vanilla JavaScript for instant accessibility in any modern browser.
   </Card>
 
-  <Card title="Interactive Controls" icon="settings">
-    Real-time adjustment of parameters like sensing radius, rotation speed, and particle density.
+  <Card title="Interactive Controls" icon="setting">
+    Sliders for alpha, beta, gamma, particle count, density and graphics settings; 18 presets; settings can be shared in the URL.
   </Card>
 
-  <Card title="Version Evolution" icon="rocket">
-    Includes multiple iterations (v1.0 to v5.2) showcasing the refinement of the algorithm and performance.
+  <Card title="Two Versions" icon="rocket">
+    v1.0 (one species, keyboard shortcuts, histograms) and v5.2 (several species with their own radii, preset gallery, striped start, colour by species).
   </Card>
 
-  <Card title="Physics Engine" icon="random">
-    Custom kinetic engine optimized for handling hundreds of particles simultaneously on the web.
+  <Card title="Neighbour Grid" icon="random">
+    A uniform grid with cells at least r wide keeps neighbour search near-linear: up to 10,000 particles (the presets use 100 to 2,000).
   </Card>
 </CardGrid>
 
@@ -53,20 +61,30 @@ Since this is a web-based project, no compilation is required.
    Navigate to the `Math_Chaos/Primordial-Particle-System` directory.
 
 2. **Launch the Simulation**
-   Open `PPSv5.2.html` in any modern web browser.
+   Open `PPSv5.2.html` (or `PPSv1.0.html`) in any modern web browser, or serve the folder with `python3 -m http.server 8000` and open http://localhost:8000/PPSv5.2.html.
 
 3. **Interact**
-   Use the on-screen controls (if available in the specific version) or modify the `PPSv5.js` constants to experiment with different behaviors.
+   Every parameter is set in the page: pick a preset, move the sliders, or (in v1.0) use the keyboard shortcuts; press any other key in v1.0 to list them. Settings can also be given in the URL, for example `PPSv1.0.html?180,17,0.134` or `PPSv5.2.html?3`.
 </Steps>
+
+### Tests
+
+```bash
+cd Math_Chaos/Primordial-Particle-System
+node --test
+```
+
+Unit tests for the motion law and the grid neighbour count (compared with a brute-force count), plus a headless browser test of both pages when Playwright is installed.
 
 ## Key Components
 
-- **`PPSv5.js`**: The core simulation logic, including the spatial hashing and steering calculations.
-- **`PPSv5.2.html`**: The UI wrapper and rendering loop.
-- **`analysis.pdf`**: Detailed theoretical analysis of the system and its emergent properties.
+- **`pps-core.js`**: The motion law (`turnAndMove`) and the grid neighbour count (`countNeighbours`), shared by both versions.
+- **`PPSv5.js`**: The v5.2 user interface, render loop (`step`, `drawParticles`), presets and multi-species setup; `PPSv5.2.html` and `style.css` are its static markup and styles.
+- **`PPS.js`**: The same for v1.0 (`PPSv1.0.html`), including the keyboard shortcuts and histograms.
+- **`analysis.pdf`**: The author's analysis of the parameter space (gamma, density) and the presets.
 
 <Aside type="tip">
-Try adjusting the "Alpha" (rotation angle) and "Beta" (neighborhood weighting) parameters. Small tweaks to these constants are the key to transitioning between chaotic motion and stable "life-like" clusters.
+Try adjusting the "Alpha" (intrinsic turning angle) and "Beta" (turning angle per neighbour) sliders. Small changes are the key to transitioning between chaotic motion and stable "life-like" clusters; the paper's species alpha = 180°, beta = 17°, gamma = 0.134 is the "Cell-like behaviour" preset.
 </Aside>
 
 <Aside type="note">

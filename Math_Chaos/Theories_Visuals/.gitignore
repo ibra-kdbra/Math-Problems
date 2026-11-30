@@ -1,4 +1,6 @@
 # ignored files
-
-
-__pycache__
+__pycache__/
+.pytest_cache/
+.venv/
+# figures written by --save
+output/

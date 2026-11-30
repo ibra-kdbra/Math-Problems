@@ -66,9 +66,9 @@ void drawCoords() {
 }
 
 
-void drawText(char *cadena, float x, float y, float z)
+void drawText(const char *cadena, float x, float y, float z)
 {
-	char *c;
+	const char *c;
 	
 	glDisable(GL_DEPTH_TEST);
 	glDisable(GL_LIGHTING);

@@ -1,14 +1,15 @@
 ---
 title: Lorenz Attractor
-description: Animated 3D simulation of the Lorenz attractor demonstrating chaotic dynamics and the butterfly effect.
+description: Animated 3D rendering of the Lorenz attractor with OpenGL and GLUT, six selectable integrators and keyboard control of the parameters.
 ---
 
-import { GroupName, TextBlock, Album, Math } from '../../../components/components'
+import { GroupName, TextBlock, Album, Math, ControlsTable } from '../../../components/components'
+import { Aside } from '@astrojs/starlight/components'
 
 export const lorenzImages = [
-  { src: '/imgs/lorenz_attractor/screenshot1.png', alt: 'Lorenz Attractor Visualization' },
-  { src: '/imgs/lorenz_attractor/screenshot2.png', alt: 'Lorenz Attractor Trajectory' },
-  { src: '/imgs/lorenz_attractor/screenshot3.png', alt: 'Lorenz Attractor Details' }
+  { src: '/imgs/lorenz_attractor/screenshot1.png', alt: 'Lorenz attractor drawn as points' },
+  { src: '/imgs/lorenz_attractor/screenshot2.png', alt: 'Lorenz attractor seen from another angle' },
+  { src: '/imgs/lorenz_attractor/screenshot3.png', alt: 'Lorenz attractor with the x, y and z projection graphs' }
 ];
 
 <div class="space-y-0">
@@ -17,7 +18,10 @@ export const lorenzImages = [
 </div>
 
 <TextBlock size="lg" maxWidth="3xl" weight="medium" isProse invertInDark>
-An animated 3D simulation of the Lorenz attractor, a fundamental system in chaos theory that demonstrates the butterfly effect and sensitive dependence on initial conditions. This implementation uses OpenGL for real-time visualization and interactive exploration of chaotic dynamics.
+An animated 3D rendering of the Lorenz attractor, the classic example of sensitive dependence on initial
+conditions (the butterfly effect). The program integrates the Lorenz system with a selectable numerical
+method, stores the trajectory in a vertex buffer and draws it with legacy (fixed-function) OpenGL and GLUT.
+Parameters, integrator, step size and drawing style can be changed from the keyboard.
 </TextBlock>
 
 <Album title="Lorenz Attractor Visualizations" images={lorenzImages} columns={3} />
@@ -36,199 +40,113 @@ An animated 3D simulation of the Lorenz attractor, a fundamental system in chaos
       \\end{align}
     `}
   />
-  Where the standard parameters are:
-
-  - <Math formula={`\\sigma = 10`} /> (Prandtl number)
-  - <Math formula={`\\rho = 28`} /> (Rayleigh number)
-  - <Math formula={`\\beta = \\frac{8}{3}`} /> (geometric parameter)
-</TextBlock>
-
-### Chaotic Properties
-
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-The Lorenz system exhibits quintessential chaotic behavior:
-- **Sensitive Dependence**: Small changes in initial conditions lead to vastly different trajectories
-- **Strange Attractor**: Bounded aperiodic behavior with fractal structure
-- **Butterfly Shape**: Characteristic two-lobed attractor geometry
-- **Deterministic Chaos**: Predictable equations producing unpredictable behavior
+  The program starts with the classic parameters <Math formula={`\\sigma = 10`} />, <Math formula={`\\rho = 28`} />
+  (`r` in the code) and <Math formula={`\\beta = 8/3`} /> (`b`). For these values almost every trajectory
+  settles on a bounded, two-lobed strange attractor and never repeats, and two trajectories that start
+  close together soon end up far apart.
 </TextBlock>
 
 ## Numerical Integration
 
-<TextBlock size="lg" maxWidth="3xl" weight="medium" isProse invertInDark>
-The simulation implements advanced numerical methods for solving the differential equations with high accuracy and stability.
-</TextBlock>
-
-### Runge-Kutta Method
-
-
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-  The fourth-order Runge-Kutta method provides accurate integration:
+  The trajectory is computed once and stored: `points` steps of size `dt` from the initial point, keeping
+  every `skip + 1`-th step. Six integrators can be selected with `i` (the default is RungeKutta3):
+
+  - **Euler**: <Math formula={`y_{n+1} = y_n + h f(y_n)`} />, first order
+  - **EulerMod** and **RungeKutta2**: the midpoint method, second order
+  - **RungeKutta3**: Kutta's third-order method
+  - **RungeKutta4**: the classic fourth-order method below
+  - **RKF45**: adaptive Runge-Kutta-Fehlberg 4(5); each output step of size `dt` is split into substeps that keep the estimated local error below <Math formula={`10^{-9}`} />
 
   <Math 
     displayMode={true}
-    formula={`\\vec{y}_{n+1} = \\vec{y}_n + \\frac{h}{6}(k_1 + 2k_2 + 2k_3 + k_4)`}
+    formula={`\\vec{y}_{n+1} = \\vec{y}_n + \\frac{1}{6}(k_1 + 2k_2 + 2k_3 + k_4)`}
   />
 
-  Where:
-  - <Math formula={`k_1 = f(t_n, \\vec{y}_n)`} />
-  - <Math formula={`k_2 = f(t_n + \\frac{h}{2}, \\vec{y}_n + \\frac{h}{2}k_1)`} />
-  - <Math formula={`k_3 = f(t_n + \\frac{h}{2}, \\vec{y}_n + \\frac{h}{2}k_2)`} />
-  - <Math formula={`k_4 = f(t_n + h, \\vec{y}_n + hk_3)`} />
-  - <Math formula={`h`} /> is the time step
+  with <Math formula={`k_1 = h f(t_n, \\vec{y}_n)`} />, <Math formula={`k_2 = h f(t_n + \\frac{h}{2}, \\vec{y}_n + \\frac{k_1}{2})`} />,
+  <Math formula={`k_3 = h f(t_n + \\frac{h}{2}, \\vec{y}_n + \\frac{k_2}{2})`} /> and <Math formula={`k_4 = h f(t_n + h, \\vec{y}_n + k_3)`} />.
+  `make test` checks the observed order of accuracy of every method against a fine reference solution.
 </TextBlock>
 
-### Implementation Details
-
 ```cpp
-void RK4(State& state, float dt) {
-    State k1, k2, k3, k4;
-    
-    k1 = derivatives(state) * dt;
-    k2 = derivatives(state + k1 * 0.5f) * dt;
-    k3 = derivatives(state + k2 * 0.5f) * dt;
-    k4 = derivatives(state + k3) * dt;
-    
-    state += (k1 + k2 * 2.0f + k3 * 2.0f + k4) * (1.0f / 6.0f);
+// solver.cpp
+void RK4Step(double t, Vector& y, double h) {
+    Vector k1 = h * f(t, y);
+    Vector k2 = h * f(t + 0.5*h, y + 0.5 * k1);
+    Vector k3 = h * f(t + 0.5*h, y + 0.5 * k2);
+    Vector k4 = h * f(t+h, y + k3);
+    y += (k1 + 2 * k2 + 2 * k3 + k4) / 6.0;
 }
 ```
 
-## Visualization System
-
-<TextBlock size="lg" maxWidth="3xl" weight="medium" isProse invertInDark>
-Advanced 3D graphics implementation for real-time chaotic system visualization.
-</TextBlock>
-
-### OpenGL Implementation
+## Visualization
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-- **Vertex Buffer Objects**: Efficient geometry rendering
-- **Shader Pipeline**: Modern OpenGL with custom shaders
-- **Dynamic Geometry**: Real-time trajectory generation
-- **Camera System**: Interactive 3D navigation
-- **Lighting Model**: Phong shading for 3D depth perception
-- **Performance Optimization**: Frame rate control and adaptive quality
+- The trajectory is coloured from blue to red along time and drawn as points, a line strip, separate line segments or a triangle strip (`o`).
+- Animation modes (`u`): the full graph, the path from the start to the current point, or a moving trail of 1 000 points.
+- `p` shows graphs of the x, y and z coordinates over time next to (or instead of) the 3D figure.
+- The view auto-rotates; drag with the mouse to rotate and use `+`/`-` to zoom. The projection is orthographic.
+- `m` switches from the vertex buffer to immediate-mode drawing of the same data, for comparison.
+- The status line shows the frame rate, the integrator, points, skip, dt, the integrated time and the parameters.
 </TextBlock>
 
-### Rendering Features
+## Controls
+
+<ControlsTable
+  controls={[
+    { key: "Space", description: "Play / pause" },
+    { key: "Esc", description: "Exit" },
+    { key: "Mouse drag", description: "Rotate" },
+    { key: "1 - 5", description: "Presets (see below)" },
+    { key: "+ / -", description: "Zoom in / out" },
+    { key: "a / z", description: "sigma × 1.2 / ÷ 1.2" },
+    { key: "s / x", description: "beta (b) × 1.2 / ÷ 1.2" },
+    { key: "d / c", description: "rho (r) × 1.2 / ÷ 1.2" },
+    { key: "f / v", description: "dt × 2 / ÷ 2" },
+    { key: "g / b", description: "Number of points × 2 (at most 1 000 000) / ÷ 2" },
+    { key: "h / n", description: "Skip × 2 (at most 10) / ÷ 2" },
+    { key: "i", description: "Next integrator" },
+    { key: "r / t", description: "Animation slower / faster" },
+    { key: "y", description: "Restart the animation" },
+    { key: "u", description: "Animation mode: full graph, start to current, trail" },
+    { key: "o", description: "Draw mode: triangle strip, points, line strip, lines" },
+    { key: "p", description: "Cycle views: 3D figure, projection graphs, both" },
+    { key: "k / l", description: "Auto-rotation faster / slower" },
+    { key: ", / .", description: "Opacity − 0.1 / + 0.1" },
+    { key: "m", description: "Toggle immediate-mode rendering" },
+  ]}
+/>
+
+### Presets
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-- **Trajectory Trails**: Variable length history for path visualization
-- **Color Mapping**: Time-based color gradients for trajectory segments
-- **Point Clouds**: Dense particle representation of recent positions
-- **Surface Rendering**: Optional attractor surface reconstruction
-- **Export Capabilities**: Screenshot and data recording functions
+All presets use <Math formula={`\\sigma=10, \\rho=28, \\beta=8/3`} />; they differ in the initial point, the step and the drawing.
+
+| Key | Initial point | dt | skip | points | Draw mode | Animation |
+|---|---|---|---|---|---|---|
+| `1` | (1, −2, 1) | 0.001 | 1 | 50 000 | points | full graph |
+| `2` | (5, −30, 5) | 0.001 | 2 | 50 000 | points, opacity 0.2 | full graph |
+| `3` | (0, 10, 0) | 0.005 | 4 | 100 000 | triangle strip, opacity 0.08 | start to current |
+| `4` | (5, −30, 5) | 0.001 | 1 | 100 000 | line strip | start to current |
+| `5` | (5.1, −29.9, 5.1) | 0.001 | 1 | 100 000 | line strip | moving trail, starts playing |
+
+Presets 4 and 5 start 0.1 apart in each coordinate: compare them to see the trajectories diverge.
 </TextBlock>
 
-## Interactive Controls
-
-<TextBlock size="lg" maxWidth="3xl" weight="medium" isProse invertInDark>
-Comprehensive user interface for exploring chaotic dynamics.
-</TextBlock>
-
-### Navigation Controls
+## Build and Run
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-- **Mouse Movement**: Rotate camera view around attractor
-- **Space Bar**: Play/pause animation
-- **ESC Key**: Exit application
-- **Keys 1-5**: Preset parameter configurations
-- **+/- Keys**: Zoom in/out for detailed examination
-- **U Key**: Switch animation modes (full graph, start to current, trail)
-- **R/T Keys**: Increase/decrease animation speed
-- **Y Key**: Restart animation with current parameters
-- **O Key**: Toggle line rendering modes (points/lines/triangles)
-- **P Key**: Show projection graphs for each axis
+Needs a C++17 compiler, OpenGL, GLU and GLUT: on Debian/Ubuntu `sudo apt-get install g++ make freeglut3-dev libglu1-mesa-dev`; on macOS the Xcode command line tools.
 </TextBlock>
-
-### Parameter Presets
-
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-  1. **Standard Lorenz**: <Math formula={`\\sigma=10, \\rho=28, \\beta=8/3`} /> (classic chaotic)
-  2. **Transient Chaos**: <Math formula={`\\sigma=10, \\rho=24.74, \\beta=8/3`} /> (intermittent behavior)
-  3. **Convergent**: <Math formula={`\\sigma=10, \\rho=99.96, \\beta=8/3`} /> (stable fixed points)
-  4. **Periodic**: <Math formula={`\\sigma=10, \\rho=100, \\beta=8/3`} /> (limit cycles)
-  5. **High Chaos**: <Math formula={`\\sigma=10, \\rho=350, \\beta=8/3`} /> (extreme chaos)
-</TextBlock>
-
-## Performance Characteristics
-
-<TextBlock size="lg" maxWidth="3xl" weight="medium" isProse invertInDark>
-Optimized implementation for smooth real-time visualization.
-</TextBlock>
-
-### Computational Efficiency
-
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-  - **Time Complexity**: <Math formula={`O(n \\cdot s)`} /> where n is trail length and s is simulation steps
-  - **Space Complexity**: <Math formula={`O(n)`} /> for trajectory storage
-  - **GPU Utilization**: Hardware-accelerated rendering
-  - **Frame Rate**: 60+ FPS on modern hardware with standard trails
-  - **Memory Usage**: Efficient circular buffer for trajectory history
-</TextBlock>
-
-### Rendering Pipeline
-
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-- **Batch Rendering**: Multiple trajectory segments per draw call
-- **Level of Detail**: Adaptive point/line density based on view distance
-- **Culling**: Efficient frustum and occlusion culling
-- **Buffer Management**: Streaming vertex data for large trajectories
-</TextBlock>
-
-## Scientific Applications
-
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-The Lorenz attractor simulation has extensive research and educational value:
-- **Chaos Theory**: Demonstrating fundamental chaotic principles
-- **Meteorology**: Modeling atmospheric convection patterns
-- **Climate Science**: Understanding long-term weather behavior
-- **Engineering**: Analyzing control systems and stability
-- **Education**: Teaching nonlinear dynamics and sensitivity analysis
-</TextBlock>
-
-## Technical Implementation
-
-<TextBlock size="lg" maxWidth="3xl" weight="medium" isProse invertInDark>
-Robust C++ implementation with OpenGL and GLUT for cross-platform compatibility.
-</TextBlock>
-
-### Dependencies
-
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-**Linux**: `sudo apt-get install freeglut3-dev libgles2-mesa-dev`
-**OSX**: Included with Xcode installation
-**OpenGL**: Version 3.3+ with core profile support
-**GLUT**: Window management and input handling
-</TextBlock>
-
-### Compilation
 
 ```bash
-make
+cd Math_Chaos/Lorenz-Attractor
+make          # builds ./lorenz
+make test     # numerical tests of the integrators, no display needed
 ./lorenz
 ```
 
-### Architecture
-
-- **Modular Design**: Separate solver, renderer, and interface modules
-- **Memory Management**: RAII principles for resource safety
-- **Error Handling**: Graceful degradation on hardware limitations
-- **Cross-Platform**: Linux, macOS, and Windows compatibility
-
-
-## Extensions and Modifications
-
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-- **Parameter Morphing**: Animated transitions between different chaotic regimes
-- **Multiple Attractors**: Simultaneous visualization of related systems
-- **Analysis Tools**: Lyapunov exponent calculation and bifurcation diagrams
-- **VR Support**: Immersive 3D exploration with head tracking
-- **Data Export**: Trajectory data for further analysis
-</TextBlock>
-
-## Implementation Notes
-
-<TextBlock size="sm" maxWidth="lg" isProse invertInDark>
-This Lorenz attractor simulation provides an interactive platform for exploring chaotic dynamics, demonstrating both the mathematical beauty of strange attractors and the practical challenges of numerical integration in nonlinear systems.
-</TextBlock>
+<Aside type="note">
+Based on [lorenz](https://github.com/MarioAriasGa/lorenz) by Mario Arias. Explore the source at
+[Math_Chaos/Lorenz-Attractor](https://github.com/ibra-kdbra/Math-Problems/tree/main/Math_Chaos/Lorenz-Attractor).
+</Aside>

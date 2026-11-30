@@ -11,9 +11,10 @@ build:
   system: python
   commands: [python3 -m venv .venv, .venv/bin/pip install -r requirements.txt]
   requires:
-    pip: [numpy, matplotlib, scipy]
-run: {command: python3 2D_Lorenz_Attractor.py, gui: true, headless: MPLBACKEND=Agg python3 logisticmap.py}
-test: null
+    pip: [numpy, matplotlib, scipy, pytest]
+run: {command: python3 2D_Lorenz_Attractor.py, gui: true, headless: export MPLBACKEND=Agg && python3 2D_Lorenz_Attractor.py
+    --save && python3 3D_Lorenz_Attractor.py --save && python3 logisticmap.py --save}
+test: {command: .venv/bin/python -m pytest}
 license: MIT
 upstream: null
 concepts: [lorenz-system, strange-attractors, sensitive-dependence, logistic-map, bifurcations, euler-method, runge-kutta-methods]

@@ -7,10 +7,14 @@ summary: 'Minimises Boolean functions: merges minterms and don''t-cares into pri
   ones and searches for minimum sum-of-products covers.'
 domain: discrete-maths
 languages: [Python]
-build: {system: python}
+build:
+  system: python
+  commands: [python3 -m venv .venv, .venv/bin/pip install -r requirements.txt]
+  requires:
+    pip: [pytest, sympy]
 run: {command: python3 main.py 4 0 1 2 3 4 -d 8 9 10 11, gui: false, headless: python3 main.py 4 0 1 2 3 4 -d 8
     9 10 11}
-test: null
+test: {command: .venv/bin/python -m pytest}
 license: MIT
 upstream: null
 concepts: [boolean-algebra, logic-minimisation, set-cover]

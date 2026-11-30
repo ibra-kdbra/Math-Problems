@@ -1,5 +1,9 @@
 #pragma once
 
+#include <cmath>
+
+#include "params.h"
+
 struct Complex
 {
     double r;
@@ -24,9 +28,10 @@ struct Complex
 
 };
 
-inline bool in_bounds(double x)
+// True if k is a valid row or column index of the image.
+inline bool in_bounds(int k)
 {
-    return x >=0 && x < p.dim;
+    return k >= 0 && k < p.dim;
 }
 
 inline bool escaped(const Complex& c)
@@ -34,29 +39,50 @@ inline bool escaped(const Complex& c)
     return c.magnitude2() > ( p.threshold * p.threshold );
 }
 
-inline int get_i(const double& x)
+// Converts a pixel-space coordinate to an index, rounding toward -infinity so
+// that a point just outside the left or top edge gives -1 (out of bounds)
+// instead of being truncated into row/column 0. Values far outside the image
+// (or NaN) are mapped to -1 or dim without overflowing an int.
+inline int to_pixel(double v)
 {
-    return (x + p.offset_x) * (p.dim / p.x_range);
+    if (!(v > -1.0)) return -1;
+    if (v >= p.dim) return p.dim;
+    return static_cast<int>(std::floor(v));
 }
 
-inline int get_j(const double& y)
+inline int get_i(double x)
 {
-    return (y + p.offset_y) * (p.dim / p.y_range);
+    return to_pixel((x + p.offset_x) * (p.dim / p.x_range));
 }
 
-inline double get_x(const int& i)
+inline int get_j(double y)
 {
-    return (double) i / (p.dim / p.x_range) - p.offset_x;
+    return to_pixel((y + p.offset_y) * (p.dim / p.y_range));
 }
 
-inline double get_y(const int& j)
+inline double get_x(int i)
 {
-    return (double) j / (p.dim / p.y_range) - p.offset_y;
+    return i / (p.dim / p.x_range) - p.offset_x;
+}
+
+inline double get_y(int j)
+{
+    return j / (p.dim / p.y_range) - p.offset_y;
 }
 
 inline void recurse(Complex& c, const Complex& o)
 {
-    c = c*c + c + o;
-    //c = c*c + o;
-    //c = c*c*c + Complex{2.0, 0}*c*c + o;
+    switch (p.formula)
+    {
+    case Formula::mandelbrot:
+        c = c*c + o;
+        break;
+    case Formula::rabbit:
+        c = c*c*c + Complex{2.0, 0}*c*c + o;
+        break;
+    case Formula::chesnut:
+    default:
+        c = c*c + c + o;
+        break;
+    }
 }

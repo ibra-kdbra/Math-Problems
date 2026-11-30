@@ -15,7 +15,7 @@ build:
 run: {command: ./lorenz, gui: true, headless: timeout 10 xvfb-run -a ./lorenz}
 test: {command: make test}
 license: MIT
-upstream: null
+upstream: {url: 'https://github.com/MarioAriasGa/lorenz', author: Mario Arias}
 concepts: [lorenz-system, ordinary-differential-equations, euler-method, runge-kutta-methods, strange-attractors,
   sensitive-dependence]
 related: [theories-visuals]

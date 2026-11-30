@@ -1,0 +1,8 @@
+# Python lint settings shared by every Python project in the repository.
+# CI runs `ruff check` with the rules below: syntax errors, undefined names and other
+# errors that break a program at run time. Projects may opt into more rules locally.
+target-version = "py312"
+extend-exclude = ["**/node_modules", "**/.venv", "docs/dist"]
+
+[lint]
+select = ["E9", "F63", "F7", "F82"]

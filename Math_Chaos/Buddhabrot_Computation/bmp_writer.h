@@ -58,7 +58,8 @@ public:
             out.write(reinterpret_cast<const char*>(&pixels_[static_cast<size_t>(y) * width_ * 3]), width_ * 3);
             out.write(padding.data(), static_cast<std::streamsize>(padding.size()));
         }
-        return static_cast<bool>(out);
+        out.close();  // flushes; a failed flush (e.g. a full disk) sets failbit
+        return !out.fail();
     }
 
 private:
