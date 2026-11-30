@@ -40,6 +40,9 @@ static void gcd(bignum *b1, bignum *b2, bignum *result)
 		bignum_copy(temp, a);
 	}
     bignum_copy(a, result);
+    bignum_free(a);
+    bignum_free(b);
+    bignum_free(temp);
 }
 
 /*

@@ -16,25 +16,6 @@ happy just to look at the stars. He can say to himself, \"Somewhere, my \
 flower is there...\" But if the sheep eats the flower, in one moment all his \
 stars will be darkened... And you think that is not important!";
 
-char n[] = "2633080698619971615437014920877996278289800735266923785544426889944\
-0609476923080683027336422535126368322315074618477456816398312119637107174579114\
-6077889271153062424857361678839770414279603418258155137950669839476924880367722\
-7208754742309849130234906643942284202464540412162804353349325546974376995059994\
-9330325414410987655903196060428517308136957636128192517521032855823390274073501\
-3439285983045554313762834966326627260773872229023350480565433033059416766300354\
-3887701136666299285622928321437845693875410943358836663939407517138169975952711\
-275846765751052131139716555711355334713006212037080193708644870739003106023";
-
-char d[] = "1534955005102752603929712492582465707392358566400470260398774839789\
-4934889672823592887074193372766370351195859772623603896884885924863886807706002\
-7938585710836982931342203312897564505231339737103623651425536893524351182472794\
-2027649848012582902905561935678338888913802659008057450433739864083753793978570\
-8323755112163962040283206669767339836307290354653158546139557266465579456201338\
-3640633190584017214343503798689012135964734952444966804075760697120758901874182\
-4461444633608054278015035978191475115533914789852447157474083845793224473202128\
-57398343699866494688143223633808351948490217995252693651367403612040470935";
-
-char e[] = "1730645815";
 
 
 void print_hex(uint8_t *ptr, int len)
@@ -77,32 +58,36 @@ void hmac_sha256_test()
     print_hex(mac, SHA256_HASH_LEN);
 }
 
-void rsa_key_gen_test()
+// Generates a fresh 2048-bit key pair; no key material is stored in the source.
+void rsa_key_gen_test(char *n, char *d, char *e)
 {
-    char d[2048], e[2048], n[2048];
     printf("************RSA_KEY_GEN*************\n");
     rsa_generate_key_pair(n, d, e, NULL, 128);
     printf("n=%s\nd=%s\ne=%s\n",n,d,e);
 }
 
-void rsa_signature_test()
+// Signs the message with the generated private key and verifies it with the public key; a
+// modified message must not verify.
+void rsa_signature_test(char *n, char *d, char *e)
 {
     char *signature;
-    int match;
-    puts("************RSA Sigature*************");
+    puts("************RSA Signature*************");
     signature = sign(message, strlen(message), n, d);
-    match = verify(message, strlen(message), n, e, signature);
-    if(match)
-        puts("match!");
-    else
-        puts("no match!");
+    puts(verify(message, strlen(message), n, e, signature) ? "match!" : "no match!");
+
+    message[0] ^= 1;  // tamper with one bit
+    puts(verify(message, strlen(message), n, e, signature) ? "tampered message: match (unexpected!)"
+                                                           : "tampered message: no match (as expected)");
+    message[0] ^= 1;
+    free(signature);
 }
 
 int main()
 {
+    static char n[2048], d[2048], e[2048];
     sha256_test();
     hmac_sha256_test();
-    rsa_key_gen_test();
-    rsa_signature_test();
+    rsa_key_gen_test(n, d, e);
+    rsa_signature_test(n, d, e);
     return 0;
 }

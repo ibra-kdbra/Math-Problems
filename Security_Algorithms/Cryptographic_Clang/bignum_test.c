@@ -9,7 +9,7 @@ char *strb = "9821231821382178271832173765453";
 int main()
 {
     bignum *a, *b, *c, *d, *e;
-    char *resulta, *resultb;
+    char *resulta, *resultb, *text;
     a = bignum_alloc();
     b = bignum_alloc();
     c = bignum_alloc();
@@ -26,17 +26,24 @@ int main()
     free(resultb);
 
     bignum_multiply(c, a, b);
-    puts(bignum_tostring(c));
+    puts(text = bignum_tostring(c));
+    free(text);
 
-    bignum_subtract(c, a, b);
-    puts(bignum_tostring(c));
+    bignum_subtract(c, b, a);  // bignums are unsigned: subtract the smaller from the larger
+    puts(text = bignum_tostring(c));
+    free(text);
 
     bignum_divide(d, e, a, b);
 
-    printf("quotient=%s\n", bignum_tostring(d));
-    printf("remainder=%s\n", bignum_tostring(e));
+    printf("quotient=%s\n", text = bignum_tostring(d));
+    free(text);
+    printf("remainder=%s\n", text = bignum_tostring(e));
+    free(text);
 
     bignum_free(a);
     bignum_free(b);
+    bignum_free(c);
+    bignum_free(d);
+    bignum_free(e);
     return 0;
 }
