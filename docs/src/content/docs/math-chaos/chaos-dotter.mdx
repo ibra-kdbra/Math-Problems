@@ -13,7 +13,7 @@ import { GroupName, TextBlock } from '../../../components/components'
 
 <TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
 This HTML project creates an interactive visualization of a mathematical concept known as the **Chaos Game**.
-It generates fractal patterns by repeatedly plotting a point that moves a certain percentage toward randomly chosen vertices of a polygon.
+It generates fractal patterns by repeatedly plotting a point that moves a certain percentage of the way toward randomly chosen vertices of a regular polygon.
 </TextBlock>
 
 ## Key Features
@@ -21,18 +21,18 @@ It generates fractal patterns by repeatedly plotting a point that moves a certai
 <CardGrid>
   <Card title="Interactive Canvas" icon="star">
     <ul>
-      <li>Real-time fractal generation on HTML5 canvas</li>
-      <li>Dynamic polygon vertex selection</li>
-      <li>Adjustable movement percentage</li>
-      <li>Smooth animation at 60 FPS</li>
+      <li>Fractal generation on an 800 × 600 HTML5 canvas</li>
+      <li>Regular polygons with 3 to 50 vertices</li>
+      <li>Adjustable jump percentage</li>
+      <li>About 300 points per second (5 per animation frame, one <code>requestAnimationFrame</code> loop)</li>
     </ul>
   </Card>
 
-  <Card title="User Controls" icon="settings">
+  <Card title="User Controls" icon="setting">
     <ul>
-      <li>Vertex count input (minimum 3)</li>
-      <li>Distance ratio slider</li>
-      <li>One-click pattern generation</li>
+      <li>Vertex count: a number input, whole number from 3 to 50</li>
+      <li>Distance to travel: a number input in <strong>percent</strong>, strictly between 0 and 100</li>
+      <li>"Amaze me!" clears the canvas and restarts with the new values</li>
     </ul>
   </Card>
 </CardGrid>
@@ -40,42 +40,62 @@ It generates fractal patterns by repeatedly plotting a point that moves a certai
 ## How It Works
 
 <Aside type="tip">
-For optimal results, experiment with different vertex counts and ratios. Try the golden ratio (61.8%) for particularly beautiful patterns!
+The distance is entered in percent: type `61.8`, not `0.618`. The page also shows the "kissing" ratio for the current vertex count, where the copies of the fractal just touch (50 % for 3 or 4 vertices, 61.8 % for 5, 66.7 % for 6).
 </Aside>
 
 <Steps>
   1. **Setup Parameters**
-     - Choose polygon vertex count (≥3)
-     - Set movement ratio (e.g., 0.618 for golden ratio)
+     - Choose the polygon vertex count (3 to 50)
+     - Set the jump percentage (for example 61.8, the inverse golden ratio, as a percentage)
+     - An invalid vertex count is rejected with a message; an invalid percentage is reset to 61.8 %
 
   2. **Canvas Preparation**
-     - Position vertices equidistantly on a circle
-     - Initialize starting point randomly
-     - Clear previous drawings
+     - Stop the running animation loop and clear the canvas
+     - Position the vertices equidistantly on a circle, the first one at the top
+     - Pick a random starting point inside the polygon
 
   3. **Chaos Generation**
-     - Select random vertex
-     - Move current point toward vertex by specified ratio
-     - Plot new point
-     - Repeat thousands of times for pattern emergence
+     - Select a random vertex (drawn in red)
+     - Move the current point that percentage of the way toward the vertex
+     - Plot the new point
+     - Repeat forever; the fractal emerges after a few thousand points
 </Steps>
 
 ## Technical Details
 
 ### Libraries & Dependencies
-<Badge text="jQuery 3.1.1" variant="success" /> <Badge text="Semantic UI 2.4.2" variant="success" />
+<Badge text="No external dependencies" variant="success" /> <Badge text="Works offline" variant="success" />
+
+### Run
+
+```bash
+cd Math_Chaos/Chaos_Dotter
+python3 -m http.server 8000   # then open http://localhost:8000/
+```
+
+Opening `index.html` directly from disk works too.
+
+### Tests
+
+```bash
+cd Math_Chaos/Chaos_Dotter
+node --test
+```
+
+Runs the unit tests for `chaos.js` and, when Playwright with Chromium is installed, a headless browser test of the page.
 
 ### Core Elements
-- **Canvas**: Primary drawing surface
-- **Inputs**: Parameter collection
-- **Button**: Trigger generation
+- **Canvas**: primary drawing surface
+- **Inputs**: vertex count and jump percentage
+- **Button**: validates the inputs and restarts the drawing
 
 ### Key Functions
 <ul>
-  <li><code>playForSide()</code> - Input validation and initialization</li>
-  <li><code>init()</code> - Canvas preparation</li>
-  <li><code>draw()</code> - Main chaos algorithm loop</li>
-  <li><code>colorCircle()</code>, <code>colorRect()</code> - Canvas drawing helpers</li>
+  <li><code>chaos.js</code>: <code>polygonVertices()</code>, <code>step()</code>, <code>randomPointInPolygon()</code>, <code>kissingRatio()</code> and <code>parseInputs()</code>, the DOM-free maths covered by the tests</li>
+  <li><code>playForSide()</code>: input validation, then restart</li>
+  <li><code>init()</code>: cancels the previous loop, clears the canvas and starts one new loop</li>
+  <li><code>draw()</code>: one animation frame of the chaos game</li>
+  <li><code>colorCircle()</code>, <code>colorRect()</code>: canvas drawing helpers</li>
 </ul>
 
 <CardGrid>
@@ -86,13 +106,14 @@ For optimal results, experiment with different vertex counts and ratios. Try the
 
   <Card title="Recommendations">
     <ul>
-      <li><strong>Vertices</strong>: Start with 5 or 6 for interesting symmetries</li>
-      <li><strong>Ratio</strong>: 0.5 creates dense patterns; 0.67 produces triangles</li>
-      <li><strong>Golden Ratio</strong>: 61.8% often yields the most visually striking results</li>
+      <li><strong>3 vertices, 50 %</strong>: the Sierpinski triangle</li>
+      <li><strong>5 vertices, 61.8 %</strong>: five touching pentagons (a pentaflake-like set)</li>
+      <li><strong>6 vertices, 66.7 %</strong>: a hexagonal snowflake</li>
+      <li><strong>3 vertices, 30 %</strong>: the copies overlap and the triangle fills in</li>
     </ul>
   </Card>
 </CardGrid>
 
 <Aside type="note">
-Inspired by the Chaos Game mathematical concept. See the original implementation at [ibra-kdbra/Chaos_Dotter](https://github.com/ibra-kdbra/Math-Problems/tree/main/Math_Chaos/Chaos_Dotter).
+Inspired by the Chaos Game mathematical concept. See the source at [Math_Chaos/Chaos_Dotter](https://github.com/ibra-kdbra/Math-Problems/tree/main/Math_Chaos/Chaos_Dotter).
 </Aside>
