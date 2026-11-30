@@ -64,3 +64,12 @@ For Multiobjective Optimization or Many Objectives Optimization try [pyMultiobje
 
 # TSP (Travelling Salesman Problem)
 For Travelling Salesman Problems try [pyCombinatorial](https://github.com/Valdecy/pyCombinatorial)
+
+## Origin
+
+The implementation is by Prof. Valdecy Pereira:
+[Valdecy/Metaheuristic-Flower_Pollination_Algorithm](https://github.com/Valdecy/Metaheuristic-Flower_Pollination_Algorithm).
+Cite it as: PEREIRA, V. (2018). Project: Metaheuristic-Flower_Pollination_Algorithm.
+
+The upstream repository does not include a licence file, so the terms under which this code may be
+redistributed are not yet settled; see [issue #32](https://github.com/ibra-kdbra/Math-Problems/issues/32).

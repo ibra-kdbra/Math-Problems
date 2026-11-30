@@ -6,3 +6,11 @@ paper to optimize problems with different objective functions.
 ## Plot of the fitness function optimization over time (iterations)
 
 ![Confusion Matrix](./images/Fitness_Best.png)
+
+## Origin
+
+This implementation comes from
+[ashkanmradi/Many-Objective-Cooperative-Bat-Searching-Algorithm](https://github.com/ashkanmradi/Many-Objective-Cooperative-Bat-Searching-Algorithm).
+
+The upstream repository does not include a licence file, so the terms under which this code may be
+redistributed are not yet settled; see [issue #31](https://github.com/ibra-kdbra/Math-Problems/issues/31).

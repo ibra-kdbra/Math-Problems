@@ -42,3 +42,10 @@ optional arguments:
 ```
 
 ![apf](./images/apf.png)
+
+## Origin
+
+This code comes from [siddharth17196/path-planning-algorithms](https://github.com/siddharth17196/path-planning-algorithms).
+
+The upstream repository does not include a licence file, so the terms under which this code may be
+redistributed are not yet settled; see [issue #33](https://github.com/ibra-kdbra/Math-Problems/issues/33).

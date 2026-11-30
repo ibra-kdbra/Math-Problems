@@ -30,3 +30,11 @@ FA = FireflyAlgorithm(2, -5, 5, 5, 1.0, 1.0, 0.01, 0.97, 1000, test)
 ans = FA.doRun()
 print("Minimal",ans)
 ```
+
+## Origin
+
+This implementation comes from [jasonma1127/FireflyAlgorithm](https://github.com/jasonma1127/FireflyAlgorithm).
+The algorithm is due to Xin-She Yang (2009).
+
+The upstream repository does not include a licence file, so the terms under which this code may be
+redistributed are not yet settled; see [issue #30](https://github.com/ibra-kdbra/Math-Problems/issues/30).

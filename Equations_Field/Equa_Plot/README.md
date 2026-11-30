@@ -32,3 +32,11 @@ cmake --build .
 - glfw/3.3.8
 - glew/2.2.0
 - exprtk//0
+
+## Origin
+
+`main.cpp` is derived from [elinx/immath](https://github.com/elinx/immath), which in turn starts from the
+Dear ImGui `example_glfw_opengl3` example (MIT licence, Omar Cornut).
+
+The upstream repository does not include a licence file, so the terms under which this code may be
+redistributed are not yet settled; see [issue #14](https://github.com/ibra-kdbra/Math-Problems/issues/14).
