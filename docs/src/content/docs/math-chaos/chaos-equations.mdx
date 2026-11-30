@@ -48,7 +48,14 @@ iteration is drawn in a unique color.
   ]}
 />
 
-## Usage 
+## Usage
+
 <TextBlock size="base" maxWidth="3xl" isProse={true} invertInDark={true}>
-Run the exe file, from a Windows PC, or wine on Linux.
+Build the project from source with Visual Studio:
+
+1. Open `Math_Chaos/Chaos-Equations(Art)/ChaosEquations.vcxproj`.
+2. Select the `x64` platform and the `Release` configuration.
+3. Build the solution, then run the produced application from Visual Studio.
+
+The project currently targets Windows and depends on SFML and OpenGL. A cross-platform build is tracked separately.
 </TextBlock>
