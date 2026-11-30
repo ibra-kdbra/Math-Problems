@@ -2,7 +2,7 @@ set -o errexit
 set -o pipefail
 set -o nounset
 
-mkdir build
+mkdir -p build
 cd build
 
 cmake ../src

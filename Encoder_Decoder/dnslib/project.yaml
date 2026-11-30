@@ -11,7 +11,7 @@ build:
   system: cmake
   commands: [cmake -S src -B build, cmake --build build]
 run: {command: ./build/fakesrv -p 5353, gui: false, headless: ./build/unittests}
-test: {command: ./build/unittests}
+test: {command: ctest --test-dir build}
 license: NCSA
 upstream: {url: 'https://github.com/mnezerka/dnslib', author: Michal Nezerka}
 concepts: [binary-encoding]
