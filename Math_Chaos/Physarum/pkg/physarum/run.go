@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"image/png"
 	"math/rand"
+	"os"
 	"time"
 )
 
@@ -17,9 +18,9 @@ const (
 	zoomFactor = 1
 )
 
-func one(model *Model, iterations int) {
-	now := time.Now().UTC().UnixNano() / 1000
-	path := fmt.Sprintf("out%d.png", now)
+// one runs the model for the given number of iterations and writes the
+// result to path.
+func one(model *Model, iterations int, path string) error {
 	fmt.Println()
 	fmt.Println(path)
 	fmt.Println(len(model.Particles), "particles")
@@ -30,35 +31,61 @@ func one(model *Model, iterations int) {
 	}
 	palette := RandomPalette()
 	im := Image(model.W, model.H, model.Data(), palette, 0, 0, 1/2.2)
-	SavePNG(path, im, png.DefaultCompression)
+	if err := SavePNG(path, im, png.DefaultCompression); err != nil {
+		return fmt.Errorf("save %s: %w", path, err)
+	}
+	return nil
 }
 
-func frames(model *Model, rate int) {
+// frames steps the model forever and writes every rate-th step to
+// frameNNNNNNNN.png. It returns the first error from writing a frame.
+func frames(model *Model, rate int) error {
 	palette := RandomPalette()
 
-	saveImage := func(path string, w, h int, grids [][]float32, ch chan bool) {
+	saveImage := func(path string, w, h int, grids [][]float32, ch chan<- error) {
 		max := particles / float32(width*height) * 20
 		im := Image(w, h, grids, palette, 0, max, 1/2.2)
-		SavePNG(path, im, png.BestSpeed)
-		if ch != nil {
-			ch <- true
+		if err := SavePNG(path, im, png.BestSpeed); err != nil {
+			ch <- fmt.Errorf("save %s: %w", path, err)
+			return
 		}
+		ch <- nil
 	}
 
-	ch := make(chan bool, 1)
-	ch <- true
+	ch := make(chan error, 1)
+	ch <- nil
 	for i := 0; ; i++ {
 		fmt.Println(i)
 		model.Step()
 		if i%rate == 0 {
-			<-ch
+			if err := <-ch; err != nil {
+				return err
+			}
 			path := fmt.Sprintf("frame%08d.png", i/rate)
 			go saveImage(path, model.W, model.H, model.Data(), ch)
 		}
 	}
 }
 
-func Run() {
+// checkWritable fails early, before minutes of simulation, when files cannot
+// be created in dir.
+func checkWritable(dir string) error {
+	f, err := os.CreateTemp(dir, ".physarum-write-test-*")
+	if err != nil {
+		return fmt.Errorf("output directory is not writable: %w", err)
+	}
+	name := f.Name()
+	f.Close()
+	return os.Remove(name)
+}
+
+// Run renders random models forever, writing each one to out<timestamp>.png
+// in the current directory. It only returns when an image cannot be written.
+func Run() error {
+	if err := checkWritable("."); err != nil {
+		return err
+	}
+
 	if false {
 		n := 2 + rand.Intn(4)
 		configs := RandomConfigs(n)
@@ -66,7 +93,7 @@ func Run() {
 		model := NewModel(
 			width, height, particles, blurRadius, blurPasses, zoomFactor,
 			configs, table)
-		frames(model, 3)
+		return frames(model, 3)
 	}
 
 	for {
@@ -77,7 +104,11 @@ func Run() {
 			width, height, particles, blurRadius, blurPasses, zoomFactor,
 			configs, table)
 		start := time.Now()
-		one(model, iterations)
+		now := time.Now().UTC().UnixNano() / 1000
+		path := fmt.Sprintf("out%d.png", now)
+		if err := one(model, iterations, path); err != nil {
+			return err
+		}
 		fmt.Println(time.Since(start))
 	}
 }

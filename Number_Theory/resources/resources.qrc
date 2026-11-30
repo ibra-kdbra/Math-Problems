@@ -5,6 +5,5 @@
     <file>qml/InputPanel.qml</file>
     <file>qml/InputWorkspace.qml</file>
     <file>qml/ResultsLaboratory.qml</file>
-    <file>qml/ResultsView.qml</file>
 </qresource>
 </RCC>

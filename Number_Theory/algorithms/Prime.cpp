@@ -1,5 +1,12 @@
-// Include the standard C++ library.
-#include <bits/stdc++.h>
+// Count the primes in [1, n] by testing each number with trial division.
+//
+// Input:  one integer n (0 <= n <= 10^6).
+// Output: pi(n), the number of primes <= n.
+// Method: a number is prime when it has exactly two divisors; divisors come in pairs (i, n/i) with
+//         i <= sqrt(n). O(n sqrt n) in total; compare PrimesSieve.cpp, which needs O(n log log n).
+// Source: textbook algorithm; no external problem.
+
+#include <iostream>
 
 // Use the standard C++ namespace.
 using namespace std;
@@ -37,7 +44,9 @@ int main() {
   int n, count;
 
   // Get the input.
-  cin >> n;
+  if (!(cin >> n)) {
+    return 1;
+  }
 
   // Initialize the count of prime numbers.
   count = 0;

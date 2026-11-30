@@ -9,11 +9,12 @@ domain: complex-systems
 languages: [Java]
 build:
   system: gradle
-  commands: [./gradlew build]
+  commands: [./gradlew build installDist]
   requires:
-    other: [JDK 16 or newer (tested with 21)]
-run: {command: ./gradlew run, gui: true, headless: null}
-test: null
+    apt: [libgl1-mesa-dri]
+    other: [JDK 17 to 24 (tested with 21)]
+run: {command: ./gradlew run, gui: true, headless: timeout 20 xvfb-run -a build/install/Particle_Life/bin/Particle_Life}
+test: {command: ./gradlew test}
 license: GPL-3.0-only
 upstream: {url: 'https://github.com/tom-mohr/particle-life-app', author: Tom Mohr, ref: v1.2.0}
 concepts: [particle-systems, self-organisation, euler-method]

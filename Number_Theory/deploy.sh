@@ -1,325 +1,182 @@
-#!/bin/bash
+#!/usr/bin/env bash
+# Number Theory Explorer - release build and Linux packaging.
+#
+# Usage:  ./deploy.sh
+#
+# Builds a Release, runs the tests, installs the application into an AppDir and packages it.
+# Everything is written below build/ (ignored by git); no tracked file is modified.
+#
+# Environment variables (all optional):
+#   BUILD_DIR      build directory                       (default: build/release)
+#   DIST_DIR       where the packages are written        (default: build/dist)
+#   QT_ROOT_DIR    a Qt 6 installation that is not a system package, e.g. ~/Qt/6.8.0/gcc_64
+#                  (passed to CMake as CMAKE_PREFIX_PATH; an existing CMAKE_PREFIX_PATH also works)
+#   LINUXDEPLOY    the linuxdeploy executable            (default: linuxdeploy on PATH)
+#
+# With linuxdeploy and its Qt plugin (linuxdeploy-plugin-qt on PATH) the Qt libraries, platform
+# plugins and QML modules are copied into the AppDir, and the result is an AppImage and a tarball
+# that run on machines without Qt. Without linuxdeploy the tarball contains only the program and
+# needs the Qt 6 runtime packages listed in README.md.
 
-# Number Theory Explorer - Deployment Script
-# This script builds and packages the application for distribution
+set -euo pipefail
 
-set -e  # Exit on any error
+cd "$(dirname "$0")"
 
-echo "🚀 Number Theory Explorer - Deployment Script"
-echo "=============================================="
-
-# Configuration
 PROJECT_NAME="NumberTheoryGUI"
 VERSION="1.0.0"
-BUILD_TYPE="Release"
-QT_VERSION="6"
+BUILD_DIR="${BUILD_DIR:-build/release}"
+DIST_DIR="${DIST_DIR:-build/dist}"
+LINUXDEPLOY="${LINUXDEPLOY:-linuxdeploy}"
+PACKAGE="${PROJECT_NAME}-${VERSION}-linux-x86_64"
+APPDIR="${DIST_DIR}/AppDir"
 
-# Colors for output
-RED='\033[0;31m'
-GREEN='\033[0;32m'
-YELLOW='\033[1;33m'
-BLUE='\033[0;34m'
-NC='\033[0m' # No Color
+info() { printf '[INFO] %s\n' "$1"; }
+warn() { printf '[WARN] %s\n' "$1" >&2; }
+fail() { printf '[ERROR] %s\n' "$1" >&2; exit 1; }
+header() { printf '\n==== %s ====\n' "$1"; }
 
-# Function to print colored output
-print_status() {
-    echo -e "${GREEN}[INFO]${NC} $1"
-}
-
-print_warning() {
-    echo -e "${YELLOW}[WARN]${NC} $1"
-}
-
-print_error() {
-    echo -e "${RED}[ERROR]${NC} $1"
-}
-
-print_header() {
-    echo -e "${BLUE}==== $1 ====${NC}"
-}
-
-# Check prerequisites
 check_prerequisites() {
-    print_header "Checking Prerequisites"
-
-    # Check for Qt6
-    if ! command -v qmake6 &> /dev/null && ! command -v qmake &> /dev/null; then
-        print_error "Qt6 development tools not found. Please install Qt6."
-        exit 1
-    fi
-    print_status "Qt6 found"
-
-    # Check for CMake
-    if ! command -v cmake &> /dev/null; then
-        print_error "CMake not found. Please install CMake 3.16 or higher."
-        exit 1
-    fi
-    print_status "CMake found"
-
-    # Check for C++ compiler
-    if ! command -v g++ &> /dev/null && ! command -v clang++ &> /dev/null; then
-        print_error "C++ compiler not found. Please install GCC or Clang."
-        exit 1
-    fi
-    print_status "C++ compiler found"
+    header "Checking prerequisites"
+    command -v cmake > /dev/null || fail "CMake not found: install cmake 3.16 or newer."
+    command -v c++ > /dev/null || command -v g++ > /dev/null || command -v clang++ > /dev/null ||
+        fail "No C++ compiler found: install g++ or clang++."
+    info "cmake and a C++ compiler found (CMake reports a missing Qt 6 when configuring)"
 }
 
-# Clean previous build
-clean_build() {
-    print_header "Cleaning Previous Build"
-    if [ -d "build" ]; then
-        rm -rf build
-        print_status "Removed old build directory"
-    fi
-}
-
-# Create build directory and configure
 configure_build() {
-    print_header "Configuring Build"
-    mkdir -p build
-    cd build
-
-    # Configure with CMake
-    if command -v qmake6 &> /dev/null; then
-        QMAKE_CMD="qmake6"
-    else
-        QMAKE_CMD="qmake"
+    header "Configuring (${BUILD_DIR})"
+    local prefix_args=()
+    if [ -n "${QT_ROOT_DIR:-}" ]; then
+        prefix_args=("-DCMAKE_PREFIX_PATH=${QT_ROOT_DIR}")
     fi
-
-    cmake .. \
-        -DCMAKE_BUILD_TYPE=${BUILD_TYPE} \
-        -DCMAKE_PREFIX_PATH="/opt/Qt/${QT_VERSION}/gcc_64" \
-        -DCMAKE_INSTALL_PREFIX="/usr/local" \
-        -DQT_QMAKE_EXECUTABLE=$(which ${QMAKE_CMD})
-
-    print_status "CMake configuration completed"
-    cd ..
+    cmake -S . -B "${BUILD_DIR}" \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_INSTALL_PREFIX=/usr \
+        -DNUMBER_THEORY_ALGORITHMS=OFF \
+        ${prefix_args[@]+"${prefix_args[@]}"}
 }
 
-# Build the application
 build_application() {
-    print_header "Building Application"
-    cd build
-
-    # Build with all available cores
-    make -j$(nproc)
-    print_status "Application built successfully"
-
-    cd ..
+    header "Building"
+    cmake --build "${BUILD_DIR}" --parallel
 }
 
-# Run tests
 run_tests() {
-    print_header "Running Tests"
-    cd build
-
-    if [ -f "${PROJECT_NAME}Test" ]; then
-        ./${PROJECT_NAME}Test
-        print_status "Tests completed successfully"
-    else
-        print_warning "Test executable not found, skipping tests"
-    fi
-
-    cd ..
+    header "Running tests"
+    ctest --test-dir "${BUILD_DIR}" --output-on-failure
 }
 
-# Create distribution package
-create_package() {
-    print_header "Creating Distribution Package"
+create_appdir() {
+    header "Installing into ${APPDIR}"
+    rm -rf "${APPDIR}"
+    DESTDIR="${PWD}/${APPDIR}" cmake --install "${BUILD_DIR}"
 
-    # Create package directory
-    PACKAGE_DIR="${PROJECT_NAME}-${VERSION}"
-    rm -rf ${PACKAGE_DIR}
-    mkdir -p ${PACKAGE_DIR}
-
-    # Copy executable
-    cp build/${PROJECT_NAME} ${PACKAGE_DIR}/
-
-    # Copy resources
-    cp -r resources ${PACKAGE_DIR}/
-
-    # Create desktop file for Linux
-    cat > ${PACKAGE_DIR}/${PROJECT_NAME}.desktop << EOF
+    mkdir -p "${APPDIR}/usr/share/applications" "${APPDIR}/usr/share/icons/hicolor/scalable/apps"
+    cat > "${APPDIR}/usr/share/applications/${PROJECT_NAME}.desktop" << EOF
 [Desktop Entry]
-Version=${VERSION}
+Version=1.0
 Name=Number Theory Explorer
-Comment=Educational number theory application
+Comment=Run number theory algorithms step by step
 Exec=${PROJECT_NAME}
 Icon=${PROJECT_NAME}
 Terminal=false
 Type=Application
 Categories=Education;Science;Math;
 EOF
-
-    # Create run script
-    cat > ${PACKAGE_DIR}/run.sh << EOF
-#!/bin/bash
-cd "\$(dirname "\$0")"
-export LD_LIBRARY_PATH="\$PWD/lib:\$LD_LIBRARY_PATH"
-./${PROJECT_NAME}
+    cat > "${APPDIR}/usr/share/icons/hicolor/scalable/apps/${PROJECT_NAME}.svg" << 'EOF'
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <rect width="256" height="256" rx="40" fill="#1e3a8a"/>
+  <text x="128" y="178" font-family="serif" font-size="150" text-anchor="middle" fill="#ffffff">&#966;</text>
+</svg>
 EOF
-    chmod +x ${PACKAGE_DIR}/run.sh
-
-    # Create tarball
-    tar -czf ${PACKAGE_DIR}.tar.gz ${PACKAGE_DIR}
-    print_status "Distribution package created: ${PACKAGE_DIR}.tar.gz"
-
-    # Cleanup
-    rm -rf ${PACKAGE_DIR}
 }
 
-# Create AppImage (Linux only)
-create_appimage() {
-    if [[ "$OSTYPE" == "linux-gnu"* ]]; then
-        print_header "Creating AppImage"
-
-        if command -v appimagetool &> /dev/null; then
-            # Create AppDir structure
-            APPDIR="AppDir"
-            rm -rf ${APPDIR}
-            mkdir -p ${APPDIR}/usr/bin
-            mkdir -p ${APPDIR}/usr/lib
-            mkdir -p ${APPDIR}/usr/share/applications
-            mkdir -p ${APPDIR}/usr/share/icons/hicolor/256x256/apps
-
-            # Copy files
-            cp build/${PROJECT_NAME} ${APPDIR}/usr/bin/
-            cp -r resources ${APPDIR}/usr/bin/
-            cp ${PROJECT_NAME}.desktop ${APPDIR}/usr/share/applications/
-            # cp icon.png ${APPDIR}/usr/share/icons/hicolor/256x256/apps/${PROJECT_NAME}.png
-
-            # Create AppRun script
-            cat > ${APPDIR}/AppRun << EOF
-#!/bin/bash
-cd "\$(dirname "\$0")"
-export LD_LIBRARY_PATH="\$PWD/usr/lib:\$LD_LIBRARY_PATH"
-exec "\$PWD/usr/bin/${PROJECT_NAME}" "\$@"
-EOF
-            chmod +x ${APPDIR}/AppRun
-
-            # Create AppImage
-            appimagetool ${APPDIR} ${PROJECT_NAME}-${VERSION}.AppImage
-            print_status "AppImage created: ${PROJECT_NAME}-${VERSION}.AppImage"
-
-            # Cleanup
-            rm -rf ${APPDIR}
-        else
-            print_warning "appimagetool not found, skipping AppImage creation"
-        fi
+bundle_qt() {
+    # Returns 0 when the Qt runtime was bundled into the AppDir (and an AppImage was written).
+    if ! command -v "${LINUXDEPLOY}" > /dev/null; then
+        warn "linuxdeploy not found: the package will need the Qt 6 runtime installed (see README.md)."
+        return 1
     fi
+    header "Bundling Qt with linuxdeploy"
+    # The Qt plugin scans these QML sources to find the QML modules the application imports.
+    export QML_SOURCES_PATHS="${PWD}/resources/qml"
+    local output_dir
+    output_dir="$(cd "${DIST_DIR}" && pwd)"
+    (
+        cd "${output_dir}"
+        "${LINUXDEPLOY}" --appdir AppDir --plugin qt --output appimage \
+            --desktop-file "AppDir/usr/share/applications/${PROJECT_NAME}.desktop" \
+            --icon-file "AppDir/usr/share/icons/hicolor/scalable/apps/${PROJECT_NAME}.svg"
+    )
+    info "AppImage written to ${DIST_DIR}"
+    return 0
 }
 
-# Generate documentation
-generate_docs() {
-    print_header "Generating Documentation"
+create_tarball() {
+    local bundled="$1"
+    header "Creating ${PACKAGE}.tar.gz"
+    local staging="${DIST_DIR}/${PACKAGE}"
+    rm -rf "${staging}"
+    cp -a "${APPDIR}" "${staging}"
 
-    # Create README for distribution
-    cat > README.md << EOF
-# Number Theory Explorer
-
-A comprehensive educational GUI application for exploring number theory algorithms.
-
-## Features
-
-- **Interactive Algorithm Exploration**: 11+ number theory algorithms with real-time computation
-- **Visual Learning Tools**: Animated visualizations for prime sieves and factorization trees
-- **Educational Content**: Step-by-step tutorials and mathematical explanations
-- **Performance Analysis**: Benchmarking tools for algorithm comparison
-- **Accessibility**: Full keyboard navigation and screen reader support
-- **Multiple Themes**: Light, dark, and high-contrast themes
-
-## System Requirements
-
-- **Operating System**: Linux, Windows, or macOS
-- **Qt Version**: Qt6.2 or higher
-- **Memory**: 512MB RAM minimum, 2GB recommended
-- **Storage**: 50MB free space
-
-## Installation
-
-### Linux
-\`\`\`bash
-# Extract the archive
-tar -xzf NumberTheoryGUI-${VERSION}.tar.gz
-cd NumberTheoryGUI-${VERSION}
-
-# Run the application
-./run.sh
-\`\`\`
-
-### Windows
-Run the installer executable and follow the setup wizard.
-
-### macOS
-Open the .dmg file and drag the application to your Applications folder.
-
-## Usage
-
-1. Launch the Number Theory Explorer
-2. Select an algorithm category from the tabs
-3. Enter your parameters in the input fields
-4. Click the algorithm button to compute results
-5. View detailed results with mathematical formatting
-6. Use the visualization tools to understand algorithms visually
-
-## Algorithm Categories
-
-- **Basic Operations**: GCD, Extended GCD, modular arithmetic
-- **Prime Theory**: Primality testing, sieve algorithms
-- **Advanced Functions**: Euler's totient, matrix exponentiation
-- **Cryptography**: Modular inverse, fast exponentiation
-
-## Educational Features
-
-- **Interactive Tutorials**: Step-by-step learning guides
-- **Algorithm Explanations**: Detailed mathematical descriptions
-- **Visual Demonstrations**: Animated algorithm visualizations
-- **Quiz System**: Test your understanding
-
-## Support
-
-For issues, questions, or contributions:
-- GitHub Repository: [Repository URL]
-- Documentation: Built-in help system
-- Community Forums: [Forum URL]
-
-## License
-
-This project is licensed under the MIT License - see the LICENSE file for details.
-
-## Acknowledgments
-
-Built with Qt6 - a powerful C++ GUI framework.
-Special thanks to the number theory community for algorithm insights.
+    cat > "${staging}/run.sh" << EOF
+#!/usr/bin/env bash
+# Starts Number Theory Explorer from this directory.
+cd "\$(dirname "\$0")"
+if [ -x ./AppRun ]; then
+    exec ./AppRun "\$@"           # Qt bundled by linuxdeploy
+fi
+exec ./usr/bin/${PROJECT_NAME} "\$@"
 EOF
+    chmod +x "${staging}/run.sh"
 
-    print_status "Documentation generated"
+    {
+        echo "# Number Theory Explorer ${VERSION}"
+        echo
+        echo "A Qt 6 / QML desktop application that runs number theory algorithms (GCD, extended"
+        echo "Euclid, modular inverse and exponentiation, primality, prime sieve, Euler's totient,"
+        echo "linear recurrences by matrix power, cube-free test, divisor count, LCM sum) and shows"
+        echo "the steps of each computation."
+        echo
+        echo "Start it with \`./run.sh\`."
+        echo
+        if [ "${bundled}" = yes ]; then
+            echo "The Qt libraries and QML modules are included in this package."
+        else
+            echo "This package does not include Qt. On Ubuntu 24.04 install the runtime with:"
+            echo
+            echo "    sudo apt install libqt6quick6 libqt6concurrent6 qt6-qpa-plugins qml6-module-qtqml \\"
+            echo "        qml6-module-qtqml-models qml6-module-qtqml-workerscript qml6-module-qtquick \\"
+            echo "        qml6-module-qtquick-controls qml6-module-qtquick-templates qml6-module-qtquick-layouts \\"
+            echo "        qml6-module-qtquick-window qml6-module-qtquick-dialogs qml6-module-qt-labs-folderlistmodel"
+        fi
+        echo
+        echo "Licence: MIT (see the Math-Problems repository)."
+    } > "${staging}/README.md"
+
+    tar -czf "${DIST_DIR}/${PACKAGE}.tar.gz" -C "${DIST_DIR}" "${PACKAGE}"
+    rm -rf "${staging}"
+    info "Package written: ${DIST_DIR}/${PACKAGE}.tar.gz"
 }
 
-# Main deployment process
 main() {
-    print_header "Starting Deployment Process"
-
+    header "Number Theory Explorer ${VERSION}: release build and packaging"
     check_prerequisites
-    clean_build
     configure_build
     build_application
     run_tests
-    create_package
-    create_appimage
-    generate_docs
+    mkdir -p "${DIST_DIR}"
+    create_appdir
+    if bundle_qt; then
+        create_tarball yes
+    else
+        create_tarball no
+    fi
 
-    print_header "Deployment Completed Successfully!"
-    echo ""
-    echo "Generated files:"
-    echo "  - ${PROJECT_NAME}-${VERSION}.tar.gz (Linux)"
-    echo "  - ${PROJECT_NAME}-${VERSION}.AppImage (Linux AppImage)"
-    echo "  - README.md (Documentation)"
-    echo ""
-    echo "To run the application:"
-    echo "  cd ${PROJECT_NAME}-${VERSION}"
-    echo "  ./run.sh"
+    header "Done"
+    for f in "${DIST_DIR}"/*; do
+        [ "$(basename "$f")" = AppDir ] || printf '  %s\n' "$f"
+    done
 }
 
-# Run main function
 main "$@"
