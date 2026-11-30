@@ -33,6 +33,8 @@ BLD_FORMAT = .out
 
 BLD_FULL_NAME = $(BLD_NAME)_v$(BLD_VERSION)_$(BLD_TYPE)_$(BLD_PLATFORM)$(BLD_FORMAT)
 
+.PHONY: all asset run test install
+
 all: asset main
 
 LIB_OBJECTS = argparser.o logger.o debug.o alloc_tracker.o file_helper.o bin_tree.o speaker.o grammar.o util.o
@@ -48,6 +50,14 @@ asset:
 
 run:
 	cd $(BLD_FOLDER) && exec ./$(BLD_FULL_NAME) $(ARGS)
+
+parser_test.o:
+	$(CC) $(CFLAGS) -c test/parser_test.cpp
+
+test: $(LIB_OBJECTS) parser_test.o
+	mkdir -p $(BLD_FOLDER)
+	$(CC) parser_test.o $(LIB_OBJECTS) $(CFLAGS) -o $(BLD_FOLDER)/parser_test$(BLD_FORMAT)
+	./$(BLD_FOLDER)/parser_test$(BLD_FORMAT)
 
 install:
 	sudo apt install espeak -y

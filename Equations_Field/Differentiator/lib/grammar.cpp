@@ -113,7 +113,7 @@ GRAM(parse_expr) {
     Equation* value = NULL;
     ASSIGN_AND_CHECK(value, parse_mult(stack, caret));
     while (stack.buffer[*caret].type == LEX_PLUS || stack.buffer[*caret].type == LEX_MINUS) {
-        LexType type = stack.buffer[*caret++].type;
+        LexType type = stack.buffer[(*caret)++].type;
         Equation* next_arg = NULL;
         ASSIGN_AND_CHECK(next_arg, parse_mult(stack, caret));
         value = Equation_new(TYPE_OP, { .op = type==LEX_PLUS ? OP_ADD : OP_SUB }, value, next_arg);
@@ -126,7 +126,7 @@ GRAM(parse_mult) {
     Equation* value = NULL;
     ASSIGN_AND_CHECK(value, parse_pow(stack, caret));
     while (stack.buffer[*caret].type == LEX_MUL || stack.buffer[*caret].type == LEX_DIV) {
-        LexType type = stack.buffer[*caret++].type;
+        LexType type = stack.buffer[(*caret)++].type;
         Equation* next_arg = NULL;
         ASSIGN_AND_CHECK(next_arg, parse_pow(stack, caret));
         value = Equation_new(TYPE_OP, { .op = type==LEX_MUL ? OP_MUL : OP_DIV }, value, next_arg);

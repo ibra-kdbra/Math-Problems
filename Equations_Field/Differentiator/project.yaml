@@ -11,10 +11,10 @@ build:
   system: make
   commands: [make]
 run: {command: make run ARGS=simple.math, gui: false, headless: make run ARGS=simple.math}
-test: null
+test: {command: make test}
 license: MIT
 upstream: {url: 'https://github.com/Sigmarik/differentiator', author: Ilya Kudryashov}
 concepts: [symbolic-differentiation, taylor-series, expression-parsing]
 related: [equa-plot]
 docs: equations-field/differentiator
-status: broken
+status: working
