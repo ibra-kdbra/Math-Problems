@@ -29,14 +29,14 @@ flowchart LR
 
 | Phase | Milestone | Epic | Issues |
 | --- | --- | --- | ---: |
-| 2 · Foundation & hygiene | [milestone](https://github.com/ibra-kdbra/Math-Problems/milestones) | pending (foundation) | 61 |
-| 3 · Build & correctness | [milestone](https://github.com/ibra-kdbra/Math-Problems/milestones) | pending (build-fix) | 186 |
-| 4 · Testing & validation | [milestone](https://github.com/ibra-kdbra/Math-Problems/milestones) | pending (testing) | 35 |
-| 5 · CI/CD | [milestone](https://github.com/ibra-kdbra/Math-Problems/milestones) | pending (ci-cd) | 12 |
-| 6 · Docs content | [milestone](https://github.com/ibra-kdbra/Math-Problems/milestones) | pending (docs-content) | 53 |
-| 7 · Docs platform | [milestone](https://github.com/ibra-kdbra/Math-Problems/milestones) | pending (docs-platform) | 25 |
-| 8 · Knowledge graph | [milestone](https://github.com/ibra-kdbra/Math-Problems/milestones) | pending (knowledge-graph) | 3 |
-| 9 · New features | [milestone](https://github.com/ibra-kdbra/Math-Problems/milestones) | pending (new-features) | 20 |
+| 2 · Foundation & hygiene | [milestone](https://github.com/ibra-kdbra/Math-Problems/milestones) | [#408](https://github.com/ibra-kdbra/Math-Problems/issues/408) | 61 |
+| 3 · Build & correctness | [milestone](https://github.com/ibra-kdbra/Math-Problems/milestones) | [#409](https://github.com/ibra-kdbra/Math-Problems/issues/409) | 186 |
+| 4 · Testing & validation | [milestone](https://github.com/ibra-kdbra/Math-Problems/milestones) | [#410](https://github.com/ibra-kdbra/Math-Problems/issues/410) | 35 |
+| 5 · CI/CD | [milestone](https://github.com/ibra-kdbra/Math-Problems/milestones) | [#411](https://github.com/ibra-kdbra/Math-Problems/issues/411) | 12 |
+| 6 · Docs content | [milestone](https://github.com/ibra-kdbra/Math-Problems/milestones) | [#412](https://github.com/ibra-kdbra/Math-Problems/issues/412) | 53 |
+| 7 · Docs platform | [milestone](https://github.com/ibra-kdbra/Math-Problems/milestones) | [#413](https://github.com/ibra-kdbra/Math-Problems/issues/413) | 25 |
+| 8 · Knowledge graph | [milestone](https://github.com/ibra-kdbra/Math-Problems/milestones) | [#414](https://github.com/ibra-kdbra/Math-Problems/issues/414) | 3 |
+| 9 · New features | [milestone](https://github.com/ibra-kdbra/Math-Problems/milestones) | [#415](https://github.com/ibra-kdbra/Math-Problems/issues/415) | 20 |
 
 Every issue carries four labels: `type:` (bug, build, security, legal, docs, test, ...), `area:` (top-level
 directory), `priority:` and `size:`. Small, self-contained tasks are also labelled `good first issue`.
@@ -52,7 +52,7 @@ Priorities mean:
 | Phase | Status |
 | --- | --- |
 | 0 · Groundwork | ✅ Done |
-| 1 · Audit & backlog | ✅ Done: 395 issues and 8 epics |
+| 1 · Audit & backlog | ✅ Done: 395 issues (#11–#407) and 8 epics (#408–#415) |
 | 2 · Foundation & hygiene | 🟡 In progress (details below) |
 | 3 · Build & correctness | 🟡 In progress: all 16 P0 issues fixed and verified |
 | 4–9 | ⏳ Not started |
