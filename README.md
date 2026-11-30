@@ -3,7 +3,7 @@
   <p><b>Computational Explorations in Chaos, Evolution, and Algorithmic Topology</b></p>
 
   [![Research Framework](https://img.shields.io/badge/Research-Computational%20Mathematics-blue.svg)](https://github.com/ibra-kdbra/Math-Problems)
-  [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+  [![Licence: MIT and third-party](https://img.shields.io/badge/Licence-MIT%20%2B%20third--party-yellow.svg)](THIRD_PARTY.md)
   [![Environment](https://img.shields.io/badge/Environment-Multilingual-green.svg)](#technologies)
 
   <br />
@@ -84,6 +84,16 @@ This multi-disciplinary laboratory leverages a powerful multilingual stack:
   <img src="https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/debian/debian-original.svg" height="40" title="Debian"/>
   <img src="https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/windows11/windows11-original.svg" height="40" title="Windows 11"/>
 </div>
+
+---
+
+## ⚖️ Licensing
+
+Original work in this repository is released under the [MIT licence](LICENSE). Several projects are derived
+from, or bundle, open-source work by other authors; those directories keep their original licences (MIT,
+NCSA, Apache 2.0, GPL-3.0, AGPL-3.0, and MIT with the Commons Clause for GenePool), credit their authors in
+their READMEs, and ship their own licence files. [`THIRD_PARTY.md`](THIRD_PARTY.md) lists every one of them
+and is generated from the project manifests.
 
 ---
 

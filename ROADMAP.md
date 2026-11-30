@@ -53,26 +53,32 @@ Priorities mean:
 | --- | --- |
 | 0 · Groundwork | ✅ Done |
 | 1 · Audit & backlog | ✅ Done: 395 issues (#11–#407) and 8 epics (#408–#415) |
-| 2 · Foundation & hygiene | 🟡 In progress (details below) |
-| 3 · Build & correctness | 🟡 In progress: all 16 P0 issues fixed and verified |
-| 4–9 | ⏳ Not started |
+| 2 · Foundation & hygiene | 🟡 Mostly done (details below) |
+| 3 · Build & correctness | 🟡 In progress: all P0 issues fixed and verified; P1 fixes under way |
+| 5 · CI/CD | 🟡 Started: a repository-checks workflow validates the manifests and `THIRD_PARTY.md` |
+| 4, 6–9 | ⏳ Not started |
 
 Phase 2, done:
 
 - Upstream licence files and credits restored for 16 third-party projects.
-- Credit added for the 6 projects whose upstream ships no licence.
-- Committed binaries removed; LeaPHI now builds Triangle from source.
+- Root licensing settled ([#25](https://github.com/ibra-kdbra/Math-Problems/issues/25)): original work is MIT; [`THIRD_PARTY.md`](THIRD_PARTY.md), generated
+  from the manifests by `scripts/third_party.py`, lists each derived project and bundled component with
+  its licence, and CI fails if it goes stale.
+- Projects whose upstream ships no licence were rewritten from scratch as original MIT code, with tests:
+  the JPEG codec ([#12](https://github.com/ibra-kdbra/Math-Problems/issues/12)), Equa Plot ([#14](https://github.com/ibra-kdbra/Math-Problems/issues/14)), the firefly ([#30](https://github.com/ibra-kdbra/Math-Problems/issues/30)), bat-search ([#31](https://github.com/ibra-kdbra/Math-Problems/issues/31)) and
+  flower-pollination ([#32](https://github.com/ibra-kdbra/Math-Problems/issues/32)) optimisers, and path planning ([#33](https://github.com/ibra-kdbra/Math-Problems/issues/33)).
+- The commercial audio in Chaos_Dotter was removed ([#21](https://github.com/ibra-kdbra/Math-Problems/issues/21)). LeaPHI's non-free Triangle library
+  was replaced by its own constrained Delaunay triangulation ([#22](https://github.com/ibra-kdbra/Math-Problems/issues/22)).
+- Committed binaries removed.
 - Ignore rules, line endings, `.editorconfig`, security policy, issue forms and `CODEOWNERS` added.
 - `project.yaml` manifests for all 33 projects, plus the concept vocabulary and a validator.
 
-Phase 2, waiting on maintainer decisions:
+Phase 2, remaining: directory layout and renames ([#40](https://github.com/ibra-kdbra/Math-Problems/issues/40), [#48](https://github.com/ibra-kdbra/Math-Problems/issues/48), [#55](https://github.com/ibra-kdbra/Math-Problems/issues/55)), repository weight
+([#50](https://github.com/ibra-kdbra/Math-Problems/issues/50)) and a code of conduct ([#51](https://github.com/ibra-kdbra/Math-Problems/issues/51)).
 
-- The root licence statement ([#25](https://github.com/ibra-kdbra/Math-Problems/issues/25)).
-- Projects whose upstream has no licence ([#12](https://github.com/ibra-kdbra/Math-Problems/issues/12), [#14](https://github.com/ibra-kdbra/Math-Problems/issues/14), [#30](https://github.com/ibra-kdbra/Math-Problems/issues/30)–[#33](https://github.com/ibra-kdbra/Math-Problems/issues/33)).
-- The commercial audio in Chaos_Dotter ([#21](https://github.com/ibra-kdbra/Math-Problems/issues/21)).
-- The non-free Triangle library ([#22](https://github.com/ibra-kdbra/Math-Problems/issues/22)).
-
-Phase 3: every P0 fix was verified against its original reproduction. That covered compile and link failures, ASan/UBSan crashes, fuzzing, a cross-site scripting payload in a browser, NIST test vectors and known mathematical values.
+Phase 3: every fix is verified against its original reproduction. That covered compile and link
+failures, ASan/UBSan crashes, fuzzing, a cross-site scripting payload in a browser, published test
+vectors (NIST, RFC 4231, RFC 4493) and known mathematical values.
 
 ## Working rules
 

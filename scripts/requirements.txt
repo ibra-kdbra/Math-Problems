@@ -1,0 +1,3 @@
+# Dependencies of the repository scripts (manifest validation, THIRD_PARTY.md generation).
+PyYAML==6.0.3
+jsonschema==4.26.0

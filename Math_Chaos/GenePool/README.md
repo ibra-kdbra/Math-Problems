@@ -1,5 +1,11 @@
 # GENEPOOL SWIMBOTS
 
+> **Origin and licence.** This folder holds Jeffrey Ventrella's web version of GenePool, copied from the
+> [mbrotz/GenePool](https://github.com/mbrotz/GenePool) repository at commit `f879a07`. It is licensed
+> under the MIT licence with the Commons Clause ([LICENSE.md](LICENSE.md)): you may use, modify and share it,
+> but not sell it. This condition overrides the repository's root MIT licence for this folder; see
+> [THIRD_PARTY.md](../../THIRD_PARTY.md).
+
 Copyright (c) 2022 by Jeffrey Ventrella
 
 swimbots.com
