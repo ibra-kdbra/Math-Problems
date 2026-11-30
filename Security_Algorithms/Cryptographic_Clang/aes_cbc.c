@@ -12,12 +12,15 @@ unsigned long AES_CBC_encrypt(uint8_t *input, uint8_t *output, unsigned long len
 {
     aes_ctx_t *ctx;
     uint8_t *previous_block_ciphertext = iv;
+    unsigned long full_blocks = length / AES_BLOCKSIZE;
+    unsigned long tail = length % AES_BLOCKSIZE;
+    uint8_t pad = (uint8_t)(AES_BLOCKSIZE - tail);
     unsigned long i;
-    unsigned long output_length;
 
     ctx = AES_ctx_alloc(key, keylen);
 
-    for(i = 0; i < length; i+= AES_BLOCKSIZE)
+    /* full blocks only: never read past the end of the input */
+    for(i = 0; i < full_blocks; i++)
     {
         block_copy(output, input);
         block_xor(output, previous_block_ciphertext);
@@ -27,50 +30,50 @@ unsigned long AES_CBC_encrypt(uint8_t *input, uint8_t *output, unsigned long len
         output += AES_BLOCKSIZE;
         input += AES_BLOCKSIZE;
     }
-    output_length = (length / AES_BLOCKSIZE) * AES_BLOCKSIZE;
-    i = length % AES_BLOCKSIZE;
-    if (i > 0)
-    {
-        // puts("additional block");
-        //add zero padding
-        memset(output, 0, AES_BLOCKSIZE);
-        memcpy(output, input, i);
-        block_xor(output, previous_block_ciphertext);
-        AES_encrypt(ctx, output, output);
-        output_length += AES_BLOCKSIZE;
-    }
+
+    /* PKCS#7: the last block holds the remaining bytes followed by `pad` bytes of value `pad` (1..16) */
+    if (tail > 0)
+        memcpy(output, input, tail);
+    memset(output + tail, pad, pad);
+    block_xor(output, previous_block_ciphertext);
+    AES_encrypt(ctx, output, output);
+
     free(ctx);
 
-    return output_length;
+    return AES_CBC_CIPHERTEXT_LEN(length);
 }
 
-void AES_CBC_decrypt(uint8_t *input, uint8_t *output, unsigned long length, uint8_t *key, size_t keylen, uint8_t *iv)
+long AES_CBC_decrypt(uint8_t *input, uint8_t *output, unsigned long length, uint8_t *key, size_t keylen, uint8_t *iv)
 {
     aes_ctx_t *ctx;
     uint8_t *previous_block_ciphertext = iv;
     unsigned long i;
+    uint8_t pad;
+
+    if (length == 0 || length % AES_BLOCKSIZE != 0)
+        return -1;
 
     ctx = AES_ctx_alloc(key, keylen);
 
-    for(i = 0; i < length; i+= AES_BLOCKSIZE)
+    for(i = 0; i < length; i += AES_BLOCKSIZE)
     {
-        block_copy(output, input);
-        AES_decrypt(ctx, output, output);
-        block_xor(output, previous_block_ciphertext);
-
-        previous_block_ciphertext = input;
-        output += AES_BLOCKSIZE;
-        input += AES_BLOCKSIZE;
+        block_copy(output + i, input + i);
+        AES_decrypt(ctx, output + i, output + i);
+        block_xor(output + i, previous_block_ciphertext);
+        previous_block_ciphertext = input + i;
     }
 
-    i = length % AES_BLOCKSIZE;
-    if(i > 0)
-    {
-        block_copy(output, input);
-        AES_decrypt(ctx, output, output);
-        block_xor(output, previous_block_ciphertext);
-        memset(output + i, 0, AES_BLOCKSIZE - i);
-    }
+    free(ctx);
+
+    /* check and strip the PKCS#7 padding */
+    pad = output[length - 1];
+    if (pad == 0 || pad > AES_BLOCKSIZE)
+        return -1;
+    for (i = 0; i < pad; i++)
+        if (output[length - 1 - i] != pad)
+            return -1;
+
+    return (long)(length - pad);
 }
 
 //a = a xor b

@@ -85,8 +85,14 @@ void aes_128_cbc_test()
     printf("ciphertext: %lu bytes\n", ciphertext_len);
     print_hex(ciphertext, ciphertext_len);
 
-    AES_CBC_decrypt(ciphertext, decrypted, plaintext_len, key, 16, iv);
-    printf("decrypted:\n%s\n", decrypted);
+    long decrypted_len = AES_CBC_decrypt(ciphertext, decrypted, ciphertext_len, key, 16, iv);
+    if (decrypted_len < 0)
+    {
+        puts("decryption failed: invalid padding");
+        return;
+    }
+    decrypted[decrypted_len] = '\0';
+    printf("decrypted: %ld bytes\n%s\n", decrypted_len, decrypted);
 }
 
 void aes_cmac_test()

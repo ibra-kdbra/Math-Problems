@@ -11,7 +11,7 @@ build:
   system: make
   commands: [make]
 run: {command: ./aes_client, gui: false, headless: ./aes_client && ./signature_client}
-test: null
+test: {command: make test}
 license: MIT
 upstream: {url: 'https://github.com/louk78/crypto_project', author: jimzhong}
 concepts: [block-ciphers, finite-fields, hash-functions, message-authentication, rsa, modular-exponentiation, primality-testing,

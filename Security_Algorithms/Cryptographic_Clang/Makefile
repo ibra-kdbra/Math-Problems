@@ -15,6 +15,14 @@ aes_client.o: aes_client.c
 aes_cbc.o: aes_cbc.c aes_cbc.h
 	$(CC) $(CFLAGS) aes_cbc.c
 
+SANITIZE ?= -fsanitize=address,undefined -fno-omit-frame-pointer
+
+test: aes.c aes.h aes_cbc.c aes_cbc.h test_aes_cbc.c
+	$(CC) -std=c11 -g -Wall -Wextra $(SANITIZE) test_aes_cbc.c aes.c aes_cbc.c -o test_aes_cbc
+	./test_aes_cbc
+
+.PHONY: all test clean
+
 clean:
 	rm *.o
 	rm aes_client
