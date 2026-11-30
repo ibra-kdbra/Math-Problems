@@ -1,59 +1,43 @@
-/* The purpose of each section of code,
-including marking multiples of cubes as non-cube-free numbers,
-assigning unique numbers to cube-free numbers,
-and processing each test case. */
+/* SPOJ CUBEFR: a number is cube-free if no cube k^3 with k > 1 divides it.
+   For each query m (1 <= m <= 10^6), print the position of m in the sequence
+   of cube-free numbers, or "Not Cube Free".
+   The sieve marks every multiple of a cube, then numbers the cube-free values in order. */
 
-#include<bits/stdc++.h>
+#include <iostream>
+#include <vector>
 using namespace std;
-#define ll long long int 
+
+const int N = 1000000;
 
 int main()
 {
-    ll a[1000000]={0};
-    
     // Mark all multiples of cubes as non-cube-free numbers
-    for(ll i=2;i<=100;i++)
+    vector<bool> notCubeFree(N + 1, false);
+    for (long long i = 2; i * i * i <= N; i++)
     {
-        ll p=pow(i,3);
-        for(ll j=p;j<=1000000;j+=p)
-        {
-            a[j]=1;
-        }
+        const long long cube = i * i * i;
+        for (long long j = cube; j <= N; j += cube)
+            notCubeFree[j] = true;
     }
-    
-    ll b[1000000]={0};
-    ll k=1;
-    
-    // Assign unique numbers to cube-free numbers
-    for(ll i=1;i<=1000000;i++)
-    {
-        if(a[i]==0)
-        {
-            b[i]=k++;
-        }
-        else
-        {
-            b[i]=-1;
-        }
-    }
-    
-    ll t,m;
-    cin>>t;
-    
+
+    // Assign consecutive positions to the cube-free numbers
+    vector<int> position(N + 1, -1);
+    int k = 1;
+    for (int i = 1; i <= N; i++)
+        if (!notCubeFree[i])
+            position[i] = k++;
+
     // Process each test case
-    for(ll i=1;i<=t;i++)
+    long long t, m;
+    cin >> t;
+    for (long long i = 1; i <= t && cin >> m; i++)
     {
-        cin>>m;
-        
-        if(b[m]==-1)
-        {
-            cout<<"Case "<<i<<": Not Cube Free"<<endl;
-        }
+        if (m < 1 || m > N)
+            cout << "Case " << i << ": out of range" << '\n';
+        else if (position[m] == -1)
+            cout << "Case " << i << ": Not Cube Free" << '\n';
         else
-        {
-            cout<<"Case "<<i<<": "<<b[m]<<endl;
-        }
+            cout << "Case " << i << ": " << position[m] << '\n';
     }
-    
     return 0;
 }
