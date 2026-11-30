@@ -10,7 +10,6 @@ cmake_install.cmake
 CMakeFiles/
 .cache/clangd
 compile_commands.json
-bindings
 
 .venv
 .vim
@@ -42,7 +41,6 @@ __pycache__/
 *.exe
 *.out
 *.app
-*.i*86
 *.x86_64
 *.hex
 
@@ -52,9 +50,31 @@ __pycache__/
 # Java
 *.class
 *.jar
+!**/gradle/wrapper/gradle-wrapper.jar
+.gradle/
+out/
 *.war
 *.ear
 
 # Build directories
 bin/
 target/
+
+# Node / docs
+node_modules/
+dist/
+.astro/
+
+# Python
+venv/
+.ipynb_checkpoints/
+*.egg-info/
+
+# Editors and OS
+.idea/
+.DS_Store
+Thumbs.db
+*.swp
+
+# Logs
+*.log
