@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Documentation site
+    url: https://docs-math.vercel.app
+    about: Read the project pages before opening an issue.
+  - name: Report a security vulnerability
+    url: https://github.com/ibra-kdbra/Math-Problems/security/advisories/new
+    about: Please report vulnerabilities privately, not in a public issue.

@@ -1,0 +1,58 @@
+name: Enhancement
+description: Propose an improvement to an existing project.
+labels: ["type: enhancement"]
+body:
+  - type: dropdown
+    id: project
+    attributes:
+      label: Project
+      options:
+        - Encoder_Decoder/dnslib
+        - Encoder_Decoder/image_en-decoding
+        - Equations_Field/Differentiator
+        - Equations_Field/Equa_Plot
+        - Mandlebrot/Fractal-gh
+        - Mandlebrot/Mandelbrot-Coloring
+        - Mandlebrot/Mandelbrot-set-explorer
+        - Math_Chaos/Buddhabrot_Computation
+        - Math_Chaos/Chaos-Equations(Art)
+        - Math_Chaos/Chaos_Dotter
+        - Math_Chaos/Chaos_Patterns
+        - Math_Chaos/GenePool
+        - Math_Chaos/Gravity_Particles
+        - Math_Chaos/LeaPHI
+        - Math_Chaos/Lenia
+        - Math_Chaos/Lorenz-Attractor
+        - Math_Chaos/Particle_Life
+        - Math_Chaos/PerlinNoise
+        - Math_Chaos/Physarum
+        - Math_Chaos/Primordial-Particle-System
+        - Math_Chaos/Theories_Visuals
+        - Number_Theory
+        - PySpace
+        - Security_Algorithms/Cryptographic_Clang
+        - Security_Algorithms/Cryptography-Analysis
+        - Security_Algorithms/SOLvatore
+        - Sorting_algorithms_Visualization
+        - Sparse_Matrix
+        - Unique_Algorithms/FireflyAlgorithm
+        - Unique_Algorithms/Many_Objective_Cooperative_Bat_Searching
+        - Unique_Algorithms/Metaheuristic_Flower_Pollination
+        - Unique_Algorithms/Path_planning
+        - Unique_Algorithms/Quine-McCluskey
+        - docs (documentation site)
+        - Repository-wide / CI
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: What should change, and why is it worth it?
+    validations:
+      required: true
+  - type: textarea
+    id: math
+    attributes:
+      label: Mathematical background
+      description: Papers, definitions or known results the change relies on.
