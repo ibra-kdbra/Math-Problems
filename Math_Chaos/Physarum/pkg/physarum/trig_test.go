@@ -1,7 +1,6 @@
 package physarum
 
 import (
-	"fmt"
 	"math"
 	"testing"
 )
@@ -24,6 +23,6 @@ func TestTrigLookupTables(t *testing.T) {
 			t.Fatalf("sin(%v) = %v, math.Sin(%v) = %v (%g)", a, sin(a), a, math.Sin(float64(a)), sinError)
 		}
 	}
-	fmt.Println(maxCosError)
-	fmt.Println(maxSinError)
+	t.Logf("max cos error %g", maxCosError)
+	t.Logf("max sin error %g", maxSinError)
 }

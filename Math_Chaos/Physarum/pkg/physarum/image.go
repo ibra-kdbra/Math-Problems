@@ -7,7 +7,7 @@ import (
 	"math"
 	"sort"
 
-	"github.com/gonum/stat"
+	"gonum.org/v1/gonum/stat"
 )
 
 func Image(w, h int, grids [][]float32, palette Palette, min, max, gamma float32) image.Image {

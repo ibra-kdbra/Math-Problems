@@ -1,11 +1,10 @@
 package main
 
 import (
-	"math/rand"
+	"log"
 	_ "net/http/pprof"
-	"time"
 
-	"github.com/fogleman/physarum/pkg/physarum"
+	"github.com/ibra-kdbra/Math-Problems/Math_Chaos/Physarum/pkg/physarum"
 )
 
 func main() {
@@ -13,7 +12,10 @@ func main() {
 	// 	log.Println(http.ListenAndServe("localhost:6060", nil))
 	// }()
 
-	rand.Seed(time.Now().UTC().UnixNano())
+	// Since Go 1.20 the global math/rand source is seeded randomly at
+	// startup, so every run produces new configurations without rand.Seed.
 
-	physarum.Run()
+	if err := physarum.Run(); err != nil {
+		log.Fatal(err)
+	}
 }
