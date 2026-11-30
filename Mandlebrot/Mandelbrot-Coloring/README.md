@@ -9,7 +9,10 @@ SFML-based Mandelbrot viewer program.
 
 # Requirements
  * C++17
- * CMake 3.22
+ * CMake 3.24 or newer
+ * SFML 3.0.2, downloaded and built automatically by CMake
+ * On Linux, the system packages SFML needs, for example on Debian or Ubuntu:
+   `sudo apt install libx11-dev libxrandr-dev libxcursor-dev libxi-dev libudev-dev libgl1-mesa-dev libfreetype-dev`
 
 # Building & Running
 

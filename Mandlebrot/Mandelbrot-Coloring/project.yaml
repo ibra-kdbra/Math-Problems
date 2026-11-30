@@ -10,7 +10,9 @@ languages: [C++]
 build:
   system: cmake
   commands: [cmake -B build -DCMAKE_BUILD_TYPE=Release, cmake --build build]
-run: {command: ./build/mandelbrot, gui: true, headless: null}
+  requires:
+    apt: [libx11-dev, libxrandr-dev, libxcursor-dev, libxi-dev, libudev-dev, libgl1-mesa-dev, libfreetype-dev]
+run: {command: ./build/mandelbrot, gui: true, headless: timeout 10 xvfb-run -a ./build/mandelbrot}
 test: null
 license: MIT
 upstream: {url: 'https://github.com/ChrisThrasher/mandelbrot', author: Chris Thrasher}
@@ -19,4 +21,4 @@ vendored:
 concepts: [mandelbrot-set, escape-time-algorithm, colour-mapping, colour-spaces]
 related: [fractal-gh, mandelbrot-explorer, buddhabrot]
 docs: mandlebrot/coloring
-status: broken
+status: working

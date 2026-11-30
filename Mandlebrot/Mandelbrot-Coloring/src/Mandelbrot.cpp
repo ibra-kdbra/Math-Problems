@@ -2,8 +2,12 @@
 
 #include <array>
 #include <complex>
+#include <filesystem>
 #include <iomanip>
+#include <optional>
+#include <sstream>
 #include <thread>
+#include <vector>
 
 using Complex = std::complex<long double>;
 
@@ -53,8 +57,7 @@ int main()
     constexpr auto initial_max_iterations = 250;
     constexpr auto max_extent = 4 * initial_extent;
 
-    auto image = sf::Image();
-    image.create({ length, length });
+    auto image = sf::Image({ unsigned(length), unsigned(length) });
 
     auto origin = initial_origin;
     auto extent = initial_extent;
@@ -64,7 +67,7 @@ int main()
     auto recalculate = true;
     auto texture = sf::Texture();
     auto font = sf::Font();
-    if (!font.loadFromFile(FONT_PATH / std::filesystem::path("font.ttf")))
+    if (!font.openFromFile(FONT_PATH / std::filesystem::path("font.ttf")))
         throw std::runtime_error("Failed to load font");
 
     auto text = sf::Text(font, "", 24);
@@ -85,16 +88,14 @@ int main()
     };
 
     auto window
-        = sf::RenderWindow(sf::VideoMode({ length, length }), "Mandelbrot", sf::Style::Default ^ sf::Style::Resize);
+        = sf::RenderWindow(sf::VideoMode({ unsigned(length), unsigned(length) }), "Mandelbrot", sf::Style::Default ^ sf::Style::Resize);
     window.setFramerateLimit(60);
     while (window.isOpen()) {
-        for (auto event = sf::Event(); window.pollEvent(event);) {
-            switch (event.type) {
-            case sf::Event::Closed:
+        while (const std::optional event = window.pollEvent()) {
+            if (event->is<sf::Event::Closed>()) {
                 window.close();
-                break;
-            case sf::Event::KeyPressed:
-                switch (event.key.scancode) {
+            } else if (const auto* key = event->getIf<sf::Event::KeyPressed>()) {
+                switch (key->scancode) {
                 case sf::Keyboard::Scan::Escape:
                     window.close();
                     break;
@@ -131,22 +132,17 @@ int main()
                     break;
                 }
                 recalculate = true;
-                break;
-            case sf::Event::MouseButtonPressed:
+            } else if (const auto* click = event->getIf<sf::Event::MouseButtonPressed>()) {
                 origin += extent
-                    * Complex(double(event.mouseButton.x) / double(window.getSize().x) - 0.5,
-                              -double(event.mouseButton.y) / double(window.getSize().y) + 0.5);
+                    * Complex(double(click->position.x) / double(window.getSize().x) - 0.5,
+                              -double(click->position.y) / double(window.getSize().y) + 0.5);
                 recalculate = true;
-                break;
-            case sf::Event::MouseWheelScrolled:
-                if (event.mouseWheelScroll.delta > 0)
+            } else if (const auto* wheel = event->getIf<sf::Event::MouseWheelScrolled>()) {
+                if (wheel->delta > 0)
                     extent /= 1.2;
-                else if (event.mouseWheelScroll.delta < 0)
+                else if (wheel->delta < 0)
                     extent = std::min(extent * 1.2, max_extent);
                 recalculate = true;
-                break;
-            default:
-                break;
             }
         }
 
