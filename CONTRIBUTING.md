@@ -23,19 +23,79 @@ Have an idea for a new algorithm, a better way to visualize a Mandelbrot set, or
 If you are ready to write code, follow these steps:
 
 1. **Fork the repository.**
-2. **Create a new branch:** `git checkout -b feature/your-feature-name`
+2. **Create a branch from `dev`:** `git checkout dev && git checkout -b fix/lorenz-rk4-stages`
 3. **Write your code.**
-    * *If you are adding a Python script:* Ensure it runs smoothly and include a `requirements.txt` if needed.
-    * *If you are adding C++ code:* Ensure your `CMakeLists.txt` is updated and builds correctly.
+    * *If you are adding a Python script:* Ensure it runs smoothly and pin its dependencies in a `requirements.txt`.
+    * *If you are adding C++ code:* Ensure your `CMakeLists.txt` (or `Makefile`) is updated and builds without warnings.
 4. **Update the project manifest.** Every project has a `project.yaml` (see *Project manifests* below). Add one for a new project, and keep build, run and test commands current.
 5. **Update the Documentation.** If you add a new algorithm, please add a brief explanation to the appropriate section in the Astro documentation (`docs/src/content/docs/`).
-6. **Commit your changes:** `git commit -m "Add some feature"`
-7. **Push to the branch:** `git push origin feature/your-feature-name`
-8. **Submit a Pull Request.**
+6. **Check it the way CI will:** `python3 scripts/mp.py ci <project-id>` and `python3 scripts/validate_manifests.py`.
+7. **Commit your changes** using [Conventional Commits](https://www.conventionalcommits.org/):
+   `git commit -m "fix(lorenz): use the stage argument in the RK4 right-hand side"`. Reference the issue
+   in the body (`Fixes #123`).
+8. **Push to the branch:** `git push origin fix/lorenz-rk4-stages`
+9. **Open a Pull Request against `dev`.** The template asks how you verified the change.
+
+### Branches
+
+* `dev` is where work happens: open pull requests against it.
+* `main` holds reviewed releases; it only receives merges from `dev`.
+* One issue per pull request keeps reviews small.
 
 ## 🎓 For Students
 
 We especially welcome contributions from students learning algorithms and chaos theory! If you are tackling a "Good First Issue" or just want to add a basic sorting algorithm visualization, don't be afraid to submit a PR. We will review it and help you get it merged.
+
+## 🧰 Setting up your machine
+
+The repository mixes languages, so install only what the project you work on needs:
+`python3 scripts/mp.py deps <project-id>` prints its Ubuntu packages, and each project's README lists the
+rest. Commands for Ubuntu 24.04 / Debian (macOS: Homebrew; Windows: winget or WSL):
+
+| Language / toolchain | Used by | Ubuntu packages | Homebrew |
+| --- | --- | --- | --- |
+| C / C++ (gcc 13+ or clang 18+, CMake 3.16+, Make) | most native projects | `build-essential cmake ninja-build pkg-config` | `cmake ninja pkg-config` |
+| OpenGL / windowing | Lorenz, LeaPHI, Equa Plot, Chaos Patterns | `libgl-dev libglfw3-dev libglew-dev libglm-dev freeglut3-dev xvfb` | `glfw glew glm freeglut` |
+| Qt 6 | Number Theory, Sorting | `qt6-base-dev qt6-declarative-dev qml6-module-qtquick*` | `qt` |
+| SFML | Mandelbrot Coloring (fetched by CMake) | `libx11-dev libxrandr-dev libxcursor-dev libxi-dev libudev-dev libfreetype-dev libflac-dev libvorbis-dev libgl1-mesa-dev` | — |
+| Python 3.12+ | metaheuristics, path planning, PySpace, Quine-McCluskey, SOLvatore | `python3 python3-venv` | `python` |
+| Java 21 (Gradle wrapper included) | Particle Life | `openjdk-21-jdk` | `openjdk@21` |
+| Go (version in `go.mod`) | Physarum | `golang` | `go` |
+| A browser | the JavaScript simulations (serve with `python3 -m http.server`) | — | — |
+| Node.js 22.12+ | the docs site | — | `node` |
+
+Python projects keep their dependencies in a per-project virtual environment (`.venv/`, ignored by git);
+their manifests create it in the build step.
+
+### The docs site
+
+```sh
+cd docs
+npm ci
+npm run dev        # http://localhost:4321
+npm run build      # what CI builds
+```
+
+## ➕ Adding a new project
+
+- [ ] A directory under the matching area (`Math_Chaos/`, `Unique_Algorithms/`, …), named without spaces or
+      parentheses.
+- [ ] A `README.md`: what it is, the mathematics (with formulas and references), build, run, test, controls.
+- [ ] A `project.yaml` with working `build`, `run` (with a `headless` command for CI where possible) and
+      `test` commands; `python3 scripts/validate_manifests.py` passes. CI picks the project up automatically.
+- [ ] Tests that check real properties (known values, invariants, reference implementations), seeded.
+- [ ] Third-party code: keep its `LICENSE` file and credit the author in the README; set `license`,
+      `upstream` and `vendored` in the manifest, then run `python3 scripts/third_party.py` and
+      `python3 scripts/readme_index.py` to refresh `THIRD_PARTY.md` and the README index.
+- [ ] A docs page under `docs/src/content/docs/` and its path in the manifest's `docs` field.
+- [ ] `python3 scripts/mp.py ci <id>` passes from a clean checkout.
+
+## 📦 Large files
+
+* Do not commit binaries, build outputs, virtual environments or `node_modules`.
+* Keep images small: screenshots as optimised PNG/JPEG/WebP, ideally under 300 KB each; prefer a short
+  MP4/WebM over a large GIF.
+* Generated data that a program can recreate belongs in `.gitignore`, not in the repository.
 
 ## 📝 Coding Style
 
