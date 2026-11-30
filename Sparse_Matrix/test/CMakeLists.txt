@@ -20,8 +20,12 @@ target_compile_definitions(${PROJECT_NAME} PRIVATE ASSET_PATH="${CMAKE_CURRENT_S
 target_include_directories(${PROJECT_NAME} PRIVATE include)
 doctest_discover_tests(${PROJECT_NAME})
 
-add_custom_command(TARGET 
-    ${PROJECT_NAME} PRE_BUILD
-    COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_RUNTIME_DLLS:${PROJECT_NAME}> $<TARGET_FILE_DIR:${PROJECT_NAME}>
-    COMMAND_EXPAND_LISTS
-)
+# Copy runtime DLLs next to the test executable. Only Windows needs (and has) them; on other
+# platforms the list is empty and 'cmake -E copy' would fail.
+if(WIN32)
+    add_custom_command(TARGET 
+        ${PROJECT_NAME} PRE_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_RUNTIME_DLLS:${PROJECT_NAME}> $<TARGET_FILE_DIR:${PROJECT_NAME}>
+        COMMAND_EXPAND_LISTS
+    )
+endif()

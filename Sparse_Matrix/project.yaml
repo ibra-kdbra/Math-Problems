@@ -19,4 +19,4 @@ upstream: {url: 'https://github.com/vasil-pashov/sparse_matrix_math', author: Va
 concepts: [sparse-matrices, krylov-methods, preconditioning]
 related: [equa-plot, differentiator]
 docs: sparse-matrix/sparse-matrix-library
-status: broken
+status: working

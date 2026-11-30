@@ -47,7 +47,7 @@ TEST_CASE_TEMPLATE("Compute and apply IC0", T, float, double) {
 
 	SMM::CSRMatrix<T> m;
 	m.init(triplet);
-	SMM::CSRMatrix<T>::IC0Preconditioner ic0(m);
+	typename SMM::CSRMatrix<T>::IC0Preconditioner ic0(m);
 	REQUIRE_EQ(ic0.init(), 0);
 	T rhs[size];
 	std::fill_n(rhs, size, 1);

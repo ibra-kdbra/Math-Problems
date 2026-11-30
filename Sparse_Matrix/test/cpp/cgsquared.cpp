@@ -18,7 +18,7 @@ TEST_CASE_TEMPLATE("Conjugate Gradient Squared method", T, float, double) {
 	REQUIRE_EQ(SMM::loadMatrix(matrixPath.c_str(), m), SMM::MatrixLoadStatus::SUCCESS);
 	SMM::Vector<T> rhs = sumColumsPerRow(m);
 	SMM::Vector<T> x(m.getDenseRowCount(), 0);
-	REQUIRE_EQ(SMM::ConjugateGradient<T>(m, rhs, x, x, -1, l2Eps<T>()), SMM::SolverStatus::SUCCESS);
+	REQUIRE_EQ(SMM::ConjugateGradientSquared<T>(m, rhs, x, -1, l2Eps<T>()), SMM::SolverStatus::SUCCESS);
 
 	for (const T ri : x) {
 		CHECK_EQ(T(1), doctest::Approx(ri).epsilon(infEps<T>()));

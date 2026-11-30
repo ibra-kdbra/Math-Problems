@@ -2128,6 +2128,7 @@ namespace SMM {
 		T rr0 = r * r0;
 		int iterations = 0;
 		const T epsSquared = eps * eps;
+		T residualSquared = 0;
 		do {
 			a.rMult(p, ap);
 			const T denom = ap * r0;
@@ -2168,7 +2169,7 @@ namespace SMM {
 #endif
 			rr0 = newRR0;
 			iterations++;
-			const T residualSquared = r * r;
+			residualSquared = r * r;
 		} while (residualSquared > epsSquared && iterations < maxIterations);
 
 		if (iterations > maxIterations) {

@@ -157,7 +157,7 @@ TEST_CASE_TEMPLATE("Preconditioned BiConjugate Gradient Stabilized method. Symme
 	SMM::Vector<T> rhs = sumColumsPerRow(m);
 	SMM::Vector<T> x(m.getDenseRowCount(), 0);
 
-	using SGSPreconditioner = SMM::CSRMatrix<T>::SGSPreconditioner;
+	using SGSPreconditioner = typename SMM::CSRMatrix<T>::SGSPreconditioner;
 	const SGSPreconditioner& M = m.template getPreconditioner<SMM::SolverPreconditioner::SYMMETRIC_GAUS_SEIDEL>();
 	REQUIRE_EQ(SMM::BiCGStab<SGSPreconditioner, T>(m, rhs, x, -1, l2Eps<T>(), M), SMM::SolverStatus::SUCCESS);
 
