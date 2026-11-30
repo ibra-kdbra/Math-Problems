@@ -3,6 +3,11 @@
 Header only, C++17 library for solving systems of equations with sparse matrices. Provides [iterative methods](#iterative-methods) for solving systems of linear equations. Matrices can be represented in [triplet/coordinate format](https://en.wikipedia.org/wiki/Sparse_matrix#Coordinate_list_(COO)) and [compressed sparse row format](https://en.wikipedia.org/wiki/Sparse_matrix#Compressed_sparse_row_(CSR,_CRS_or_Yale_format)).
 There is support for [preconditioned iterations](#preconditioners) for some of the implemented methods. Methods can be [run in parallel](Parallel-Implementation). Limited support for loading [matrix market](Matrix-Market) files is provided.
 
+> **Origin and licence.** This library is [vasil-pashov/sparse_matrix_math](https://github.com/vasil-pashov/sparse_matrix_math)
+> by Vasil Pashov (commit `4961f95`, August 2022). It is licensed under the GNU Affero General Public License
+> v3.0 ([`LICENSE`](LICENSE)), which applies to this directory and takes precedence over the repository's root
+> licence.
+
 ## Iterative Methods
 
 Currently available methods are Krylov iterative methods derivatives of the BiConjugate Gradient Method. These methods can work with positive definite, negative definite and indefinite matrices. In case of symmetric positive definite and symmetric negative definite matrix the methods will converge to the exact answer. Theoretically speaking given SPD or SND matrices the methods will find the exact answer after no more that `m` steps where `m` is the size of the matrix. In the case of indefinite matrix the methods can occasionally diverge. In that case the method must be restarted with different initial guess. Keep in mind that there is no Krylov method which is proven to converge for general indefinite matrix.
@@ -146,7 +151,7 @@ ctest
 The library can be installed to the system, so that other cmake project can use it via the `fing_package` utility.
 
 ```sh
-git clone 
+git clone https://github.com/vasil-pashov/cpp_tm.git
 cd cpp_tm
 mkdir build
 cmake -B"./build" -DCMAKE_BUILD_TYPE=Release -DCPPTM_UNIT_TESTS=OFF
