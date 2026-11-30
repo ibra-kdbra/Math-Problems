@@ -52,15 +52,20 @@ function initialize() {
   
 // Load parameters
 function loadParameters(params) {
-    if (params==eval(params)) {
-      demo=params, demoactive=true;
+    // Settings come from the URL, so treat them strictly as numbers: a preset index, or a list of numbers
+    let preset=Number(params);
+    if (params!=='' && Number.isInteger(preset) && preset>=0 && preset<presets.length) {
+      demo=preset, demoactive=true;
       params=presets[demo].slice(1,presets[demo].length-1);  
-    } else params=params.split(',');
+    } else {
+      params=String(params).split(',').map(Number);
+      if (params.length<13 || (params.length-9)%4!=0 || !params.every(Number.isFinite)) return loadParameters(0);  // Malformed: load the default preset
+    }
     species=new Array();
     let len=params.length-9;
     for (let i=0; i<len/4; i++) species[i]=new Species(params[i*4],params[(i*4)+1],params[(i*4)+2],params[(i*4)+3]);                           // Species parameters
     number=params[len], density=params[len+1], distribution=params[len+2];                                                                     // Experimental setup
-    size=params[len+3], trails=params[len+4], framerate=params[len+5], strobe=params[len+6], tint=eval(params[len+7]), colours=params[len+8];  // Graphics settings
+    size=params[len+3], trails=params[len+4], framerate=params[len+5], strobe=params[len+6], tint=params[len+7], colours=params[len+8];  // Graphics settings
     createParticles();                                                                                                                         // Generate particles
     showUI();                                                                                                                                  // Update user interface
   }
@@ -257,10 +262,10 @@ function createParticles() {
     for (let i=0; i<sliders.length; i++) {
       let slider=sliders[i].childNodes[1];
       sliders[i].firstChild.addEventListener("click", function() {
-        slider.value=eval(slider.value)-eval(slider.step);
+        slider.value=parseFloat(slider.value)-parseFloat(slider.step);
         update(slider); });
       sliders[i].lastChild.addEventListener("click", function() { 
-        slider.value=eval(slider.value)+eval(slider.step);
+        slider.value=parseFloat(slider.value)+parseFloat(slider.step);
         update(slider); });
       slider.addEventListener("input", function() { update(slider) });
     }
@@ -300,7 +305,7 @@ function createParticles() {
   
   // Apply user settings
   function update(slider) {
-    let val=eval(slider.value);
+    let val=parseFloat(slider.value);
     slider.parentNode.previousElementSibling.lastChild.innerHTML=val;
     if (slider.id.substr(0,5)=='alpha') {
       species[slider.id.substr(5,1)].alpha=val;

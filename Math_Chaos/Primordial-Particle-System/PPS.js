@@ -49,9 +49,12 @@ var preset=[[180,17,0.134,n,d,s,o,15,0,'Cell-like behaviour'],
   // Run simulation
 function initialize() {
   // Load values of alpha, beta and gamma
-  let url=window.location.search.substring(1).split(",");                           // Check URL for settings
-  if (!url[0]) species(0);                                                          // Default species
-  else if (url.length==1) { demo=url; species(url); }                               // Load species presets
+  let query=window.location.search.substring(1);                                    // Check URL for settings
+  let url=query ? query.split(",").map(Number) : [];                                // Settings are numbers only
+  if (!url.every(Number.isFinite)) url=[];                                          // Ignore malformed settings
+  if (url.length==1 && !(Number.isInteger(url[0]) && url[0]>=0 && url[0]<preset.length)) url=[];  // Unknown preset
+  if (!url.length) species(0);                                                      // Default species
+  else if (url.length==1) { demo=url[0]; species(url[0]); }                         // Load species presets
   else if (url.length>=3) species(url[0],url[1],url[2]);                            // Set species parameters
   if (url.length>3) n=url[3], d=url[4], s=url[5], o=url[6], f=url[7], dist=url[8];  // Environmental controls
   
@@ -118,7 +121,7 @@ function initialize() {
     if (rd!==undefined) dist=rd;
     count=0, elapsed=0;
     scale(); setvr(); sliders();
-    if (n>10000) p=new Array(eval(n));
+    if (n>10000) p=new Array(Math.floor(n));
     else p=new Array(10000);
     for (i=0; i<p.length; i++) p[i]=new Particle();
     playPause();
@@ -364,7 +367,7 @@ function initialize() {
    // Display histograms
    function histogram() {
     ave=0; context.save();
-    if (eval(hist[0].length)>hl) hl=hist[0].length;
+    if (hist[0].length>hl) hl=hist[0].length;
     if (vw>vh) {
       context.translate(0,vh);
       context.rotate(pi*1.5);
@@ -466,7 +469,7 @@ function initialize() {
   
     // Apply control panel settings (user inputs)
     function change(id,value) {
-      value=eval(value);
+      value=parseFloat(value);
       if (id=='alpha') a=(value/180)*pi;
       else if (id=='beta') b=(value/180)*pi;
       else if (id=='gamma') { g=value, v=g*r; }
