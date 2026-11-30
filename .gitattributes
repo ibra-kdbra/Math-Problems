@@ -1,0 +1,36 @@
+# Line endings: LF in the repository and on checkout, except for Windows-only files.
+* text=auto eol=lf
+*.bat               text eol=crlf
+*.cmd               text eol=crlf
+*.sln               text eol=crlf
+*.vcxproj           text eol=crlf
+*.vcxproj.filters   text eol=crlf
+gradlew             text eol=lf
+
+# Binary files: never diffed or normalised.
+*.png   binary
+*.jpg   binary
+*.jpeg  binary
+*.gif   binary
+*.webp  binary
+*.ico   binary
+*.mp3   binary
+*.mp4   binary
+*.webm  binary
+*.ttf   binary
+*.otf   binary
+*.woff  binary
+*.woff2 binary
+*.stl   binary
+*.bin   binary
+*.jar   binary
+*.pdf   binary
+*.wasm  binary
+
+# GitHub language statistics: vendored and generated code.
+Math_Chaos/LeaPHI/lib/**               linguist-vendored
+Math_Chaos/Lenia/JavaScript/libs/**    linguist-vendored
+**/*.min.js                            linguist-vendored
+Math_Chaos/Lenia/**/*.ipynb            linguist-language=Python
+Math_Chaos/Lenia/**/*.html             linguist-language=JavaScript
+docs/package-lock.json                 -diff linguist-generated
