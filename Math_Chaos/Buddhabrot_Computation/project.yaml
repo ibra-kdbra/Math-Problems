@@ -9,9 +9,9 @@ domain: fractals
 languages: [C++]
 build:
   system: make
-  commands: [make, mkdir -p images]
-run: {command: ./bin/buddhabrotter --threads 4, gui: false, headless: ./bin/buddhabrotter --threads 4}
-test: null
+  commands: [make]
+run: {command: ./bin/buddhabrotter --threads 4, gui: false, headless: ./bin/buddhabrotter --threads 2 --samples 2000}
+test: {command: make test}
 license: MIT
 upstream: null
 concepts: [buddhabrot, mandelbrot-set, monte-carlo-methods, complex-numbers, colour-mapping]
