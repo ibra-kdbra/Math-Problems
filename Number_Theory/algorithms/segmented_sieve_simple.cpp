@@ -1,5 +1,6 @@
 // Include the standard C++ library.
-#include <bits/stdc++.h>
+#include <iostream>
+#include <vector>
 
 // Use the standard C++ namespace.
 using namespace std;

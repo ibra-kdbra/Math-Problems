@@ -1,5 +1,6 @@
 // Include the standard C++ library.
-#include <bits/stdc++.h>
+#include <iostream>
+#include <vector>
 
 // Use the standard C++ namespace.
 using namespace std;
@@ -97,7 +98,6 @@ ll compute(ll n) {
   for (int i = 1; i <= k; i++) {
     res = (res + (M[1][i] * F1[i]) % m) % m;
   }
-    //response returned
     return res;
 }
 int main() {
