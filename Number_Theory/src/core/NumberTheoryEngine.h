@@ -5,6 +5,7 @@
 #include <QObject>
 #include <QFuture>
 #include <QFutureWatcher>
+#include <QThreadPool>
 #include <QtConcurrent/QtConcurrent>
 #include <functional>
 #include <memory>
@@ -27,7 +28,8 @@ class NumberTheoryEngine : public QObject
 
 public:
     explicit NumberTheoryEngine(QObject* parent = nullptr);
-    ~NumberTheoryEngine() = default;
+    // Waits for running computations: their tasks call back into this object.
+    ~NumberTheoryEngine() override { m_pool.waitForDone(); }
 
     // Synchronous algorithm execution
     std::unique_ptr<AlgorithmResult> computeGCD(long long a, long long b);
@@ -96,6 +98,9 @@ private:
     void addExecutionSteps(AlgorithmResult* result, const QStringList& steps);
     QJsonObject createInputParameters(const QVariantList& params);
     qint64 measureExecutionTime(std::function<void()> func);
+
+    // Runs the asynchronous computations; owned so that the destructor can wait for them.
+    QThreadPool m_pool;
 
     // Constants
     static constexpr long long MAX_PRIME_LIMIT = 10000000; // 10 million

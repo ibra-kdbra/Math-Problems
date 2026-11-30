@@ -1,4 +1,7 @@
 #include "NumberTheoryEngine.h"
+
+// 128-bit intermediates (a GCC/Clang extension) keep products of 64-bit values exact.
+__extension__ typedef __int128 wide_int;
 #include <QElapsedTimer>
 #include <QDebug>
 #include <QtMath>
@@ -281,18 +284,27 @@ long long NumberTheoryEngine::modularInverse(long long a, long long m)
 
 long long NumberTheoryEngine::modularExponentiation(long long base, long long exponent, long long modulus)
 {
-    long long result = 1;
-    base %= modulus;
-
-    while (exponent > 0) {
-        if (exponent % 2 == 1) {
-            result = (result * base) % modulus;
-        }
-        base = (base * base) % modulus;
-        exponent /= 2;
+    if (modulus <= 0) {
+        throw std::invalid_argument("modulus must be positive");
+    }
+    if (exponent < 0) {
+        throw std::invalid_argument("exponent must be non-negative");
     }
 
-    return result;
+    // Square-and-multiply. Products are formed in 128 bits so that moduli up to 2^63 - 1 do not
+    // overflow, and the base is reduced into [0, modulus) so negative bases work.
+    wide_int result = 1 % modulus;
+    wide_int b = ((base % modulus) + modulus) % modulus;
+
+    while (exponent > 0) {
+        if (exponent & 1) {
+            result = (result * b) % modulus;
+        }
+        b = (b * b) % modulus;
+        exponent >>= 1;
+    }
+
+    return static_cast<long long>(result);
 }
 
 bool NumberTheoryEngine::isPrime(long long n)
@@ -310,15 +322,21 @@ bool NumberTheoryEngine::isPrime(long long n)
 
 std::vector<long long> NumberTheoryEngine::sieveOfEratosthenes(long long limit)
 {
-    std::vector<bool> isPrime(limit + 1, true);
+    if (limit > MAX_PRIME_LIMIT) {
+        throw std::invalid_argument(QString("limit must be at most %1").arg(MAX_PRIME_LIMIT).toStdString());
+    }
     std::vector<long long> primes;
+    if (limit < 2) {
+        return primes;  // no primes below 2 (also covers negative limits)
+    }
 
+    std::vector<bool> isPrime(static_cast<size_t>(limit) + 1, true);
     isPrime[0] = isPrime[1] = false;
 
     for (long long i = 2; i <= limit; ++i) {
         if (isPrime[i]) {
             primes.push_back(i);
-            for (long long j = i * 2; j <= limit; j += i) {
+            for (long long j = i * i; j <= limit; j += i) {  // smaller multiples are already crossed out
                 isPrime[j] = false;
             }
         }
@@ -426,48 +444,48 @@ long long NumberTheoryEngine::eulerTotient(long long n)
 
 long long NumberTheoryEngine::matrixExponentiationFibonacci(long long n)
 {
+    // [[1, 1], [1, 0]]^n = [[F(n+1), F(n)], [F(n), F(n-1)]]. F(92) is the largest Fibonacci number
+    // that fits in a signed 64-bit integer; the matrices hold F(n+1), so they use 128-bit entries.
+    if (n < 0) {
+        throw std::invalid_argument("n must be non-negative");
+    }
+    if (n > 92) {
+        throw std::overflow_error("F(n) does not fit in a 64-bit integer for n > 92");
+    }
     if (n == 0) return 0;
 
-    std::vector<std::vector<long long>> matrix = {{1, 1}, {1, 0}};
-    std::vector<std::vector<long long>> result = {{1, 0}, {0, 1}};
+    wide_int matrix[2][2] = {{1, 1}, {1, 0}};
+    wide_int result[2][2] = {{1, 0}, {0, 1}};
 
     while (n > 0) {
         if (n % 2 == 1) {
             // Multiply result by matrix
-            long long temp[2][2] = {{0, 0}, {0, 0}};
-            for (int i = 0; i < 2; ++i) {
-                for (int j = 0; j < 2; ++j) {
-                    for (int k = 0; k < 2; ++k) {
+            wide_int temp[2][2] = {{0, 0}, {0, 0}};
+            for (int i = 0; i < 2; ++i)
+                for (int j = 0; j < 2; ++j)
+                    for (int k = 0; k < 2; ++k)
                         temp[i][j] += result[i][k] * matrix[k][j];
-                    }
-                }
-            }
-            for (int i = 0; i < 2; ++i) {
-                for (int j = 0; j < 2; ++j) {
+            for (int i = 0; i < 2; ++i)
+                for (int j = 0; j < 2; ++j)
                     result[i][j] = temp[i][j];
-                }
-            }
-        }
-
-        // Square the matrix
-        long long temp[2][2] = {{0, 0}, {0, 0}};
-        for (int i = 0; i < 2; ++i) {
-            for (int j = 0; j < 2; ++j) {
-                for (int k = 0; k < 2; ++k) {
-                    temp[i][j] += matrix[i][k] * matrix[k][j];
-                }
-            }
-        }
-        for (int i = 0; i < 2; ++i) {
-            for (int j = 0; j < 2; ++j) {
-                matrix[i][j] = temp[i][j];
-            }
         }
 
         n /= 2;
+        if (n == 0)
+            break;  // squaring again would only compute a power that is never used
+
+        // Square the matrix
+        wide_int temp[2][2] = {{0, 0}, {0, 0}};
+        for (int i = 0; i < 2; ++i)
+            for (int j = 0; j < 2; ++j)
+                for (int k = 0; k < 2; ++k)
+                    temp[i][j] += matrix[i][k] * matrix[k][j];
+        for (int i = 0; i < 2; ++i)
+            for (int j = 0; j < 2; ++j)
+                matrix[i][j] = temp[i][j];
     }
 
-    return result[0][1]; // F(n)
+    return static_cast<long long>(result[0][1]); // F(n)
 }
 
 // Placeholder implementations for remaining algorithms
@@ -509,17 +527,32 @@ long long NumberTheoryEngine::divisorFunction(long long n)
 
 long long NumberTheoryEngine::lcmSum(long long n)
 {
-    long long sum = 0;
-    for (long long i = 1; i <= n; ++i) {
-        sum += n / gcd(i, n);
+    // sum_{i=1}^{n} lcm(i, n) = n/2 * (1 + sum_{d | n} d * phi(d)), computed in O(sqrt n) with
+    // 128-bit intermediates. (Grouping i by g = gcd(i, n) turns lcm(i, n) = i n / g into sums of
+    // integers coprime to n / g, whose totals are expressed through Euler's phi.)
+    if (n < 1) {
+        throw std::invalid_argument("n must be positive");
     }
-    return sum;
+    wide_int divisorSum = 0;
+    for (long long d = 1; d * d <= n; ++d) {
+        if (n % d == 0) {
+            divisorSum += static_cast<wide_int>(d) * eulerTotient(d);
+            const long long e = n / d;
+            if (e != d)
+                divisorSum += static_cast<wide_int>(e) * eulerTotient(e);
+        }
+    }
+    const wide_int total = (divisorSum + 1) * n / 2;
+    if (total > LLONG_MAX) {
+        throw std::overflow_error("the LCM sum does not fit in a 64-bit integer");
+    }
+    return static_cast<long long>(total);
 }
 
 // Async method implementations
 void NumberTheoryEngine::computeGCDAsync(long long a, long long b)
 {
-    QtConcurrent::run([this, a, b]() {
+    (void)QtConcurrent::run(&m_pool, [this, a, b]() {
         try {
             auto result = computeGCD(a, b);
             emit computationFinished(result->getAlgorithmName(),
@@ -538,7 +571,7 @@ void NumberTheoryEngine::computeGCDAsync(long long a, long long b)
 // Similar async implementations for other methods...
 void NumberTheoryEngine::computeExtendedGCDAsync(long long a, long long b)
 {
-    QtConcurrent::run([this, a, b]() {
+    (void)QtConcurrent::run(&m_pool, [this, a, b]() {
         try {
             auto result = computeExtendedGCD(a, b);
             emit computationFinished(result->getAlgorithmName(),
@@ -556,7 +589,7 @@ void NumberTheoryEngine::computeExtendedGCDAsync(long long a, long long b)
 
 void NumberTheoryEngine::computeModularInverseAsync(long long a, long long m)
 {
-    QtConcurrent::run([this, a, m]() {
+    (void)QtConcurrent::run(&m_pool, [this, a, m]() {
         try {
             auto result = computeModularInverse(a, m);
             emit computationFinished(result->getAlgorithmName(),
@@ -574,7 +607,7 @@ void NumberTheoryEngine::computeModularInverseAsync(long long a, long long m)
 
 void NumberTheoryEngine::computeModularExponentiationAsync(long long base, long long exponent, long long modulus)
 {
-    QtConcurrent::run([this, base, exponent, modulus]() {
+    (void)QtConcurrent::run(&m_pool, [this, base, exponent, modulus]() {
         try {
             auto result = computeModularExponentiation(base, exponent, modulus);
             emit computationFinished(result->getAlgorithmName(),
@@ -592,7 +625,7 @@ void NumberTheoryEngine::computeModularExponentiationAsync(long long base, long 
 
 void NumberTheoryEngine::testPrimalityAsync(long long n)
 {
-    QtConcurrent::run([this, n]() {
+    (void)QtConcurrent::run(&m_pool, [this, n]() {
         try {
             auto result = testPrimality(n);
             emit computationFinished(result->getAlgorithmName(),
@@ -610,7 +643,7 @@ void NumberTheoryEngine::testPrimalityAsync(long long n)
 
 void NumberTheoryEngine::generatePrimesAsync(long long limit)
 {
-    QtConcurrent::run([this, limit]() {
+    (void)QtConcurrent::run(&m_pool, [this, limit]() {
         try {
             auto result = generatePrimes(limit);
             emit computationFinished(result->getAlgorithmName(),
@@ -628,7 +661,7 @@ void NumberTheoryEngine::generatePrimesAsync(long long limit)
 
 void NumberTheoryEngine::computeEulerTotientAsync(long long n)
 {
-    QtConcurrent::run([this, n]() {
+    (void)QtConcurrent::run(&m_pool, [this, n]() {
         try {
             auto result = computeEulerTotient(n);
             emit computationFinished(result->getAlgorithmName(),
@@ -646,7 +679,7 @@ void NumberTheoryEngine::computeEulerTotientAsync(long long n)
 
 void NumberTheoryEngine::computeMatrixExponentiationAsync(const std::vector<long long>& coefficients, long long n)
 {
-    QtConcurrent::run([this, coefficients, n]() {
+    (void)QtConcurrent::run(&m_pool, [this, coefficients, n]() {
         try {
             auto result = computeMatrixExponentiation(coefficients, n);
             emit computationFinished(result->getAlgorithmName(),
@@ -664,7 +697,7 @@ void NumberTheoryEngine::computeMatrixExponentiationAsync(const std::vector<long
 
 void NumberTheoryEngine::checkCubeFreeAsync(long long n)
 {
-    QtConcurrent::run([this, n]() {
+    (void)QtConcurrent::run(&m_pool, [this, n]() {
         try {
             auto result = checkCubeFree(n);
             emit computationFinished(result->getAlgorithmName(),
@@ -682,7 +715,7 @@ void NumberTheoryEngine::checkCubeFreeAsync(long long n)
 
 void NumberTheoryEngine::computeDivisorFunctionAsync(long long n)
 {
-    QtConcurrent::run([this, n]() {
+    (void)QtConcurrent::run(&m_pool, [this, n]() {
         try {
             auto result = computeDivisorFunction(n);
             emit computationFinished(result->getAlgorithmName(),
@@ -700,7 +733,7 @@ void NumberTheoryEngine::computeDivisorFunctionAsync(long long n)
 
 void NumberTheoryEngine::computeLCMSumAsync(long long n)
 {
-    QtConcurrent::run([this, n]() {
+    (void)QtConcurrent::run(&m_pool, [this, n]() {
         try {
             auto result = computeLCMSum(n);
             emit computationFinished(result->getAlgorithmName(),

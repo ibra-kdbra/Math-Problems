@@ -6,7 +6,7 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 # Find Qt6 packages
-find_package(Qt6 REQUIRED COMPONENTS Core Widgets Charts Test Quick Qml)
+find_package(Qt6 REQUIRED COMPONENTS Core Concurrent Widgets Quick Qml Test)
 
 # Enable Qt6 automoc, autorcc, and autouic
 set(CMAKE_AUTOMOC ON)
@@ -23,24 +23,18 @@ add_executable(${PROJECT_NAME}
     resources/resources.qrc
 )
 
-# Add test executable (disabled for now due to signal signature changes)
-# add_executable(${PROJECT_NAME}Test
-#     tests/test_mainwindow.cpp
-#     src/MainWindow.cpp
-#     src/MainWindow.h
-#     src/MainWindow.ui
-#     src/core/NumberTheoryEngine.cpp
-#     src/core/NumberTheoryEngine.h
-#     src/core/AlgorithmResult.cpp
-#     src/core/AlgorithmResult.h
-# )
-
-# target_link_libraries(${PROJECT_NAME}Test PRIVATE
-#     Qt6::Core
-#     Qt6::Widgets
-#     Qt6::Charts
-#     Qt6::Test
-# )
+# Engine tests (QtTest), run with ctest
+enable_testing()
+add_executable(test_engine
+    tests/test_engine.cpp
+    src/core/NumberTheoryEngine.cpp
+    src/core/NumberTheoryEngine.h
+    src/core/AlgorithmResult.cpp
+    src/core/AlgorithmResult.h
+)
+target_include_directories(test_engine PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR}/src/core)
+target_link_libraries(test_engine PRIVATE Qt6::Core Qt6::Concurrent Qt6::Test)
+add_test(NAME engine COMMAND test_engine)
 
 # Include directories
 target_include_directories(${PROJECT_NAME} PRIVATE
@@ -52,8 +46,8 @@ target_include_directories(${PROJECT_NAME} PRIVATE
 # Link Qt6 libraries
 target_link_libraries(${PROJECT_NAME} PRIVATE
     Qt6::Core
+    Qt6::Concurrent
     Qt6::Widgets
-    Qt6::Charts
     Qt6::Quick
     Qt6::Qml
 )

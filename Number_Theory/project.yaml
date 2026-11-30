@@ -13,7 +13,7 @@ build:
   requires:
     apt: [qt6-base-dev, qt6-declarative-dev, qml6-module-qtquick-controls, qml6-module-qtquick-layouts, qml6-module-qtquick-window]
 run: {command: ./build/NumberTheoryGUI, gui: true, headless: timeout 10 xvfb-run -a ./build/NumberTheoryGUI}
-test: null
+test: {command: ctest --test-dir build}
 license: MIT
 upstream: null
 concepts: [euclidean-algorithm, modular-arithmetic, modular-exponentiation, prime-sieves, primality-testing, eulers-totient,
