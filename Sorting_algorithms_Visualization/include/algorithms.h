@@ -27,6 +27,11 @@ private:
     int sortWith;
     int arrayAccessVariable;
 
+    // Thrown by pause() to unwind the (possibly recursive) sort when interruption is requested.
+    struct Interrupted {};
+    // Sleeps for ms milliseconds in short slices; stops the sort if interruption was requested.
+    void pause(int ms);
+
     void swap(int, int);
     void isAccessToArray();
     void Sorted();

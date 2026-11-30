@@ -1,4 +1,5 @@
 #include "include/algorithms.h"
+#include <algorithm>
 
 Thread::Thread(int ms, int alg, int n, std::vector<double> col, QObject *parent = nullptr) : QThread(parent)
 {
@@ -13,16 +14,36 @@ Thread::Thread(int ms, int alg, int n, std::vector<double> col, QObject *parent 
 
 void Thread::run()
 {
-    switch(sortWith)
+    try
     {
-        case 0: BubbleSort(); break;
-        case 1: RecursiveBubbleSort(amount); break;
-        case 2: CocktailSort(); break;
-        case 3: GnomeSort(); break;
-        case 4: QuickSort(0, amount -1); break;
-        case 5: HeapSort(); break;
+        switch(sortWith)
+        {
+            case 0: BubbleSort(); break;
+            case 1: RecursiveBubbleSort(amount); break;
+            case 2: CocktailSort(); break;
+            case 3: GnomeSort(); break;
+            case 4: QuickSort(0, amount -1); break;
+            case 5: HeapSort(); break;
+        }
+        Sorted();
     }
-    Sorted();
+    catch (const Interrupted&)
+    {
+        // cancelled by the user or by the window closing
+    }
+}
+
+void Thread::pause(int ms)
+{
+    const int slice = 10;
+    for (int slept = 0; slept < ms; slept += slice)
+    {
+        if (isInterruptionRequested())
+            throw Interrupted();
+        msleep(static_cast<unsigned long>(std::min(slice, ms - slept)));
+    }
+    if (isInterruptionRequested())
+        throw Interrupted();
 }
 
 void Thread::Sorted()
@@ -30,7 +51,7 @@ void Thread::Sorted()
     for(auto i=0; i<amount; i++)
     {
         emit sortDone(i);
-        msleep(sortDoneDelay);
+        pause(sortDoneDelay);
     }
     emit changeButtonStatus(2);
 }
@@ -58,7 +79,7 @@ void Thread::BubbleSort()
                     swap(j, j+1);
 
                 isAccessToArray();
-                msleep(sortDelay);
+                pause(sortDelay);
             }
 }
 
@@ -75,7 +96,7 @@ void Thread::RecursiveBubbleSort(int n)
             swap(i, i+1);
 
         isAccessToArray();
-        msleep(sortDelay);
+        pause(sortDelay);
     }
     RecursiveBubbleSort(n-1);
 }
@@ -99,7 +120,7 @@ void Thread::CocktailSort()
                 swapped = true;
             }
             isAccessToArray();
-            msleep(sortDelay);
+            pause(sortDelay);
         }
 
         if (!swapped)
@@ -116,7 +137,7 @@ void Thread::CocktailSort()
                 swapped = true;
             }
             isAccessToArray();
-            msleep(sortDelay);
+            pause(sortDelay);
         }
         start++;
     }
@@ -140,7 +161,7 @@ void Thread::GnomeSort()
             index--;
         }
         isAccessToArray();
-        msleep(sortDelay);
+        pause(sortDelay);
     }
 }
 
@@ -160,12 +181,12 @@ int Thread::QuickSortPartition(int arrayBegin, int arrayEnd)
         }
 
         isAccessToArray();
-        msleep(sortDelay);
+        pause(sortDelay);
     }
 
     swap(i+1, arrayEnd);
 
-    msleep(sortDelay);
+    pause(sortDelay);
     return(i + 1);
 }
 
@@ -203,7 +224,7 @@ void Thread::Heapify(int n, int i)
         swap(i, largest);
         Heapify(n, largest);
 
-        msleep(sortDelay);
+        pause(sortDelay);
     }
 }
 
@@ -219,7 +240,7 @@ void Thread::HeapSort()
     for (int i=n-1; i>=0; i--)
     {
         swap(0, i);
-        msleep(sortDelay);
+        pause(sortDelay);
         Heapify(i, 0);
     }
 }

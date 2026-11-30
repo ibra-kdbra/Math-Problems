@@ -97,8 +97,19 @@ void Widget::resetColumns(int ms, int n)
     threadUpdate(sortDelay, algorithmKey);
 }
 
+void Widget::stopThread()
+{
+    if (mThread)
+    {
+        mThread->requestInterruption();
+        mThread->wait();
+    }
+}
+
 void Widget::threadUpdate(int ms, int key)
 {
+    stopThread();
+    delete mThread;
     mThread = new Thread(ms, key, static_cast<int>(amountOfColumns), columnsHeight, this);
 
     connect(mThread, SIGNAL(comparision(int, int)), this, SLOT(on_comparision(int, int)));
@@ -151,7 +162,7 @@ void Widget::on_sortButton_clicked()
             break;
 
         case 1:
-            mThread->terminate();
+            stopThread();
             sortButtonStatus(2);
             break;
 
@@ -230,6 +241,6 @@ void Widget::sortDone(int n)
 
 Widget::~Widget()
 {
-    mThread->terminate();
+    stopThread();
     delete ui;
 }

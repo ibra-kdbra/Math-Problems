@@ -33,8 +33,11 @@ private slots:
 
 private:
     Ui::Widget *ui;
-    Thread *mThread;
+    Thread *mThread = nullptr;
     QGraphicsScene *scene;
+
+    // asks the sorting thread to stop and waits for it
+    void stopThread();
 
     //setting up columns, shuffeling them
     void columnsSetUp(int, int);
