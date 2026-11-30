@@ -1,0 +1,45 @@
+# Type-checks and builds the documentation site whenever it changes. Deployment is handled by the
+# hosting provider's Git integration; this workflow makes sure every change builds first.
+name: Docs
+
+on:
+  push:
+    branches: [main, dev]
+    paths: ["docs/**", ".github/workflows/docs.yml"]
+  pull_request:
+    paths: ["docs/**", ".github/workflows/docs.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+    working-directory: docs
+
+jobs:
+  build:
+    name: astro check and build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: docs/.nvmrc
+          cache: npm
+          cache-dependency-path: docs/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      - name: Page count
+        run: echo "Built $(find dist -name '*.html' | wc -l) HTML pages" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: docs-site
+          path: docs/dist
+          retention-days: 7
