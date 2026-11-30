@@ -63,3 +63,9 @@ make
     </tr>
   </table>
 </div>
+
+## Origin and licence
+
+This app is [letelete/visualization-of-sorting-algorithms](https://github.com/letelete/visualization-of-sorting-algorithms)
+by Bruno Kawka, included under the MIT licence in [`LICENSE`](LICENSE). Local changes: the directory layout
+(`include/` instead of `includes/`) and the project file name.
