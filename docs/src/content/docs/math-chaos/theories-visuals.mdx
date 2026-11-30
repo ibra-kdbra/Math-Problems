@@ -19,19 +19,19 @@ This project provides a suite of Python tools for computing and graphing classic
 
 <CardGrid>
   <Card title="3D Lorenz Attractor" icon="random">
-    A 3D representation of the Lorenz system, showcasing the famous butterfly-shaped strange attractor.
+    The butterfly-shaped strange attractor integrated three ways: scipy `odeint`, forward Euler (dt = 0.01) and scipy `solve_ivp` (RK45).
   </Card>
 
   <Card title="2D Axis Projections" icon="eye">
-    Detailed 2D graphs of the Lorenz attractor's trajectories across the XY, YZ, and XZ planes.
+    A forward-Euler trajectory (dt = 0.01) in 3D and projected on the XY, YZ, and XZ planes.
   </Card>
 
   <Card title="Logistic Map" icon="bars">
     Visualization of the logistic map and its bifurcation diagram, illustrating how simple non-linear equations lead to chaos.
   </Card>
 
-  <Card title="Interactive Parameters" icon="settings">
-    Customizable system parameters (sigma, beta, rho) to explore different chaotic regimes.
+  <Card title="Configurable Parameters" icon="setting">
+    `parameters.py` holds sigma, rho and beta for the Lorenz system and the r range for the logistic map; edit it and rerun a script.
   </Card>
 </CardGrid>
 
@@ -45,33 +45,42 @@ The Lorenz system is a set of three ordinary differential equations first studie
 ### Logistic Map
 The logistic map is a polynomial mapping of degree 2, often cited as an archetypal example of how complex, chaotic behavior can arise from very simple non-linear dynamical equations.
 
+<Math displayMode={true} formula={`x_{n+1} = r\,x_n\,(1 - x_n)`} />
+
+For 1 < r < 3 it settles at the fixed point 1 − 1/r, then period-doubles (2, 4, 8, … cycles) until chaos sets in near r ≈ 3.57. The bifurcation diagram plots the last 200 of 599 iterates for every r between `inv` and `endv` in steps of 0.0001.
+
 ## Getting Started
 
 ### Prerequisites
-Ensure you have Python installed along with the following libraries:
-- `numpy`
-- `matplotlib`
-- `scipy`
-
-Install them using pip:
+Ensure you have Python 3 installed. `requirements.txt` lists `numpy`, `matplotlib`, `scipy` (for `odeint` and `solve_ivp`) and `pytest`:
 ```shell
-pip install -r requirements.txt
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
 ```
 
 ### Usage
 
 <Steps>
 1. **Configure Parameters**
-   Open `parameters.py` and set your desired values for `sigma`, `beta`, `rho`, and `time`.
+   Open `parameters.py` and set `sigma`, `rho` and `beta` (Lorenz) or `inv` and `endv` (the r range of the logistic map). The time span, step size and iteration counts are fixed in the scripts.
 
 2. **Run a Simulation**
-   Execute the desired script from the terminal:
+   Execute the desired script from the terminal; the figure opens in a window:
    ```shell
-   python 3D_Lorenz_Attractor.py
+   .venv/bin/python 3D_Lorenz_Attractor.py
    ```
    or
    ```shell
-   python logisticmap.py
+   .venv/bin/python 2D_Lorenz_Attractor.py
+   .venv/bin/python logisticmap.py
+   ```
+
+3. **Save Instead of Showing**
+   Add `--save` to write the figure to `output/` (for example `output/LogisticMap.png`), or `--save PATH` for any path. Without a display, set `MPLBACKEND=Agg`.
+
+4. **Run the Tests**
+   ```shell
+   .venv/bin/python -m pytest
    ```
 </Steps>
 
@@ -79,7 +88,8 @@ pip install -r requirements.txt
 
 - **Language**: Python 3.x
 - **Visualization**: `matplotlib` for 2D and 3D plotting.
-- **Numerical Solver**: `scipy` for integrating the differential equations.
+- **Integrators**: hand-written forward Euler (dt = 0.01) for `2D_Lorenz_Attractor.py` and the middle panel of `3D_Lorenz_Attractor.py`; scipy `odeint` (left panel) and `solve_ivp` with RK45 (right panel) for the others.
+- **Shared code**: `chaos.py` (Lorenz right-hand side, Euler integrator, logistic map, the `--save` option), covered by `tests/test_chaos.py`.
 
 <Aside type="tip">
 For the Lorenz Attractor, try the classic parameters: $\sigma=10, \beta=8/3, \rho=28$. This is where the iconic butterfly shape is most prominent.
