@@ -1,3 +1,14 @@
+/**
+ * @file main.c
+ * @author Ilya Kudryashov (kudriashov.it@phystech.edu)
+ * @brief Equation differentiator.
+ * @version 0.1
+ * @date 2022-08-26
+ * 
+ * @copyright Copyright (c) 2022
+ * 
+ */
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <cstring>

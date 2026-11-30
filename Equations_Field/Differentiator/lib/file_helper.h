@@ -1,3 +1,14 @@
+/**
+ * @file file_helper.h
+ * @author Kudryashov Ilya (kudriashov.it@phystech.edu)
+ * @brief Helper functions for working with files.
+ * @version 0.1
+ * @date 2022-11-04
+ * 
+ * @copyright Copyright (c) 2022
+ * 
+ */
+
 #ifndef FILE_HELPER_H
 #define FILE_HELPER_H
 

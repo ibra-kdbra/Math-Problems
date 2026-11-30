@@ -1,3 +1,14 @@
+/**
+ * @file bin_tree.h
+ * @author Kudryashov Ilya (kudriashov.it@phystech.edu)
+ * @brief Binary tree data structure.
+ * @version 0.1
+ * @date 2022-11-01
+ * 
+ * @copyright Copyright (c) 2022
+ * 
+ */
+
 #ifndef BIN_TREE_H
 #define BIN_TREE_H
 

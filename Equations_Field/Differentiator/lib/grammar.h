@@ -1,3 +1,14 @@
+/**
+ * @file grammar.h
+ * @author Kudryashov Ilya (kudriashov.it@phystech.edu)
+ * @brief Text parsing functions.
+ * @version 0.1
+ * @date 2022-11-22
+ * 
+ * @copyright Copyright (c) 2022
+ * 
+ */
+
 #ifndef GRAMMAR_H
 #define GRAMMAR_H
 

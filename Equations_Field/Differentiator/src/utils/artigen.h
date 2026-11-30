@@ -1,3 +1,14 @@
+/**
+ * @file artigen.h
+ * @author Kudryashov Ilya (kudriashov.it@phystech.edu)
+ * @brief Article formatter module.
+ * @version 0.1
+ * @date 2022-11-24
+ * 
+ * @copyright Copyright (c) 2022
+ * 
+ */
+
 #ifndef ARTIGEN_H
 #define ARTIGEN_H
 

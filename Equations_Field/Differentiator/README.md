@@ -29,3 +29,8 @@ Remove build folders (linux):
 Return project to its original state:
 
 `...# make rm`
+
+## Origin and licence
+
+This project is [Sigmarik/differentiator](https://github.com/Sigmarik/differentiator) by Ilya Kudryashov,
+included under the MIT licence in [`LICENSE`](LICENSE). Local changes: the `Makefile` and this README.

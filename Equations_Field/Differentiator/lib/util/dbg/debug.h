@@ -1,3 +1,14 @@
+/**
+ * @file debug.h
+ * @author Ilya Kudryashov (kudriashov.it@phystech.edu)
+ * @brief Module with debugging information.
+ * @version 0.1
+ * @date 2022-08-23
+ * 
+ * @copyright Copyright (c) 2022
+ * 
+ */
+
 #ifndef DEBUGGING_H
 #define DEBUGGING_H
 

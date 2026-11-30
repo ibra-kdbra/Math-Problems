@@ -1,3 +1,14 @@
+/**
+ * @file common.h
+ * @author Kudryashov Ilya (kudriashov.it@phystech.edu)
+ * @brief Utility features useful in all programs.
+ * @version 0.1
+ * @date 2022-10-22
+ * 
+ * @copyright Copyright (c) 2022
+ * 
+ */
+
 #ifndef COMMON_UTILS_H
 #define COMMON_UTILS_H
 

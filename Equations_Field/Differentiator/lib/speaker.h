@@ -1,3 +1,14 @@
+/**
+ * @file speaker.h
+ * @author Kudryashov Ilya (kudriashov.it@phystech.edu)
+ * @brief Module for TTS functionality.
+ * @version 0.1
+ * @date 2022-11-09
+ * 
+ * @copyright Copyright (c) 2022
+ * 
+ */
+
 #ifndef SPEAKER_H
 #define SPEAKER_H
 

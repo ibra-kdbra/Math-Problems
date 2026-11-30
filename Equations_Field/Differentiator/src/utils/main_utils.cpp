@@ -51,7 +51,7 @@ void mute_speaker(const int argc, void** argv, const char* argument) {
 }
 
 void print_label() {
-    printf("Equation differentiator and article generator by ibra-kdbra.\n");
+    printf("Equation differentiator and article generator by Ilya Kudryashov.\n");
     printf("Program uses binary tree to guess things.\n");
     printf("Build from\n%s %s\n", __DATE__, __TIME__);
     log_printf(ABSOLUTE_IMPORTANCE, "build info", "Build from %s %s.\n", __DATE__, __TIME__);

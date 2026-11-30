@@ -1,3 +1,14 @@
+/**
+ * @file bin_tree_reports.h
+ * @author Kudryashov Ilya (kudriashov.it@phystech.edu)
+ * @brief Binary tree report & status values.
+ * @version 0.1
+ * @date 2022-11-10
+ * 
+ * @copyright Copyright (c) 2022
+ * 
+ */
+
 #ifndef BIN_TREE_REPORTS_H
 #define BIN_TREE_REPORTS_H
 

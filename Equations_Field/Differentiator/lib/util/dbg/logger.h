@@ -1,3 +1,14 @@
+/**
+ * @file logger.h
+ * @author Ilya Kudryashov (kudriashov.it@phystech.edu)
+ * @brief Module for creating program logs.
+ * @version 0.1
+ * @date 2022-08-24
+ * 
+ * @copyright Copyright (c) 2022
+ * 
+ */
+
 #ifndef LOGGER_H
 #define LOGGER_H
 

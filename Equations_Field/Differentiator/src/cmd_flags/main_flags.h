@@ -1,3 +1,14 @@
+/**
+ * @file common_flags.h
+ * @author Kudryashov Ilya (kudriashov.it@phystech.edu)
+ * @brief Flags present in main program.
+ * @version 0.1
+ * @date 2022-10-23
+ * 
+ * @copyright Copyright (c) 2022
+ * 
+ */
+
 #define GET_WRAPPER(name) __wrapper_##name
 
 { {'O', "owl"}, { {}, 0, print_owl },

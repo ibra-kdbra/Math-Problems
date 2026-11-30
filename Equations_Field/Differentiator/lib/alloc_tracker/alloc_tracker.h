@@ -1,3 +1,14 @@
+/**
+ * @file alloc_tracker.h
+ * @author Kudryashov Ilya (kudriashov.it@phystech.edu)
+ * @brief Allocation tracker.
+ * @version 0.1
+ * @date 2022-10-22
+ * 
+ * @copyright Copyright (c) 2022
+ * 
+ */
+
 #ifndef ALLOC_TRACKER_H
 #define ALLOC_TRACKER_H
 

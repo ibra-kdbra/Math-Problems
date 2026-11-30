@@ -1,3 +1,14 @@
+/**
+ * @file argparser.h
+ * @author Ilya Kudryashov (kudriashov.it@phystech.edu)
+ * @brief Module for parsing command line arguments
+ * @version 0.1
+ * @date 2022-08-25
+ * 
+ * @copyright Copyright (c) 2022
+ * 
+ */
+
 #ifndef ARGPARSER_H
 #define ARGPARSER_H
 
