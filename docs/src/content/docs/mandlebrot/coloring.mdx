@@ -34,7 +34,7 @@ A point that escapes after <Math formula="n" /> steps gets the hue <Math formula
 
 <Math formula="p = V(1 - S), \quad q = V(1 - S f), \quad t = V(1 - S(1 - f))" displayMode={true} />
 
-and returns <Math formula="(V, t, p), (q, V, p), (p, V, t), (p, q, V), (t, p, V), (V, p, q)" /> for <Math formula="h = 0, \dots, 5" />, each channel scaled to 0-255 and rounded. The bands therefore run through red, yellow, green, cyan, blue and magenta and start again every 360 iterations.
+and returns <Math formula="(V, t, p)" />, <Math formula="(q, V, p)" />, <Math formula="(p, V, t)" />, <Math formula="(p, q, V)" />, <Math formula="(t, p, V)" />, <Math formula="(V, p, q)" /> for <Math formula="h = 0, \dots, 5" />, each channel scaled to 0-255 and rounded. The bands therefore run through red, yellow, green, cyan, blue and magenta and start again every 360 iterations.
 </TextBlock>
 
 ## Requirements
