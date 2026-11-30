@@ -110,20 +110,31 @@ int bignum_isleq(bignum* b1, bignum* b2)
 	return !bignum_isgreater(b1, b2);
 }
 
-//generate a random number of given bytes
+// fill buf with len bytes from the operating system's cryptographically secure generator
+static void secure_random_bytes(void *buf, size_t len)
+{
+    FILE *f = fopen("/dev/urandom", "rb");
+    if(f == NULL || fread(buf, 1, len, f) != len)
+    {
+        fprintf(stderr, "bignum_random: cannot read /dev/urandom\n");
+        abort();
+    }
+    fclose(f);
+}
+
+//generate a random number of given bytes (from the OS CSPRNG, never rand())
 void bignum_random(int bytes, bignum *result)
 {
-    int i;
     result->length = bytes / 4;
     if(result->capacity < bytes / 4)
     {
         result->capacity = bytes / 4;
         result->data = realloc(result->data, sizeof(uint32_t) * result->capacity);
     }
-    for(i = 0; i < bytes/4; i++)
-    {
-        result->data[i] = rand();
-    }
+    secure_random_bytes(result->data, sizeof(uint32_t) * (size_t)(bytes / 4));
+    // keep the representation normalised: no leading zero limbs
+    while(result->length > 1 && result->data[result->length - 1] == 0)
+        result->length--;
 }
 
 //add two bignums in place

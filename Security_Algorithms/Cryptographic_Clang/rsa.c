@@ -9,10 +9,9 @@
 #include "bignum.h"
 
 #define PRIMALITY_TEST_REPEAT 100
-#define EXPONENT_MAX RAND_MAX
+#define RSA_PUBLIC_EXPONENT 65537
 
 static void gcd(bignum *b1, bignum *b2, bignum *result);
-static void random_exponent(bignum *phi, uint32_t upper, bignum *result);
 static void bignum_pow_mod(bignum *result, bignum *base, bignum *expo, bignum *mod);
 static int miller_rabin_test(bignum *n, int repeat);
 static void random_prime(int digits, bignum *result);
@@ -122,31 +121,6 @@ void modular_inverse(bignum* a, bignum* mod, bignum* result)
 }
 
 
-//find result < upper such that gcd(result, phi)==1
-static void random_exponent(bignum *phi, uint32_t upper, bignum *result)
-{
-    bignum* x = bignum_alloc();
-    uint32_t e;
-    e = rand() % upper;
-    while(1)
-    {
-        // printf("ee = %u\n", e);
-        bignum_fromint(result, e);
-        gcd(result, phi, x);
-        // print_bignum("gcd", x);
-        if(x->length == 1 && x->data[0] == 1)
-        {
-            //break when gcd==1
-            break;
-        }
-        //try next number
-        e = (e+1) % upper;
-        if(e < 3)
-            e = 3;
-    }
-    bignum_free(x);
-}
-
 //result = base^exp % mod
 static void bignum_pow_mod(bignum* result, bignum* base, bignum* expo, bignum* mod)
 {
@@ -234,8 +208,11 @@ test_done:
 static void random_prime(int bytes, bignum *result)
 {
     bignum_random(bytes, result);
-    if(!bignum_isodd(result))
-        result->data[0] += 1;
+    // set the top two bits so that the product of two such primes has exactly 2 * 8 * bytes bits,
+    // and the low bit so that the candidate is odd
+    result->length = bytes / 4;
+    result->data[result->length - 1] |= 0xC0000000u;
+    result->data[0] |= 1u;
     while(1)
     {
         printf(".");
@@ -263,17 +240,27 @@ void rsa_generate_key_pair(char *ns, char *ds, char *es, char *phis, int bytes)
     phi = bignum_alloc();
 
     bignum_fromint(one, 1);
-    random_prime(bytes, p);
-    print_bignum("p", p);
-    random_prime(bytes, q);
-    print_bignum("q", q);
+    // conventional public exponent; regenerate the primes in the rare case gcd(e, phi) != 1
+    bignum_fromint(e, RSA_PUBLIC_EXPONENT);
+    while(1)
+    {
+        random_prime(bytes, p);
+        do
+        {
+            random_prime(bytes, q);
+        } while(bignum_isequal(p, q));
+        print_bignum("p", p);
+        print_bignum("q", q);
 
-    bignum_multiply(n, p, q);
-    bignum_isubtract(p, one);
-    bignum_isubtract(q, one);
-    bignum_multiply(phi, p, q);
+        bignum_multiply(n, p, q);
+        bignum_isubtract(p, one);
+        bignum_isubtract(q, one);
+        bignum_multiply(phi, p, q);
 
-    random_exponent(phi, EXPONENT_MAX, e);
+        gcd(e, phi, d);
+        if(d->length == 1 && d->data[0] == 1)
+            break;
+    }
     modular_inverse(e, phi, d);
 
     buf = bignum_tostring(n);
@@ -354,29 +341,3 @@ char * rsa_bin2dec(uint8_t *bin, int bytes)
 
     return s;
 }
-
-/*
-void test1()
-{
-    bignum *s;
-    s = bignum_alloc();
-    random_prime(32, s);
-    printf("%s\n", bignum_tostring(s));
-    printf("%d\n", miller_rabin_test(s, 30));
-    bignum_free(s);
-}
-*/
-
-/*
-int main()
-{
-    bignum *a = bignum_alloc();
-    bignum *q = bignum_alloc();
-    bignum *inv = bignum_alloc();
-    bignum_fromstring(a, "5370702670177023357401198310401014925440001998254581061067882702546083975820467325803176536972583529046575157542254922963861667552601010631836478246909136859790891031240313975899931659373997627468479745588743233740231321214180408099897847114606064671860223946420243996731490198422261789694999790565839515281024770870764105086818848319762638885566100900975823570599688742835848176989452563188758222004735494633988600280094096160414100491691513358805586795182152183430254174163313220405487051847310519011871605356430320158997573187097059463514867880382134916538530386331818970560882451465000858533260840120529939745216");
-    bignum_fromint(q, 1331748509);
-    modular_inverse(q, a, inv);
-    print_bignum("inv", inv);
-    return 0;
-}
-*/
