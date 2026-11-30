@@ -118,3 +118,9 @@ seed = 23456
 ```
 
 ![noise](images/f8o3_23456.png)
+
+## Origin and licence
+
+`PerlinNoise.hpp` and this README are [siv::PerlinNoise](https://github.com/Reputeless/PerlinNoise) v3.0.0 by
+Ryo Suzuki, included under the MIT licence in [`LICENSE`](LICENSE). `example.cpp` and the `Makefile` in this
+directory build a small demo on top of it.
