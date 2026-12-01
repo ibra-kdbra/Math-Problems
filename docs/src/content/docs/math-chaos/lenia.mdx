@@ -3,8 +3,7 @@ title: Lenia
 description: A 2D cellular automata with continuous space, time, and states.
 ---
 
-import { Aside, Steps, Badge, Card, CardGrid } from '@astrojs/starlight/components'
-import { GroupName, TextBlock, Math } from '../../../components/components'
+import { GroupName, TextBlock, Aside, Steps, Badge, Card, CardGrid } from '../../../components/components'
 
 <div class="space-y-0">
 <GroupName>Math Chaos</GroupName>
@@ -28,7 +27,9 @@ Unlike traditional cellular automata (such as Conway's Game of Life), whose cell
 
 Each step convolves the world A with the normalised kernel K (computed with FFTs) and applies the growth function G, which is +1 when the neighbourhood density is near μ and −1 far from it:
 
-<Math displayMode={true} formula={`A \\leftarrow \\mathrm{clip}\\big(A + \\Delta t \\cdot G(K * A),\\ 0,\\ 1\\big), \\qquad G(u) = 2\\max\\Big(0,\\ 1 - \\frac{(u-\\mu)^2}{9\\sigma^2}\\Big)^4 - 1`} />
+$$
+A \leftarrow \mathrm{clip}\big(A + \Delta t \cdot G(K * A),\ 0,\ 1\big), \qquad G(u) = 2\max\Big(0,\ 1 - \frac{(u-\mu)^2}{9\sigma^2}\Big)^4 - 1
+$$
 
 For example, the glider *Orbium* uses R = 13, μ = 0.15, σ = 0.014 and Δt = 0.1.
 

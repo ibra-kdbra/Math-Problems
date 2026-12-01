@@ -3,8 +3,7 @@ title: Chaos Equations
 description: Mathematical art from random two-dimensional quadratic maps, drawn live with C++, SFML and OpenGL (after HackerPoet's Chaos Equations).
 ---
 
-import { GroupName, TextBlock, ControlsTable, Math } from '../../../components/components'
-import { Aside } from '@astrojs/starlight/components'
+import { GroupName, TextBlock, ControlsTable, Aside } from '../../../components/components'
 
 <div class="space-y-0">
 <GroupName>Math Chaos</GroupName>
@@ -30,9 +29,11 @@ Explore the source at [Math_Chaos/Chaos-Equations](https://github.com/ibra-kdbra
 <TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
 Each equation is a pair of quadratic maps in x, y and the time parameter t:
 
-<Math displayMode={true} formula={`\\begin{aligned} x' &= a_1 x^2 + a_2 y^2 + a_3 t^2 + a_4 xy + a_5 xt + a_6 yt + a_7 x + a_8 y + a_9 t \\\\ y' &= b_1 x^2 + b_2 y^2 + b_3 t^2 + b_4 xy + b_5 xt + b_6 yt + b_7 x + b_8 y + b_9 t \\end{aligned}`} />
+$$
+\begin{aligned} x' &= a_1 x^2 + a_2 y^2 + a_3 t^2 + a_4 xy + a_5 xt + a_6 yt + a_7 x + a_8 y + a_9 t \\ y' &= b_1 x^2 + b_2 y^2 + b_3 t^2 + b_4 xy + b_5 xt + b_6 yt + b_7 x + b_8 y + b_9 t \end{aligned}
+$$
 
-Every coefficient is −1, 0 or 1, so there are <Math formula={`3^{18}`} /> (about 387 million) equations.
+Every coefficient is −1, 0 or 1, so there are $3^{18}$ (about 387 million) equations.
 For each t the point starts at (t, t) and the map is applied 800 times, while t sweeps from −3 to 3.
 Many equations escape to infinity; some are chaotic and trace attractors that bend and fold as t changes.
 The time step is adaptive: t advances more slowly where the points on screen move quickly.
@@ -42,7 +43,7 @@ The time step is adaptive: t advances more slowly where the points on screen mov
 
 <TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
 The 18 coefficients are saved as 6 letters. Each group of three coefficients (c0, c1, c2) is the base-3
-number <Math formula={`a = 9(c_0+1) + 3(c_1+1) + (c_2+1)`} />, between 0 and 26, written as the letter
+number $a = 9(c_0+1) + 3(c_1+1) + (c_2+1)$, between 0 and 26, written as the letter
 `_ABCDEFGHIJKLMNOPQRSTUVWXYZ`[a]. The first three letters encode x′, the last three y′; all-zero
 coefficients give `MMMMMM`, and letters are case-insensitive. For example `SJZOAH` is
 x′ = x² − y² − xt + x + y + t, y′ = y² − t² − xy − xt − x + y + t.

@@ -3,7 +3,7 @@ title: Mandelbrot Fractal (web)
 description: A browser app in plain JavaScript (no libraries or build step) that draws the Mandelbrot set on a canvas and lets you zoom in and explore it, with fullscreen and multi-touch support.
 ---
 
-import { Album, ControlsTable, GroupName, Math, NumberWrapper, TextBlock } from '../../../components/components'
+import { Album, ControlsTable, GroupName, NumberWrapper, TextBlock } from '../../../components/components'
 import { fractalghSamples} from '../../../data/albumImages.ts'
 
 export const fractalControls = [
@@ -53,11 +53,13 @@ All paths in the page are relative, so the app also works from a sub-folder of a
 ## The Maths
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-Each canvas pixel is a point <Math formula="c = x + iy" /> of the complex plane, with the largest imaginary part at the top. The app iterates
+Each canvas pixel is a point $c = x + iy$ of the complex plane, with the largest imaginary part at the top. The app iterates
 
-<Math formula="z_{n+1} = z_n^2 + c" displayMode={true} />
+$$
+z_{n+1} = z_n^2 + c
+$$
 
-starting from <Math formula="z = c" /> and counts the steps while <Math formula="|z| < 2" />, up to the maximum escape time (224 by default). Points that reach the maximum are taken to be in the set and drawn dark green, escape times of 2 or less are black, and the rest are coloured by the algorithm below. The default view, <Math formula="-2.1 \le x \le 0.8" /> and <Math formula="-1.2 \le y \le 1.2" />, is widened along one axis to match the canvas aspect ratio, and every zoom keeps that ratio.
+starting from $z = c$ and counts the steps while $|z| < 2$, up to the maximum escape time (224 by default). Points that reach the maximum are taken to be in the set and drawn dark green, escape times of 2 or less are black, and the rest are coloured by the algorithm below. The default view, $-2.1 \le x \le 0.8$ and $-1.2 \le y \le 1.2$, is widened along one axis to match the canvas aspect ratio, and every zoom keeps that ratio.
 </TextBlock>
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>

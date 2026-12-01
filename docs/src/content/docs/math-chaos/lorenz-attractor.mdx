@@ -3,8 +3,7 @@ title: Lorenz Attractor
 description: Animated 3D rendering of the Lorenz attractor with OpenGL and GLUT, six selectable integrators and keyboard control of the parameters.
 ---
 
-import { GroupName, TextBlock, Album, Math, ControlsTable } from '../../../components/components'
-import { Aside } from '@astrojs/starlight/components'
+import { GroupName, TextBlock, Album, ControlsTable, Aside } from '../../../components/components'
 
 export const lorenzImages = [
   { src: '/imgs/lorenz_attractor/screenshot1.png', alt: 'Lorenz attractor drawn as points' },
@@ -30,18 +29,17 @@ Parameters, integrator, step size and drawing style can be changed from the keyb
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
   The Lorenz attractor is defined by a system of three coupled ordinary differential equations:
-  <Math 
-    displayMode={true}
-    formula={`
-      \\begin{align}
-        \\frac{dx}{dt} &= \\sigma(y - x) \\\\
-        \\frac{dy}{dt} &= x(\\rho - z) - y \\\\
-        \\frac{dz}{dt} &= xy - \\beta z
-      \\end{align}
-    `}
-  />
-  The program starts with the classic parameters <Math formula={`\\sigma = 10`} />, <Math formula={`\\rho = 28`} />
-  (`r` in the code) and <Math formula={`\\beta = 8/3`} /> (`b`). For these values almost every trajectory
+
+  $$
+  \begin{align}
+        \frac{dx}{dt} &= \sigma(y - x) \\
+        \frac{dy}{dt} &= x(\rho - z) - y \\
+        \frac{dz}{dt} &= xy - \beta z
+      \end{align}
+  $$
+
+  The program starts with the classic parameters $\sigma = 10$, $\rho = 28$
+  (`r` in the code) and $\beta = 8/3$ (`b`). For these values almost every trajectory
   settles on a bounded, two-lobed strange attractor and never repeats, and two trajectories that start
   close together soon end up far apart.
 </TextBlock>
@@ -52,19 +50,18 @@ Parameters, integrator, step size and drawing style can be changed from the keyb
   The trajectory is computed once and stored: `points` steps of size `dt` from the initial point, keeping
   every `skip + 1`-th step. Six integrators can be selected with `i` (the default is RungeKutta3):
 
-  - **Euler**: <Math formula={`y_{n+1} = y_n + h f(y_n)`} />, first order
+  - **Euler**: $y_{n+1} = y_n + h f(y_n)$, first order
   - **EulerMod** and **RungeKutta2**: the midpoint method, second order
   - **RungeKutta3**: Kutta's third-order method
   - **RungeKutta4**: the classic fourth-order method below
-  - **RKF45**: adaptive Runge-Kutta-Fehlberg 4(5); each output step of size `dt` is split into substeps that keep the estimated local error below <Math formula={`10^{-9}`} />
+  - **RKF45**: adaptive Runge-Kutta-Fehlberg 4(5); each output step of size `dt` is split into substeps that keep the estimated local error below $10^{-9}$
 
-  <Math 
-    displayMode={true}
-    formula={`\\vec{y}_{n+1} = \\vec{y}_n + \\frac{1}{6}(k_1 + 2k_2 + 2k_3 + k_4)`}
-  />
+  $$
+  \vec{y}_{n+1} = \vec{y}_n + \frac{1}{6}(k_1 + 2k_2 + 2k_3 + k_4)
+  $$
 
-  with <Math formula={`k_1 = h f(t_n, \\vec{y}_n)`} />, <Math formula={`k_2 = h f(t_n + \\frac{h}{2}, \\vec{y}_n + \\frac{k_1}{2})`} />,
-  <Math formula={`k_3 = h f(t_n + \\frac{h}{2}, \\vec{y}_n + \\frac{k_2}{2})`} /> and <Math formula={`k_4 = h f(t_n + h, \\vec{y}_n + k_3)`} />.
+  with $k_1 = h f(t_n, \vec{y}_n)$, $k_2 = h f(t_n + \frac{h}{2}, \vec{y}_n + \frac{k_1}{2})$,
+  $k_3 = h f(t_n + \frac{h}{2}, \vec{y}_n + \frac{k_2}{2})$ and $k_4 = h f(t_n + h, \vec{y}_n + k_3)$.
   `make test` checks the observed order of accuracy of every method against a fine reference solution.
 </TextBlock>
 
@@ -120,7 +117,7 @@ void RK4Step(double t, Vector& y, double h) {
 ### Presets
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-All presets use <Math formula={`\\sigma=10, \\rho=28, \\beta=8/3`} />; they differ in the initial point, the step and the drawing.
+All presets use $\sigma=10, \rho=28, \beta=8/3$; they differ in the initial point, the step and the drawing.
 
 | Key | Initial point | dt | skip | points | Draw mode | Animation |
 |---|---|---|---|---|---|---|

@@ -3,8 +3,7 @@ title: Buddhabrot Computation
 description: Multithreaded C++17 command-line renderer of Buddhabrot orbit-density images, written as greyscale BMP files.
 ---
 
-import { Album, GroupName, TextBlock, Math } from '../../../components/components'
-import { Aside } from '@astrojs/starlight/components'
+import { Album, GroupName, TextBlock, Aside } from '../../../components/components'
 import { buddhabrotSamples } from '../../../data/albumImages';
 
 <div class="space-y-0">
@@ -23,20 +22,22 @@ no window, spreads the work over all CPU cores with `std::thread` and writes a g
 ## The Math
 
 <TextBlock size="lg" maxWidth="3xl" isProse invertInDark>
-For a starting point <Math formula={`c`} /> in the complex plane, the map is iterated from <Math formula={`z_0 = 0`} />:
+For a starting point $c$ in the complex plane, the map is iterated from $z_0 = 0$:
 
-<Math displayMode={true} formula={`z_{n+1} = f(z_n) + c`} />
+$$
+z_{n+1} = f(z_n) + c
+$$
 
-A point escapes when <Math formula={`|z_n| > 5`} />. A Mandelbrot image colours <Math formula={`c`} /> by how
-fast it escapes; a Buddhabrot draws the *orbits* instead: every escaping <Math formula={`c`} /> adds one hit
-to each pixel its orbit <Math formula={`z_1, z_2, \\dots`} /> passes through, and the image is the density
+A point escapes when $|z_n| > 5$. A Mandelbrot image colours $c$ by how
+fast it escapes; a Buddhabrot draws the *orbits* instead: every escaping $c$ adds one hit
+to each pixel its orbit $z_1, z_2, \dots$ passes through, and the image is the density
 of those hits. Only orbits that escape after more than 10 000 and fewer than 100 000 iterations are drawn.
 
 Three maps are built in and chosen with `--formula`:
 
-- `chesnut` (default): <Math formula={`f(z) = z^2 + z`} />
-- `mandelbrot`: <Math formula={`f(z) = z^2`} />, the classic Buddhabrot
-- `rabbit`: <Math formula={`f(z) = z^3 + 2z^2`} />
+- `chesnut` (default): $f(z) = z^2 + z$
+- `mandelbrot`: $f(z) = z^2$, the classic Buddhabrot
+- `rabbit`: $f(z) = z^3 + 2z^2$
 </TextBlock>
 
 ## Hints
@@ -45,7 +46,7 @@ Three maps are built in and chosen with `--formula`:
 Starting points with long escaping orbits are rare, so the program first finds "hint" points. The hint
 pass iterates the starting point of every pixel and keeps the ones that escape between the minimum and
 maximum depth. The sampling threads then pick a random hint, move it by a random fuzz of up to
-<Math formula={`10^{-5}`} /> in each direction, and iterate it as a candidate.
+$10^{-5}$ in each direction, and iterate it as a candidate.
 
 The hint pass iterates all 1024 × 1024 starting points (about 30 s with 4 threads), so a hint file for each formula ships in
 `data/` (`chesnut_hints.bin`, `mandelbrot_hints.bin`, `rabbit_hints.bin`) and is loaded by default. A hint

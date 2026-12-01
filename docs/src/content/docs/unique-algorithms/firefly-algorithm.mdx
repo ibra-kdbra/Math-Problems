@@ -3,7 +3,7 @@ title: Firefly Algorithm
 description: Nature-inspired metaheuristic optimization algorithm based on the flashing behavior of fireflies.
 ---
 
-import { GroupName, TextBlock, Math } from '../../../components/components'
+import { GroupName, TextBlock } from '../../../components/components'
 
 <div class="space-y-0">
 <GroupName>Unique Algorithms</GroupName>
@@ -36,30 +36,28 @@ The algorithm operates on a population of fireflies, each representing a potenti
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
   The attractiveness between two fireflies is modeled as:
 
-  <Math 
-    displayMode={true}
-    formula={`\\beta(r) = \\beta_0 \\exp(-\\gamma r^2)`}
-  />
+  $$
+  \beta(r) = \beta_0 \exp(-\gamma r^2)
+  $$
 
   Where:
-  - <Math formula={`\\beta_0`} /> is the attractiveness at <Math formula={`r=0`} />
-  - <Math formula={`\\gamma`} /> is the light absorption coefficient
-  - <Math formula={`r`} /> is the distance between two fireflies
+  - $\beta_0$ is the attractiveness at $r=0$
+  - $\gamma$ is the light absorption coefficient
+  - $r$ is the distance between two fireflies
 
-  The movement of firefly <Math formula={`i`} /> toward firefly <Math formula={`j`} /> is given by:
+  The movement of firefly $i$ toward firefly $j$ is given by:
 
-  <Math 
-    displayMode={true}
-    formula={`x_i^{t+1} = x_i^t + \\beta(r_{ij})(x_j^t - x_i^t) + \\alpha \\epsilon_i^t`}
-  />
-  Where <Math formula={`\\alpha`} /> is the randomization parameter and <Math formula={`\\epsilon_i^t`} /> is a random vector,
-  here <Math formula={`(u - \\tfrac{1}{2}) \\odot (ub - lb)`} /> with <Math formula={`u \\sim U(0,1)^D`} />. A firefly moves toward every brighter
+  $$
+  x_i^{t+1} = x_i^t + \beta(r_{ij})(x_j^t - x_i^t) + \alpha \epsilon_i^t
+  $$
+
+  Where $\alpha$ is the randomization parameter and $\epsilon_i^t$ is a random vector,
+  here $(u - \tfrac{1}{2}) \odot (ub - lb)$ with $u \sim U(0,1)^D$. A firefly moves toward every brighter
   one in turn. The randomization parameter shrinks every generation,
 
-  <Math
-    displayMode={true}
-    formula={`\\alpha_t = \\alpha_0 \\theta^t, \\qquad 0 < \\theta \\le 1`}
-  />
+  $$
+  \alpha_t = \alpha_0 \theta^t, \qquad 0 < \theta \le 1
+  $$
 
   so the swarm explores first and refines later. The brightest firefly only takes the random step, and keeps it
   only if it improves its value; positions are clipped to the search box after every generation.

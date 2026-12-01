@@ -3,7 +3,7 @@ title: PySpace Ray Marcher
 description: A real-time GLSL ray marcher driven from Python, which composes space folds, primitives and orbit traps into distance estimators for the Mandelbox, the Menger sponge and other 3D fractals.
 ---
 
-import { Album, ControlsTable, GroupName, TextBlock, Math } from '../../../components/components'
+import { Album, ControlsTable, GroupName, TextBlock } from '../../../components/components'
 
 export const pyspaceImages = [
   { src: '/imgs/pyspace/tree_planet.jpg', alt: 'tree_planet(), the default scene' },
@@ -41,11 +41,13 @@ PySpace renders 3D fractals in real time on the GPU. A fractal is written in Pyt
 ## Ray Marching with Distance Estimators
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-A distance estimator (DE) is a function that returns, for any point <Math formula="\vec{p}" />, a distance that can be travelled in any direction without hitting the surface. The fragment shader (`pyspace/frag.glsl`) marches each camera ray by exactly that amount:
+A distance estimator (DE) is a function that returns, for any point $\vec{p}$, a distance that can be travelled in any direction without hitting the surface. The fragment shader (`pyspace/frag.glsl`) marches each camera ray by exactly that amount:
 
-<Math formula="\vec{p}_{n+1} = \vec{p}_n + \mathrm{DE}(\vec{p}_n)\,\vec{d}" displayMode={true} />
+$$
+\vec{p}_{n+1} = \vec{p}_n + \mathrm{DE}(\vec{p}_n)\,\vec{d}
+$$
 
-and stops when <Math formula="\mathrm{DE} < \texttt{MIN\_DIST}" /> (a hit), when the total distance exceeds `MAX_DIST` (background) or after `MAX_MARCHES` steps. The surface normal comes from the gradient of the DE (four extra DE samples), the same marcher is reused for shadows and reflections, and the number of steps a ray took gives the ambient occlusion.
+and stops when $\mathrm{DE} < \texttt{MIN\_DIST}$ (a hit), when the total distance exceeds `MAX_DIST` (background) or after `MAX_MARCHES` steps. The surface normal comes from the gradient of the DE (four extra DE samples), the same marcher is reused for shadows and reflections, and the number of steps a ray took gives the ambient occlusion.
 </TextBlock>
 
 ### Primitives
@@ -53,9 +55,11 @@ and stops when <Math formula="\mathrm{DE} < \texttt{MIN\_DIST}" /> (a hit), when
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
 `pyspace/geo.py` provides `Sphere`, `Box`, `Tetrahedron`, `InfCross`, `InfCrossXY`, `InfLine`, the planes `XPlane`, `YPlane`, `ZPlane` and the half-spaces `XHalfSpace`, `YHalfSpace`, `ZHalfSpace`. Each has a Python `DE()` and a GLSL version, for example
 
-<Math formula="\mathrm{DE}_{\text{sphere}}(p) = \frac{\lVert p_{xyz} - c\rVert - r}{p_w}" displayMode={true} />
+$$
+\mathrm{DE}_{\text{sphere}}(p) = \frac{\lVert p_{xyz} - c\rVert - r}{p_w}
+$$
 
-Points are 4-vectors: <Math formula="p_w" /> starts at 1 and is multiplied by every scaling fold, so dividing by it turns a distance measured in the folded, scaled space back into a distance in the world.
+Points are 4-vectors: $p_w$ starts at 1 and is multiplied by every scaling fold, so dividing by it turns a distance measured in the folded, scaled space back into a distance in the world.
 </TextBlock>
 
 ## Folds
@@ -63,10 +67,10 @@ Points are 4-vectors: <Math formula="p_w" /> starts at 1 and is multiplied by ev
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
 A fold maps space onto part of itself, usually by reflecting points across planes, so that whatever is built afterwards appears mirrored in every reflected copy. `pyspace/fold.py` provides:
 
-- `FoldAbs(c)`: <Math formula="p \mapsto |p - c| + c" />, mirroring across the three planes through <Math formula="c" />
-- `FoldPlane(n, d)`: reflect points with <Math formula="p \cdot n < d" /> across that plane
-- `FoldMenger()` and `FoldSierpinski()`: sort coordinates (reflections across <Math formula="x = y" />, <Math formula="x = z" />, <Math formula="y = z" />, or their negatives), the symmetry of the Menger sponge and of the tetrahedron
-- `FoldBox(r)`: <Math formula="p \mapsto \mathrm{clamp}(p, -r, r) \cdot 2 - p" />, and `FoldSphere(r_min, r_max)`: scale <Math formula="p" /> by <Math formula="\max(r_{max} / \max(r_{min}, |p|^2), 1)" />, the two folds of the Mandelbox
+- `FoldAbs(c)`: $p \mapsto |p - c| + c$, mirroring across the three planes through $c$
+- `FoldPlane(n, d)`: reflect points with $p \cdot n < d$ across that plane
+- `FoldMenger()` and `FoldSierpinski()`: sort coordinates (reflections across $x = y$, $x = z$, $y = z$, or their negatives), the symmetry of the Menger sponge and of the tetrahedron
+- `FoldBox(r)`: $p \mapsto \mathrm{clamp}(p, -r, r) \cdot 2 - p$, and `FoldSphere(r_min, r_max)`: scale $p$ by $\max(r_{max} / \max(r_{min}, |p|^2), 1)$, the two folds of the Mandelbox
 - `FoldScaleTranslate(s, t)`, `FoldScaleOrigin(s)`, `FoldInversion()`, `FoldRotateX/Y/Z(a)` and `FoldRepeatX/Y/Z/XYZ(m)` (infinite repetition)
 </TextBlock>
 
@@ -95,7 +99,7 @@ Each fold also has an `unfold()` that maps a point back through the fold, which 
 ### Orbit Traps
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-Colour comes from orbit traps (`pyspace/coloring.py`): `OrbitInitZero`, `OrbitInitInf` or `OrbitInitNegInf` start a 3-vector `orbit`, and `OrbitMin`, `OrbitMinAbs`, `OrbitMax`, `OrbitMaxAbs`, `OrbitSum` and `OrbitSumAbs` update it with the folded point after each pass, for example <Math formula="\text{orbit} = \min(\text{orbit}, |p_{xyz} \cdot s|)" />. A primitive created with `color="orbit"` uses the final value as its RGB colour.
+Colour comes from orbit traps (`pyspace/coloring.py`): `OrbitInitZero`, `OrbitInitInf` or `OrbitInitNegInf` start a 3-vector `orbit`, and `OrbitMin`, `OrbitMinAbs`, `OrbitMax`, `OrbitMaxAbs`, `OrbitSum` and `OrbitSumAbs` update it with the folded point after each pass, for example $\text{orbit} = \min(\text{orbit}, |p_{xyz} \cdot s|)$. A primitive created with `color="orbit"` uses the final value as its RGB colour.
 </TextBlock>
 
 ## From Python to GLSL
@@ -138,7 +142,7 @@ To make a video, record a flight with R, raise the camera quality (window size, 
 ## Tests
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-`.venv/bin/python -m pytest` checks the primitive distance estimators (for example the infinite spheres scene gives <Math formula="\sqrt{3} - 0.5" /> at the start position), that every fold's `unfold` undoes its `fold`, and nearest points on folded spheres, without a GPU. Tests marked `gl` compile and draw all nine example scenes and drive the demo (screenshot, recording, playback) under `xvfb-run` when there is no display.
+`.venv/bin/python -m pytest` checks the primitive distance estimators (for example the infinite spheres scene gives $\sqrt{3} - 0.5$ at the start position), that every fold's `unfold` undoes its `fold`, and nearest points on folded spheres, without a GPU. Tests marked `gl` compile and draw all nine example scenes and drive the demo (screenshot, recording, playback) under `xvfb-run` when there is no display.
 </TextBlock>
 
 ## Credits

@@ -3,7 +3,7 @@ title: Path Planning Algorithms
 description: Bidirectional RRT (RRT-Connect) and artificial potential field planners for a point robot among circular obstacles.
 ---
 
-import { GroupName, TextBlock, Album, Math } from '../../../components/components'
+import { GroupName, TextBlock, Album } from '../../../components/components'
 
 export const pathPlanningImages = [
   { src: '/imgs/path_planning/bi_rrt.png', alt: 'Bi-RRT Path Planning Visualization' },
@@ -48,18 +48,18 @@ Each iteration of RRT-Connect (Kuffner and LaValle, 2000):
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
   Samples are drawn uniformly from the world rectangle C:
-  <Math 
-    displayMode={true} 
-    formula={`q_{rand} \\sim U(C)`} 
-  />
+
+  $$
+  q_{rand} \sim U(C)
+  $$
 
   Tree expansion moves from the nearest node towards the sample, with the heading taken from atan2 so that every direction is handled:
-  <Math 
-    displayMode={true}
-    formula={`\\theta = \\operatorname{atan2}(y_{rand} - y_{near},\\ x_{rand} - x_{near}), \\qquad q_{new} = q_{near} + \\alpha\\,(\\cos\\theta, \\sin\\theta)`}
-  />
 
-  Where <Math formula={`\\alpha`} /> is the step size; a sample closer than <Math formula={`\\alpha`} /> is added as it is.
+  $$
+  \theta = \operatorname{atan2}(y_{rand} - y_{near},\ x_{rand} - x_{near}), \qquad q_{new} = q_{near} + \alpha\,(\cos\theta, \sin\theta)
+  $$
+
+  Where $\alpha$ is the step size; a sample closer than $\alpha$ is added as it is.
 </TextBlock>
 
 ### Implementation Details
@@ -83,14 +83,13 @@ A physics-inspired approach (Khatib, 1986) that models the environment as a pote
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
   The total potential at any point q is the superposition:
 
-  <Math 
-    displayMode={true} 
-    formula={`U(q) = U_{att}(q) + \\sum_{i=1}^{n} U_{rep_i}(q)`} 
-  />
+  $$
+  U(q) = U_{att}(q) + \sum_{i=1}^{n} U_{rep_i}(q)
+  $$
 
   Where:
-  - <Math formula={`U_{att}(q)`} /> is the attractive potential from the goal
-  - <Math formula={`U_{rep_i}(q)`} /> is the repulsive potential from obstacle i
+  - $U_{att}(q)$ is the attractive potential from the goal
+  - $U_{rep_i}(q)$ is the repulsive potential from obstacle i
 </TextBlock>
 
 ### Attractive Potential Functions
@@ -99,40 +98,39 @@ A physics-inspired approach (Khatib, 1986) that models the environment as a pote
   Three shapes are supported, selected with `--function` (`conical`, `paraboloid` or `combined`; `c` and `p` also work):
 
   **Paraboloid (quadratic) Function**:
-  <Math 
-    displayMode={true} 
-    formula={`U_{att}(q) = \\frac{1}{2} k_{att} |q - q_{goal}|^2`} 
-  />
+
+  $$
+  U_{att}(q) = \frac{1}{2} k_{att} |q - q_{goal}|^2
+  $$
 
   **Conical Function**:
-  <Math 
-    displayMode={true} 
-    formula={`U_{att}(q) = k_{att} |q - q_{goal}|`} 
-  />
 
-  **Combined Function** (quadratic near the goal, conical beyond the switch distance <Math formula={`d^*`} />, with a continuous gradient):
-  <Math 
-    displayMode={true} 
-    formula={`U_{att}(q) = \\begin{cases} \\frac{1}{2} k_{att} \\rho^2 & \\rho \\leq d^* \\\\ k_{att} d^* \\rho - \\frac{1}{2} k_{att} (d^*)^2 & \\rho > d^* \\end{cases}, \\qquad \\rho = |q - q_{goal}|`} 
-  />
+  $$
+  U_{att}(q) = k_{att} |q - q_{goal}|
+  $$
+
+  **Combined Function** (quadratic near the goal, conical beyond the switch distance $d^*$, with a continuous gradient):
+
+  $$
+  U_{att}(q) = \begin{cases} \frac{1}{2} k_{att} \rho^2 & \rho \leq d^* \\ k_{att} d^* \rho - \frac{1}{2} k_{att} (d^*)^2 & \rho > d^* \end{cases}, \qquad \rho = |q - q_{goal}|
+  $$
+
 </TextBlock>
 
 ### Repulsive Potential
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-  For obstacle i with centre <Math formula={`c_i`} /> and radius <Math formula={`r_i`} />, let <Math formula={`s_i = |q - c_i| - r_i`} /> be the distance to its surface:
-  <Math 
-    displayMode={true}
-    formula={`
-      U_{rep_i}(q) = \\begin{cases}
-        \\frac{1}{2} k_{rep} \\left(\\frac{1}{s_i} - \\frac{1}{\\rho_0}\\right)^2 & \\text{if } 0 < s_i \\leq \\rho_0 \\\\
-        0 & \\text{if } s_i > \\rho_0 \\\\
-        +\\infty & \\text{inside the obstacle}
-      \\end{cases}
-    `}
-  />
+  For obstacle i with centre $c_i$ and radius $r_i$, let $s_i = |q - c_i| - r_i$ be the distance to its surface:
 
-  Where <Math formula={`\\rho_0`} /> is the influence radius (`--influence`) and <Math formula={`k_{rep}`} /> is the repulsive gain (`--repulsive`).
+  $$
+  U_{rep_i}(q) = \begin{cases}
+        \frac{1}{2} k_{rep} \left(\frac{1}{s_i} - \frac{1}{\rho_0}\right)^2 & \text{if } 0 < s_i \leq \rho_0 \\
+        0 & \text{if } s_i > \rho_0 \\
+        +\infty & \text{inside the obstacle}
+      \end{cases}
+  $$
+
+  Where $\rho_0$ is the influence radius (`--influence`) and $k_{rep}$ is the repulsive gain (`--repulsive`).
 </TextBlock>
 
 ### Descent and Stopping

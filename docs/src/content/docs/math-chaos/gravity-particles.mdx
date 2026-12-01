@@ -3,8 +3,7 @@ title: Gravity Particles
 description: A real-time particle toy using RayLib, with 100,000 particles pulled toward the mouse cursor.
 ---
 
-import { Aside, Steps, Badge, Card, CardGrid } from '@astrojs/starlight/components'
-import { GroupName, TextBlock, Math } from '../../../components/components'
+import { GroupName, TextBlock, Aside, Steps, Badge, Card, CardGrid } from '../../../components/components'
 
 <div class="space-y-0">
 <GroupName>Math Chaos</GroupName>
@@ -43,7 +42,9 @@ The Gravity Particle toy (the `raylib-particle-toy` executable) has a single att
 
 Each particle has a position `p` and a velocity `v`. With the cursor at `m`, every frame applies:
 
-<Math displayMode={true} formula={`\\mathbf{v} \\leftarrow \\mathbf{v} - k\\,\\frac{\\mathbf{p}-\\mathbf{m}}{|\\mathbf{p}-\\mathbf{m}|\\,\\max(|\\mathbf{p}-\\mathbf{m}|,\\,0.5)}`} />
+$$
+\mathbf{v} \leftarrow \mathbf{v} - k\,\frac{\mathbf{p}-\mathbf{m}}{|\mathbf{p}-\mathbf{m}|\,\max(|\mathbf{p}-\mathbf{m}|,\,0.5)}
+$$
 
 an acceleration of size `k / r` (with `k = 1`) pointing at the cursor: gravity in two dimensions, where the field of a point mass falls off as `1/r`. Then the velocity is damped, `v ← 0.99 v`, and the particle moves, `p ← p + v`, wrapping around the window edges.
 

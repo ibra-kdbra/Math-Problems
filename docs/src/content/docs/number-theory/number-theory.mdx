@@ -3,9 +3,7 @@ title: Number Theory
 description: A Qt 6 / QML application that runs number theory algorithms step by step, and 23 standalone C++ algorithm and competitive-programming programs with sample tests.
 ---
 
-import { Steps } from '@astrojs/starlight/components';
-
-import { GroupName, TextBlock, Math } from '../../../components/components'
+import { GroupName, TextBlock, Steps } from '../../../components/components'
 
 <div class="space-y-0">
 <GroupName>Number Theory</GroupName>
@@ -52,34 +50,40 @@ Markdown report or JSON, with its inputs, value and steps. The computations run 
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
 **Euclid and Bézout.** Since every common divisor of a and b also divides a mod b,
-<Math formula="\gcd(a, b) = \gcd(b, a \bmod b)" />, and the remainders shrink to 0. Writing every remainder as a
+$\gcd(a, b) = \gcd(b, a \bmod b)$, and the remainders shrink to 0. Writing every remainder as a
 combination of a and b (the extended algorithm) gives Bézout's identity:
 </TextBlock>
 
-<Math formula="ax + by = \gcd(a, b) \quad \text{for some integers } x, y." displayMode={true} />
+$$
+ax + by = \gcd(a, b) \quad \text{for some integers } x, y.
+$$
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-When <Math formula="\gcd(a, m) = 1" />, reducing modulo m gives <Math formula="ax \equiv 1 \pmod m" />, so x is the
+When $\gcd(a, m) = 1$, reducing modulo m gives $ax \equiv 1 \pmod m$, so x is the
 modular inverse of a. **Fermat and Euler.** For a prime p and p ∤ a, Fermat's little theorem
-<Math formula="a^{p-1} \equiv 1 \pmod p" /> gives <Math formula="a^{-1} \equiv a^{p-2} \pmod p" />; Euler's theorem
+$a^{p-1} \equiv 1 \pmod p$ gives $a^{-1} \equiv a^{p-2} \pmod p$; Euler's theorem
 generalises it to any modulus coprime to a:
 </TextBlock>
 
-<Math formula="a^{\varphi(m)} \equiv 1 \pmod m, \qquad \varphi(n) = n \prod_{p \mid n} \left(1 - \frac{1}{p}\right)." displayMode={true} />
+$$
+a^{\varphi(m)} \equiv 1 \pmod m, \qquad \varphi(n) = n \prod_{p \mid n} \left(1 - \frac{1}{p}\right).
+$$
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-**Divisors.** If <Math formula="n = p_1^{e_1} \cdots p_r^{e_r}" />, a divisor chooses each exponent independently,
-so <Math formula="d(n) = (e_1 + 1) \cdots (e_r + 1)" />. **LCM sum.** Grouping i by g = gcd(i, n) turns
+**Divisors.** If $n = p_1^{e_1} \cdots p_r^{e_r}$, a divisor chooses each exponent independently,
+so $d(n) = (e_1 + 1) \cdots (e_r + 1)$. **LCM sum.** Grouping i by g = gcd(i, n) turns
 lcm(i, n) = in/g into sums over the integers coprime to n/g, which gives
 </TextBlock>
 
-<Math formula="\sum_{i=1}^{n} \operatorname{lcm}(i, n) = \frac{n}{2}\left(1 + \sum_{d \mid n} d\,\varphi(d)\right)." displayMode={true} />
+$$
+\sum_{i=1}^{n} \operatorname{lcm}(i, n) = \frac{n}{2}\left(1 + \sum_{d \mid n} d\,\varphi(d)\right).
+$$
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-**Linear recurrences.** For <Math formula="a(i) = c_1 a(i-1) + \dots + c_k a(i-k)" />, the k × k companion matrix
+**Linear recurrences.** For $a(i) = c_1 a(i-1) + \dots + c_k a(i-k)$, the k × k companion matrix
 T (ones above the diagonal, the coefficients in reverse order in the last row) maps
-<Math formula="(a(i-k+1), \dots, a(i))" /> to the next window, so a(n) is the last entry of
-<Math formula="T^{\,n-k+1}\,(a(0), \dots, a(k-1))^{\mathsf T}" />, computed with O(log n) matrix products by
+$(a(i-k+1), \dots, a(i))$ to the next window, so a(n) is the last entry of
+$T^{\,n-k+1}\,(a(0), \dots, a(k-1))^{\mathsf T}$, computed with O(log n) matrix products by
 repeated squaring. Coefficients 1, 1 with initial terms 0, 1 give the Fibonacci numbers.
 </TextBlock>
 

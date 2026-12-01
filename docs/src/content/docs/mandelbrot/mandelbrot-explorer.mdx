@@ -3,8 +3,7 @@ title: Mandelbrot Set Explorer
 description: A Tkinter Mandelbrot set explorer in Python that renders with NumPy across worker processes and colours escape times with random sinusoidal palettes.
 ---
 
-import { GroupName, TextBlock, Album, Math, ControlsTable } from '../../../components/components'
-
+import { GroupName, TextBlock, Album, ControlsTable } from '../../../components/components'
 
 export const mandelbrotExplorerImages = [
   { src: '/imgs/mandelbrot_explorer/image.jpg', alt: 'A region near the main cardioid rendered by the explorer' }
@@ -32,11 +31,13 @@ A clickable Mandelbrot set explorer written in Python with Tkinter, Pillow and N
 ## Mathematical Foundation
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-The Mandelbrot set is the set of complex numbers <Math formula="c" /> for which the iteration
+The Mandelbrot set is the set of complex numbers $c$ for which the iteration
 
-<Math formula="z_{n+1} = z_n^2 + c, \qquad z_0 = 0" displayMode={true} />
+$$
+z_{n+1} = z_n^2 + c, \qquad z_0 = 0
+$$
 
-stays bounded. Once <Math formula="|z_n| > 2" /> the sequence is certain to diverge, so the program records the escape time: the first <Math formula="n" /> with <Math formula="|z_n| > 2" />, tested as <Math formula="x^2 + y^2 > 4" /> with <Math formula="z_n = x + iy" />. A point that has not escaped after the maximum number of iterations (200 by default) is treated as inside the set and drawn black.
+stays bounded. Once $|z_n| > 2$ the sequence is certain to diverge, so the program records the escape time: the first $n$ with $|z_n| > 2$, tested as $x^2 + y^2 > 4$ with $z_n = x + iy$. A point that has not escaped after the maximum number of iterations (200 by default) is treated as inside the set and drawn black.
 </TextBlock>
 
 The escape-time loop for one point, from `mandelbrot.py`:
@@ -58,9 +59,11 @@ The renderer `escape_times()` runs the same arithmetic on NumPy arrays holding e
 ## The View
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-A view is a centre <Math formula="x + iy" /> (default <Math formula="-0.75 + 0i" />) and a radius <Math formula="r" /> (default 1.5): half the shorter side of the rectangle of the complex plane on screen, so a smaller radius means a deeper zoom. Pixel <Math formula="(p_x, p_y)" /> of a <Math formula="w \times h" /> image is the point
+A view is a centre $x + iy$ (default $-0.75 + 0i$) and a radius $r$ (default 1.5): half the shorter side of the rectangle of the complex plane on screen, so a smaller radius means a deeper zoom. Pixel $(p_x, p_y)$ of a $w \times h$ image is the point
 
-<Math formula="c = x_{min} + \frac{p_x}{w}(x_{max} - x_{min}) + i\left(y_{max} - \frac{p_y}{h}(y_{max} - y_{min})\right)" displayMode={true} />
+$$
+c = x_{min} + \frac{p_x}{w}(x_{max} - x_{min}) + i\left(y_{max} - \frac{p_y}{h}(y_{max} - y_{min})\right)
+$$
 
 so the top of the image has the largest imaginary part. Zooming multiplies or divides the radius by 10 around the clicked point. Every redraw prints the time it took and the view as `x, y, radius`, which can be passed back on the command line.
 </TextBlock>
@@ -68,11 +71,13 @@ so the top of the image has the largest imaginary part. Zooming multiplies or di
 ## Colouring
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-The palette has 257 entries. Entry 0 is black and is used only for points inside the set. Entries 1 to 256 are three sinusoids, one per RGB channel, each with a random period <Math formula="P" /> of 128 to 256 steps and a random phase <Math formula="\varphi" />:
+The palette has 257 entries. Entry 0 is black and is used only for points inside the set. Entries 1 to 256 are three sinusoids, one per RGB channel, each with a random period $P$ of 128 to 256 steps and a random phase $\varphi$:
 
-<Math formula="\text{channel}(i) = \min\left(255, \left\lfloor 256\left(\tfrac{1}{2}\sin\left(\tfrac{2\pi}{P}\,i + \varphi\right) + \tfrac{1}{2}\right)\right\rfloor\right), \qquad i = 0, \dots, 255" displayMode={true} />
+$$
+\text{channel}(i) = \min\left(255, \left\lfloor 256\left(\tfrac{1}{2}\sin\left(\tfrac{2\pi}{P}\,i + \varphi\right) + \tfrac{1}{2}\right)\right\rfloor\right), \qquad i = 0, \dots, 255
+$$
 
-An escape time <Math formula="n" /> is drawn with entry <Math formula="1 + (n - 1) \bmod 256" />, so the colours cycle every 256 iterations and an escaping point never gets the inside colour (an entry that comes out pure black is replaced by (1, 1, 1)). Control + right click or the P key draws the same escape times with a new palette without recomputing them.
+An escape time $n$ is drawn with entry $1 + (n - 1) \bmod 256$, so the colours cycle every 256 iterations and an escaping point never gets the inside colour (an entry that comes out pure black is replaced by (1, 1, 1)). Control + right click or the P key draws the same escape times with a new palette without recomputing them.
 </TextBlock>
 
 ## Controls
@@ -118,7 +123,7 @@ python3 -m venv .venv
 ### Performance
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-The work is <Math formula="O(w \cdot h \cdot i)" /> for a <Math formula="w \times h" /> image and at most <Math formula="i" /> iterations per pixel, less in practice because escaped points leave the arrays. Measured on a 4-core machine, the default view at 800 × 800 pixels and 200 iterations renders in about 0.25 s with worker processes and 0.35 s in one process, and redraws take the same time as the first render. Views that are mostly inside the set, or deep zooms that need many iterations, take proportionally longer.
+The work is $O(w \cdot h \cdot i)$ for a $w \times h$ image and at most $i$ iterations per pixel, less in practice because escaped points leave the arrays. Measured on a 4-core machine, the default view at 800 × 800 pixels and 200 iterations renders in about 0.25 s with worker processes and 0.35 s in one process, and redraws take the same time as the first render. Views that are mostly inside the set, or deep zooms that need many iterations, take proportionally longer.
 </TextBlock>
 
 ## Tests

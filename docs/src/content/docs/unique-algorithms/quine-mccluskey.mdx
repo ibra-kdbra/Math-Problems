@@ -3,7 +3,7 @@ title: Quine-McCluskey Algorithm
 description: Python implementation of the Quine-McCluskey algorithm that lists the prime implicants, the essential prime implicants and every minimum sum of products of a Boolean function.
 ---
 
-import { GroupName, TextBlock, Album, Math } from '../../../components/components'
+import { GroupName, TextBlock, Album } from '../../../components/components'
 
 export const quineMcCluskeyImages = [
   { src: '/imgs/quine_mccluskey/Sample.jpg', alt: 'Sample Run 1' },
@@ -31,12 +31,13 @@ The Quine-McCluskey algorithm is a tabular method for minimising Boolean functio
 ### Mathematical Background
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-  Given a Boolean function <Math formula={`f: \\{0,1\\}^n \\rightarrow \\{0,1\\}`} />, the algorithm finds an expression
-  <Math
-    displayMode={true}
-    formula={`f = \\sum_{i=1}^{k} P_i`}
-  />
-  where each <Math formula={`P_i`} /> is a prime implicant (a product of literals that implies <Math formula={`f`} /> and cannot lose a literal without covering a 0 of <Math formula={`f`} />), the sum is logical OR, and the pair (<Math formula={`k`} />, total number of literals) is as small as possible in that order.
+  Given a Boolean function $f: \{0,1\}^n \rightarrow \{0,1\}$, the algorithm finds an expression
+
+  $$
+  f = \sum_{i=1}^{k} P_i
+  $$
+
+  where each $P_i$ is a prime implicant (a product of literals that implies $f$ and cannot lose a literal without covering a 0 of $f$), the sum is logical OR, and the pair ($k$, total number of literals) is as small as possible in that order.
 </TextBlock>
 
 ## Algorithm Phases
@@ -144,7 +145,7 @@ Both phases grow exponentially in the worst case, and choosing a minimum cover i
 ### Time Complexity
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-  - **Combination phase**: <Math formula={`O(c \\cdot n)`} /> per pass for <Math formula={`c`} /> cubes, at most <Math formula={`n + 1`} /> passes; <Math formula={`c`} /> can reach <Math formula={`3^n`} />
+  - **Combination phase**: $O(c \cdot n)$ per pass for $c$ cubes, at most $n + 1$ passes; $c$ can reach $3^n$
   - **Coverage table**: proportional to the number of (prime, minterm) pairs
   - **Cover search**: exponential in the worst case; the number of minimum solutions alone can be in the tens of thousands
 </TextBlock>
