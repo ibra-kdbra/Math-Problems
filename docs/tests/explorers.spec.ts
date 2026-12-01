@@ -56,8 +56,9 @@ test.describe('explorer registry', () => {
     await context.close();
   });
 
-  test('projects without an explorer or a demo have no Explore section', async ({ page }) => {
-    await page.goto('/math-chaos/chaos-equations/');
+  test('pages that are not projects have no Explore section', async ({ page }) => {
+    // every project now has an explorer or a live demo, so a guide page is the case without one
+    await page.goto('/getting-started/introduction/');
     await expect(page.locator('#explore')).toHaveCount(0);
     await expect(page.locator('[data-explorer]')).toHaveCount(0);
     await expect(page.locator('h1')).toHaveCount(1);

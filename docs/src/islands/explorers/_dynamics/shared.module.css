@@ -1,0 +1,201 @@
+/* Styles shared by the dynamics explorers. Tokens only. */
+
+/*
+ * A stage that is always dark: particle and glow pictures are drawn additively on a night plate, in
+ * both themes. `color-scheme: dark` makes light-dark() tokens (the stage colours) resolve to their
+ * dark values inside this box, and useThemeColors(spec, stageRef) reads them from here.
+ */
+.plate {
+  color-scheme: dark;
+}
+
+.canvas {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  outline-offset: -3px;
+  touch-action: none;
+}
+
+.grab {
+  cursor: grab;
+}
+
+.grab:active {
+  cursor: grabbing;
+}
+
+.crosshair {
+  cursor: crosshair;
+}
+
+.presets {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.presetButton {
+  display: grid;
+  justify-items: start;
+  gap: 2px;
+  inline-size: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-fg);
+  font-family: var(--font-sans);
+  text-align: start;
+  cursor: pointer;
+  transition: border-color var(--duration-fast) var(--ease-out), background-color var(--duration-fast) var(--ease-out);
+}
+
+.presetButton:hover {
+  border-color: var(--color-accent-border);
+  background: var(--color-accent-soft);
+}
+
+.presetButton[aria-pressed='true'] {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+}
+
+.presetName {
+  font-size: var(--text-sm);
+  font-weight: 650;
+}
+
+.presetNote {
+  color: var(--color-fg-muted);
+  font-size: var(--text-2xs);
+  line-height: 1.35;
+}
+
+.formulaStack {
+  display: grid;
+  gap: var(--space-2);
+  color: var(--color-fg);
+  font-size: var(--text-sm);
+}
+
+.formulaCaption {
+  margin: 0;
+  color: var(--color-fg-muted);
+  font-size: var(--text-xs);
+  font-weight: 650;
+}
+
+.field {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.fieldLabel {
+  color: var(--color-fg);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.textInput {
+  inline-size: 100%;
+  min-block-size: 2.5rem;
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+  color: var(--color-fg);
+  font-family: var(--font-mono);
+  font-size: var(--text-base);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.textInput:focus-visible {
+  border-color: var(--color-accent);
+  background: var(--color-surface);
+}
+
+.textInput[aria-invalid='true'] {
+  border-color: var(--color-danger);
+}
+
+.error {
+  margin: 0;
+  color: var(--color-danger);
+  font-size: var(--text-xs);
+}
+
+.hintText {
+  margin: 0;
+  color: var(--color-fg-subtle);
+  font-size: var(--text-xs);
+  line-height: var(--leading-snug);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chip {
+  padding: var(--space-0-5) var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  background: var(--color-surface);
+  color: var(--color-fg);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  letter-spacing: 0.08em;
+  cursor: pointer;
+}
+
+.chip:hover {
+  border-color: var(--color-accent-border);
+  background: var(--color-accent-soft);
+}
+
+.chip[aria-pressed='true'] {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+}
+
+.segment {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.fallbackSvg {
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.keys kbd {
+  font-family: var(--font-mono);
+}
+
+.chartBlock {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3) var(--space-1);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.chartTitle {
+  margin: 0;
+  color: var(--color-fg-muted);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+
+.chartCanvas {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+}

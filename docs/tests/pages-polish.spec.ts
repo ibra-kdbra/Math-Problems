@@ -44,10 +44,11 @@ test.describe('project hero', () => {
     expect(await poster.getAttribute('src')).toBe('/demos/genepool/poster.webp');
     expect(await poster.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBeGreaterThanOrEqual(1000);
 
-    // A project with neither shows the first picture of its page.
+    // Every project now has an explorer or a demo: a page image is only the last resort, so no
+    // project hero should fall back to it.
     await page.goto('/mandelbrot/coloring/');
-    await expect(page.locator('.project-hero [data-hero-kind="asset"]')).toHaveCount(1);
-    await expect(page.locator('.project-hero img[alt^="Screenshot of"]').first()).toBeVisible();
+    await expect(page.locator('.project-hero [data-hero-kind="explorer"]')).toHaveCount(1);
+    await expect(page.locator('.project-hero [data-hero-kind="asset"]')).toHaveCount(0);
   });
 });
 
@@ -67,7 +68,8 @@ test.describe('concept pages', () => {
     const users = g.edges.filter((e) => e.type === 'uses' && e.target === concept.id);
     await expect(page.locator('.card-list .project-card')).toHaveCount(users.length);
     await expect(page.locator('.card-list .project-card__media').first()).toBeVisible();
-    await expect(page.locator('.card-list .project-card__badge', { hasText: 'Interactive' })).toHaveCount(1);
+    // Both projects that use the Lorenz system (Lorenz Attractor, Chaos Theory Visuals) have explorers.
+    await expect(page.locator('.card-list .project-card__badge', { hasText: 'Interactive' })).toHaveCount(2);
     // Related concepts: the broader one first, every link leads to a page that exists.
     const related = page.locator('.related-concepts a');
     expect(await related.count()).toBeGreaterThan(4);
@@ -103,8 +105,8 @@ test.describe('domain pages', () => {
     const cards = page.locator('.card-list .project-card');
     expect(await cards.count()).toBeGreaterThanOrEqual(3);
     await expect(cards.first().locator('.project-card__badge', { hasText: 'Interactive' })).toBeVisible();
-    // Projects with something to run come first.
-    await expect(cards.first()).toContainText('Lorenz Attractor');
+    // Every project in the domain has something to run, so every card carries a badge.
+    for (const card of await cards.all()) await expect(card.locator('.project-card__badge').first()).toBeVisible();
     await expect(page.locator('.domain-concept').first()).toBeVisible();
     // Pictures load (lazily) when scrolled to.
     await cards.last().scrollIntoViewIfNeeded();
