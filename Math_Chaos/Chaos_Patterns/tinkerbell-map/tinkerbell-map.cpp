@@ -1,113 +1,130 @@
-// main.cpp
-#include <Eigen/Dense>
+// Tinkerbell map: plots an orbit of the map with OpenGL (GLFW window), coloured from red (first points)
+// to blue (last points). The view fits the whole orbit and keeps its aspect ratio when the window is resized.
+// Mouse: drag with the left button to pan, scroll to zoom; press R to reset the view.
+//   tinkerbell-map [--points N] [--frames N]
+//     --points  number of orbit points (default 100000)
+//     --frames  close after this many frames (default 0: run until the window is closed)
+
 #include <GLFW/glfw3.h>
-#include <iostream>
+
 #include <cmath>
-#include "OrbitCamera.h"
+#include <cstdio>
+#include <vector>
 
-// Initial conditions
-const int size = 100000;
-const float a = 0.9f, b = -0.6013f, c = 2.0f, d = 0.5f;
-const float x_o = -0.72f, y_o = -0.64f;
+#include "../common/options.h"
+#include "tinkerbell.h"
 
-float fnx(float x, float y) {
-    return x*x - y*y + a*x + b*y;
+static const char USAGE[] =
+    "usage: tinkerbell-map [--points N] [--frames N]\n"
+    "  --points  number of orbit points, starting from (-0.72, -0.64) (default 100000)\n"
+    "  --frames  close the window after this many frames (default 0: run until it is closed)\n"
+    "Drag with the left mouse button to pan, scroll to zoom, press R to reset the view.\n";
+
+struct ViewState {
+    tinkerbell::Box box{};
+    double zoom = 1.0;
+    double pan_x = 0.0;
+    double pan_y = 0.0;
+    bool dragging = false;
+    double last_x = 0.0;
+    double last_y = 0.0;
+};
+
+static tinkerbell::View current_view(GLFWwindow* window, const ViewState& state) {
+    int width = 0, height = 0;
+    glfwGetFramebufferSize(window, &width, &height);
+    const double aspect = height > 0 ? static_cast<double>(width) / height : 1.0;
+    return tinkerbell::fit(state.box, aspect, 0.05, state.zoom, state.pan_x, state.pan_y);
 }
 
-float fny(float x, float y) {
-    return 2*x*y + c*x + d*y;
+static void on_scroll(GLFWwindow* window, double, double offset) {
+    auto* state = static_cast<ViewState*>(glfwGetWindowUserPointer(window));
+    state->zoom *= std::pow(1.15, offset);
 }
 
-Eigen::MatrixXf iter() {
-    Eigen::MatrixXf pl(2, size);
-    pl(0, 0) = x_o;
-    pl(1, 0) = y_o;
-    for (int i = 1; i < size; ++i) {
-        pl(0, i) = fnx(pl(0, i-1), pl(1, i-1));
-        pl(1, i) = fny(pl(0, i-1), pl(1, i-1));
+static void on_key(GLFWwindow* window, int key, int, int action, int) {
+    auto* state = static_cast<ViewState*>(glfwGetWindowUserPointer(window));
+    if (key == GLFW_KEY_R && action == GLFW_PRESS) {
+        state->zoom = 1.0;
+        state->pan_x = state->pan_y = 0.0;
     }
-    return pl;
 }
 
-int main() {
-    // Calculate xy
-    Eigen::MatrixXf xy = iter();
+static void on_mouse_button(GLFWwindow* window, int button, int action, int) {
+    auto* state = static_cast<ViewState*>(glfwGetWindowUserPointer(window));
+    if (button != GLFW_MOUSE_BUTTON_LEFT) return;
+    state->dragging = action == GLFW_PRESS;
+    glfwGetCursorPos(window, &state->last_x, &state->last_y);
+}
 
-    // Initialize GLFW
+static void on_cursor(GLFWwindow* window, double x, double y) {
+    auto* state = static_cast<ViewState*>(glfwGetWindowUserPointer(window));
+    if (!state->dragging) return;
+    int width = 0, height = 0;
+    glfwGetWindowSize(window, &width, &height);
+    if (width > 0 && height > 0) {
+        const tinkerbell::View view = current_view(window, *state);
+        // move the picture with the cursor: shift the view the other way
+        state->pan_x -= (x - state->last_x) / width * (view.right - view.left);
+        state->pan_y += (y - state->last_y) / height * (view.top - view.bottom);
+    }
+    state->last_x = x;
+    state->last_y = y;
+}
+
+int main(int argc, char** argv) {
+    const chaos::Options options(argc, argv, {"points", "frames"}, USAGE);
+    const int count = static_cast<int>(options.integer("points", 100000, 1, 100000000));
+    const long long frames = options.integer("frames", 0, 0, 1000000000);
+
+    const std::vector<tinkerbell::Point> points = tinkerbell::orbit({-0.72f, -0.64f}, count);
+
     if (!glfwInit()) {
-        std::cerr << "Failed to initialize GLFW" << std::endl;
-        return -1;
+        std::fprintf(stderr, "Failed to initialize GLFW\n");
+        return 1;
     }
-
-    // Create a windowed mode window and its OpenGL context
-    GLFWwindow* window = glfwCreateWindow(800, 600, "Scatter Plot", NULL, NULL);
+    GLFWwindow* window = glfwCreateWindow(800, 600, "Tinkerbell map", nullptr, nullptr);
     if (!window) {
-        std::cerr << "Failed to create GLFW window" << std::endl;
+        std::fprintf(stderr, "Failed to create GLFW window\n");
         glfwTerminate();
-        return -1;
+        return 1;
     }
-
-    // Make the window's context current
     glfwMakeContextCurrent(window);
 
-    // OrbitCamera camera(5.0f);
+    ViewState state;
+    state.box = tinkerbell::bounds(points);
+    glfwSetWindowUserPointer(window, &state);
+    glfwSetScrollCallback(window, on_scroll);
+    glfwSetKeyCallback(window, on_key);
+    glfwSetMouseButtonCallback(window, on_mouse_button);
+    glfwSetCursorPosCallback(window, on_cursor);
 
-    double lastX = 400, lastY = 300;
-    float yaw = -90.0f, pitch = 0.0f;
-    float speed = 0.05f;
-    Eigen::Vector3f cameraPos(0.0f, 0.0f, 3.0f);
-    Eigen::Vector3f cameraFront(0.0f, 0.0f, -1.0f);
-    Eigen::Vector3f cameraUp(0.0f, 1.0f, 0.0f);
+    for (long long frame = 0; !glfwWindowShouldClose(window) && (frames == 0 || frame < frames); ++frame) {
+        // The projection is recomputed every frame, so resizing keeps the aspect ratio
+        int width = 0, height = 0;
+        glfwGetFramebufferSize(window, &width, &height);
+        glViewport(0, 0, width, height);
+        const tinkerbell::View view = current_view(window, state);
+        glMatrixMode(GL_PROJECTION);
+        glLoadIdentity();
+        glOrtho(view.left, view.right, view.bottom, view.top, -1.0, 1.0);
+        glMatrixMode(GL_MODELVIEW);
+        glLoadIdentity();
 
-    // Loop until the user closes the window
-    while (!glfwWindowShouldClose(window)) {
-        // Handle mouse input
-        double mouseX, mouseY;
-        glfwGetCursorPos(window, &mouseX, &mouseY);
-
-        float xoffset = mouseX - lastX;
-        float yoffset = lastY - mouseY; // reversed since y-coordinates range from bottom to top
-        lastX = mouseX;
-        lastY = mouseY;
-
-        float sensitivity = 0.1f;
-        xoffset *= sensitivity;
-        yoffset *= sensitivity;
-
-        yaw += xoffset;
-        pitch += yoffset;
-
-        // Make sure that when pitch is out of bounds, screen doesn't get flipped
-        if(pitch > 89.0f)
-            pitch = 89.0f;
-        if(pitch < -89.0f)
-            pitch = -89.0f;
-
-        Eigen::Vector3f front;
-        front[0] = cos(yaw) * cos(pitch);
-        front[1] = sin(pitch);
-        front[2] = sin(yaw) * cos(pitch);
-        cameraFront = front.normalized();
-
-        // Render here
-        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-
-        // Draw points
+        glClear(GL_COLOR_BUFFER_BIT);
         glBegin(GL_POINTS);
-        for (int i = 0; i < size; ++i) {
-            float t = static_cast<float>(i) / (size - 1);  // Normalize i to [0, 1]
-            glColor3f((1 - t), 0, t);  // Interpolate from red to blue
-            glVertex3f(xy(0, i), xy(1, i), 0.0f);  // Scale and translate points
+        for (std::size_t i = 0; i < points.size(); ++i) {
+            const float t = points.size() > 1 ? static_cast<float>(i) / static_cast<float>(points.size() - 1) : 0.0f;
+            glColor3f(1 - t, 0, t);  // red to blue
+            glVertex2f(points[i].x, points[i].y);
         }
         glEnd();
 
-        // Swap front and back buffers
         glfwSwapBuffers(window);
-
-        // Poll for and process events
         glfwPollEvents();
     }
 
+    glfwDestroyWindow(window);
     glfwTerminate();
     return 0;
 }

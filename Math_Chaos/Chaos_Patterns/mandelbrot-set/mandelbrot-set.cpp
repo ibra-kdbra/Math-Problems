@@ -1,102 +1,44 @@
-#include <iostream>
-#include <complex>
-#include <math.h>
-#include <fstream>
+// Mandelbrot set on the square [-2, 2] x [-2, 2], coloured by escape time, written as a binary PPM.
+//   mandelbrot-set [--size SIDE] [--iterations N] [--out FILE]
+// The original render is --size 2048 --iterations 2048.
 
-#define SIDE 2048
-#define ITER_MAX 2048
-#define PREC 15
+#include <cstdio>
+#include <string>
+#include <vector>
 
-typedef unsigned int u32;
-typedef unsigned char u8;
-typedef float db;
+#include "../common/options.h"
+#include "../common/ppm.h"
+#include "mandelbrot.h"
 
-//checked for bugs
-db setP(db num, u8 p) {
-	int n = (int)(num * pow(10,p));
-	db res = (db)(n / pow(10,p));
-	return res;
-}
+static const char USAGE[] =
+    "usage: mandelbrot-set [--size SIDE] [--iterations N] [--out FILE]\n"
+    "  --size        width and height of the square image in pixels (default 1024)\n"
+    "  --iterations  iterations before a point counts as inside the set (default 2048)\n"
+    "  --out         output file (default mandelbrot.ppm)\n";
 
+int main(int argc, char** argv) {
+    const chaos::Options options(argc, argv, {"size", "iterations", "out"}, USAGE);
+    const int side = static_cast<int>(options.integer("size", 1024, 1, 100000));
+    const unsigned max_iterations = static_cast<unsigned>(options.integer("iterations", 2048, 1, 100000000));
+    const std::string out = options.text("out", "mandelbrot.ppm");
 
-//checked for bugs
-db calcStep() {
-	u32 side = SIDE;
-	db step = 4.0 / side;
-	return step;
-}
-
-//checked for bugs
-u32 calcPt(db p) {
-	u32 res = (u32)((p+2)*(SIDE/4));
-	return res;
-}
-
-
-u32 mandelbrot(const std::complex<float>& zorc) {
-
-	//for julia set
-	//std::complex<float> c(0.355,0.355);
-	//std::complex<float> z(zorc);
-
-	//for mandelbrot set
-	std::complex<float> c(zorc);
-	std::complex<float> z(0,0);
-
-	u32 n = 0;
-
-	while(std::abs(z) <= 2 && n < ITER_MAX) {
-		//debug
-		//std::cout << real(z) << " " << imag(z) << "i" << std::endl;
-
-		z = z*z + c;
-		db r = setP(real(z),PREC);
-		db i = setP(imag(z),PREC);
-		std::complex<float> z(r,i);
-
-		n++;
-	}
-	return n;
-}
-
-//checked for bugs
-void plot(db x, db y, u32 n, std::ofstream& out) {
-	u32 X = calcPt(x);
-	u32 Y = calcPt(y);
-	u8 r = 0;
-	u8 g = n*15 + 42 % 255;
-	u8 b = 75;
-	if(n == ITER_MAX)
-		out << "0 0 0" << std::endl;
-	else
-		out << (int)r << " " << (int)g << " " << (int)b << std::endl;
-
-	//debug
-	//std::cout << (int)r << " " << (int)g << " " << (int)b << std::endl;
-}
-
-//checked for bugs
-db step = calcStep();
-u32 side = SIDE;
-
-int main() {
-
-	std::ofstream out("mandelbrot2.ppm");
-	out << "P3" << std::endl;
-	out << SIDE << " " << SIDE << std::endl;
-	out << "255" << std::endl;
-
-	//std::complex<float> a(0.5,-0.5);
-	//std::cout << mandelbrot(a) << std::endl;
-
-	for(db y = -2; y < 2; y+=step) {
-		if(y > SIDE)
-			break;
-		for(db x = -2; x < 2; x+=step) {
-			if(x > SIDE)
-				break;
-			u32 n = mandelbrot(std::complex<float>(x,y));
-			plot(x,y,n,out);
-		}
-	}
+    // Row i, column j shows c = (-2 + 4j/side) + (-2 + 4i/side) i (the set is symmetric about the real axis)
+    const double step = 4.0 / side;
+    std::vector<unsigned char> rgb(static_cast<std::size_t>(side) * static_cast<std::size_t>(side) * 3, 0);
+    for (int i = 0; i < side; ++i) {
+        const float ci = static_cast<float>(-2.0 + i * step);
+        for (int j = 0; j < side; ++j) {
+            const float cr = static_cast<float>(-2.0 + j * step);
+            const unsigned n = mandelbrot::iterations(cr, ci, max_iterations);
+            unsigned char* pixel = &rgb[(static_cast<std::size_t>(i) * side + j) * 3];
+            if (n == max_iterations) continue;  // inside the set: black
+            // Outside: the green channel cycles with the escape time
+            pixel[0] = 0;
+            pixel[1] = static_cast<unsigned char>((n * 15 + 42) % 256);
+            pixel[2] = 75;
+        }
+    }
+    if (!chaos::write_ppm(out, side, side, rgb)) return 1;
+    std::printf("wrote %s (%d x %d)\n", out.c_str(), side, side);
+    return 0;
 }
