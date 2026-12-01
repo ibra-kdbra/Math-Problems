@@ -3,9 +3,7 @@ title: Equations Plotter
 description: An interactive plotter (Dear ImGui and ImPlot) that resamples typed formulas for every view and breaks the curves at poles, jumps and domain edges.
 ---
 
-import { Steps } from '@astrojs/starlight/components';
-
-import { GroupName, TextBlock, ControlsTable, Math } from '../../../components/components'
+import { GroupName, TextBlock, ControlsTable, Steps } from '../../../components/components'
 
 <div class="space-y-0">
 <GroupName>Equations Field</GroupName>
@@ -27,23 +25,23 @@ functions can be shown at once, each with an optional derivative overlay.
   fixed-size stack. It is recompiled only when the text changes. A typo is reported under the box with a caret at
   the offending column, and the last valid formula stays on screen. Domain errors follow IEEE 754: `sqrt(-1)` is
   NaN and `1/0` is infinite.
-* **Grid tied to pixels.** For a plot <Math formula={`W`} /> pixels wide, <Math formula={`N = \\lceil W s \\rceil`} />
-  intervals with <Math formula={`x_i = x_{\\min} + i\\,(x_{\\max} - x_{\\min})/N`} />, where s is the number of samples
+* **Grid tied to pixels.** For a plot $W$ pixels wide, $N = \lceil W s \rceil$
+  intervals with $x_i = x_{\min} + i\,(x_{\max} - x_{\min})/N$, where s is the number of samples
   per pixel (default 1). The spacing therefore follows the visible range, and zooming into a window 0.01 wide
   still gives one sample per pixel.
-* **Domain edges.** Where <Math formula={`f(a)`} /> is finite and <Math formula={`f(b)`} /> is not (`sqrt(x)` at 0,
+* **Domain edges.** Where $f(a)$ is finite and $f(b)$ is not (`sqrt(x)` at 0,
   `log(x)` at 0), bisection finds the edge and the curve ends there.
 * **Jumps and poles.** Where two neighbouring values differ by more than a pixel, the interval is bisected and the
   half with the larger change is kept. For a continuous function the change shrinks with the width. Across a jump
   it does not, and across a pole it grows, so the curve is split between two neighbouring floating-point numbers.
   This finds the poles of `tan(x)`, `1/x` and `gamma(x)` and the steps of `floor(x)`.
-* **Smoothness.** A midpoint <Math formula={`M`} /> is added wherever its distance in pixels from the chord
-  <Math formula={`AB`} />, <Math formula={`|(B-A)\\times(M-A)|/\\lVert B-A\\rVert`} />, exceeds 0.5 px. Budgets keep
+* **Smoothness.** A midpoint $M$ is added wherever its distance in pixels from the chord
+  $AB$, $|(B-A)\times(M-A)|/\lVert B-A\rVert$, exceeds 0.5 px. Budgets keep
   input such as `sin(1/x)` fast.
 * **Guard band.** Each piece is clipped exactly at one view height above and below the visible range, so the
   renderer never receives huge values near a pole.
-* **Derivative.** <Math formula={`f'(x) \\approx \\frac{f(x+h)-f(x-h)}{2h}`} /> with
-  <Math formula={`h = \\varepsilon^{1/3}\\max(1,|x|)`} />. A kink of f (for example `abs(x)` at 0) shows as a gap
+* **Derivative.** $f'(x) \approx \frac{f(x+h)-f(x-h)}{2h}$ with
+  $h = \varepsilon^{1/3}\max(1,|x|)$. A kink of f (for example `abs(x)` at 0) shows as a gap
   in f', not as a vertical line.
 </TextBlock>
 

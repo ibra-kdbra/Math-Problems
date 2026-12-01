@@ -126,13 +126,4 @@ export default defineConfig({
   image: {
     responsiveStyles: false,
   },
-  vite: {
-    resolve: {
-      alias: {
-        // Compatibility shim: project pages still import Starlight's components. They resolve to
-        // our own implementations until a mechanical commit rewrites the imports.
-        '@astrojs/starlight/components': fileURLToPath(new URL('./src/components/compat/starlight.ts', import.meta.url)),
-      },
-    },
-  },
 });

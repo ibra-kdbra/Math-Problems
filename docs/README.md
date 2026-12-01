@@ -35,7 +35,7 @@ generated after the Astro build.
 ```
 docs/
   astro.config.mjs        Markdown pipeline (remark-math, KaTeX, Mermaid, code blocks), sitemap,
-                          and the alias that maps @astrojs/starlight/components to our components
+                          redirects
   src/content.config.ts   Content collections: docs pages, project manifests, domains, concepts
   src/content/docs/       Pages; a file's path is its URL (math-chaos/lorenz-attractor.mdx ->
                           /math-chaos/lorenz-attractor/)
@@ -43,7 +43,8 @@ docs/
   src/lib/nav.ts          Sidebar groups (Guides + one per domain) and previous/next order
   src/layouts/            BaseLayout (head, SEO, theme) and DocsLayout (header, sidebar, TOC, footer)
   src/components/         Page components (components.ts), academic/ (Theorem, Proof, Algorithm,
-                          Figure, Callout...), chart/, graph/, project/, shell/, compat/ (Starlight shims)
+                          Figure, Callout...), chart/, graph/, project/, shell/, content/ (Aside, Steps,
+                          Tabs, Badge, LinkCard, FileTree, Code)
   src/pages/              Routes: [...slug] (docs pages), concepts/, domains/, graph, graph.json,
                           og/ (Open Graph images), 404
   src/styles/tokens.css   Design tokens (colour, type, spacing, radius, shadow, motion; light and dark)

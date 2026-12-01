@@ -3,7 +3,7 @@ title: Sparse Matrix Library
 description: C++17 header-only library for solving systems of equations with sparse matrices using iterative methods.
 ---
 
-import { GroupName, TextBlock, Math } from '../../../components/components'
+import { GroupName, TextBlock } from '../../../components/components'
 
 <div class="space-y-0">
 <GroupName>Sparse Matrix</GroupName>
@@ -92,7 +92,7 @@ Preconditioning transforms the system into an equivalent one with better numeric
 ### Symmetric Gauss-Seidel Preconditioner
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-A static preconditioner with the form <Math formula={`M = (D + L)D^{-1}(D + U)`} />, where <Math formula={`D`} />, <Math formula={`L`} />, and <Math formula={`U`} /> are the diagonal, strictly lower triangular and strictly upper triangular parts of the matrix. Applying <Math formula={`M^{-1}`} /> is a forward solve with <Math formula={`D + L`} /> followed by a backward solve with <Math formula={`I + D^{-1}U`} />, so it needs no setup and no extra memory. Every diagonal entry must be non zero. `BiCGStab` applies it from the left, so `eps` then bounds the preconditioned residual <Math formula={`\\lVert M^{-1}(b - Ax) \\rVert_2`} />.
+A static preconditioner with the form $M = (D + L)D^{-1}(D + U)$, where $D$, $L$, and $U$ are the diagonal, strictly lower triangular and strictly upper triangular parts of the matrix. Applying $M^{-1}$ is a forward solve with $D + L$ followed by a backward solve with $I + D^{-1}U$, so it needs no setup and no extra memory. Every diagonal entry must be non zero. `BiCGStab` applies it from the left, so `eps` then bounds the preconditioned residual $\lVert M^{-1}(b - Ax) \rVert_2$.
 </TextBlock>
 
 ```cpp
@@ -105,7 +105,7 @@ SMM::SolverStatus status = SMM::BiCGStab(matrix, rhs, x, -1, 1e-10, precondition
 ### Incomplete Cholesky (IC0)
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-For SPD matrices only: <Math formula={`M = LL^T`} /> where <Math formula={`L`} /> has the sparsity pattern of the lower triangle of <Math formula={`A`} />. `init()` returns non zero when a pivot is not positive, i.e. the matrix is not positive definite.
+For SPD matrices only: $M = LL^T$ where $L$ has the sparsity pattern of the lower triangle of $A$. `init()` returns non zero when a pivot is not positive, i.e. the matrix is not positive definite.
 </TextBlock>
 
 ```cpp
