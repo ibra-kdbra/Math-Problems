@@ -62,7 +62,7 @@ explains the task runner and the manifests.
 
 | Project | What it is | Stack | Docs |
 | --- | --- | --- | --- |
-| **Chaos Equations**<br>[`Math_Chaos/Chaos-Equations`](Math_Chaos/Chaos-Equations) | Iterates random two-dimensional quadratic maps whose coefficients are -1, 0 or 1 while sweeping a time parameter, drawing each iterate as a coloured point; equations are shared as six-letter codes. | C++ · CMake | [page](https://docs-math.vercel.app/math-chaos/chaos-equations/) |
+| **Chaos Equations**<br>[`Math_Chaos/Chaos-Equations`](Math_Chaos/Chaos-Equations) | Iterates random two-dimensional quadratic maps whose coefficients are -1, 0 or 1 while sweeping a time parameter with an adaptive step, drawing each iterate as a coloured point with fading trails; equations are shared as six-letter codes. | C++ · CMake | [page](https://docs-math.vercel.app/math-chaos/chaos-equations/) |
 | **Chaos Theory Visuals**<br>[`Math_Chaos/Theories_Visuals`](Math_Chaos/Theories_Visuals) | Matplotlib scripts that integrate the Lorenz system (Euler, odeint, solve_ivp) and plot its projections, and draw the bifurcation diagram of the logistic map. | Python · pip | [page](https://docs-math.vercel.app/math-chaos/theories-visuals/) |
 | **Lorenz Attractor**<br>[`Math_Chaos/Lorenz-Attractor`](Math_Chaos/Lorenz-Attractor) | Integrates the Lorenz system with six Runge-Kutta methods (Euler to adaptive RKF45) and animates the trajectory in 3D with OpenGL and GLUT, with presets, mouse rotation and keys to change sigma, rho, beta, the time step and the solver. | C++ · Make | [page](https://docs-math.vercel.app/math-chaos/lorenz-attractor/) |
 
@@ -105,7 +105,7 @@ explains the task runner and the manifests.
 
 | Project | What it is | Stack | Docs |
 | --- | --- | --- | --- |
-| **Cryptography in C**<br>[`Security_Algorithms/Cryptographic_Clang`](Security_Algorithms/Cryptographic_Clang) | Educational C implementations of AES (CBC and CMAC), SHA-256, HMAC-SHA256 and RSA (PKCS#1 v1.5 signatures) on a small big-integer library, with demo programs and known-answer tests. | C · Make | [page](https://docs-math.vercel.app/security-algorithms/cryptographic-clang/) |
+| **Cryptography in C**<br>[`Security_Algorithms/Cryptographic_Clang`](Security_Algorithms/Cryptographic_Clang) | Readable C11 implementations of AES (CBC with PKCS#7, CMAC), SHA-256, HMAC-SHA-256, big integers with Montgomery exponentiation and RSA (key generation, PKCS#1 v1.5 signatures, PEM export), checked against the standards, Python and OpenSSL. | C · Make | [page](https://docs-math.vercel.app/security-algorithms/cryptographic-clang/) |
 | **Cryptography Performance Analysis**<br>[`Security_Algorithms/Cryptography-Analysis`](Security_Algorithms/Cryptography-Analysis) | Benchmarks RSA-OAEP and ECDSA (OpenSSL 3) against post-quantum KEMs (ML-KEM, sntrup761, FrodoKEM, BIKE) and signatures (Falcon, ML-DSA) from liboqs with one protocol, checking every result and writing median and p95 times and key sizes to CSV. | C · CMake | [page](https://docs-math.vercel.app/security-algorithms/cryptography-analysis/) |
 | **Solvatore**<br>[`Security_Algorithms/SOLvatore`](Security_Algorithms/SOLvatore) | Models a cipher's round function as SAT clauses over the bit-based division property and asks a SAT solver which output bits are balanced, finding integral distinguishers for over 40 ciphers. | Python · pip | [page](https://docs-math.vercel.app/security-algorithms/solvatore/) |
 
@@ -123,7 +123,7 @@ explains the task runner and the manifests.
 | Project | What it is | Stack | Docs |
 | --- | --- | --- | --- |
 | **Quine-McCluskey Minimiser**<br>[`Unique_Algorithms/Quine-McCluskey`](Unique_Algorithms/Quine-McCluskey) | Minimises Boolean functions: merges minterms and don't-cares into prime implicants, picks the essential ones and searches for minimum sum-of-products covers. | Python · pip | [page](https://docs-math.vercel.app/unique-algorithms/quine-mccluskey/) |
-| **Sorting Algorithms Visualization**<br>[`Sorting_algorithms_Visualization`](Sorting_algorithms_Visualization) | A Qt Widgets app that animates bubble, recursive bubble, cocktail, gnome, quick and heap sort on shuffled bars, counting comparisons and swaps. | C++ · CMake | [page](https://docs-math.vercel.app/sorting-algorithms/sorting-visualization/) |
+| **Sorting Algorithms Visualization**<br>[`Sorting_algorithms_Visualization`](Sorting_algorithms_Visualization) | A Qt Widgets app that animates bubble, recursive bubble, cocktail, gnome, quick and heap sort on shuffled columns, highlighting each step and counting comparisons and swaps; the algorithms are plain C++ templates tested without Qt. | C++ · CMake | [page](https://docs-math.vercel.app/sorting-algorithms/sorting-visualization/) |
 
 ### Calculus and symbolic computation
 
@@ -143,7 +143,7 @@ explains the task runner and the manifests.
 
 | Project | What it is | Stack | Docs |
 | --- | --- | --- | --- |
-| **dnslib**<br>[`Encoder_Decoder/dnslib`](Encoder_Decoder/dnslib) | A C++ library that maps DNS wire-format messages (header, questions and many resource-record types, with name compression) to classes and back, plus a minimal UDP server and client. | C++ · CMake | [page](https://docs-math.vercel.app/encoder-decoder/dnslib/) |
+| **dnslib**<br>[`Encoder_Decoder/dnslib`](Encoder_Decoder/dnslib) | A C++20 library that maps DNS wire-format messages (header, questions and many resource-record types, with name compression and loop-proof decompression) to C++ values and back, plus a toy UDP server, a query tool and fuzz tests. | C++ · CMake | [page](https://docs-math.vercel.app/encoder-decoder/dnslib/) |
 | **JPEG Encoder and Decoder**<br>[`Encoder_Decoder/image_en-decoding`](Encoder_Decoder/image_en-decoding) | A dependency-free C++17 JPEG codec - a baseline, extended and progressive Huffman JPEG decoder that writes BMP and a baseline JFIF encoder that reads 24-bit BMP - implementing the DCT, quantisation, Huffman coding and YCbCr. | C++ · Make | [page](https://docs-math.vercel.app/encoder-decoder/img-encoding/) |
 
 <!-- project-index:end -->
