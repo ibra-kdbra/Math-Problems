@@ -1,6 +1,2 @@
-# Build outputs
-*.exe
-/build/
-/x64/
-/Debug/
-/Release/
+build/
+saved.txt

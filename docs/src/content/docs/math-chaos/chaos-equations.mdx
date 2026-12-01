@@ -1,52 +1,59 @@
 ---
 title: Chaos Equations
-description: Mathematical art from random two-dimensional quadratic maps, drawn live with C++, SFML and OpenGL (after HackerPoet's Chaos Equations).
+description: Random quadratic maps of the plane with coefficients -1, 0 and 1, iterated while a time parameter sweeps, drawn live with C++ and SFML and shared as six-letter codes.
 ---
 
 import { GroupName, TextBlock, ControlsTable, Aside } from '../../../components/components'
 
 <div class="space-y-0">
 <GroupName>Math Chaos</GroupName>
-# Chaos-Equations
+# Chaos Equations
 </div>
 
-
 <TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
-Simple mathematical art created with C++, SFML and OpenGL: plots of random recursive equations, which
-often produce chaos and beautiful patterns. For every time t, a point (x, y) is initialized to (t, t),
-the equation is applied to the point many times, and each iteration is drawn in a unique color.
+A C++ and SFML program that draws random quadratic maps of the plane. For every value of a time parameter t it starts a point at (t, t), applies the map 800 times and draws each iterate in its own colour; then t moves on a little. Where the map is tame the coloured points glide along smooth curves, where it is chaotic they fill strange attractors that bend and fold as t changes. Every equation fits in a six-letter code that can be saved and loaded again.
 </TextBlock>
 
 <Aside type="note">
-This is [Chaos Equations](https://github.com/HackerPoet/Chaos-Equations) by HackerPoet (CodeParade),
-presented in [the original video](https://youtu.be/fDSIRXmnVvk), used under the MIT licence. This copy
-adds a portable CMake build, unit tests and a fixed reverse mode.
-Explore the source at [Math_Chaos/Chaos-Equations](https://github.com/ibra-kdbra/Math-Problems/tree/main/Math_Chaos/Chaos-Equations).
+The source, with build instructions and tests, is in [Math_Chaos/Chaos-Equations](https://github.com/ibra-kdbra/Math-Problems/tree/main/Math_Chaos/Chaos-Equations).
 </Aside>
 
-## The Math
+## The Mathematics
 
 <TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
-Each equation is a pair of quadratic maps in x, y and the time parameter t:
+An equation is a pair of quadratic polynomials in x, y and t:
 
 $$
 \begin{aligned} x' &= a_1 x^2 + a_2 y^2 + a_3 t^2 + a_4 xy + a_5 xt + a_6 yt + a_7 x + a_8 y + a_9 t \\ y' &= b_1 x^2 + b_2 y^2 + b_3 t^2 + b_4 xy + b_5 xt + b_6 yt + b_7 x + b_8 y + b_9 t \end{aligned}
 $$
 
-Every coefficient is −1, 0 or 1, so there are $3^{18}$ (about 387 million) equations.
-For each t the point starts at (t, t) and the map is applied 800 times, while t sweeps from −3 to 3.
-Many equations escape to infinity; some are chaotic and trace attractors that bend and fold as t changes.
-The time step is adaptive: t advances more slowly where the points on screen move quickly.
+Every coefficient is −1, 0 or 1, so there are $3^{18} = 387\,420\,489$ equations. For a fixed t this is an ordinary quadratic map $F_t$ of the plane, and the program draws the iterates $(x_n, y_n) = F_t(x_{n-1}, y_{n-1})$ for $n = 1, \dots, 800$ from $(x_0, y_0) = (t, t)$, while t sweeps from −3 to 3. An orbit that passes $10^6$ is dropped.
+
+Each iterate is a polynomial in t of degree up to $2^n$, so as t changes the points trace curves. Where $F_t$ is chaotic it stretches and folds the plane like the Hénon map: nearby orbits separate like $e^{\lambda n}$ for a positive Lyapunov exponent $\lambda$, the late iterates jump with the slightest change of t, and the points fill an attractor. For most pairs of an equation and a value of t the orbit escapes to infinity (92% in a sample of 2000 random equations).
 </TextBlock>
 
-### The 6-letter code
+### Adaptive Time Step
 
 <TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
-The 18 coefficients are saved as 6 letters. Each group of three coefficients (c0, c1, c2) is the base-3
-number $a = 9(c_0+1) + 3(c_1+1) + (c_2+1)$, between 0 and 26, written as the letter
-`_ABCDEFGHIJKLMNOPQRSTUVWXYZ`[a]. The first three letters encode x′, the last three y′; all-zero
-coefficients give `MMMMMM`, and letters are case-insensitive. For example `SJZOAH` is
-x′ = x² − y² − xt + x + y + t, y′ = y² − t² − xy − xt − x + y + t.
+Each frame takes 500 sub-steps in t. After a sub-step of size h the program measures m, the largest on-screen distance (in pixels) that an iterate moved, and chooses the next step so that it would move about one pixel:
+
+$$
+h' = \operatorname{clamp}\left(\min\left(\frac{h}{m},\; 1.05\,h\right),\; 10^{-7} s,\; 10^{-5} s\right)
+$$
+
+with s the playback speed (0.1 or 10 while a Shift key is held). Playback slows down at once where the picture changes quickly and speeds up again by at most 5% per sub-step; while nothing is on screen t jumps by $0.01\,s$. Step sizes are magnitudes and the direction only sets the sign, so playing backwards passes through exactly the same frames as playing forwards. At the base step a sweep takes 600,000 sub-steps, 20 seconds at 60 frames per second.
+</TextBlock>
+
+### Colours and Trails
+
+<TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
+Iterate n has the hue $(h_0 + n\varphi) \bmod 1$ with $\varphi = (\sqrt5 - 1)/2$ and a random $h_0$ per equation, so consecutive iterates always have clearly different colours. The points accumulate in an image that fades each frame by a factor of 0.80 (short trails) or 0.96 (long trails) followed by the subtraction of one colour level, so faint pixels really reach black.
+</TextBlock>
+
+### The Six-Letter Code
+
+<TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
+The 18 coefficients, x′ first, are read in groups of three $(c_0, c_1, c_2)$. Each group is the base-3 number $9(c_0+1) + 3(c_1+1) + (c_2+1)$, between 0 and 26, written as one character of `_ABCDEFGHIJKLMNOPQRSTUVWXYZ`. All-zero coefficients give `MMMMMM`, and codes are case-insensitive. For example `SJZOAH` is $x' = x^2 - y^2 - xt + x + y + t$, $y' = y^2 - t^2 - xy - xt - x + y + t$, and `MMPMMV` is the swap $x' = y$, $y' = x$.
 </TextBlock>
 
 ## Controls
@@ -54,18 +61,19 @@ x′ = x² − y² − xt + x + y + t, y′ = y² − t² − xy − xt − x + 
 <ControlsTable
   controls={[
     { key: "A", description: "Automatic mode: a new random equation after each sweep of t" },
-    { key: "R", description: "Repeat mode: keep the same equation" },
+    { key: "R", description: "Repeat mode: sweep the same equation again" },
     { key: "N", description: "New random equation now" },
     { key: "C", description: "Center and zoom on the points" },
     { key: "D", description: "Dot size (1, 3, 10 pixels)" },
-    { key: "I", description: "Iteration limit: hide the first 100 iterates" },
-    { key: "T", description: "Trail length (short, long, permanent, none)" },
+    { key: "I", description: "Hide or show the first 100 iterates of every orbit" },
+    { key: "T", description: "Trails: short, long, permanent, none" },
     { key: "P", description: "Pause" },
-    { key: "LShift", description: "Hold: slow down" },
-    { key: "RShift", description: "Hold: speed up" },
+    { key: "S", description: "Append the code to saved.txt" },
+    { key: "L", description: "Type a code in the window (- for _), Enter loads it, Esc cancels" },
+    { key: "H", description: "Show or hide the list of keys" },
     { key: "Space", description: "Hold: play t backwards" },
-    { key: "S", description: "Save the code to saved.txt" },
-    { key: "L", description: "Load a code (type it in the console)" },
+    { key: "LShift", description: "Hold: slower (x0.1)" },
+    { key: "RShift", description: "Hold: faster (x10)" },
     { key: "Esc", description: "Quit" },
   ]}
 />
@@ -73,16 +81,16 @@ x′ = x² − y² − xt + x + y + t, y′ = y² − t² − xy − xt − x + 
 ## Build and Run
 
 <TextBlock size="base" maxWidth="3xl" isProse={true} invertInDark={true}>
-Needs CMake 3.18+, a C++17 compiler, SFML 2.5 or newer 2.x and OpenGL. The font is embedded in the
-executable at build time. On Windows, pass `-DSFML_DIR=<SFML>/lib/cmake/SFML` to the first CMake command.
+Needs CMake 3.16+, a C++17 compiler, SFML 2.5 or 2.6 and OpenGL; fontconfig is optional. The on-screen text uses a system font (the file in `CHAOS_FONT`, else DejaVu Sans or another sans-serif font found by fontconfig or at its usual path); without one the program runs without text. The tests check the code format against known equations and all $3^9$ patterns of x′, the evaluation of the maps, the adaptive step (bounds, growth limit, exact mirroring of reverse play, skipping and wrapping) and the colours.
 </TextBlock>
 
 ```bash
-sudo apt install cmake g++ libsfml-dev libgl1-mesa-dev   # Ubuntu / Debian
+sudo apt install cmake g++ libsfml-dev libgl1-mesa-dev libfontconfig-dev fonts-dejavu-core   # Ubuntu / Debian
 cd Math_Chaos/Chaos-Equations
 cmake -S . -B build
 cmake --build build
-ctest --test-dir build                 # code format and time-step tests
-./build/ChaosEquations                 # random equations
-./build/ChaosEquations SJZOAH          # start with a given code
+ctest --test-dir build --output-on-failure
+./build/ChaosEquations                       # random equations
+./build/ChaosEquations SJZOAH                # this equation, repeat mode
+./build/ChaosEquations --seed 42 --time -0.5 --size 1600x900
 ```
