@@ -11,7 +11,7 @@ sbox = [0xB, 0xF, 3, 2, 0xA, 0xC, 9, 1, 6, 7, 8, 0, 0xE, 5, 0xD, 4]
 invsbox = [11, 7, 3, 2, 15, 13, 8, 9, 10, 6, 4, 0, 5, 14, 12, 1]
 
 shuffle = [0, 5, 10, 15, 4, 9, 14, 3, 8, 13, 2, 7, 12, 1, 6, 11]
-shufflei = range(16)
+shufflei = list(range(16))
 for i in range(16):
     shufflei[shuffle[i]] = i
 
@@ -36,14 +36,14 @@ def generate_Prince_version(forward, backward):
         for j in range(4):
             M[0].append([])
             for c in range(16):
-                M[0][i * 4 + j].append(m[(c / 4 + i) % 4][j][c % 4])
+                M[0][i * 4 + j].append(m[(c // 4 + i) % 4][j][c % 4])
 
     M.append([])
     for i in range(4):
         for j in range(4):
             M[1].append([])
             for c in range(16):
-                M[1][i * 4 + j].append(m[(c / 4 + i + 1) % 4][j][c % 4])
+                M[1][i * 4 + j].append(m[(c // 4 + i + 1) % 4][j][c % 4])
 
     def S():
         for i in range(16):

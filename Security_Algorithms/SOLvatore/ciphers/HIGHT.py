@@ -31,5 +31,5 @@ for i in range(n):
     HIGHT.apply_xor(t[16 + i], s[24 + i], s[24 + i])
     HIGHT.apply_xor(t[48 + i], s[56 + i], s[56 + i])
 
-shuffle = [7] + range(7)
+shuffle = [7] + list(range(7))
 HIGHT.shufflewords(shuffle, n, 1)

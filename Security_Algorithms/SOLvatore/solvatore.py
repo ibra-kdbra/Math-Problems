@@ -1,10 +1,6 @@
 """A division property solver based on the CryptoMiniSat 5 solver."""
 
 import sys
-from functools import reduce
-from itertools import combinations, product
-from math import log
-from operator import or_
 
 from pycryptosat import Solver
 
@@ -65,6 +61,7 @@ class Solvatore(object):
         if self.fresh_conditions:
             return
         self.solver = Solver()
+        self.round_states = []
         self.next_variable = 1
         self.state_bit = [i + 1 for i in range(self.state_size)]
         state = [self.state_bit[i] for i in range(self.state_size)]
@@ -244,7 +241,7 @@ class Solvatore(object):
         return cnf
 
     def get_anf(self, sbox):
-        n = int(log(len(sbox), 2))
+        n = len(sbox).bit_length() - 1  # exact, unlike int(log(len(sbox), 2))
         anf = [x for x in sbox]
         for i in range(n):
             mask = 1 << i
@@ -291,10 +288,17 @@ class Solvatore(object):
         return old_bit, new_bit
 
     def is_bit_balanced(self, bit, rnd, active):
+        """
+        Return True if state bit `bit` is balanced after `rnd` rounds when the
+        bits in `active` take all values and the other bits are constant.
+        """
         self.create_conditions()
         if bit >= self.state_size:
             raise ValueError("There are only {} state bits.".format(self.state_size))
-        active_bits = map(int, active)
+        self.check_round(rnd)
+        # A set, not map(): a Python 3 map object is consumed by the loop
+        # below, which made every later membership test fail.
+        active_bits = set(map(int, active))
         for active_bit in active_bits:
             if active_bit >= self.state_size or active_bit < 0:
                 print(
@@ -316,38 +320,42 @@ class Solvatore(object):
         unbalanced, _ = self.solver.solve(conditions)
         return not unbalanced
 
+    def check_round(self, rnd):
+        if not 0 <= rnd <= self.rounds:
+            raise ValueError(
+                "Round {} is outside the {} modelled rounds; call "
+                "set_rounds() first.".format(rnd, self.rounds)
+            )
+
     def distinguisher_exists(self, rnd):
-        # TODO: not working at the moment
+        """
+        Search for an integral distinguisher over `rnd` rounds.
+
+        A bit that is balanced for some set of active bits is also balanced
+        for every larger set, so the strongest non-trivial inputs are those
+        with exactly one constant bit. The method tries every position for
+        the constant bit and every output bit, and returns
+        (True, (constant_bit, balanced_bit)) for the first balanced bit it
+        finds, or (False, None). This takes up to state_size**2 solver calls.
+        """
         self.create_conditions()
-
-        # No all zero input, no all active input
-        input_allzero = [self.round_states[0][i] for i in range(self.state_size)]
-        input_allone = [-self.round_states[0][i] for i in range(self.state_size)]
-        self.addclause(input_allzero)
-        self.addclause(input_allone)
-
-        # At least one unit vector reachable
-        out_cond = [self.round_states[rnd][i] for i in range(self.state_size)]
-        self.addclause(out_cond)
-
-        # No pair should be sat together
-        for pair in combinations(range(self.state_size), 2):
-            exclude_pair = [
-                -self.round_states[rnd][pair[0]],
-                -self.round_states[rnd][pair[1]],
-            ]
-            self.addclause(exclude_pair)
-        sat, solution = self.solver.solve()
-
-        # for r in range(rnd + 1):
-        #     print("\nRound {}: ".format(r))
-        #     for i in self.round_states[r]:
-        #         print int(solution[i]),
-
-        return sat, solution
+        self.check_round(rnd)
+        for constant_bit in range(self.state_size):
+            active = [i for i in range(self.state_size) if i != constant_bit]
+            for bit in range(self.state_size):
+                if self.is_bit_balanced(bit, rnd, active):
+                    return True, (constant_bit, bit)
+        return False, None
 
     def is_reachable(self, output_bits, rnd, active_bits):
+        """
+        Return True if the division property vector with ones at
+        `output_bits` can be reached after `rnd` rounds from `active_bits`.
+        """
         self.create_conditions()
+        self.check_round(rnd)
+        active_bits = set(map(int, active_bits))
+        output_bits = set(map(int, output_bits))
         conditions = []
         for i in range(self.state_size):
             if i in active_bits:

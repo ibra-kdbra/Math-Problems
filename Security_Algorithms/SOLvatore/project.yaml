@@ -9,15 +9,15 @@ domain: cryptography
 languages: [Python]
 build:
   system: python
-  commands: [python3 -m venv .venv, .venv/bin/pip install pycryptosat]
+  commands: [python3 -m venv .venv, .venv/bin/pip install -r requirements.txt]
   requires:
-    pip: [pycryptosat]
-run: {command: python3 analysis_present.py, gui: false, headless: null}
-test: null
+    pip: [pycryptosat, pytest]
+run: {command: .venv/bin/python analysis_present.py, gui: false, headless: timeout 60 .venv/bin/python analysis_present.py}
+test: {command: .venv/bin/python -m pytest tests}
 license: MIT
 upstream: {url: 'https://github.com/kste/solvatore', author: 'Zahra Eskandari, Andreas Brasen Kidmose, Stefan Kölbl,
     Tyge Tiessen'}
 concepts: [cryptanalysis, boolean-algebra, sat-solving, block-ciphers]
 related: [cryptographic-clang]
 docs: security-algorithms/solvatore
-status: broken
+status: working

@@ -8,13 +8,53 @@ The idea behind these integral distinguishers is that we have a set of inputs to
 
 ## Install
 
-Solvatore requires the pqcryptosat python package. You can either get a current version from the [CryptoMiniSat repository] (<https://github.com/msoos/cryptominisat>) or install it with pip:
+Solvatore needs Python 3.9 or newer and the pycryptosat package (the Python bindings of
+[CryptoMiniSat](https://github.com/msoos/cryptominisat)); `requirements.txt` also lists pytest for the tests:
 
 ```bash
-pip install pycryptosat
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
 ```
 
-At the moment Solvatore has been tested with Python2,Python3.
+This copy has been ported to Python 3 and tested with Python 3.13 and pycryptosat 5.18.0. The original
+upstream code was only tested with Python 2 and does not work on Python 3 (every bit was reported as
+unbalanced, and several cipher models failed to import).
+
+## Running the analyses
+
+Run the scripts from this directory, with the virtual environment active (`source .venv/bin/activate`):
+
+| Script | What it does | Time (one core, 2.1 GHz Xeon) |
+| --- | --- | --- |
+| `python3 analysis_present.py` | 9-round PRESENT, every choice of one constant input bit | about 1.5 minutes |
+| `python3 analysis_mibs.py` | 6-round MIBS, every choice of one constant input bit | about 70 minutes (most queries prove a bit balanced, which is slow) |
+| `python3 analysis_skinny.py` | 10-round SKINNY-64 with input bits 24-27 constant | about 25 seconds; this nibble gives no distinguisher |
+| `python3 analysis_optimal.py` | starts from all one-constant-bit 18-round HIGHT distinguishers and combines their constant bits while bits stay balanced | about 20 seconds |
+
+`analysis_present.py` prints one block per constant bit that gives a distinguisher, for example
+
+```
+Found distinguisher!
+Constant Bits:  1 (1,)
+Balanced Bits:  4 [0, 4, 8, 12]
+```
+
+which means: if bit 1 of the input is fixed and the other 63 bits take all 2^63 values, then bits 0, 4,
+8 and 12 of the state after 9 rounds XOR to zero over those inputs, whatever the key. Bits are numbered
+as in the cipher description (`s0` ... `s63`).
+
+## Tests
+
+```bash
+.venv/bin/python -m pytest tests                       # about 2 minutes
+SOLVATORE_SLOW=1 .venv/bin/python -m pytest tests      # adds full scans, much longer
+```
+
+The tests import every cipher model and build a one-round SAT model of each, pin the 9-round PRESENT
+distinguishers (balanced bits `[0, 4, 8, 12]` for constant bit 1, 28 balanced bits for constant bit 0)
+and the absence of a 10-round one, check the PRESENT S-box against the specification, and cover the
+solver API (`is_bit_balanced` with any iterable of active bits, reloading a cipher,
+`distinguisher_exists`, `is_reachable`).
 
 ## Description of a cryptographic primitive
 

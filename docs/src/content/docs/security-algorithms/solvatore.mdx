@@ -47,19 +47,26 @@ The tool searches for sets of inputs where certain output bits are "balanced." A
 ### Installation
 
 <Steps>
-1. **Install Dependencies**
-   Solvatore requires the `pycryptosat` package.
+1. **Python Environment**
+   Python 3.9 or newer. This copy was ported to Python 3 and tested with Python 3.13 and pycryptosat 5.18.0; the original upstream code only ran on Python 2.
+
+2. **Install Dependencies**
+   From the `Security_Algorithms/SOLvatore` directory:
    ```bash
-   pip install pycryptosat
+   python3 -m venv .venv
+   .venv/bin/pip install -r requirements.txt
    ```
 
-2. **Python Environment**
-   Compatible with both Python 2 and Python 3.
+3. **Run an analysis or the tests**
+   ```bash
+   .venv/bin/python analysis_present.py   # about 1-2 minutes
+   .venv/bin/python -m pytest tests       # about 2 minutes
+   ```
 </Steps>
 
 ## Example: Analyzing PRESENT
 
-To analyze a cipher like `PRESENT`, you define its structure and use the Solvatore solver to check for balanced bits.
+To analyze a cipher like `PRESENT`, you define its structure and use the Solvatore solver to check for balanced bits. Run this from the `SOLvatore` directory; it prints `Found distinguisher!` after a few seconds.
 
 ```python
 from solvatore import Solvatore
@@ -77,6 +84,8 @@ active_bits = {i for i in range(1, 64)} # Bit 0 is constant
 if solver.is_bit_balanced(0, rounds, active_bits):
     print("Found distinguisher!")
 ```
+
+`analysis_present.py` repeats this for every output bit and every choice of the constant bit. With bit 1 constant, bits 0, 4, 8 and 12 are balanced after 9 rounds: XORed over all 2<sup>63</sup> inputs they give 0 whatever the key. No input with one constant bit gives a balanced bit after 10 rounds. The test suite pins both results.
 
 ## Technical Components
 

@@ -3,7 +3,7 @@ from cipher_description import CipherDescription
 size = 64
 LBlock = CipherDescription(size)
 s = ["s{}".format(i) for i in range(size)]
-t = ["t{}".format(i) for i in range(size / 2)]
+t = ["t{}".format(i) for i in range(size // 2)]
 
 s0 = [14, 9, 15, 0, 13, 4, 10, 11, 1, 2, 8, 3, 7, 6, 12, 5]
 s1 = [4, 11, 14, 9, 15, 13, 0, 10, 7, 12, 5, 6, 2, 8, 1, 3]
@@ -27,14 +27,14 @@ shuffle2 = [1, 2, 3, 0]
 shuffle3 = [4, 12, 0, 8, 20, 28, 16, 24]
 
 LBlock.shufflewords(shuffle2, 8, 0)
-for i in range(size / 2):
+for i in range(size // 2):
     LBlock.apply_mov(s[i + 32], t[i])
 for i in range(8):
     bits = t[4 * i : 4 * (i + 1)]
     bits.reverse()
     LBlock.apply_sbox("S{}".format(i), bits, bits)
 
-for i in range(size / 2):
-    LBlock.apply_xor(t[shuffle3[i / 4] + i % 4], s[i], s[i])
+for i in range(size // 2):
+    LBlock.apply_xor(t[shuffle3[i // 4] + i % 4], s[i], s[i])
 
 LBlock.shufflewords(shuffle1, 32, 0)

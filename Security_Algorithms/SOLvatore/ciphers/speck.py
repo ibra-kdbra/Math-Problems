@@ -18,7 +18,7 @@ def generate_speck_version(n, a, b):
 
     if n % a == 0:
         for j in range(a):
-            shift = ["s{}".format(n + j + (i * (n - a)) % n) for i in range(n / a)]
+            shift = ["s{}".format(n + j + (i * (n - a)) % n) for i in range(n // a)]
             speck.apply_permutation(shift)
     else:
         shift = ["s{}".format(n + (i * (n - a)) % n) for i in range(n)]
@@ -27,7 +27,7 @@ def generate_speck_version(n, a, b):
     speck.add_mod(x, y, x, n, 0)
     if n % b == 0:
         for j in range(b):
-            shift = ["s{}".format(j + i * b) for i in range(n / b)]
+            shift = ["s{}".format(j + i * b) for i in range(n // b)]
             speck.apply_permutation(shift)
     else:
         shift = ["s{}".format((i * b) % n) for i in range(n)]

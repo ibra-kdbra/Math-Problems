@@ -8,7 +8,7 @@ def generate_GIFT_version(size):
     # Sbox layer
     sbox = [1, 0xA, 4, 0xC, 6, 0xF, 3, 9, 2, 0xD, 0xB, 7, 5, 0, 8, 0xE]
     GIFT.add_sbox("S_box", sbox)
-    for i in range(size / 4):
+    for i in range(size // 4):
         bits = s[i * 4 : (i + 1) * 4]
         bits.reverse()
         GIFT.apply_sbox("S_box", bits, bits)

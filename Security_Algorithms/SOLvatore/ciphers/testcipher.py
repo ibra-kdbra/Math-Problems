@@ -38,7 +38,7 @@ def generate_test_version(wordsize):
             bits.append("s{}".format(wordsize * i + wordsize - 1 - j))
         test.apply_sbox("S-box", bits, bits)
 
-    test.shufflewords(shuffle, wordsize)
+    test.shufflewords(shuffle, wordsize, 1)
 
     # MixColumn
     test.apply_MC(wordsize, MC, Rp, 4, 4)

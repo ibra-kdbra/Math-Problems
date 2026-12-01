@@ -311,7 +311,7 @@ class CipherDescription:
                 # print (d-1)*wordsize*(i/wordsize+1)+i
                 self.apply_mov(
                     "t{}".format(i),
-                    "s{}".format((d - 1) * wordsize * (i / wordsize + 1) + i),
+                    "s{}".format((d - 1) * wordsize * (i // wordsize + 1) + i),
                 )
 
     def shufflewords(self, shuffle, wordsize, rev):
