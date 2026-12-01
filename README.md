@@ -3,7 +3,7 @@
   <p><b>Computational Explorations in Chaos, Evolution, and Algorithmic Topology</b></p>
 
   [![Research Framework](https://img.shields.io/badge/Research-Computational%20Mathematics-blue.svg)](https://github.com/ibra-kdbra/Math-Problems)
-  [![Licence: MIT and third-party](https://img.shields.io/badge/Licence-MIT%20%2B%20third--party-yellow.svg)](THIRD_PARTY.md)
+  [![Licence: MIT](https://img.shields.io/badge/Licence-MIT-yellow.svg)](LICENSE)
   [![Environment](https://img.shields.io/badge/Environment-Multilingual-green.svg)](#technologies)
 
   <br />
@@ -82,9 +82,9 @@ explains the task runner and the manifests.
 
 | Project | What it is | Stack | Docs |
 | --- | --- | --- | --- |
-| **GenePool Swimbots**<br>[`Math_Chaos/GenePool`](Math_Chaos/GenePool) | An artificial-life simulation in which swimbots with genetically encoded bodies swim, eat and choose mates, so that natural and sexual selection evolve better swimmers over time. | JavaScript, HTML, CSS · none (browser) | [page](https://docs-math.vercel.app/math-chaos/genepool/) |
+| **GenePool**<br>[`Math_Chaos/GenePool`](Math_Chaos/GenePool) | An artificial-life simulation in which creatures with genetically encoded bodies swim by fluid drag, eat and choose mates, so that natural and sexual selection evolve better swimmers over time. | JavaScript, HTML, CSS · none (browser) | [page](https://docs-math.vercel.app/math-chaos/genepool/) |
 | **Gravity Particles**<br>[`Math_Chaos/Gravity_Particles`](Math_Chaos/Gravity_Particles) | A raylib particle toy: 100,000 particles are pulled toward the mouse cursor with an inverse-distance acceleration, damped every frame and wrapped around the screen edges. | C++ · CMake | [page](https://docs-math.vercel.app/math-chaos/gravity-particles/) |
-| **Lenia**<br>[`Math_Chaos/Lenia`](Math_Chaos/Lenia) | Continuous cellular automata: a real-valued grid is convolved with a smooth ring-shaped kernel and updated by a growth function, producing self-organising, moving lifeforms. | JavaScript, Python (Jupyter), MATLAB · pip | [page](https://docs-math.vercel.app/math-chaos/lenia/) |
+| **Lenia**<br>[`Math_Chaos/Lenia`](Math_Chaos/Lenia) | Continuous cellular automata: a real-valued grid is convolved by FFT with a smooth ring-shaped kernel and updated by a growth function, producing self-organising gliders, rotators and oscillators; a browser app, a NumPy package with a creature search, and an Octave script. | JavaScript, Python, Octave · pip | [page](https://docs-math.vercel.app/math-chaos/lenia/) |
 | **Particle Life**<br>[`Math_Chaos/Particle_Life`](Math_Chaos/Particle_Life) | Thousands of particles of several types interact through an asymmetric attraction matrix with short-range repulsion and friction, producing cell-like emergent structures. | Java · Gradle | [page](https://docs-math.vercel.app/math-chaos/particle-life/) |
 | **Physarum Transport Networks**<br>[`Math_Chaos/Physarum`](Math_Chaos/Physarum) | Millions of agents of several species sense a trail map, turn toward stronger trail, move and deposit, while the maps diffuse and decay, forming slime-mould-like transport networks; a PNG renderer and a live OpenGL viewer. | Go · Go | [page](https://docs-math.vercel.app/math-chaos/physarum/) |
 | **Primordial Particle System**<br>[`Math_Chaos/Primordial-Particle-System`](Math_Chaos/Primordial-Particle-System) | Particles turn by alpha + beta * N * sign(R - L) from the neighbours on each side and move at constant speed, producing cell-like structures that grow and divide (Schmickl and Stefanec). | JavaScript, HTML · none (browser) | [page](https://docs-math.vercel.app/math-chaos/primordial-particle-system/) |
@@ -160,7 +160,7 @@ This multi-disciplinary laboratory leverages a multilingual stack:
   SFML, raylib, Dear ImGui and Qt 6 / QML (e.g. the Lorenz attractor, LeaPHI, Equa Plot, the number-theory app).
 * **Python / NumPy:** metaheuristics, path planning, logic minimisation, SAT-based cryptanalysis and plotting.
 * **JavaScript / WebGL:** browser simulations such as Lenia, GenePool and the Primordial Particle System.
-* **Java / LWJGL:** Particle Life. **Go:** the Physarum transport-network simulation. **MATLAB:** a Lenia port.
+* **Java / LWJGL:** Particle Life. **Go:** the Physarum transport-network simulation. **GNU Octave:** a Lenia script checked against NumPy.
 * **Astro / MDX:** the interactive documentation at [docs-math.vercel.app](https://docs-math.vercel.app).
 
 <div align="center">
@@ -173,11 +173,10 @@ This multi-disciplinary laboratory leverages a multilingual stack:
 
 ## ⚖️ Licensing
 
-Original work in this repository is released under the [MIT licence](LICENSE). Several projects are derived
-from, or bundle, open-source work by other authors; those directories keep their original licences (MIT,
-NCSA, Apache 2.0, GPL-3.0, AGPL-3.0, and MIT with the Commons Clause for GenePool), credit their authors in
-their READMEs, and ship their own licence files. [`THIRD_PARTY.md`](THIRD_PARTY.md) lists every one of them
-and is generated from the project manifests.
+Every project in this repository is original work released under the [MIT licence](LICENSE). No
+third-party source code, fonts or media are stored here; libraries that some projects download at build
+time keep their own licences. [`THIRD_PARTY.md`](THIRD_PARTY.md), generated from the project manifests,
+records this and would list any exception.
 
 ---
 

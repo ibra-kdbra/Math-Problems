@@ -36,9 +36,8 @@ const en = {
   'pager.label': 'More pages',
   'pager.prev': 'Previous',
   'pager.next': 'Next',
-  'footer.licence':
-    'Code is MIT licensed unless a project says otherwise; third-party code keeps its own licence, listed in',
-  'footer.thirdParty': 'THIRD_PARTY.md',
+  'footer.licence': 'Every project is original work released under the',
+  'footer.licenceLink': 'MIT licence',
   'footer.source': 'Source on GitHub',
   'footer.issues': 'Report an issue',
   'footer.builtWith': 'Built from the project manifests and the concept vocabulary in the repository.',

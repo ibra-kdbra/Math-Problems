@@ -10,7 +10,6 @@ export const REPO_SLUG = 'ibra-kdbra/Math-Problems';
 export const REPO_URL = `https://github.com/${REPO_SLUG}`;
 export const REPO_BRANCH = 'main';
 export const ISSUES_URL = `${REPO_URL}/issues`;
-export const THIRD_PARTY_URL = `${REPO_URL}/blob/${REPO_BRANCH}/THIRD_PARTY.md`;
 export const LICENSE_URL = `${REPO_URL}/blob/${REPO_BRANCH}/LICENSE`;
 export const DEFAULT_LOCALE = 'en';
 

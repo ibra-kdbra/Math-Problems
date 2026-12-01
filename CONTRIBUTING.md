@@ -84,9 +84,10 @@ npm run build      # what CI builds
 - [ ] A `project.yaml` with working `build`, `run` (with a `headless` command for CI where possible) and
       `test` commands; `python3 scripts/validate_manifests.py` passes. CI picks the project up automatically.
 - [ ] Tests that check real properties (known values, invariants, reference implementations), seeded.
-- [ ] Third-party code: keep its `LICENSE` file and credit the author in the README; set `license`,
-      `upstream` and `vendored` in the manifest, then run `python3 scripts/third_party.py` and
-      `python3 scripts/readme_index.py` to refresh `THIRD_PARTY.md` and the README index.
+- [ ] Original work only: do not copy code, fonts or media from other projects. Use libraries through the
+      build system (CMake FetchContent, pip, npm, Gradle, Go modules) instead of committing them. Then run
+      `python3 scripts/third_party.py` and `python3 scripts/readme_index.py` to refresh `THIRD_PARTY.md`
+      and the README index.
 - [ ] A docs page under `docs/src/content/docs/` and its path in the manifest's `docs` field.
 - [ ] `python3 scripts/mp.py ci <id>` passes from a clean checkout.
 

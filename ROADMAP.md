@@ -67,13 +67,16 @@ into `main`.
 
 Phase 2, done:
 
-- Upstream licence files and credits restored for 16 third-party projects.
-- Root licensing settled ([#25](https://github.com/ibra-kdbra/Math-Problems/issues/25)): original work is MIT; [`THIRD_PARTY.md`](THIRD_PARTY.md), generated
-  from the manifests by `scripts/third_party.py`, lists each derived project and bundled component with
-  its licence, and CI fails if it goes stale.
-- Projects whose upstream ships no licence were rewritten from scratch as original MIT code, with tests:
-  the JPEG codec ([#12](https://github.com/ibra-kdbra/Math-Problems/issues/12)), Equa Plot ([#14](https://github.com/ibra-kdbra/Math-Problems/issues/14)), the firefly ([#30](https://github.com/ibra-kdbra/Math-Problems/issues/30)), bat-search ([#31](https://github.com/ibra-kdbra/Math-Problems/issues/31)) and
-  flower-pollination ([#32](https://github.com/ibra-kdbra/Math-Problems/issues/32)) optimisers, and path planning ([#33](https://github.com/ibra-kdbra/Math-Problems/issues/33)).
+- Every project is original MIT work ([#25](https://github.com/ibra-kdbra/Math-Problems/issues/25)). All 23 projects that held code from other
+  repositories were rewritten from scratch in clean-room conditions, with tests:
+  - first the six whose sources had no licence: the JPEG codec ([#12](https://github.com/ibra-kdbra/Math-Problems/issues/12)), Equa Plot ([#14](https://github.com/ibra-kdbra/Math-Problems/issues/14)),
+    the firefly ([#30](https://github.com/ibra-kdbra/Math-Problems/issues/30)), bat-search ([#31](https://github.com/ibra-kdbra/Math-Problems/issues/31)) and flower-pollination ([#32](https://github.com/ibra-kdbra/Math-Problems/issues/32)) optimisers, and path
+    planning ([#33](https://github.com/ibra-kdbra/Math-Problems/issues/33));
+  - then the other 17, which had carried their authors' licence files.
+  
+  LeaPHI fetches Dear ImGui at build time instead of keeping a copy. [`THIRD_PARTY.md`](THIRD_PARTY.md), generated from
+  the manifests by `scripts/third_party.py`, records that the tree holds no third-party code, and CI
+  fails if it goes stale.
 - The commercial audio in Chaos_Dotter was removed ([#21](https://github.com/ibra-kdbra/Math-Problems/issues/21)). LeaPHI's non-free Triangle library
   was replaced by its own constrained Delaunay triangulation ([#22](https://github.com/ibra-kdbra/Math-Problems/issues/22)).
 - Committed binaries removed.

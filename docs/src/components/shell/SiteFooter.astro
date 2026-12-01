@@ -1,6 +1,6 @@
 ---
-/** Site footer: licence note (THIRD_PARTY.md), repository and issue links. */
-import { ISSUES_URL, REPO_URL, SITE_NAME, THIRD_PARTY_URL } from '../../config';
+/** Site footer: licence note, repository and issue links. */
+import { ISSUES_URL, LICENSE_URL, REPO_URL, SITE_NAME } from '../../config';
 import { t } from '../../i18n/ui';
 import Logo from './Logo.astro';
 ---
@@ -12,7 +12,7 @@ import Logo from './Logo.astro';
       <span>{SITE_NAME}</span>
     </div>
     <p class="site-footer__licence">
-      {t('footer.licence')} <a href={THIRD_PARTY_URL}>{t('footer.thirdParty')}</a>.
+      {t('footer.licence')} <a href={LICENSE_URL}>{t('footer.licenceLink')}</a>.
     </p>
     <ul class="site-footer__links">
       <li><a href={REPO_URL}>{t('footer.source')}</a></li>

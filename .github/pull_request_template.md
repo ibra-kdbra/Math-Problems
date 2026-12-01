@@ -12,6 +12,6 @@
 - [ ] `python3 scripts/mp.py ci <project-id>` passes from a clean checkout
 - [ ] Tests added or updated (a bug fix includes a test that failed before the fix)
 - [ ] README and docs page updated if behaviour, usage or controls changed
-- [ ] Third-party code keeps its licence and credit
+- [ ] No code, fonts or media copied from other projects (libraries come through the build system)
 - [ ] No binaries, build outputs or large media committed
 - [ ] New project: the checklist in [CONTRIBUTING.md](../CONTRIBUTING.md#-adding-a-new-project) is done
