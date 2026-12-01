@@ -1,70 +1,74 @@
 cmake_minimum_required(VERSION 3.16)
-project(SortingVisualization VERSION 1.0 LANGUAGES CXX)
-
-# Builds with Qt 6 (6.2 or newer) or Qt 5.15. Qt 6 is preferred when both are installed; pass
-# -DSORTING_QT_VERSION=5 to build with Qt 5.
+project(SortingVisualization VERSION 2.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+  set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
+endif()
 set(CMAKE_AUTOMOC ON)
-set(CMAKE_AUTOUIC ON)
-set(CMAKE_AUTOUIC_SEARCH_PATHS ${CMAKE_CURRENT_SOURCE_DIR}/src)
 
-option(SORTING_BUILD_TESTS "Build the tests" ON)
+option(SORTVIS_TESTS "Build the tests" ON)
+set(SORTVIS_QT "" CACHE STRING "Qt major version (6 or 5); empty uses Qt 6 when it is installed, else Qt 5")
 
-set(SORTING_QT_VERSION "" CACHE STRING "Qt major version to build with (5 or 6); empty: Qt 6 if found, else Qt 5")
-if(SORTING_QT_VERSION)
-    set(QT_VERSION_MAJOR ${SORTING_QT_VERSION})
+set(qt_components Widgets)
+if(SORTVIS_TESTS)
+  list(APPEND qt_components Test)
+endif()
+
+if(SORTVIS_QT)
+  find_package(Qt${SORTVIS_QT} REQUIRED COMPONENTS ${qt_components})
+  set(qt Qt${SORTVIS_QT})
 else()
-    find_package(QT NAMES Qt6 Qt5 REQUIRED COMPONENTS Widgets)
+  find_package(Qt6 6.2 QUIET COMPONENTS ${qt_components})
+  if(Qt6_FOUND)
+    set(qt Qt6)
+  else()
+    find_package(Qt5 5.15 REQUIRED COMPONENTS ${qt_components})
+    set(qt Qt5)
+  endif()
 endif()
-find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS Widgets)
-set(QT_VERSION ${Qt${QT_VERSION_MAJOR}Widgets_VERSION})
-message(STATUS "Building with Qt ${QT_VERSION}")
-if(QT_VERSION_MAJOR EQUAL 5 AND QT_VERSION VERSION_LESS 5.15)
-    message(FATAL_ERROR "Qt 5.15 or Qt 6 is required, found ${QT_VERSION}")
+message(STATUS "SortingVisualization: building with ${qt}")
+
+if(MSVC)
+  set(warnings /W4)
+else()
+  set(warnings -Wall -Wextra -Wpedantic)
 endif()
 
-# The window and the sorting thread, shared by the program and the window test
-add_library(sorting_visualization_gui STATIC
-    src/visualization.cpp
-    src/algorithms.cpp
-    src/widget.ui
-    include/visualization.h
-    include/algorithms.h
-    include/sorting_algorithms.h
-)
-target_include_directories(sorting_visualization_gui PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(sorting_visualization_gui PUBLIC Qt::Widgets)
+find_package(Threads REQUIRED)
+
+# Everything but main(), shared by the program and the window test.
+add_library(sortvis_ui STATIC
+  src/sort_algorithms.hpp
+  src/sort_worker.hpp src/sort_worker.cpp
+  src/bar_canvas.hpp src/bar_canvas.cpp
+  src/sort_window.hpp src/sort_window.cpp)
+target_include_directories(sortvis_ui PUBLIC src)
+target_link_libraries(sortvis_ui PUBLIC ${qt}::Widgets Threads::Threads)
+target_compile_options(sortvis_ui PRIVATE ${warnings})
 
 add_executable(SortingVisualization src/main.cpp)
-target_link_libraries(SortingVisualization PRIVATE sorting_visualization_gui)
+target_link_libraries(SortingVisualization PRIVATE sortvis_ui)
+target_compile_options(SortingVisualization PRIVATE ${warnings})
 
-if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
-    target_compile_options(sorting_visualization_gui PRIVATE -Wall -Wextra)
-    target_compile_options(SortingVisualization PRIVATE -Wall -Wextra)
-endif()
+include(GNUInstallDirs)
+install(TARGETS SortingVisualization RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 
-install(TARGETS SortingVisualization RUNTIME DESTINATION bin)
+if(SORTVIS_TESTS)
+  enable_testing()
 
-if(SORTING_BUILD_TESTS)
-    enable_testing()
+  # The algorithms alone: no Qt, no display.
+  add_executable(algorithms_test tests/algorithms_test.cpp)
+  target_include_directories(algorithms_test PRIVATE src)
+  target_compile_options(algorithms_test PRIVATE ${warnings})
+  add_test(NAME algorithms_test COMMAND algorithms_test)
 
-    # The algorithms on their own: no Qt and no display needed
-    add_executable(sorting_algorithms_test test/sorting_algorithms_test.cpp)
-    target_include_directories(sorting_algorithms_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-    add_test(NAME sorting_algorithms_test COMMAND sorting_algorithms_test)
-
-    # The window, on Qt's offscreen platform
-    find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS Test)
-    add_executable(widget_test test/widget_test.cpp)
-    target_link_libraries(widget_test PRIVATE sorting_visualization_gui Qt::Test)
-    add_test(NAME widget_test COMMAND widget_test)
-    set_tests_properties(widget_test PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 300)
-
-    foreach(target sorting_algorithms_test widget_test)
-        if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
-            target_compile_options(${target} PRIVATE -Wall -Wextra)
-        endif()
-    endforeach()
+  # The window, driven through Qt Test on the offscreen platform.
+  add_executable(window_test tests/window_test.cpp)
+  target_link_libraries(window_test PRIVATE sortvis_ui ${qt}::Test)
+  target_compile_options(window_test PRIVATE ${warnings})
+  add_test(NAME window_test COMMAND window_test)
+  set_tests_properties(window_test PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 300)
 endif()

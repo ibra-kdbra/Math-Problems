@@ -28,7 +28,7 @@
     </tr>
     <tr>
       <td align="center"><img src=".github/readme/mandelbrot-coloring.jpg" width="300" alt="Mandelbrot set with smooth colouring"/><br/><b>Mandelbrot Set</b><br/><i>Explore the infinite depths of fractal geometry.</i></td>
-      <td align="center"><img src=".github/readme/sorting-visualization.jpg" width="400" alt="Gnome sort halfway through sorting 200 bars"/><br/><b>Sorting Visualization</b><br/><i>Observe the mechanical elegance of algorithmic data sorting.</i></td>
+      <td align="center"><img src=".github/readme/sorting-visualization.jpg" width="400" alt="Gnome sort halfway through sorting 100 bars"/><br/><b>Sorting Visualization</b><br/><i>Observe the mechanical elegance of algorithmic data sorting.</i></td>
     </tr>
   </table>
 </div>

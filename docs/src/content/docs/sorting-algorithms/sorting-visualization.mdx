@@ -1,17 +1,17 @@
 ---
 title: Sorting Algorithms Visualization
-description: Interactive visualization of popular sorting algorithms using Qt framework.
+description: A Qt desktop app that animates six sorting algorithms on shuffled columns, highlighting every step and counting comparisons and swaps.
 ---
 
 import { GroupName, TextBlock, Album } from '../../../components/components'
 
 export const sortingSamples = [
-  { src: '/imgs/sorting_algorithms/1.gif', alt: 'Bubble Sort Visualization' },
-  { src: '/imgs/sorting_algorithms/2.gif', alt: 'Recursive Bubble Sort Visualization' },
-  { src: '/imgs/sorting_algorithms/3.gif', alt: 'Cocktail Sort Visualization' },
-  { src: '/imgs/sorting_algorithms/4.gif', alt: 'Gnome Sort Visualization' },
-  { src: '/imgs/sorting_algorithms/5.gif', alt: 'Quick Sort Visualization' },
-  { src: '/imgs/sorting_algorithms/6.gif', alt: 'Heap Sort Visualization' }
+  { src: '/imgs/sorting_algorithms/1.gif', alt: 'Bubble Sort on 100 columns', caption: 'Bubble Sort, 1 ms delay' },
+  { src: '/imgs/sorting_algorithms/2.gif', alt: 'Recursive Bubble Sort on 100 columns', caption: 'Recursive Bubble Sort, 2 ms' },
+  { src: '/imgs/sorting_algorithms/3.gif', alt: 'Cocktail Sort on 100 columns', caption: 'Cocktail Sort, 2 ms' },
+  { src: '/imgs/sorting_algorithms/4.gif', alt: 'Gnome Sort on 100 columns', caption: 'Gnome Sort, 2 ms' },
+  { src: '/imgs/sorting_algorithms/5.gif', alt: 'Quick Sort on 100 columns', caption: 'Quick Sort, 20 ms' },
+  { src: '/imgs/sorting_algorithms/6.gif', alt: 'Heap Sort on 100 columns', caption: 'Heap Sort, 12 ms' }
 ];
 
 <div class="space-y-0">
@@ -20,63 +20,75 @@ export const sortingSamples = [
 </div>
 
 <TextBlock size="lg" maxWidth="3xl" weight="medium" isProse invertInDark>
-A Qt desktop application that animates six sorting algorithms. It draws columns of increasing height (a right-angled triangle), shuffles them, and sorts them step by step with the chosen algorithm while counting comparisons and swaps. The previews below were recorded with 200 columns and a 1 ms delay.
+A Qt desktop application that animates six sorting algorithms. It draws a staircase of columns, shuffles it, and sorts it step by step with the chosen algorithm: the pair of columns in the latest step is drawn in amber (compared) or red (swapped), two counters track comparisons and swaps, and the sorted columns turn green from left to right. The clips below were recorded from the program with 100 columns and seed 2026.
 </TextBlock>
 
 <Album title="Sorting Algorithm Visualizations" images={sortingSamples} columns={2} />
 
-## Implemented Algorithms
+## The Mathematics of the Counters
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-Each algorithm sorts the shuffled column heights in ascending order. n is the number of columns.
+The shuffled row is a permutation $\pi$ of $1, \dots, n$. An **inversion** is a pair of positions $i < j$ with $\pi(i) > \pi(j)$. Swapping two neighbours that are out of order removes exactly one inversion, so the four algorithms that only swap neighbours (bubble, recursive bubble, cocktail and gnome) make exactly $\operatorname{inv}(\pi)$ swaps. Each of the $\binom{n}{2}$ pairs of a uniformly random permutation is inverted with probability 1/2, hence
+
+$$
+\mathbb{E}[\operatorname{inv}(\pi)] = \frac{n(n-1)}{4},
+$$
+
+2475 swaps on average for 100 columns. Quick sort with a Lomuto partition compares the $m-1$ other elements of a part with its pivot, which gives on average $C(n) = 2(n+1)H_n - 4n \approx 1.39\, n \log_2 n$ comparisons, with $H_n$ the $n$-th harmonic number (about 648 for $n = 100$).
 </TextBlock>
+
+## Implemented Algorithms
 
 | Algorithm | Comparisons | How it works |
 | --- | --- | --- |
-| Bubble Sort | always n(n-1) | n passes over the whole array, swapping neighbours that are out of order (no early exit) |
-| Recursive Bubble Sort | always n(n-1)/2 | one pass over the first n columns, then the same on the first n-1 |
-| Cocktail Sort | O(n²), O(n) if already sorted | bubble passes in alternating directions until a pass makes no swap |
-| Gnome Sort | O(n²), O(n) if already sorted | moves forward while neighbours are in order and steps back after each swap |
-| Quick Sort | O(n log n) on average, O(n²) worst case | Lomuto partition with the last column as the pivot |
-| Heap Sort | O(n log n) | builds a max-heap, then repeatedly moves the maximum to the end |
-
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-The window counts **Comparisons** (two columns compared) and **Swaps** (two columns exchanged). For the four adjacent-swap sorts (bubble, recursive bubble, cocktail and gnome) the number of swaps equals the number of inversions in the shuffled columns.
-</TextBlock>
+| Bubble Sort | exactly $n(n-1)$ | $n$ passes over all $n-1$ neighbouring pairs, swapping the pairs out of order; no shortcut |
+| Recursive Bubble Sort | exactly $n(n-1)/2$ | one pass over the first $m$ columns puts their maximum last, then the same on the first $m-1$ |
+| Cocktail Sort | $n-1$ if already sorted, $O(n^2)$ | passes in alternating directions; the unsorted window shrinks to the last swap of each pass, and a pass without swaps ends the sort |
+| Gnome Sort | $n-1$ if already sorted, at most $2\operatorname{inv}(\pi) + n - 1$ | walks right while neighbours are in order and steps back after each swap |
+| Quick Sort | $2(n+1)H_n - 4n$ on average, $n(n-1)/2$ on sorted input | Lomuto partition around the last column, recursing into the smaller part so the stack stays $O(\log n)$ deep |
+| Heap Sort | at most $2n \log_2 n + 2n$ | builds a max-heap in place (children of $k$ at $2k+1$ and $2k+2$), then repeatedly swaps the root behind the heap and sifts down |
 
 ## How It Works
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-- **Columns**: n columns with heights `height * i / n` for i = 1..n, shuffled with `std::mt19937` seeded from `std::random_device`, so every run starts from a different order (there is no seed setting).
-- **Algorithms**: plain C++ templates in `include/sorting_algorithms.h` that report every comparison and swap to an observer. They have no Qt dependency and are unit tested on their own.
-- **Animation**: a worker `QThread` runs the chosen algorithm on a copy of the heights. After each comparison it emits a signal and sleeps for the chosen delay (1 to 20 ms); after each swap it emits a signal that the window uses to exchange the two column rectangles. Cancelling interrupts the sleep and stops the sort.
-- **Selection**: the list row picks one of the six algorithms.
+- **Columns**: column $k$ of $n$ has height $k/n$ of the canvas, computed from its index, so every column count gives $n$ distinct heights. The order is shuffled with `std::shuffle` and a Mersenne Twister seeded from `std::random_device`, or from `--seed`.
+- **Algorithms**: plain C++ templates in `src/sort_algorithms.hpp`. They read and swap values only through a probe that reports each comparison and swap to an observer, so they have no Qt dependency and are tested on their own.
+- **Pacing**: a worker `QThread` sorts a private copy of the heights. Its observer mirrors each step into a published copy under a mutex and waits for the chosen delay after every comparison. The window copies the published state 60 times per second.
+- **Cancelling**: Cancel sets a flag and wakes the waiting thread; the observer throws at the next step, the sort unwinds and the thread is joined. Closing the window does the same, so no thread is ever terminated and nothing leaks.
 </TextBlock>
 
 ## Usage
 
-### Build
+### Build and Test
 
 ```bash
+sudo apt install cmake g++ qt6-base-dev     # Ubuntu 24.04
 cd Sorting_algorithms_Visualization
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build
-ctest --test-dir build
+ctest --test-dir build --output-on-failure
 ./build/SortingVisualization
 ```
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-It needs Qt 6.2 or newer (on Ubuntu 24.04: `sudo apt install qt6-base-dev cmake g++`) or Qt 5.15 (add `-DSORTING_QT_VERSION=5`). The legacy qmake project `SortingVisualization.pro` builds the same program with `qmake6 && make`, without the tests. Without a display, run it under `xvfb-run -a` or with `QT_QPA_PLATFORM=offscreen`.
+Qt 6.2 or newer is used when installed; Qt 5.15 works with `-DSORTVIS_QT=5` (package `qtbase5-dev`). Without a display, run it under `xvfb-run -a` or with `QT_QPA_PLATFORM=offscreen`. `algorithms_test` checks every algorithm without Qt (sortedness, replay of the reported swaps, exact comparison counts, swaps equal to inversions, average counts over 400 shuffles); `window_test` drives the real window on the offscreen platform.
 </TextBlock>
+
+### Options
+
+| Option | Meaning |
+| --- | --- |
+| `--algorithm NAME` | `bubble`, `recursive-bubble`, `cocktail`, `gnome`, `quick` or `heap` |
+| `--columns N` | 10 to 500 columns (default 100) |
+| `--delay MS` | pause after each comparison, 0 to 50 ms (default 2) |
+| `--seed N` | reproducible shuffles |
+| `--start` | start sorting one second after the window opens |
+| `--exit-when-done` | quit once the sort has finished |
 
 ### Operation
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-1. **Select an algorithm** in the list; this enables the controls.
-2. **Optionally set** the amount of columns (50 to 500; the arrows step by 50) and the delay after each comparison (1 to 20 ms). Changing either reshuffles the columns.
-3. **Press sort**. The button turns into **cancel** while sorting and into **new sort** when the sort ends; the sorted columns then turn green one by one.
+1. **Pick an algorithm** in the list (Bubble Sort is selected at start).
+2. **Set** the number of columns (the arrows step by 10; a new count reshuffles) and the delay, which can also be changed during a sort.
+3. **Press Sort**. The button reads **Cancel** while sorting and **Shuffle** afterwards, which deals a new random order.
 </TextBlock>
-
-## Credits
-
-The visualizer is [letelete/visualization-of-sorting-algorithms](https://github.com/letelete/visualization-of-sorting-algorithms) by Bruno Kawka, used under the MIT licence.
