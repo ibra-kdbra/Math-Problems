@@ -29,7 +29,7 @@ func benchStep(b *testing.B, preset string, size, agents, species int) {
 	}
 	b.ResetTimer()
 	start := cpuSeconds()
-	for b.Loop() {
+	for i := 0; i < b.N; i++ {
 		w.Advance()
 	}
 	b.ReportMetric((cpuSeconds()-start)*1000/float64(b.N), "cpu-ms/step")
