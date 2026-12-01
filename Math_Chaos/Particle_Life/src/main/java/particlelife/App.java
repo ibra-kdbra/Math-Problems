@@ -1,7 +1,7 @@
 package particlelife;
 
-import imgui.ImDrawList;
 import imgui.ImColor;
+import imgui.ImDrawList;
 import imgui.ImGui;
 import imgui.ImGuiIO;
 import imgui.gl3.ImGuiImplGl3;
@@ -12,13 +12,18 @@ import org.lwjgl.opengl.GL;
 import org.lwjgl.system.MemoryStack;
 import particlelife.gfx.Camera;
 import particlelife.gfx.ParticleRenderer;
+import particlelife.gfx.Recorder;
 import particlelife.gfx.Screenshot;
 import particlelife.gfx.TrailBuffer;
 import particlelife.gui.ControlPanel;
 import particlelife.gui.Tool;
+import particlelife.io.SafeFiles;
+import particlelife.sim.CursorShape;
 import particlelife.sim.Simulation;
+import particlelife.sim.Torus;
 
 import java.io.IOException;
+import java.nio.FloatBuffer;
 import java.nio.IntBuffer;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
@@ -33,7 +38,7 @@ public final class App implements AutoCloseable {
 
     /** Particles added per frame while the spawn tool is held. */
     private static final int SPAWN_PER_FRAME = 12;
-    private static final double SCROLL_ZOOM = 1.15;
+    private static final DateTimeFormatter STAMP = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss");
 
     private final Session session;
     private final Options options;
@@ -45,6 +50,7 @@ public final class App implements AutoCloseable {
     private ParticleRenderer particleRenderer;
     private TrailBuffer trailBuffer;
     private ControlPanel panel;
+    private Recorder recorder;
     private boolean imguiReady;
 
     private double mouseX;
@@ -57,6 +63,7 @@ public final class App implements AutoCloseable {
     private final int[] windowed = new int[4];
     private boolean screenshotRequested;
     private double physicsMillis;
+    private float uiScale = 1;
 
     public App(Session session, Options options) {
         this.session = session;
@@ -70,7 +77,7 @@ public final class App implements AutoCloseable {
         loop();
     }
 
-    private void open() {
+    private void open() throws IOException {
         GLFWErrorCallback.createPrint(System.err).set();
         // On an X11-only display (e.g. Xvfb) skip probing for Wayland, which only prints noise.
         if (System.getenv("WAYLAND_DISPLAY") == null && System.getenv("DISPLAY") != null
@@ -92,7 +99,7 @@ public final class App implements AutoCloseable {
         }
         glfwMakeContextCurrent(window);
         GL.createCapabilities();
-        glfwSwapInterval(1);
+        glfwSwapInterval(options.vsync ? 1 : 0);
 
         // Our callbacks first: ImGui's backend installs its own and forwards to these.
         glfwSetKeyCallback(window, (w, key, scancode, action, mods) -> onKey(key, action, mods));
@@ -105,13 +112,16 @@ public final class App implements AutoCloseable {
         ImGuiIO io = ImGui.getIO();
         io.setIniFilename(null); // do not write imgui.ini into the working directory
         ImGui.styleColorsDark();
+        uiScale = options.uiScale != null ? options.uiScale : displayScale();
+        ImGui.getStyle().scaleAllSizes(uiScale);
+        ImGui.getStyle().setFontScaleDpi(uiScale);
         imguiGlfw.init(window, true);
         imguiGl3.init("#version 330 core");
         imguiReady = true;
 
         particleRenderer = new ParticleRenderer();
         trailBuffer = new TrailBuffer();
-        panel = new ControlPanel(session);
+        panel = new ControlPanel(session, uiScale);
         session.setClipboard(new Session.Clipboard() {
             @Override
             public String get() {
@@ -124,7 +134,31 @@ public final class App implements AutoCloseable {
                 glfwSetClipboardString(window, text);
             }
         });
+        if (options.record != null) {
+            recorder = new Recorder(options.record);
+        }
+        if (options.fullscreen) {
+            toggleFullscreen();
+        }
         glfwShowWindow(window);
+    }
+
+    /**
+     * Interface scale for this display: the content scale reported by the system, divided by the
+     * ratio of framebuffer pixels to window coordinates (on macOS the window coordinates are
+     * already scaled, on Windows and Linux they are device pixels).
+     */
+    private float displayScale() {
+        try (MemoryStack stack = MemoryStack.stackPush()) {
+            FloatBuffer sx = stack.mallocFloat(1);
+            FloatBuffer sy = stack.mallocFloat(1);
+            glfwGetWindowContentScale(window, sx, sy);
+            int[] win = size(true);
+            int[] fb = size(false);
+            float ratio = (float) fb[0] / win[0];
+            float scale = sx.get(0) / Math.max(1f, ratio);
+            return Math.max(0.75f, Math.min(4f, scale));
+        }
     }
 
     private void loop() throws IOException {
@@ -144,7 +178,7 @@ public final class App implements AutoCloseable {
 
             long t0 = System.nanoTime();
             long stepsBefore = session.sim.steps();
-            session.advance();
+            session.advance(frameSeconds);
             long steps = session.sim.steps() - stepsBefore;
             if (steps > 0) {
                 double ms = (System.nanoTime() - t0) / 1e6 / steps;
@@ -155,14 +189,14 @@ public final class App implements AutoCloseable {
             }
 
             trailBuffer.begin(fb[0], fb[1], session.render);
-            particleRenderer.draw(session.sim, camera, session.render, session.typeColours());
-            trailBuffer.present(fb[0], fb[1]);
+            particleRenderer.draw(session.sim, camera, session.render, session.typeColours(), fb[0], fb[1]);
+            trailBuffer.present(fb[0], fb[1], session.render);
 
             imguiGl3.newFrame();
             imguiGlfw.newFrame();
             ImGui.newFrame();
             overlay();
-            panel.draw(physicsMillis, ImGui.getIO().getFramerate());
+            panel.draw(physicsMillis, ImGui.getIO().getFramerate(), recorder != null);
             ImGui.render();
             imguiGl3.renderDrawData(ImGui.getDrawData());
 
@@ -170,10 +204,12 @@ public final class App implements AutoCloseable {
             boolean finalFrame = options.frames > 0 && frame >= options.frames;
             if (screenshotRequested) {
                 screenshotRequested = false;
-                Path file = Path.of("particle-life-"
-                        + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss")) + ".png");
+                Path file = SafeFiles.unused(Path.of("."), "particle-life-" + LocalDateTime.now().format(STAMP), ".png");
                 Screenshot.save(file, fb[0], fb[1]);
-                session.say("saved " + file);
+                session.say("saved " + file.normalize());
+            }
+            if (recorder != null && !recorder.capture(fb[0], fb[1])) {
+                stopRecording();
             }
             if (finalFrame && options.screenshot != null) {
                 Screenshot.save(options.screenshot, fb[0], fb[1]);
@@ -200,7 +236,7 @@ public final class App implements AutoCloseable {
         }
     }
 
-    /** World border and cursor circle, drawn behind the panel. */
+    /** World border, cursor shape, selected particle and status line, drawn behind the panel. */
     private void overlay() {
         ImDrawList dl = ImGui.getBackgroundDrawList();
         double size = session.params.worldSize();
@@ -210,42 +246,113 @@ public final class App implements AutoCloseable {
                     (float) camera.toScreenX(size), (float) camera.toScreenY(size), colour);
         }
         boolean overPanel = ImGui.getIO().getWantCaptureMouse();
-        if (toolHeld || !overPanel) {
-            float r = (float) (session.cursorRadius * camera.scale());
-            int colour = switch (session.tool) {
-                case DRAG -> ImColor.rgba(1f, 1f, 1f, 0.45f);
-                case SPAWN -> ImColor.rgba(0.4f, 1f, 0.5f, 0.6f);
-                case ERASE -> ImColor.rgba(1f, 0.4f, 0.4f, 0.6f);
-            };
-            dl.addCircle((float) mouseX, (float) mouseY, r, colour, 48, toolHeld ? 2f : 1f);
+        if (session.tool != Tool.INSPECT && (toolHeld || !overPanel)) {
+            cursorShape(dl);
+        }
+        selectedMarker(dl);
+        statusLine(dl);
+    }
+
+    private void cursorShape(ImDrawList dl) {
+        float r = (float) (session.cursorRadius * camera.scale());
+        int colour = switch (session.tool) {
+            case DRAG -> ImColor.rgba(1f, 1f, 1f, 0.45f);
+            case SPAWN -> ImColor.rgba(0.4f, 1f, 0.5f, 0.6f);
+            case ERASE -> ImColor.rgba(1f, 0.4f, 0.4f, 0.6f);
+            case INSPECT -> ImColor.rgba(1f, 1f, 0.5f, 0.6f);
+        };
+        float thickness = toolHeld ? 2f : 1f;
+        float x = (float) mouseX;
+        float y = (float) mouseY;
+        switch (session.cursorShape) {
+            case CIRCLE -> dl.addCircle(x, y, r, colour, 48, thickness);
+            case SQUARE -> dl.addRect(x - r, y - r, x + r, y + r, colour, 0f, 0, thickness);
+            case EVERYTHING -> {
+                float arm = 10f * uiScale;
+                dl.addLine(x - arm, y, x + arm, y, colour, thickness);
+                dl.addLine(x, y - arm, x, y + arm, colour, thickness);
+            }
+        }
+    }
+
+    /** A ring around the particle picked with the inspect tool (at the periodic copy nearest to the view). */
+    private void selectedMarker(ImDrawList dl) {
+        Simulation sim = session.sim;
+        int i = session.selected;
+        if (i < 0 || i >= sim.count()) {
+            return;
+        }
+        double size = session.params.worldSize();
+        double dx = session.params.wrap() ? Torus.delta(camera.centreX(), sim.x(i), size) : sim.x(i) - camera.centreX();
+        double dy = session.params.wrap() ? Torus.delta(camera.centreY(), sim.y(i), size) : sim.y(i) - camera.centreY();
+        float sx = (float) (0.5 * camera.width() + dx * camera.scale());
+        float sy = (float) (0.5 * camera.height() + dy * camera.scale());
+        float r = Math.max(9f * uiScale, (float) (session.render.radius * camera.scale()) * 3f);
+        dl.addCircle(sx, sy, r, ImColor.rgba(1f, 1f, 0.4f, 0.95f), 32, 2f);
+        dl.addCircle(sx, sy, r + 3f * uiScale, ImColor.rgba(0f, 0f, 0f, 0.6f), 32, 1f);
+    }
+
+    /** Status message and recording indicator at the bottom of the window. */
+    private void statusLine(ImDrawList dl) {
+        String message = session.message();
+        float lineHeight = ImGui.getFontSize() + 6f * uiScale;
+        float y = camera.height() - lineHeight - 4f * uiScale;
+        if (!message.isEmpty()) {
+            float width = ImGui.calcTextSizeX(message);
+            float x = 0.5f * (camera.width() - width);
+            dl.addRectFilled(x - 8f * uiScale, y - 2f * uiScale, x + width + 8f * uiScale, y + lineHeight,
+                    ImColor.rgba(0f, 0f, 0f, 0.65f), 4f * uiScale);
+            dl.addText(x, y + 1f * uiScale, ImColor.rgba(0.98f, 0.9f, 0.5f, 1f), message);
+        }
+        if (recorder != null) {
+            String rec = "REC " + recorder.frames();
+            float width = ImGui.calcTextSizeX(rec);
+            float x = camera.width() - width - 16f * uiScale;
+            dl.addCircleFilled(x - 10f * uiScale, y + 0.5f * lineHeight, 5f * uiScale, ImColor.rgba(1f, 0.2f, 0.2f, 1f));
+            dl.addText(x, y + 1f * uiScale, ImColor.rgba(1f, 0.6f, 0.6f, 1f), rec);
         }
     }
 
     private void applyTool() {
-        if (!toolHeld) {
+        if (!toolHeld || session.tool == Tool.INSPECT) {
             return;
         }
         Simulation sim = session.sim;
         double wx = camera.toWorldX(mouseX);
         double wy = camera.toWorldY(mouseY);
+        CursorShape shape = session.cursorShape;
         switch (session.tool) {
             case DRAG -> {
                 if (wx != toolX || wy != toolY) {
-                    sim.push(toolX, toolY, session.cursorRadius, wx - toolX, wy - toolY);
+                    sim.push(toolX, toolY, shape, session.cursorRadius, wx - toolX, wy - toolY);
                 }
             }
-            case SPAWN -> sim.spawn(wx, wy, session.cursorRadius, SPAWN_PER_FRAME, session.brushType);
-            case ERASE -> sim.erase(wx, wy, session.cursorRadius);
+            case SPAWN -> sim.spawn(wx, wy, shape, session.cursorRadius, SPAWN_PER_FRAME, session.brushType);
+            case ERASE -> {
+                if (sim.erase(wx, wy, shape, session.cursorRadius) > 0) {
+                    session.selected = -1; // the indices of the remaining particles have shifted
+                }
+            }
+            default -> {
+                // inspect acts on the click, not while held
+            }
         }
         toolX = wx;
         toolY = wy;
+    }
+
+    private void inspectAt(double sx, double sy) {
+        double wx = camera.toWorldX(sx);
+        double wy = camera.toWorldY(sy);
+        double reach = Math.max(session.cursorRadius, 12 / camera.scale());
+        session.selected = session.sim.nearest(wx, wy, reach);
     }
 
     private void keyboardPan(double seconds) {
         if (ImGui.getIO().getWantCaptureKeyboard()) {
             return;
         }
-        double speed = 0.6 * Math.min(camera.width(), camera.height()) * seconds;
+        double speed = session.cameraSpeed * Math.min(camera.width(), camera.height()) * seconds;
         double dx = 0;
         double dy = 0;
         if (glfwGetKey(window, GLFW_KEY_LEFT) == GLFW_PRESS) {
@@ -265,10 +372,51 @@ public final class App implements AutoCloseable {
         }
     }
 
+    // ------------------------------------------------------------------ recording and files
+
+    private void toggleRecording() {
+        if (recorder != null) {
+            stopRecording();
+            return;
+        }
+        Path dir = Path.of("particle-life-rec-" + LocalDateTime.now().format(STAMP));
+        try {
+            recorder = new Recorder(dir);
+            session.say("recording to " + dir + " (F10 stops)");
+        } catch (IOException e) {
+            session.say("cannot record: " + e.getMessage());
+        }
+    }
+
+    private void stopRecording() {
+        if (recorder == null) {
+            return;
+        }
+        Recorder finished = recorder;
+        recorder = null;
+        try {
+            finished.close();
+            session.say("recorded " + finished.frames() + " frames to " + finished.directory());
+        } catch (IOException e) {
+            session.say("recording failed: " + e.getMessage());
+        }
+    }
+
     // ------------------------------------------------------------------ input callbacks
 
     private void onKey(int key, int action, int mods) {
-        if (action != GLFW_PRESS || !imguiReady || ImGui.getIO().getWantCaptureKeyboard()) {
+        if (action != GLFW_PRESS || !imguiReady) {
+            return;
+        }
+        if (key == GLFW_KEY_ESCAPE && !ImGui.getIO().getWantTextInput()) {
+            if (session.showHelp) {
+                session.showHelp = false;
+            } else {
+                session.selected = -1;
+            }
+            return;
+        }
+        if (ImGui.getIO().getWantCaptureKeyboard()) {
             return;
         }
         boolean command = (mods & (GLFW_MOD_CONTROL | GLFW_MOD_SUPER)) != 0;
@@ -276,6 +424,12 @@ public final class App implements AutoCloseable {
             session.copyMatrix();
         } else if (command && key == GLFW_KEY_V) {
             session.pasteMatrix();
+        } else if (command && key == GLFW_KEY_S) {
+            session.saveSceneHere();
+        } else if (key == GLFW_KEY_F1) {
+            session.showHelp = !session.showHelp;
+        } else if (key == GLFW_KEY_F10) {
+            toggleRecording();
         } else if (key == GLFW_KEY_F11) {
             toggleFullscreen();
         } else if (key == GLFW_KEY_F12) {
@@ -298,6 +452,8 @@ public final class App implements AutoCloseable {
             case 'x' -> session.cycleLayout(1);
             case 'X' -> session.cycleLayout(-1);
             case 't' -> session.resetTypes();
+            case 'y' -> session.cycleTypeLayout(1);
+            case 'Y' -> session.cycleTypeLayout(-1);
             case 'v' -> session.cycleLaw(1);
             case 'V' -> session.cycleLaw(-1);
             case 's' -> session.cycleStyle(1);
@@ -309,14 +465,21 @@ public final class App implements AutoCloseable {
                 session.toggleTrails();
                 trailBuffer.clear();
             }
+            case 'b' -> session.toggleBloom();
+            case 'd' -> session.toggleAutoTimeStep();
+            case 'a' -> session.toggleAdvanced();
+            case 'g' -> session.cycleShape(1);
+            case 'G' -> session.cycleShape(-1);
             case 'h' -> session.showPanel = !session.showPanel;
+            case '?' -> session.showHelp = !session.showHelp;
             case 'z' -> camera.reset();
             case 'Z' -> camera.fill();
-            case '+', '=' -> camera.zoomAt(SCROLL_ZOOM, 0.5 * camera.width(), 0.5 * camera.height());
-            case '-' -> camera.zoomAt(1 / SCROLL_ZOOM, 0.5 * camera.width(), 0.5 * camera.height());
+            case '+', '=' -> camera.zoomAt(session.zoomStep, 0.5 * camera.width(), 0.5 * camera.height());
+            case '-' -> camera.zoomAt(1 / session.zoomStep, 0.5 * camera.width(), 0.5 * camera.height());
             case '1' -> session.tool = Tool.DRAG;
             case '2' -> session.tool = Tool.SPAWN;
             case '3' -> session.tool = Tool.ERASE;
+            case '4' -> session.tool = Tool.INSPECT;
             default -> {
                 // not a shortcut
             }
@@ -332,9 +495,13 @@ public final class App implements AutoCloseable {
                 return;
             }
             if (button == GLFW_MOUSE_BUTTON_LEFT) {
-                toolHeld = true;
-                toolX = camera.toWorldX(mouseX);
-                toolY = camera.toWorldY(mouseY);
+                if (session.tool == Tool.INSPECT) {
+                    inspectAt(mouseX, mouseY);
+                } else {
+                    toolHeld = true;
+                    toolX = camera.toWorldX(mouseX);
+                    toolY = camera.toWorldY(mouseY);
+                }
             } else if (button == GLFW_MOUSE_BUTTON_RIGHT || button == GLFW_MOUSE_BUTTON_MIDDLE) {
                 panning = true;
             }
@@ -364,7 +531,7 @@ public final class App implements AutoCloseable {
         boolean shift = glfwGetKey(window, GLFW_KEY_LEFT_SHIFT) == GLFW_PRESS
                 || glfwGetKey(window, GLFW_KEY_RIGHT_SHIFT) == GLFW_PRESS;
         double amount = dy != 0 ? dy : dx; // some systems turn shift + wheel into horizontal scrolling
-        double factor = Math.pow(SCROLL_ZOOM, amount);
+        double factor = Math.pow(session.zoomStep, amount);
         if (ctrl) {
             session.render.radius = (float) Math.max(0.0001, Math.min(0.05, session.render.radius * factor));
         } else if (shift) {
@@ -401,6 +568,7 @@ public final class App implements AutoCloseable {
 
     @Override
     public void close() {
+        stopRecording();
         if (imguiReady) {
             imguiGl3.shutdown();
             imguiGlfw.shutdown();

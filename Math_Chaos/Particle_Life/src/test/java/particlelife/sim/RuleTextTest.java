@@ -7,6 +7,8 @@ import java.util.SplittableRandom;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** The clipboard / file text format of the interaction matrix. */
 class RuleTextTest {
@@ -92,5 +94,33 @@ class RuleTextTest {
         assertNotNull(m);
         assertEquals(1, m.size());
         assertEquals(-0.5, m.get(0, 0), EPS);
+    }
+
+    @Test
+    void strictParsingSaysWhatIsWrong() {
+        String empty = assertThrows(IllegalArgumentException.class, () -> RuleText.parseStrict("   ")).getMessage();
+        assertTrue(empty.contains("empty"), empty);
+        String shape = assertThrows(IllegalArgumentException.class, () -> RuleText.parseStrict("1 2 3")).getMessage();
+        assertTrue(shape.contains("3 numbers do not fill a square matrix"), shape);
+        String big = assertThrows(IllegalArgumentException.class, () -> RuleText.parseStrict("0 0 0 11")).getMessage();
+        assertTrue(big.contains("entry 4") && big.contains("outside"), big);
+        String inf = assertThrows(IllegalArgumentException.class, () -> RuleText.parseStrict("1e999")).getMessage();
+        assertTrue(inf.contains("outside"), inf);
+    }
+
+    @Test
+    void rejectsMoreNumbersThanTheLargestMatrix() {
+        String text = "0 ".repeat(Simulation.MAX_TYPES * Simulation.MAX_TYPES + 1);
+        assertNull(RuleText.parse(text));
+        String ok = "0 ".repeat(Simulation.MAX_TYPES * Simulation.MAX_TYPES);
+        assertEquals(Simulation.MAX_TYPES, RuleText.parse(ok).size());
+        assertEquals(RuleText.MAX_ENTRY, RuleText.parse("10 -10 0 0").get(0, 0), 0, "the bound itself is allowed");
+    }
+
+    @Test
+    void nonFiniteAndHugeEntriesGiveNull() {
+        assertNull(RuleText.parse("1e999 0 0 0"));
+        assertNull(RuleText.parse("0 0 0 -50"));
+        assertNull(RuleText.parse(null));
     }
 }

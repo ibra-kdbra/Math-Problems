@@ -1,0 +1,7 @@
+# rings: concentric colour blobs that grow from a rainbow spiral
+particles = 6000
+types = 7
+seed = 31
+preset = chains-3
+layout = rainbow-spiral
+palette = okabe-ito

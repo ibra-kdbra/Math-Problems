@@ -25,10 +25,13 @@ public final class CellGrid {
     private int[] members = new int[0];
     private int[] cellOf = new int[0];
     private int[] slotOf = new int[0];         // position of each particle in the sorted order
+    private int[] slotCell = new int[0];       // cell of the particle at each position of the sorted order
     private double[] sortedX = new double[0];
     private double[] sortedY = new double[0];
     private int[] sortedTag = new int[0];
     private int[] neighbours = new int[0];     // 9 slots per cell
+    private byte[] shiftX = new byte[0];       // -1, 0, 1: copy of the neighbour that touches the cell
+    private byte[] shiftY = new byte[0];
     private int[] neighbourCount = new int[0];
 
     /**
@@ -56,6 +59,7 @@ public final class CellGrid {
             members = new int[cap];
             cellOf = new int[cap];
             slotOf = new int[cap];
+            slotCell = new int[cap];
             sortedX = new double[cap];
             sortedY = new double[cap];
             sortedTag = new int[cap];
@@ -74,6 +78,7 @@ public final class CellGrid {
             int k = fill[cellOf[i]]++;
             members[k] = i;
             slotOf[i] = k;
+            slotCell[k] = cellOf[i];
             sortedX[k] = x[i];
             sortedY[k] = y[i];
             sortedTag[k] = tag[i];
@@ -83,6 +88,8 @@ public final class CellGrid {
     private void buildNeighbourTable() {
         int cells = side * side;
         neighbours = new int[9 * cells];
+        shiftX = new byte[9 * cells];
+        shiftY = new byte[9 * cells];
         neighbourCount = new int[cells];
         for (int cy = 0; cy < side; cy++) {
             for (int cx = 0; cx < side; cx++) {
@@ -92,7 +99,11 @@ public final class CellGrid {
                     for (int dx = -1; dx <= 1; dx++) {
                         int nx = cx + dx;
                         int ny = cy + dy;
+                        int sx = 0;
+                        int sy = 0;
                         if (wrap) {
+                            sx = nx < 0 ? -1 : nx >= side ? 1 : 0;
+                            sy = ny < 0 ? -1 : ny >= side ? 1 : 0;
                             nx = Math.floorMod(nx, side);
                             ny = Math.floorMod(ny, side);
                         } else if (nx < 0 || ny < 0 || nx >= side || ny >= side) {
@@ -104,6 +115,8 @@ public final class CellGrid {
                             seen |= neighbours[9 * cell + k] == candidate;
                         }
                         if (!seen) {
+                            shiftX[9 * cell + count] = (byte) sx;
+                            shiftY[9 * cell + count] = (byte) sy;
                             neighbours[9 * cell + count++] = candidate;
                         }
                     }
@@ -138,6 +151,31 @@ public final class CellGrid {
     /** The k-th cell to scan around a cell. */
     public int neighbour(int cell, int k) {
         return neighbours[9 * cell + k];
+    }
+
+    /**
+     * On a periodic world with at least 3 cells per side: which periodic copy (-1, 0 or +1 world
+     * widths in x) of the k-th neighbour cell touches the cell, so that the coordinates of its
+     * members plus shift times the world size are adjacent to the cell without any wrapping of
+     * differences. Meaningless when {@link #shifted()} is false.
+     */
+    public int shiftX(int cell, int k) {
+        return shiftX[9 * cell + k];
+    }
+
+    /** The same in y. */
+    public int shiftY(int cell, int k) {
+        return shiftY[9 * cell + k];
+    }
+
+    /** Whether {@link #shiftX} and {@link #shiftY} are valid: periodic world, 3 or more cells per side. */
+    public boolean shifted() {
+        return wrap && side >= 3;
+    }
+
+    /** Cell of the particle at position k of the sorted order. */
+    public int cellOfSlot(int k) {
+        return slotCell[k];
     }
 
     /** Index into {@link #member} of the first particle in a cell. */

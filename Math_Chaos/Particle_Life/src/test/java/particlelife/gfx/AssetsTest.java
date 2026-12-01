@@ -20,6 +20,14 @@ class AssetsTest {
             assertTrue(source.startsWith("#version 330 core"), name);
             assertFalse(source.contains("\r"));
         }
+        // every draw style has a branch in the fragment shader (the style index is the enum ordinal)
+        String frag = Assets.text("shaders/particle.frag");
+        for (RenderSettings.Style style : RenderSettings.Style.values()) {
+            if (style != RenderSettings.Style.DISC) {
+                assertTrue(frag.contains("uStyle == " + style.ordinal()), style.label());
+            }
+        }
+        assertTrue(Assets.text("shaders/particle.vert").contains("uStyle == " + RenderSettings.Style.COMET.ordinal()));
         // the palette array of the shader must hold every type
         assertTrue(Assets.text("shaders/particle.vert").contains("uPalette[" + particlelife.sim.Simulation.MAX_TYPES + "]"));
     }
@@ -39,5 +47,12 @@ class AssetsTest {
         assertInstanceOf(FileNotFoundException.class, e.getCause());
         assertTrue(e.getMessage().contains("'shaders/no_such_shader.vert' was not found"), e.getMessage());
         assertFalse(Assets.exists("shaders/no_such_shader.vert"));
+    }
+
+    @Test
+    void everyPackagedSceneExists() {
+        for (String file : Assets.index(particlelife.io.BuiltinScenes.INDEX)) {
+            assertTrue(Assets.exists("scenes/" + file), file);
+        }
     }
 }

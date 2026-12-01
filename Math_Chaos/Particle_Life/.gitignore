@@ -7,5 +7,8 @@ build/
 out/
 bin/
 
-# Screenshots saved with F12
+# Files the program writes into the working directory
 particle-life-*.png
+particle-life-*.scene
+particle-life-rec-*/
+*.part

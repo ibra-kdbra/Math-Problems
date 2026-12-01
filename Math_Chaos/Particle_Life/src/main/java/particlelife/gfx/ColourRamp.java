@@ -38,6 +38,45 @@ public final class ColourRamp {
     }
 
     /**
+     * Evenly spaced hues at constant perceived lightness and chroma (the OKLCH colour space,
+     * lightness 0.78, chroma 0.13): all types look equally bright, unlike the plain hue wheel
+     * where yellow outshines blue. Colours outside the screen's range are clamped.
+     */
+    public static ColourRamp perceptual(int samples) {
+        float[] rgb = new float[3 * samples];
+        for (int i = 0; i < samples; i++) {
+            oklchToRgb(0.78, 0.13, 2 * Math.PI * i / samples + 0.35, rgb, 3 * i);
+        }
+        return new ColourRamp("perceptual", rgb);
+    }
+
+    /** OKLCH (lightness, chroma, hue in radians) to gamma-encoded sRGB, clamped to [0, 1]. */
+    static void oklchToRgb(double lightness, double chroma, double hue, float[] out, int offset) {
+        double a = chroma * StrictMath.cos(hue);
+        double b = chroma * StrictMath.sin(hue);
+        double l = cube(lightness + 0.3963377774 * a + 0.2158037573 * b);
+        double m = cube(lightness - 0.1055613458 * a - 0.0638541728 * b);
+        double s = cube(lightness - 0.0894841775 * a - 1.2914855480 * b);
+        double[] linear = {
+            4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+            -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+            -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s,
+        };
+        for (int k = 0; k < 3; k++) {
+            double c = Math.max(0, Math.min(1, linear[k]));
+            double encoded = c <= 0.0031308 ? 12.92 * c : 1.055 * StrictMath.pow(c, 1 / 2.4) - 0.055;
+            out[offset + k] = (float) Math.max(0, Math.min(1, encoded));
+        }
+    }
+
+    private static double cube(double v) {
+        return v * v * v;
+    }
+
+    /** Most colours a palette file may contain. */
+    public static final int MAX_COLOURS = 4096;
+
+    /**
      * Reads a palette file. Each line holds a colour, either as three integers 0..255 ("R G B",
      * the classic .map format; anything after the third number is ignored) or as "#rrggbb".
      * Lines that do not start with a colour are skipped.
@@ -48,6 +87,9 @@ public final class ColourRamp {
             float[] c = parseLine(line.strip());
             if (c != null) {
                 colours.add(c);
+                if (colours.size() > MAX_COLOURS) {
+                    throw new IllegalArgumentException("palette '" + name + "' has more than " + MAX_COLOURS + " colours");
+                }
             }
         }
         if (colours.isEmpty()) {

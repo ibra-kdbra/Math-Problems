@@ -23,23 +23,50 @@ public final class RuleText {
     private RuleText() {
     }
 
+    /** Largest absolute value of a matrix entry that is accepted when reading. */
+    public static final double MAX_ENTRY = 10;
+
     /**
-     * Reads a matrix, or returns {@code null} when the text holds no numbers or a count of
-     * numbers that is not a square (nothing is guessed in that case).
+     * Reads a matrix, or returns {@code null} when the text is not acceptable: no numbers, a
+     * count of numbers that is not a square (nothing is guessed in that case), too many numbers,
+     * or an entry that is not finite or larger than {@value #MAX_ENTRY} in absolute value.
      */
     public static RuleMatrix parse(String text) {
-        if (text == null) {
+        try {
+            return parseStrict(text);
+        } catch (IllegalArgumentException e) {
             return null;
         }
+    }
+
+    /**
+     * Like {@link #parse} but says what is wrong.
+     *
+     * @throws IllegalArgumentException describing the problem
+     */
+    public static RuleMatrix parseStrict(String text) {
+        if (text == null || text.isBlank()) {
+            throw new IllegalArgumentException("the text is empty");
+        }
+        int limit = Simulation.MAX_TYPES * Simulation.MAX_TYPES;
         List<Double> numbers = new ArrayList<>();
         for (String token : SEPARATORS.split(text)) {
             if (NUMBER.matcher(token).matches()) {
-                numbers.add(Double.parseDouble(token));
+                double v = Double.parseDouble(token);
+                if (!(Math.abs(v) <= MAX_ENTRY)) {
+                    throw new IllegalArgumentException("entry " + (numbers.size() + 1) + " (" + token
+                            + ") is outside [-" + (int) MAX_ENTRY + ", " + (int) MAX_ENTRY + "]");
+                }
+                numbers.add(v);
+                if (numbers.size() > limit) {
+                    throw new IllegalArgumentException("more than " + limit + " numbers: at most "
+                            + Simulation.MAX_TYPES + " types are supported");
+                }
             }
         }
         int n = (int) Math.round(Math.sqrt(numbers.size()));
         if (numbers.isEmpty() || n * n != numbers.size()) {
-            return null;
+            throw new IllegalArgumentException(numbers.size() + " numbers do not fill a square matrix");
         }
         RuleMatrix m = new RuleMatrix(n);
         for (int k = 0; k < numbers.size(); k++) {

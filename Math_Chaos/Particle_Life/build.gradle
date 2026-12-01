@@ -7,7 +7,7 @@ plugins {
 }
 
 group = 'particlelife'
-version = '2.0.0'
+version = '2.1.0'
 
 def lwjglVersion = '3.4.1'
 def imguiVersion = '1.92.7.1'
@@ -75,4 +75,84 @@ tasks.named('jar', Jar) {
     manifest {
         attributes('Main-Class': application.mainClass.get(), 'Implementation-Version': project.version)
     }
+}
+
+// One jar with every library of the platform that builds it: java -jar build/libs/Particle_Life-all.jar
+// (on macOS: java -XstartOnFirstThread -jar ...). Built by `./gradlew build`.
+def fatJar = tasks.register('fatJar', Jar) {
+    group = 'build'
+    description = 'Assembles one jar with all libraries (and natives) of this platform.'
+    archiveClassifier = 'all'
+    archiveVersion = ''
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    from(sourceSets.main.output)
+    from({ configurations.runtimeClasspath.collect { it.isDirectory() ? it : zipTree(it) } }) {
+        exclude 'META-INF/*.SF', 'META-INF/*.DSA', 'META-INF/*.RSA', 'META-INF/INDEX.LIST', 'module-info.class'
+    }
+    manifest {
+        attributes('Main-Class': application.mainClass.get(), 'Implementation-Version': project.version,
+                'Enable-Native-Access': 'ALL-UNNAMED')
+    }
+}
+tasks.named('assemble') {
+    dependsOn fatJar
+}
+
+// Distributions for other platforms, built on any machine: the application jar, the libraries and
+// the native libraries of the target, with the start scripts from packaging/<platform>.
+//   ./gradlew platformZips                     -> build/distributions/Particle_Life-<version>-<platform>.zip
+//   ./gradlew windowsZip -PjreDir=/path/to/jre    also bundles that (Windows) Java runtime in jre/
+def platformNatives = [
+        windows: ["org.lwjgl:lwjgl:$lwjglVersion:natives-windows",
+                  "org.lwjgl:lwjgl-glfw:$lwjglVersion:natives-windows",
+                  "org.lwjgl:lwjgl-opengl:$lwjglVersion:natives-windows",
+                  "io.github.spair:imgui-java-natives-windows:$imguiVersion"],
+        linux  : ["org.lwjgl:lwjgl:$lwjglVersion:natives-linux",
+                  "org.lwjgl:lwjgl-glfw:$lwjglVersion:natives-linux",
+                  "org.lwjgl:lwjgl-opengl:$lwjglVersion:natives-linux",
+                  "io.github.spair:imgui-java-natives-linux:$imguiVersion"],
+        macos  : ["org.lwjgl:lwjgl:$lwjglVersion:natives-macos",
+                  "org.lwjgl:lwjgl-glfw:$lwjglVersion:natives-macos",
+                  "org.lwjgl:lwjgl-opengl:$lwjglVersion:natives-macos",
+                  "org.lwjgl:lwjgl:$lwjglVersion:natives-macos-arm64",
+                  "org.lwjgl:lwjgl-glfw:$lwjglVersion:natives-macos-arm64",
+                  "org.lwjgl:lwjgl-opengl:$lwjglVersion:natives-macos-arm64",
+                  "io.github.spair:imgui-java-natives-macos:$imguiVersion"],
+]
+def platformTasks = platformNatives.collect { platform, coordinates ->
+    def natives = configurations.create("natives${platform.capitalize()}") {
+        canBeConsumed = false
+        canBeResolved = true
+        transitive = false
+    }
+    coordinates.each { dependencies.add(natives.name, it) }
+    tasks.register("${platform}Zip", Zip) {
+        group = 'distribution'
+        description = "Builds a distribution for ${platform} (any platform can build it)."
+        archiveBaseName = 'Particle_Life'
+        archiveClassifier = platform
+        def root = 'Particle_Life'
+        into(root) {
+            from(layout.projectDirectory.dir("packaging/${platform}")) {
+                into 'bin'
+                filePermissions { unix('rwxr-xr-x') }
+            }
+            from(layout.projectDirectory.file('README.md'))
+            if (project.hasProperty('jreDir')) {
+                from(project.property('jreDir')) {
+                    into 'jre'
+                }
+            }
+        }
+        into("${root}/lib") {
+            from tasks.named('jar')
+            from({ configurations.runtimeClasspath.files.findAll { !it.name.contains('natives') } })
+            from natives
+        }
+    }
+}
+tasks.register('platformZips') {
+    group = 'distribution'
+    description = 'Builds the Windows, Linux and macOS distributions.'
+    dependsOn platformTasks
 }

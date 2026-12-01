@@ -1,8 +1,13 @@
 package particlelife;
 
 import particlelife.gfx.ColourRamp;
+import particlelife.gfx.Palettes;
 import particlelife.gfx.RenderSettings;
 import particlelife.gui.Tool;
+import particlelife.io.BuiltinScenes;
+import particlelife.io.SafeFiles;
+import particlelife.io.Scene;
+import particlelife.sim.CursorShape;
 import particlelife.sim.ForceLaw;
 import particlelife.sim.Layout;
 import particlelife.sim.PhysicsParams;
@@ -12,6 +17,10 @@ import particlelife.sim.RuleText;
 import particlelife.sim.Simulation;
 import particlelife.sim.TypeLayout;
 
+import java.io.IOException;
+import java.nio.file.Path;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 
 /**
@@ -27,11 +36,15 @@ public final class Session implements AutoCloseable {
         void set(String text);
     }
 
+    /** Smallest and largest time step used when it follows the frame time. */
+    static final double AUTO_DT_MIN = 0.001;
+    static final double AUTO_DT_MAX = 0.05;
+
     public final PhysicsParams params;
     public final Simulation sim;
     public final RenderSettings render = new RenderSettings();
     public final List<ColourRamp> palettes;
-    public final long seed;
+    public long seed;
 
     public RulePreset preset;
     public Layout layout;
@@ -40,13 +53,28 @@ public final class Session implements AutoCloseable {
     public boolean paused;
     public int stepsPerFrame = 1;
     private boolean singleStep;
+    private boolean autoTimeStep;
+    private double manualTimeStep;
 
     public Tool tool = Tool.DRAG;
+    public CursorShape cursorShape = CursorShape.CIRCLE;
     /** Cursor radius in world units. */
     public double cursorRadius = 0.05;
     /** Type of spawned particles, or -1 for random types. */
     public int brushType = -1;
+    /** Index of the particle shown by the inspect tool, or -1. */
+    public int selected = -1;
+
     public boolean showPanel = true;
+    /** Whether the panel shows the less common settings too. */
+    public boolean advanced;
+    public boolean showHelp;
+    /** Camera speed of the arrow keys, in window heights per second. */
+    public double cameraSpeed = 0.6;
+    /** Zoom factor of one scroll step or key press. */
+    public double zoomStep = 1.15;
+    /** Opacity of the panel background, in [0.3, 1]. */
+    public float panelOpacity = 0.88f;
 
     private Clipboard clipboard;
     private String message = "";
@@ -55,27 +83,70 @@ public final class Session implements AutoCloseable {
     public Session(Options options, RuleMatrix fromFile, List<ColourRamp> palettes, long seed) {
         this.seed = seed;
         this.palettes = List.copyOf(palettes);
-        this.preset = options.preset;
-        this.layout = options.layout;
-        this.stepsPerFrame = options.stepsPerFrame;
-        params = new PhysicsParams().law(options.law);
-        if (options.timeStep != null) {
-            params.timeStep(options.timeStep);
+        Scene o = options.scene;
+        this.preset = options.preset();
+        this.layout = options.layout();
+        this.typeLayout = options.typeLayout();
+        this.stepsPerFrame = options.stepsPerFrame();
+        params = new PhysicsParams().law(options.law()).wrap(options.wrap());
+        if (o.timeStep != null) {
+            params.timeStep(o.timeStep);
         }
-        int types = fromFile != null ? fromFile.size() : options.types;
-        sim = Simulation.create(params, seed, options.threads, options.particles, types,
+        if (o.interactionRadius != null) {
+            params.interactionRadius(o.interactionRadius);
+        }
+        if (o.repulsionRadius != null) {
+            params.repulsionRadius(o.repulsionRadius);
+        }
+        if (o.frictionHalfLife != null) {
+            params.frictionHalfLife(o.frictionHalfLife);
+        }
+        if (o.forceScale != null) {
+            params.forceScale(o.forceScale);
+        }
+        manualTimeStep = params.timeStep();
+        setAutoTimeStep(options.autoTimeStep);
+        RuleMatrix given = fromFile != null ? fromFile : o.matrix;
+        int types = given != null ? given.size() : options.types();
+        sim = Simulation.create(params, seed, options.threads, options.particles(), types,
                 preset, layout, typeLayout);
-        if (fromFile != null) {
-            sim.setRules(fromFile);
+        if (given != null) {
+            sim.setRules(given);
         }
+        render.style = options.style();
+        render.trails = options.trails();
+        render.bloom = options.bloom();
+        if (o.particleSize != null) {
+            render.radius = o.particleSize;
+        }
+        if (o.trailPersistence != null) {
+            render.trailPersistence = o.trailPersistence;
+        }
+        if (o.palette != null) {
+            int index = Palettes.find(this.palettes, o.palette);
+            if (index < 0) {
+                throw new IllegalArgumentException("unknown palette '" + o.palette + "'; available: "
+                        + String.join(", ", this.palettes.stream().map(ColourRamp::name).toList()));
+            }
+            render.palette = index;
+        }
+        advanced = options.advanced;
     }
 
     public void setClipboard(Clipboard clipboard) {
         this.clipboard = clipboard;
     }
 
-    /** Runs the physics for one frame: stepsPerFrame steps, or one after {@link #stepOnce}. */
-    public void advance() {
+    /**
+     * Runs the physics for one frame: stepsPerFrame steps, or one after {@link #stepOnce}. With
+     * the automatic time step each step covers the real time of the frame divided by the number
+     * of steps (limited to a sensible range), so the simulation runs at the speed of the clock.
+     */
+    public void advance(double frameSeconds) {
+        if (autoTimeStep && frameSeconds > 0) {
+            double dt = frameSeconds / stepsPerFrame;
+            params.timeStep(Math.max(AUTO_DT_MIN, Math.min(AUTO_DT_MAX, dt)));
+        }
         if (singleStep) {
             sim.step();
             singleStep = false;
@@ -84,6 +155,11 @@ public final class Session implements AutoCloseable {
                 sim.step();
             }
         }
+    }
+
+    /** {@link #advance(double)} with the fixed time step. */
+    public void advance() {
+        advance(0);
     }
 
     // ------------------------------------------------------------------ actions
@@ -98,6 +174,35 @@ public final class Session implements AutoCloseable {
         singleStep = true;
     }
 
+    public boolean autoTimeStep() {
+        return autoTimeStep;
+    }
+
+    /** Switches between a fixed time step and one that follows the frame time. */
+    public void setAutoTimeStep(boolean on) {
+        if (on == autoTimeStep) {
+            return;
+        }
+        if (on) {
+            manualTimeStep = params.timeStep();
+        } else {
+            params.timeStep(manualTimeStep);
+        }
+        autoTimeStep = on;
+    }
+
+    /** The fixed time step (the one that returns when the automatic step is switched off). */
+    public double manualTimeStep() {
+        return autoTimeStep ? manualTimeStep : params.timeStep();
+    }
+
+    public void setManualTimeStep(double dt) {
+        manualTimeStep = dt;
+        if (!autoTimeStep) {
+            params.timeStep(dt);
+        }
+    }
+
     public void newMatrix() {
         sim.applyPreset(preset);
         say("new matrix: " + preset.label());
@@ -110,6 +215,7 @@ public final class Session implements AutoCloseable {
 
     public void resetPositions() {
         sim.arrange(layout);
+        selected = -1;
     }
 
     public void cycleLayout(int direction) {
@@ -124,11 +230,23 @@ public final class Session implements AutoCloseable {
 
     public void setParticleCount(int n) {
         sim.setParticleCount(Math.max(0, Math.min(Simulation.MAX_PARTICLES, n)), layout);
+        selected = -1;
     }
 
     public void setTypeCount(int k) {
         sim.setTypeCount(Math.max(1, Math.min(Simulation.MAX_TYPES, k)), preset, typeLayout);
         brushType = Math.min(brushType, sim.typeCount() - 1);
+    }
+
+    public void cycleTypeLayout(int direction) {
+        typeLayout = cycle(TypeLayout.values(), typeLayout, direction);
+        resetTypes();
+        say("types: " + typeLayout.label());
+    }
+
+    public void toggleAutoTimeStep() {
+        setAutoTimeStep(!autoTimeStep);
+        say(autoTimeStep ? "time step follows the frame time" : "fixed time step " + manualTimeStep);
     }
 
     public void cycleLaw(int direction) {
@@ -152,9 +270,24 @@ public final class Session implements AutoCloseable {
         say("palette: " + palette().name());
     }
 
+    public void cycleShape(int direction) {
+        cursorShape = cycle(CursorShape.values(), cursorShape, direction);
+        say("cursor shape: " + cursorShape.label());
+    }
+
     public void toggleTrails() {
         render.trails = !render.trails;
         say(render.trails ? "trails on" : "trails off");
+    }
+
+    public void toggleBloom() {
+        render.bloom = !render.bloom;
+        say(render.bloom ? "glow on" : "glow off");
+    }
+
+    public void toggleAdvanced() {
+        advanced = !advanced;
+        say(advanced ? "advanced panel" : "basic panel");
     }
 
     /** Adds a value to one matrix entry, keeping it in [-1, 1]. */
@@ -175,16 +308,162 @@ public final class Session implements AutoCloseable {
         if (clipboard == null) {
             return;
         }
-        RuleMatrix m = RuleText.parse(clipboard.get());
-        if (m == null) {
-            say("the clipboard holds no square matrix");
-        } else if (m.size() > Simulation.MAX_TYPES) {
-            say("pasted matrix is too large (" + m.size() + " types, at most " + Simulation.MAX_TYPES + ")");
-        } else {
-            sim.setRules(m);
-            brushType = Math.min(brushType, sim.typeCount() - 1);
-            say("pasted a " + m.size() + "x" + m.size() + " matrix");
+        RuleMatrix m;
+        try {
+            m = RuleText.parseStrict(clipboard.get());
+        } catch (IllegalArgumentException e) {
+            say(e.getMessage().contains("square") || e.getMessage().contains("empty")
+                    ? "the clipboard holds no square matrix"
+                    : "cannot paste: " + e.getMessage());
+            return;
         }
+        sim.setRules(m);
+        brushType = Math.min(brushType, sim.typeCount() - 1);
+        say("pasted a " + m.size() + "x" + m.size() + " matrix");
+    }
+
+    // ------------------------------------------------------------------ scenes
+
+    /** A scene holding the whole current set-up (and the matrix), to save to a file. */
+    public Scene toScene() {
+        Scene s = new Scene();
+        s.particles = sim.count();
+        s.types = sim.typeCount();
+        s.seed = seed;
+        s.preset = preset;
+        s.layout = layout;
+        s.typeLayout = typeLayout;
+        s.law = params.law();
+        s.timeStep = manualTimeStep();
+        s.stepsPerFrame = stepsPerFrame;
+        s.interactionRadius = params.interactionRadius();
+        s.repulsionRadius = params.repulsionRadius();
+        s.frictionHalfLife = params.frictionHalfLife();
+        s.forceScale = params.forceScale();
+        s.wrap = params.wrap();
+        s.palette = palette().name();
+        s.style = render.style;
+        s.particleSize = render.radius;
+        s.trails = render.trails;
+        s.trailPersistence = render.trailPersistence;
+        s.bloom = render.bloom;
+        s.matrix = sim.rules();
+        return s;
+    }
+
+    /**
+     * Applies a scene and starts the system over: every field the scene gives replaces the
+     * current value, the rest stays. The particles are placed again from the seed, so loading a
+     * scene always gives the same system.
+     */
+    public void applyScene(Scene s) {
+        if (s.law != null) {
+            params.law(s.law);
+        }
+        if (s.timeStep != null) {
+            setManualTimeStep(s.timeStep);
+        }
+        if (s.interactionRadius != null) {
+            params.interactionRadius(s.interactionRadius);
+        }
+        if (s.repulsionRadius != null) {
+            params.repulsionRadius(s.repulsionRadius);
+        }
+        if (s.frictionHalfLife != null) {
+            params.frictionHalfLife(s.frictionHalfLife);
+        }
+        if (s.forceScale != null) {
+            params.forceScale(s.forceScale);
+        }
+        if (s.wrap != null) {
+            params.wrap(s.wrap);
+        }
+        if (s.stepsPerFrame != null) {
+            stepsPerFrame = s.stepsPerFrame;
+        }
+        if (s.preset != null) {
+            preset = s.preset;
+        }
+        if (s.layout != null) {
+            layout = s.layout;
+        }
+        if (s.typeLayout != null) {
+            typeLayout = s.typeLayout;
+        }
+        if (s.seed != null) {
+            seed = s.seed;
+        }
+        int types = s.matrix != null ? s.matrix.size() : s.types != null ? s.types : sim.typeCount();
+        int particles = s.particles != null ? s.particles : sim.count();
+        sim.rebuild(seed, particles, types, preset, layout, typeLayout);
+        if (s.matrix != null) {
+            sim.setRules(s.matrix);
+        }
+        brushType = Math.min(brushType, sim.typeCount() - 1);
+        selected = -1;
+        if (s.style != null) {
+            render.style = s.style;
+        }
+        if (s.particleSize != null) {
+            render.radius = s.particleSize;
+        }
+        if (s.trails != null) {
+            render.trails = s.trails;
+        }
+        if (s.trailPersistence != null) {
+            render.trailPersistence = s.trailPersistence;
+        }
+        if (s.bloom != null) {
+            render.bloom = s.bloom;
+        }
+        if (s.palette != null) {
+            int index = Palettes.find(palettes, s.palette);
+            if (index >= 0) {
+                render.palette = index;
+            }
+        }
+        say("scene loaded: " + particles + " particles, " + types + " types");
+    }
+
+    /**
+     * Loads a scene given by the name of a packaged scene or the path of a file, and says what
+     * happened. Returns whether it worked.
+     */
+    public boolean loadScene(String nameOrPath) {
+        String name = nameOrPath.strip();
+        if (name.isEmpty()) {
+            say("enter the name of a scene or the path of a scene file");
+            return false;
+        }
+        try {
+            Scene scene = BuiltinScenes.find(name);
+            if (scene == null) {
+                scene = Scene.parse(SafeFiles.readText(Path.of(name), Scene.MAX_BYTES));
+            }
+            applyScene(scene);
+            return true;
+        } catch (IllegalArgumentException | IOException e) {
+            say("cannot load '" + name + "': " + e.getMessage());
+            return false;
+        }
+    }
+
+    /** Writes the current set-up to a scene file. Returns whether it worked. */
+    public boolean saveScene(Path file) {
+        try {
+            SafeFiles.writeText(file, toScene().format());
+            say("scene saved to " + file);
+            return true;
+        } catch (IOException e) {
+            say("cannot save the scene: " + e.getMessage());
+            return false;
+        }
+    }
+
+    /** Saves the scene to a new file {@code particle-life-<date>-<time>.scene} in the working directory. */
+    public boolean saveSceneHere() {
+        String stamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss"));
+        return saveScene(SafeFiles.unused(Path.of("."), "particle-life-" + stamp, ".scene").normalize());
     }
 
     // ------------------------------------------------------------------ state for the views

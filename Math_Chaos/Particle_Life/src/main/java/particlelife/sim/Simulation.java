@@ -31,7 +31,7 @@ public final class Simulation implements AutoCloseable {
     public static final int FLOATS_PER_PARTICLE = 5;
 
     private final PhysicsParams params;
-    private final SplittableRandom random;
+    private SplittableRandom random;
     private final CellGrid grid = new CellGrid();
     private WorkerPool workers;
 
@@ -41,6 +41,7 @@ public final class Simulation implements AutoCloseable {
     private double[] y = new double[0];
     private double[] vx = new double[0];
     private double[] vy = new double[0];
+    /** Accelerations in cell order (slot k belongs to particle {@code grid.member(k)}). */
     private double[] ax = new double[0];
     private double[] ay = new double[0];
     private int[] type = new int[0];
@@ -66,10 +67,29 @@ public final class Simulation implements AutoCloseable {
     public static Simulation create(PhysicsParams params, long seed, int threads, int particles, int types,
                                     RulePreset preset, Layout layout, TypeLayout typeLayout) {
         Simulation sim = new Simulation(params, new RuleMatrix(types), seed, threads);
-        sim.setRules(preset.create(types, sim.random));
-        sim.setParticleCount(particles, layout);
-        sim.assignTypes(typeLayout);
+        sim.rebuild(seed, particles, types, preset, layout, typeLayout);
         return sim;
+    }
+
+    /**
+     * Starts the system over: restarts the random numbers from the seed, makes a matrix from the
+     * preset, places the particles with the layout, gives them types (unless the layout does)
+     * and resets the clock. The same arguments always give the same system.
+     */
+    public void rebuild(long seed, int particles, int types, RulePreset preset, Layout layout,
+                        TypeLayout typeLayout) {
+        if (types < 1 || types > MAX_TYPES) {
+            throw new IllegalArgumentException("type count must lie in [1, " + MAX_TYPES + "], got " + types);
+        }
+        reseed(seed);
+        rules = preset.create(types, random);
+        count = 0;
+        setParticleCount(particles, layout);
+        if (!layout.setsTypes()) {
+            assignTypes(typeLayout);
+        }
+        steps = 0;
+        time = 0;
     }
 
     // ------------------------------------------------------------------ dynamics
@@ -83,26 +103,67 @@ public final class Simulation implements AutoCloseable {
     /** Fills the acceleration arrays (dimensionless force sums) using the cell grid. */
     void computeAccelerations() {
         grid.rebuild(x, y, type, count, params.worldSize(), params.interactionRadius(), params.wrap());
-        workers.forRange(count, this::accelerateRange);
+        Kernel kernel = new Kernel(params, rules);
+        workers.forRange(count, (from, to) -> accelerateRange(kernel, from, to));
     }
 
-    private void accelerateRange(int from, int to) {
+    /**
+     * Everything the pair loop needs, read once per step: the constants of the model, the
+     * matrix and the law.
+     */
+    private static final class Kernel {
+        final double size;
+        final double half;
+        final double rMax;
+        final double invRMax;
+        final double r2Max;
+        final double beta;
+        final boolean wrap;
+        final ForceLaw law;
+        final boolean sideways;
+        final double[] matrix;
+        final int types;
+
+        Kernel(PhysicsParams params, RuleMatrix rules) {
+            size = params.worldSize();
+            half = 0.5 * size;
+            rMax = params.interactionRadius();
+            invRMax = 1 / rMax;
+            r2Max = rMax * rMax;
+            beta = params.repulsionRadius();
+            wrap = params.wrap();
+            law = params.law();
+            sideways = law.hasTangential();
+            matrix = rules.entries();
+            types = rules.size();
+        }
+    }
+
+    /**
+     * Computes the sums for the particles at positions from..to-1 of the cell order. Walking in
+     * that order keeps the particle's own data and its neighbours' data close together in memory.
+     */
+    private void accelerateRange(Kernel kernel, int from, int to) {
         double[] sum = new double[2];
         double[] px = grid.sortedX();
         double[] py = grid.sortedY();
         int[] pt = grid.sortedTag();
         int[] ids = grid.members();
-        for (int i = from; i < to; i++) {
+        boolean shifted = grid.shifted();
+        for (int k = from; k < to; k++) {
             sum[0] = 0;
             sum[1] = 0;
-            int cell = grid.cellOf(i);
+            int cell = grid.cellOfSlot(k);
             int cells = grid.neighbourCount(cell);
             for (int c = 0; c < cells; c++) {
                 int nc = grid.neighbour(cell, c);
-                sumForces(i, px, py, pt, ids, grid.start(nc), grid.end(nc), sum);
+                double ox = shifted ? grid.shiftX(cell, c) * kernel.size : 0;
+                double oy = shifted ? grid.shiftY(cell, c) * kernel.size : 0;
+                sumForces(kernel, ids[k], k, px[k], py[k], pt[k], px, py, pt, ids, grid.start(nc), grid.end(nc),
+                        ox, oy, kernel.wrap && !shifted, sum);
             }
-            ax[i] = sum[0];
-            ay[i] = sum[1];
+            ax[k] = sum[0];
+            ay[k] = sum[1];
         }
     }
 
@@ -111,11 +172,12 @@ public final class Simulation implements AutoCloseable {
      * grid; results agree up to rounding, since only the order of the terms differs.
      */
     void bruteForceAccelerations(double[] outX, double[] outY) {
+        Kernel kernel = new Kernel(params, rules);
         double[] sum = new double[2];
         for (int i = 0; i < count; i++) {
             sum[0] = 0;
             sum[1] = 0;
-            sumForces(i, x, y, type, null, 0, count, sum);
+            sumForces(kernel, i, i, x[i], y[i], type[i], x, y, type, null, 0, count, 0, 0, kernel.wrap, sum);
             outX[i] = sum[0];
             outY[i] = sum[1];
         }
@@ -124,74 +186,74 @@ public final class Simulation implements AutoCloseable {
     /** The grid-based sums for the current positions (computed afresh), for the tests. */
     void gridAccelerations(double[] outX, double[] outY) {
         computeAccelerations();
-        System.arraycopy(ax, 0, outX, 0, count);
-        System.arraycopy(ay, 0, outY, 0, count);
+        for (int i = 0; i < count; i++) {
+            outX[i] = ax[grid.slotOf(i)];
+            outY[i] = ay[grid.slotOf(i)];
+        }
     }
 
     /**
-     * Adds to sum[0..1] the dimensionless forces on particle i from the candidates at positions
-     * from..to-1 of the arrays px, py (coordinates) and pt (types). ids maps a position to the
-     * particle index, or is null when positions are particle indices.
+     * Adds to sum[0..1] the dimensionless forces on a particle from the candidates at positions
+     * from..to-1 of the arrays px, py (coordinates) and pt (types). The particle has index
+     * {@code self}, sits at position {@code selfSlot} of those arrays (so it skips itself) and at
+     * (xi, yi) with type {@code ti}. {@code ids} maps a position to the particle index, or is null
+     * when positions are particle indices. The offsets (ox, oy) are added to the candidates'
+     * coordinates (a periodic copy); with {@code minImage} differences are brought into
+     * [-size/2, size/2] instead.
      */
-    private void sumForces(int i, double[] px, double[] py, int[] pt, int[] ids, int from, int to, double[] sum) {
-        final double size = params.worldSize();
-        final double half = 0.5 * size;
-        final double rMax = params.interactionRadius();
-        final double r2Max = rMax * rMax;
-        final double beta = params.repulsionRadius();
-        final boolean wrap = params.wrap();
-        final ForceLaw law = params.law();
-        final boolean sideways = law.hasTangential();
-        final double[] m = rules.entries();
-        final int row = type[i] * rules.size();
-        final double xi = x[i];
-        final double yi = y[i];
+    private static void sumForces(Kernel k, int self, int selfSlot, double xi, double yi, int ti,
+                                  double[] px, double[] py, int[] pt, int[] ids, int from, int to,
+                                  double ox, double oy, boolean minImage, double[] sum) {
+        final double[] m = k.matrix;
+        final int row = ti * k.types;
+        final ForceLaw law = k.law;
         double fx = 0;
         double fy = 0;
-        for (int k = from; k < to; k++) {
-            int j = ids == null ? k : ids[k];
-            if (j == i) {
+        for (int q = from; q < to; q++) {
+            if (q == selfSlot) {
                 continue;
             }
-            double dx = px[k] - xi;
-            double dy = py[k] - yi;
-            if (wrap) { // minimum image: positions are in [0, size), so one shift suffices
-                if (dx > half) {
-                    dx -= size;
-                } else if (dx < -half) {
-                    dx += size;
+            double dx = px[q] + ox - xi;
+            double dy = py[q] + oy - yi;
+            if (minImage) { // minimum image: positions are in [0, size), so one shift suffices
+                if (dx > k.half) {
+                    dx -= k.size;
+                } else if (dx < -k.half) {
+                    dx += k.size;
                 }
-                if (dy > half) {
-                    dy -= size;
-                } else if (dy < -half) {
-                    dy += size;
+                if (dy > k.half) {
+                    dy -= k.size;
+                } else if (dy < -k.half) {
+                    dy += k.size;
                 }
             }
             double d2 = dx * dx + dy * dy;
-            if (d2 >= r2Max) {
+            if (d2 >= k.r2Max) {
                 continue;
             }
             double d = Math.sqrt(d2);
             double ux;
             double uy;
             if (d > 0) {
-                ux = dx / d;
-                uy = dy / d;
+                double inv = 1 / d;
+                ux = dx * inv;
+                uy = dy * inv;
             } else {
                 // Two particles on the same spot: push them apart along a direction derived from
                 // the pair, opposite for (i, j) and (j, i), so the result stays deterministic.
-                double angle = 2 * Math.PI * (0.6180339887 * Math.min(i, j) + 0.3247179572 * Math.max(i, j));
-                double sign = i < j ? 1 : -1;
+                int j = ids == null ? q : ids[q];
+                double angle = 2 * Math.PI * (0.6180339887 * Math.min(self, j) + 0.3247179572 * Math.max(self, j));
+                double sign = self < j ? 1 : -1;
                 ux = sign * StrictMath.cos(angle);
                 uy = sign * StrictMath.sin(angle);
             }
-            double r = d / rMax;
-            double a = m[row + pt[k]];
-            double radial = law.radial(r, a, beta);
+            double r = d * k.invRMax;
+            double a = m[row + pt[q]];
+            double radial = law.radial(r, a, k.beta);
             fx += radial * ux;
             fy += radial * uy;
-            if (sideways) {
-                double t = law.tangential(r, a, beta);
+            if (k.sideways) {
+                double t = law.tangential(r, a, k.beta);
                 fx -= t * uy; // (ux, uy) turned by +90 degrees is (-uy, ux)
                 fy += t * ux;
             }
@@ -206,18 +268,21 @@ public final class Simulation implements AutoCloseable {
         double gain = params.forceScale() * params.interactionRadius() * dt;
         double size = params.worldSize();
         boolean wrap = params.wrap();
-        for (int i = 0; i < count; i++) {
-            vx[i] = vx[i] * damping + ax[i] * gain;
-            vy[i] = vy[i] * damping + ay[i] * gain;
-            x[i] += vx[i] * dt;
-            y[i] += vy[i] * dt;
-            if (wrap) {
-                x[i] = Torus.wrap(x[i], size);
-                y[i] = Torus.wrap(y[i], size);
-            } else {
-                reflect(i, size);
+        workers.forRange(count, (from, to) -> {
+            for (int i = from; i < to; i++) {
+                int slot = grid.slotOf(i);
+                vx[i] = vx[i] * damping + ax[slot] * gain;
+                vy[i] = vy[i] * damping + ay[slot] * gain;
+                x[i] += vx[i] * dt;
+                y[i] += vy[i] * dt;
+                if (wrap) {
+                    x[i] = Torus.wrap(x[i], size);
+                    y[i] = Torus.wrap(y[i], size);
+                } else {
+                    reflect(i, size);
+                }
             }
-        }
+        });
         steps++;
         time += dt;
     }
@@ -258,9 +323,17 @@ public final class Simulation implements AutoCloseable {
 
     // ------------------------------------------------------------------ setup
 
-    /** Places all particles anew according to a layout and sets their velocities to zero. */
+    /** Restarts the random number generator, so later random choices follow from this seed. */
+    public void reseed(long seed) {
+        random = new SplittableRandom(seed);
+    }
+
+    /**
+     * Places all particles anew according to a layout and sets their velocities to zero. A layout
+     * that {@linkplain Layout#setsTypes() sets types} also replaces the types.
+     */
     public void arrange(Layout layout) {
-        layout.place(x, y, 0, count, params.worldSize(), random);
+        layout.place(new Layout.Placement(x, y, type, 0, count, rules.size(), params.worldSize(), random));
         Arrays.fill(vx, 0, count, 0);
         Arrays.fill(vy, 0, count, 0);
         confinePositions();
@@ -283,11 +356,13 @@ public final class Simulation implements AutoCloseable {
         ensureCapacity(n);
         count = n;
         if (n > old) {
-            layout.place(x, y, old, n, params.worldSize(), random);
+            layout.place(new Layout.Placement(x, y, type, old, n, rules.size(), params.worldSize(), random));
             for (int i = old; i < n; i++) {
                 vx[i] = 0;
                 vy[i] = 0;
-                type[i] = random.nextInt(rules.size());
+                if (!layout.setsTypes()) {
+                    type[i] = random.nextInt(rules.size());
+                }
             }
             confinePositions();
         }
@@ -370,12 +445,38 @@ public final class Simulation implements AutoCloseable {
      * Returns how many were added.
      */
     public int spawn(double cx, double cy, double radius, int n, int t) {
+        return spawn(cx, cy, CursorShape.CIRCLE, radius, n, t);
+    }
+
+    /**
+     * Adds up to n particles uniformly in a shape (the whole world for
+     * {@link CursorShape#EVERYTHING}). A negative type means a random type each. Returns how many
+     * were added.
+     */
+    public int spawn(double cx, double cy, CursorShape shape, double radius, int n, int t) {
         int added = 0;
+        double size = params.worldSize();
         for (int k = 0; k < n; k++) {
-            double r = radius * Math.sqrt(random.nextDouble());
-            double phi = 2 * Math.PI * random.nextDouble();
+            double px;
+            double py;
+            switch (shape) {
+                case SQUARE -> {
+                    px = cx + radius * (2 * random.nextDouble() - 1);
+                    py = cy + radius * (2 * random.nextDouble() - 1);
+                }
+                case EVERYTHING -> {
+                    px = size * random.nextDouble();
+                    py = size * random.nextDouble();
+                }
+                default -> {
+                    double r = radius * Math.sqrt(random.nextDouble());
+                    double phi = 2 * Math.PI * random.nextDouble();
+                    px = cx + r * StrictMath.cos(phi);
+                    py = cy + r * StrictMath.sin(phi);
+                }
+            }
             int pt = t >= 0 ? Math.min(t, rules.size() - 1) : random.nextInt(rules.size());
-            if (!add(cx + r * StrictMath.cos(phi), cy + r * StrictMath.sin(phi), pt)) {
+            if (!add(px, py, pt)) {
                 break;
             }
             added++;
@@ -385,9 +486,14 @@ public final class Simulation implements AutoCloseable {
 
     /** Removes every particle within the radius of a point; keeps the order of the others. */
     public int erase(double cx, double cy, double radius) {
+        return erase(cx, cy, CursorShape.CIRCLE, radius);
+    }
+
+    /** Removes every particle inside a shape around a point; keeps the order of the others. */
+    public int erase(double cx, double cy, CursorShape shape, double radius) {
         int kept = 0;
         for (int i = 0; i < count; i++) {
-            if (distanceTo(i, cx, cy) > radius) {
+            if (!inside(i, cx, cy, shape, radius)) {
                 x[kept] = x[i];
                 y[kept] = y[i];
                 vx[kept] = vx[i];
@@ -403,9 +509,14 @@ public final class Simulation implements AutoCloseable {
 
     /** Shifts every particle within the radius of (cx, cy) by (dx, dy). */
     public int push(double cx, double cy, double radius, double dx, double dy) {
+        return push(cx, cy, CursorShape.CIRCLE, radius, dx, dy);
+    }
+
+    /** Shifts every particle inside a shape around (cx, cy) by (dx, dy). */
+    public int push(double cx, double cy, CursorShape shape, double radius, double dx, double dy) {
         int moved = 0;
         for (int i = 0; i < count; i++) {
-            if (distanceTo(i, cx, cy) <= radius) {
+            if (inside(i, cx, cy, shape, radius)) {
                 x[i] += dx;
                 y[i] += dy;
                 moved++;
@@ -417,13 +528,53 @@ public final class Simulation implements AutoCloseable {
         return moved;
     }
 
-    private double distanceTo(int i, double cx, double cy) {
+    private boolean inside(int i, double cx, double cy, CursorShape shape, double radius) {
+        double dx;
+        double dy;
         if (params.wrap()) {
-            return Torus.distance(cx, cy, x[i], y[i], params.worldSize());
+            dx = Torus.delta(cx, x[i], params.worldSize());
+            dy = Torus.delta(cy, y[i], params.worldSize());
+        } else {
+            dx = x[i] - cx;
+            dy = y[i] - cy;
         }
-        double dx = x[i] - cx;
-        double dy = y[i] - cy;
-        return Math.sqrt(dx * dx + dy * dy);
+        return shape.contains(dx, dy, radius);
+    }
+
+    /**
+     * The particle nearest to a point, or -1 if none lies within maxDistance (measured along the
+     * shortest way when the world wraps).
+     */
+    public int nearest(double px, double py, double maxDistance) {
+        int best = -1;
+        double bestD2 = maxDistance * maxDistance;
+        for (int i = 0; i < count; i++) {
+            double dx = params.wrap() ? Torus.delta(px, x[i], params.worldSize()) : x[i] - px;
+            double dy = params.wrap() ? Torus.delta(py, y[i], params.worldSize()) : y[i] - py;
+            double d2 = dx * dx + dy * dy;
+            if (d2 <= bestD2) {
+                bestD2 = d2;
+                best = i;
+            }
+        }
+        return best;
+    }
+
+    /** How many other particles lie within the interaction radius of particle i. */
+    public int neighbourCount(int i) {
+        double r2 = params.interactionRadius() * params.interactionRadius();
+        int n = 0;
+        for (int j = 0; j < count; j++) {
+            if (j == i) {
+                continue;
+            }
+            double dx = params.wrap() ? Torus.delta(x[i], x[j], params.worldSize()) : x[j] - x[i];
+            double dy = params.wrap() ? Torus.delta(y[i], y[j], params.worldSize()) : y[j] - y[i];
+            if (dx * dx + dy * dy < r2) {
+                n++;
+            }
+        }
+        return n;
     }
 
     // ------------------------------------------------------------------ read access

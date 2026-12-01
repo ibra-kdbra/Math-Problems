@@ -1,0 +1,5 @@
+# snakes: small creatures that crawl: each type follows the next
+particles = 6000
+types = 6
+seed = 2
+preset = snakes

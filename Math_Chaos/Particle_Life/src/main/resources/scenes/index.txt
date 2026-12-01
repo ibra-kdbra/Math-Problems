@@ -1,0 +1,8 @@
+# Scene files packaged with the program, in menu order.
+cells.scene
+chains.scene
+snakes.scene
+hunters.scene
+beads.scene
+rings.scene
+comets.scene

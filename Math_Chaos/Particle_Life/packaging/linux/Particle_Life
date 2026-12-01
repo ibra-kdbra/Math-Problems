@@ -1,0 +1,11 @@
+#!/bin/sh
+# Starts Particle Life. Java: the runtime in ../jre if there is one, else JAVA_HOME, else java from the PATH.
+APP_HOME=$(cd "$(dirname "$0")/.." && pwd -P) || exit 1
+if [ -x "$APP_HOME/jre/bin/java" ]; then
+    JAVA="$APP_HOME/jre/bin/java"
+elif [ -n "$JAVA_HOME" ] && [ -x "$JAVA_HOME/bin/java" ]; then
+    JAVA="$JAVA_HOME/bin/java"
+else
+    JAVA=java
+fi
+exec "$JAVA" --enable-native-access=ALL-UNNAMED -cp "$APP_HOME/lib/*" particlelife.Launcher "$@"

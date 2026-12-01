@@ -6,10 +6,10 @@ import java.util.SplittableRandom;
  * Recipes for interaction matrices. Indices are taken cyclically, so "the next type" of the
  * last type is the first one.
  */
-public enum RulePreset {
+public enum RulePreset implements Named {
 
     /** Every entry uniform in [-1, 1]: the classic way to discover new behaviour. */
-    RANDOM("random") {
+    RANDOM("random", "fully random") {
         @Override
         void fill(RuleMatrix m, SplittableRandom rng) {
             int n = m.size();
@@ -22,7 +22,7 @@ public enum RulePreset {
     },
 
     /** Random but symmetric, so forces are mutual: the system settles into still patterns. */
-    SYMMETRIC("symmetric") {
+    SYMMETRIC("symmetric", "symmetry") {
         @Override
         void fill(RuleMatrix m, SplittableRandom rng) {
             int n = m.size();
@@ -51,6 +51,53 @@ public enum RulePreset {
                         v = 0.4;
                     } else {
                         v = -0.3;
+                    }
+                    m.set(i, j, v);
+                }
+            }
+        }
+    },
+
+    /**
+     * Directed chains: a type is drawn to the next type (+0.6) and pushed away by the previous
+     * one (-0.6), and binds to itself (0.8). Every link chases the one ahead of it, so the chains
+     * crawl along their own length.
+     */
+    CHAINS_2("chains-2") {
+        @Override
+        void fill(RuleMatrix m, SplittableRandom rng) {
+            int n = m.size();
+            for (int i = 0; i < n; i++) {
+                m.set(i, i, 0.8);
+                if (n > 2) {
+                    m.set(i, (i + 1) % n, 0.6);
+                    m.set(i, (i + n - 1) % n, -0.6);
+                } else if (n == 2) {
+                    m.set(i, 1 - i, i == 0 ? 0.6 : -0.6);
+                }
+            }
+        }
+    },
+
+    /**
+     * Random chains: strong random self-attraction, random attraction to the two neighbouring
+     * types (each direction on its own, so the chains are lopsided) and mild random dislike of
+     * the others.
+     */
+    CHAINS_3("chains-3") {
+        @Override
+        void fill(RuleMatrix m, SplittableRandom rng) {
+            int n = m.size();
+            for (int i = 0; i < n; i++) {
+                for (int j = 0; j < n; j++) {
+                    int step = Math.floorMod(j - i, n);
+                    double v;
+                    if (step == 0) {
+                        v = uniform(rng, 0.5, 1.0);
+                    } else if (step == 1 || step == n - 1) {
+                        v = uniform(rng, 0.2, 0.7);
+                    } else {
+                        v = uniform(rng, -0.4, 0.05);
                     }
                     m.set(i, j, v);
                 }
@@ -110,9 +157,11 @@ public enum RulePreset {
     };
 
     private final String label;
+    private final String[] aliases;
 
-    RulePreset(String label) {
+    RulePreset(String label, String... aliases) {
         this.label = label;
+        this.aliases = aliases;
     }
 
     abstract void fill(RuleMatrix m, SplittableRandom rng);
@@ -124,17 +173,18 @@ public enum RulePreset {
         return m;
     }
 
+    @Override
     public String label() {
         return label;
     }
 
+    @Override
+    public String[] aliases() {
+        return aliases.clone();
+    }
+
     public static RulePreset byLabel(String name) {
-        for (RulePreset p : values()) {
-            if (p.label.equalsIgnoreCase(name)) {
-                return p;
-            }
-        }
-        throw new IllegalArgumentException("unknown matrix preset '" + name + "'");
+        return Names.find(values(), name, "matrix preset");
     }
 
     private static double uniform(SplittableRandom rng, double lo, double hi) {

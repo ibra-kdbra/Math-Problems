@@ -1,0 +1,5 @@
+# cells: separate cells with membranes: strong self-attraction, mild dislike of the others
+particles = 8000
+types = 6
+seed = 3
+preset = cells

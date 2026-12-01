@@ -1,0 +1,7 @@
+# comets: directed chains crawl along their length, leaving streaks
+particles = 6000
+types = 6
+seed = 4
+preset = chains-2
+style = comet
+trails = on

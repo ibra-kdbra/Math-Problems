@@ -50,8 +50,12 @@ public final class ParticleRenderer implements AutoCloseable {
         staging = MemoryUtil.memAllocFloat(Simulation.FLOATS_PER_PARTICLE * 1024);
     }
 
-    /** Draws into the currently bound framebuffer. typeColours holds r, g, b per type. */
-    public void draw(Simulation sim, Camera camera, RenderSettings settings, float[] typeColours) {
+    /**
+     * Draws into the currently bound framebuffer, which is fbWidth x fbHeight device pixels (on a
+     * high-density display larger than the camera's window). typeColours holds r, g, b per type.
+     */
+    public void draw(Simulation sim, Camera camera, RenderSettings settings, float[] typeColours,
+                     int fbWidth, int fbHeight) {
         int n = sim.count();
         if (n == 0) {
             return;
@@ -70,12 +74,13 @@ public final class ParticleRenderer implements AutoCloseable {
         float[] palette = new float[3 * Simulation.MAX_TYPES];
         System.arraycopy(typeColours, 0, palette, 0, Math.min(typeColours.length, palette.length));
 
+        float ratio = (float) fbWidth / camera.width(); // device pixels per window pixel
         program.use();
         program.set("uCentre", (float) camera.centreX(), (float) camera.centreY());
-        program.set("uScale", (float) camera.scale());
-        program.set("uWindow", camera.width(), camera.height());
+        program.set("uScale", (float) (camera.scale() * ratio));
+        program.set("uWindow", fbWidth, fbHeight);
         program.set("uRadius", settings.radius);
-        program.set("uMinPixels", 1.0f);
+        program.set("uMinPixels", Math.max(1.0f, ratio));
         program.set("uSpeedScale", (float) (sim.params().interactionRadius() * 10));
         program.set("uStyle", settings.style.ordinal());
         program.set("uOpacity", settings.opacity);
@@ -92,11 +97,11 @@ public final class ParticleRenderer implements AutoCloseable {
         double size = sim.params().worldSize();
         if (sim.params().wrap()) {
             // every copy of the world that overlaps the window (plus a particle radius)
-            double margin = settings.radius + 2 / camera.scale();
-            int x0 = (int) Math.floor((camera.left() - margin) / size);
-            int x1 = (int) Math.floor((camera.right() + margin) / size);
-            int y0 = (int) Math.floor((camera.top() - margin) / size);
-            int y1 = (int) Math.floor((camera.bottom() + margin) / size);
+            double margin = 14 * settings.radius + 2 / camera.scale(); // room for comet tails
+            int x0 = settings.tiles ? (int) Math.floor((camera.left() - margin) / size) : 0;
+            int x1 = settings.tiles ? (int) Math.floor((camera.right() + margin) / size) : 0;
+            int y0 = settings.tiles ? (int) Math.floor((camera.top() - margin) / size) : 0;
+            int y1 = settings.tiles ? (int) Math.floor((camera.bottom() + margin) / size) : 0;
             int drawn = 0;
             for (int ty = y0; ty <= y1; ty++) {
                 for (int tx = x0; tx <= x1 && drawn < MAX_TILES; tx++, drawn++) {

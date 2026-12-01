@@ -50,8 +50,10 @@ class SimulationTest {
                     sim.bruteForceAccelerations(bx, by);
                     double largest = 0;
                     for (int i = 0; i < sim.count(); i++) {
-                        assertEquals(bx[i], gx[i], 1e-9, "x, particle " + i + ", wrap " + wrap + ", radius " + radius);
-                        assertEquals(by[i], gy[i], 1e-9, "y, particle " + i + ", wrap " + wrap + ", radius " + radius);
+                        // only the order of the terms differs; the inverse laws have large terms
+                        double tolerance = 1e-9 + 1e-12 * (Math.abs(bx[i]) + Math.abs(by[i]));
+                        assertEquals(bx[i], gx[i], tolerance, "x, particle " + i + ", wrap " + wrap + ", radius " + radius + ", " + law);
+                        assertEquals(by[i], gy[i], tolerance, "y, particle " + i + ", wrap " + wrap + ", radius " + radius + ", " + law);
                         largest = Math.max(largest, Math.abs(bx[i]) + Math.abs(by[i]));
                     }
                     assertTrue(largest > 0.1, "forces should not all vanish");
@@ -357,4 +359,29 @@ class SimulationTest {
             }
         }
     }
+
+    /**
+     * A pinned result: the physics uses only correctly rounded arithmetic and StrictMath, so this
+     * fingerprint is the same on every JDK, platform and thread count. A change here means the
+     * numerical behaviour of the simulation changed.
+     */
+    @ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(ints = {1, 3})
+    void theStateAfterFortyStepsHasAKnownFingerprint(int threads) {
+        PhysicsParams p = new PhysicsParams();
+        try (Simulation sim = Simulation.create(p, 7, threads, 2500, 6, RulePreset.RANDOM, Layout.UNIFORM,
+                TypeLayout.RANDOM)) {
+            for (int s = 0; s < 40; s++) {
+                sim.step();
+            }
+            long fingerprint = 17;
+            for (int i = 0; i < sim.count(); i++) {
+                fingerprint = 31 * fingerprint + Double.doubleToLongBits(sim.x(i));
+                fingerprint = 31 * fingerprint + Double.doubleToLongBits(sim.y(i));
+            }
+            assertEquals(PINNED, String.format("%016x", fingerprint));
+        }
+    }
+
+    private static final String PINNED = "348bf29f7413c10c";
 }

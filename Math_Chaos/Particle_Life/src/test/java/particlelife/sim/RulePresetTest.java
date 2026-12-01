@@ -85,4 +85,40 @@ class RulePresetTest {
             assertEquals(l, TypeLayout.byLabel(l.label()));
         }
     }
+
+    @Test
+    void directedChainsHaveAForwardPullAndABackwardPush() {
+        RuleMatrix m = RulePreset.CHAINS_2.create(5, new SplittableRandom(1));
+        for (int i = 0; i < 5; i++) {
+            assertEquals(0.8, m.get(i, i), 0);
+            assertEquals(0.6, m.get(i, (i + 1) % 5), 0, "pulled by the next type");
+            assertEquals(-0.6, m.get(i, (i + 4) % 5), 0, "pushed by the previous type");
+            assertEquals(0, m.get(i, (i + 2) % 5), 0);
+        }
+        assertFalse(m.isSymmetric());
+        RuleMatrix two = RulePreset.CHAINS_2.create(2, new SplittableRandom(1));
+        assertEquals(RuleMatrix.of(new double[]{0.8, 0.6}, new double[]{-0.6, 0.8}), two);
+        assertEquals(RuleMatrix.of(new double[]{0.8}), RulePreset.CHAINS_2.create(1, new SplittableRandom(1)));
+    }
+
+    @Test
+    void randomChainsHaveBandsOfDifferentStrength() {
+        RuleMatrix m = RulePreset.CHAINS_3.create(7, new SplittableRandom(2));
+        for (int i = 0; i < 7; i++) {
+            assertTrue(m.get(i, i) >= 0.5 && m.get(i, i) <= 1.0);
+            assertTrue(m.get(i, (i + 1) % 7) >= 0.2 && m.get(i, (i + 1) % 7) <= 0.7);
+            assertTrue(m.get(i, (i + 6) % 7) >= 0.2 && m.get(i, (i + 6) % 7) <= 0.7);
+            assertTrue(m.get(i, (i + 3) % 7) >= -0.4 && m.get(i, (i + 3) % 7) <= 0.05);
+        }
+        assertFalse(m.isSymmetric());
+    }
+
+    @Test
+    void alternativePresetNamesAreAccepted() {
+        assertEquals(RulePreset.RANDOM, RulePreset.byLabel("fully random"));
+        assertEquals(RulePreset.SYMMETRIC, RulePreset.byLabel("Symmetry"));
+        assertEquals(RulePreset.CHAINS_2, RulePreset.byLabel("chains 2"));
+        assertEquals(RulePreset.CHAINS_3, RulePreset.byLabel("Chains 3"));
+        assertEquals(RulePreset.ZERO, RulePreset.byLabel("zero"));
+    }
 }
