@@ -64,6 +64,7 @@ const filterEntries = Object.entries(filters).flatMap(([name, value]) =>
         <div data-pagefind-ignore>
           {crumbs.length > 0 && <Breadcrumbs items={crumbs} />}
         </div>
+        <slot name="lead" />
         {
           renderTitle && (
             <header class="page-header">

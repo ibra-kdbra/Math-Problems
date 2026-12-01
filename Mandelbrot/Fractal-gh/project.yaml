@@ -15,5 +15,10 @@ upstream: null
 concepts: [mandelbrot-set, escape-time-algorithm, complex-numbers, colour-mapping]
 related: [mandelbrot-coloring, mandelbrot-explorer, buddhabrot]
 docs: mandelbrot/fractal-gh
+demo:
+  entry: index.html
+  exclude: [screenshots, 404.html]
+  poster: screenshots/seahorse-fire.jpg
+  aspect: 16 / 10
 status: working
 ci: {toolchains: [node]}

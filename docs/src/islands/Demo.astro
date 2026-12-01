@@ -1,0 +1,45 @@
+---
+/**
+ * Places the live demo of a project (declared by `demo:` in its manifest): a poster and a
+ * "Run live demo" button, hydrated when it scrolls into view. The program itself is loaded into a
+ * sandboxed iframe only after the click. Usable in MDX: <Demo id="fractal-gh" />.
+ */
+import { getImage } from 'astro:assets';
+import { getKnowledge } from '../lib/knowledge';
+import { heroMedia } from '../lib/hero-media';
+import LiveDemo from './LiveDemo';
+
+interface Props {
+  id: string;
+  /** Poster override; default: the manifest's `demo.poster`, else the page's hero image. */
+  poster?: string;
+}
+
+const k = await getKnowledge();
+const project = k.projectById.get(Astro.props.id);
+if (!project?.demo) throw new Error(`Project '${Astro.props.id}' declares no demo: add \`demo:\` to its project.yaml`);
+const { demo } = project;
+
+let poster = Astro.props.poster ?? (demo.poster ? `/demos/${project.id}/poster.webp` : undefined);
+if (!poster && project.docs) {
+  const media = heroMedia(project.docs, project.name);
+  if (media?.kind === 'asset') poster = (await getImage({ src: media.asset, width: 1280, format: 'webp' })).src;
+  else if (media) poster = media.src;
+}
+const src = `/demos/${project.id}/${demo.entry}`;
+---
+
+<LiveDemo client:visible id={project.id} title={project.name} src={src} poster={poster} aspect={demo.aspect} />
+
+<script>
+  // Starting the demo before its island has hydrated (hero button, poster): remember the request, so
+  // that the island launches as soon as it is ready, and tell one that is already running.
+  document.addEventListener('click', (event) => {
+    const trigger = (event.target as Element).closest<HTMLElement>('[data-launch-demo]');
+    // A trigger that React already replaced (it handled the click itself) is ignored.
+    if (!trigger?.isConnected) return;
+    const id = trigger.dataset.launchDemo!;
+    document.documentElement.dataset.launchDemo = id;
+    window.dispatchEvent(new CustomEvent('livedemo:launch', { detail: id }));
+  });
+</script>

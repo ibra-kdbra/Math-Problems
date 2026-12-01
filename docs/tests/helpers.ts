@@ -42,3 +42,29 @@ export function watchErrors(page: Page): string[] {
 export async function setTheme(page: Page, theme: 'light' | 'dark') {
   await page.emulateMedia({ colorScheme: theme });
 }
+
+/** A cheap fingerprint of a canvas's pixels, to see whether a drawing changed. */
+export async function canvasFingerprint(page: Page, selector: string): Promise<string> {
+  return page.evaluate((sel) => {
+    const canvas = document.querySelector<HTMLCanvasElement>(sel)!;
+    const data = canvas.toDataURL();
+    let hash = 0;
+    for (let i = 0; i < data.length; i += 7) hash = (hash * 31 + data.charCodeAt(i)) | 0;
+    return `${data.length}:${hash}`;
+  }, selector);
+}
+
+/** True when the canvas has at least `min` non-transparent pixels. */
+export async function canvasHasInk(page: Page, selector: string, min = 50): Promise<boolean> {
+  return page.evaluate(
+    ([sel, minimum]) => {
+      const canvas = document.querySelector<HTMLCanvasElement>(sel as string)!;
+      const ctx = canvas.getContext('2d')!;
+      const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      let n = 0;
+      for (let i = 3; i < data.length; i += 4) if (data[i]! > 0 && ++n >= (minimum as number)) return true;
+      return false;
+    },
+    [selector, min] as const,
+  );
+}

@@ -1,11 +1,10 @@
 ---
 /**
  * Rendered where the remark-page-meta plugin inserts `<PageMeta />` (right under the page title):
- * the project metadata panel generated from the manifest (issue #375), then the narrow-screen
- * table of contents.
+ * the narrow-screen table of contents. The project facts live in the hero (ProjectHero and
+ * ProjectFacts), which the docs route renders above the page content.
  */
 import Toc from '../shell/Toc.astro';
-import ProjectFacts from './ProjectFacts.astro';
 
 const page = Astro.locals.page;
 ---
@@ -13,7 +12,6 @@ const page = Astro.locals.page;
 {
   page && (
     <div class="page-intro not-prose" data-pagefind-ignore>
-      {page.projectId && <ProjectFacts id={page.projectId} />}
       <Toc items={page.headings} variant="inline" />
     </div>
   )
@@ -22,5 +20,9 @@ const page = Astro.locals.page;
 <style>
   .page-intro {
     margin-block: var(--space-6) var(--space-8);
+  }
+
+  .page-intro:empty {
+    display: none;
   }
 </style>

@@ -15,5 +15,10 @@ upstream: null
 concepts: [chaos-game, iterated-function-systems, sierpinski-triangle, golden-ratio]
 related: [chaos-patterns]
 docs: math-chaos/chaos-dotter
+demo:
+  entry: index.html
+  include: [index.html, chaos.js]
+  poster: screenshot.png
+  aspect: 16 / 10
 ci: {toolchains: [node]}
 status: working

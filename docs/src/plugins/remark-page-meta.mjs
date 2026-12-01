@@ -1,8 +1,9 @@
 /**
  * Inserts a `<PageMeta />` element into every MDX page, right after the page's own title block
  * (a leading `# Title`, possibly wrapped in a `<div>` with a `<GroupName>` eyebrow) or at the top of
- * the body when the page has no H1. The docs route maps `PageMeta` to the project metadata panel, so
- * project pages get their manifest facts directly under the title without being edited.
+ * the body when the page has no H1. The docs route maps `PageMeta` to the page tools under the title
+ * (the narrow-screen table of contents) and wraps the title block in `PageTitleBlock`, which project
+ * pages leave out because their hero shows the title; no page needs editing.
  */
 
 /** @param {any} node */
@@ -26,6 +27,12 @@ export default function remarkPageMeta() {
     const node = children[first];
     const titleBlock = isH1(node) || (node.type === 'mdxJsxFlowElement' && containsH1(node));
     const meta = { type: 'mdxJsxFlowElement', name: 'PageMeta', attributes: [], children: [] };
-    children.splice(titleBlock ? first + 1 : first, 0, meta);
+    if (titleBlock) {
+      // The title block is wrapped so that project pages, whose hero shows the title, can drop it.
+      children[first] = { type: 'mdxJsxFlowElement', name: 'PageTitleBlock', attributes: [], children: [node] };
+      children.splice(first + 1, 0, meta);
+    } else {
+      children.splice(first, 0, meta);
+    }
   };
 }

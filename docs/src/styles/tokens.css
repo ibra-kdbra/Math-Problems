@@ -156,6 +156,16 @@
   --graph-label: var(--color-fg);
   --graph-halo: var(--color-bg);
 
+  /* Interactive stages: the drawing surface of explorers (src/islands/kit). Paper in the light
+     theme, a deep blue-black in the dark one, so glowing trails read in both. */
+  --stage-bg: light-dark(#f2efe7, #090b10);
+  --stage-bg-2: light-dark(#fbfaf6, #141a28);
+  --stage-ink: light-dark(#1d1c1a, #e9e7e2);
+  --stage-ink-muted: light-dark(#5d5a52, #a9a69e);
+  --stage-grid: light-dark(rgb(28 27 25 / 0.08), rgb(255 255 255 / 0.07));
+  --stage-edge: light-dark(rgb(28 27 25 / 0.1), rgb(255 255 255 / 0.1));
+  --stage-hover: light-dark(rgb(28 27 25 / 0.07), rgb(255 255 255 / 0.1));
+
   /* ---- Elevation ------------------------------------------------------------------------- */
   --shadow-xs: 0 1px 2px light-dark(rgb(28 27 25 / 0.06), rgb(0 0 0 / 0.4));
   --shadow-sm: 0 1px 2px light-dark(rgb(28 27 25 / 0.05), rgb(0 0 0 / 0.35)),

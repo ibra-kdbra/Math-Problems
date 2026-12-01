@@ -60,7 +60,7 @@ test.describe('navigation', () => {
     await page.goto('/math-chaos/lorenz-attractor/');
     await expect(page.locator('[data-toc] a').first()).toBeVisible();
     await expect(page.locator('.facts')).toContainText('C++');
-    await expect(page.locator('.facts a', { hasText: 'View source' })).toHaveAttribute(
+    await expect(page.locator('.project-hero a', { hasText: 'View source' })).toHaveAttribute(
       'href',
       'https://github.com/ibra-kdbra/Math-Problems/tree/main/Math_Chaos/Lorenz-Attractor',
     );

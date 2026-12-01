@@ -15,5 +15,10 @@ upstream: null
 concepts: [evolutionary-algorithms, agent-based-models, self-organisation]
 related: [particle-life, primordial-particle-system, lenia]
 docs: math-chaos/genepool
+demo:
+  root: GenePool
+  entry: index.html
+  poster: screenshot.png
+  aspect: 16 / 10
 ci: {toolchains: [node]}
 status: working

@@ -23,3 +23,6 @@ pnpm-debug.log*
 # test output
 test-results/
 playwright-report/
+
+# live demos copied from the projects at build time (scripts/prepare-demos.mjs)
+public/demos/

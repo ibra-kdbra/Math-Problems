@@ -1,0 +1,94 @@
+.stage {
+  position: relative;
+  container-type: inline-size;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: radial-gradient(120% 120% at 50% 35%, var(--stage-bg-2) 0%, var(--stage-bg) 70%);
+  color: var(--stage-ink);
+  box-shadow: var(--shadow-sm), inset 0 0 0 1px var(--stage-edge);
+}
+
+.surface {
+  aspect-ratio: var(--stage-aspect, 4 / 3);
+  max-block-size: var(--stage-max-height, 78vh);
+  inline-size: 100%;
+  min-block-size: 14rem;
+  touch-action: none;
+}
+
+@container (max-width: 30rem) {
+  .surface {
+    aspect-ratio: var(--stage-aspect-narrow, 1 / 1);
+  }
+}
+
+.surface > canvas,
+.surface > svg {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  max-inline-size: none;
+}
+
+.stage[data-fullscreen] {
+  border: 0;
+  border-radius: 0;
+}
+
+.stage[data-fullscreen] .surface {
+  aspect-ratio: auto;
+  max-block-size: none;
+  inline-size: 100vw;
+  block-size: 100vh;
+  block-size: 100dvh;
+}
+
+.overlay {
+  position: absolute;
+  inset-block-start: var(--space-3);
+  inset-inline-start: var(--space-3);
+  max-inline-size: calc(100% - 7rem);
+  color: var(--stage-ink-muted);
+  font-size: var(--text-xs);
+  line-height: var(--leading-snug);
+  pointer-events: none;
+}
+
+.toolbar {
+  position: absolute;
+  inset-block-start: var(--space-2);
+  inset-inline-end: var(--space-2);
+  display: flex;
+  gap: var(--space-1);
+  padding: var(--space-0-5);
+  border: 1px solid var(--stage-edge);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--stage-bg) 72%, transparent);
+  backdrop-filter: blur(8px);
+  color: var(--stage-ink);
+  opacity: 0.85;
+  transition: opacity var(--duration) var(--ease-out);
+}
+
+.stage:hover .toolbar,
+.toolbar:focus-within {
+  opacity: 1;
+}
+
+/* Buttons in the toolbar take the stage's ink so they stay readable on its dark or light surface. */
+.toolbar button {
+  color: var(--stage-ink);
+}
+
+.toolbar button:hover:not(:disabled) {
+  background: var(--stage-hover);
+  border-color: var(--stage-edge);
+  color: var(--stage-ink);
+}
+
+@media (pointer: coarse) {
+  .toolbar {
+    opacity: 1;
+  }
+}

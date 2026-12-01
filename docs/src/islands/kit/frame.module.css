@@ -1,0 +1,189 @@
+.frame {
+  container-type: inline-size;
+  container-name: explorer;
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  background: linear-gradient(180deg, var(--color-surface) 0%, var(--color-surface-2) 100%);
+  box-shadow: var(--shadow-md);
+  font-family: var(--font-sans);
+}
+
+@container explorer (min-width: 34rem) {
+  .frame {
+    padding: var(--space-5);
+  }
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.title {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: var(--color-heading);
+  font-family: var(--font-serif);
+  font-size: var(--text-2xl);
+  font-weight: 650;
+  letter-spacing: var(--tracking-tight);
+  line-height: var(--leading-tight);
+}
+
+.summary {
+  max-inline-size: 42rem;
+  margin: var(--space-1-5) 0 0;
+  color: var(--color-fg-muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+}
+
+.actions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.formulas {
+  display: grid;
+  gap: var(--space-2) var(--space-6);
+  align-items: start;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  color: var(--color-fg);
+  overflow-x: auto;
+}
+
+@container explorer (min-width: 40rem) {
+  .formulas {
+    grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  }
+}
+
+.formulas :global(.katex-display) {
+  margin: var(--space-1) 0;
+}
+
+/* Narrow frames read stage, readouts, controls first and the formulas after. */
+@container explorer (max-width: 39.99rem) {
+  .formulas {
+    order: 2;
+  }
+
+  .footer {
+    order: 3;
+  }
+}
+
+.body {
+  display: grid;
+  gap: var(--space-4);
+  min-inline-size: 0;
+}
+
+.main,
+.side {
+  display: grid;
+  gap: var(--space-3);
+  min-inline-size: 0;
+  align-content: start;
+}
+
+.side {
+  gap: var(--space-3);
+}
+
+/* Narrow frames: controls in two columns once there is room, one column on phones. */
+@container explorer (min-width: 36rem) and (max-width: 51.99rem) {
+  .side {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+
+  .side > :first-child {
+    grid-column: 1 / -1;
+  }
+}
+
+@container explorer (min-width: 52rem) {
+  .body {
+    grid-template-columns: minmax(0, 1fr) 19rem;
+    align-items: start;
+  }
+}
+
+.footer {
+  padding-block-start: var(--space-3);
+  border-block-start: 1px solid var(--color-border);
+  color: var(--color-fg-subtle);
+  font-size: var(--text-xs);
+  line-height: var(--leading-normal);
+}
+
+.footer :global(p) {
+  margin: 0;
+}
+
+.footer :global(kbd) {
+  font-size: 0.95em;
+}
+
+/* ---- Skeleton (before the explorer has loaded, and without JavaScript) --------------------- */
+.skeletonStage {
+  position: relative;
+  overflow: hidden;
+  min-block-size: 14rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: radial-gradient(120% 120% at 50% 35%, var(--stage-bg-2) 0%, var(--stage-bg) 70%);
+}
+
+.skeletonStage > svg,
+.skeletonStage > img {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.skeletonNote {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: var(--space-3);
+  margin: 0;
+  color: var(--stage-ink-muted);
+  font-size: var(--text-xs);
+  text-align: center;
+}
+
+.noScriptText {
+  display: none;
+}
+
+:global(html.no-js) .loadingText {
+  display: none;
+}
+
+:global(html.no-js) .noScriptText {
+  display: inline;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .loadingText {
+    animation: pulse 1.6s ease-in-out infinite;
+  }
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.45;
+  }
+}

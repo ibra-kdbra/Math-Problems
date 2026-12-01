@@ -4,10 +4,15 @@
  * (src/content/docs/math-chaos/lorenz-attractor.mdx -> /math-chaos/lorenz-attractor/).
  */
 import { getCollection, render, type CollectionEntry } from 'astro:content';
+import ExploreSection from '../components/project/ExploreSection.astro';
 import PageIntro from '../components/project/PageIntro.astro';
+import PageTitleBlock from '../components/project/PageTitleBlock.astro';
 import ProjectDetails from '../components/project/ProjectDetails.astro';
+import ProjectFacts from '../components/project/ProjectFacts.astro';
+import ProjectHero from '../components/project/ProjectHero.astro';
 import { editUrl, SITE_NAME, SITE_URL, treeUrl } from '../config';
 import { t } from '../i18n/ui';
+import { hasExplorer } from '../islands/registry';
 import { getKnowledge } from '../lib/knowledge';
 import { docUrl } from '../lib/urls';
 import DocsLayout from '../layouts/DocsLayout.astro';
@@ -28,13 +33,17 @@ const project = k.projectByDoc.get(entry.id);
 const domain = project ? k.domainById.get(project.domain) : undefined;
 const hasOwnH1 = headings.some((h) => h.depth === 1);
 
+const hasExplore = Boolean(project && (hasExplorer(project.id) || project.demo));
+
 const extraHeadings = project
   ? [
+      ...(hasExplore ? [{ depth: 2, slug: 'explore', text: t('project.explore') }] : []),
       { depth: 2, slug: 'project-build-run', text: t('project.buildRun') },
       { depth: 2, slug: 'project-connections', text: t('project.connections') },
     ]
   : [];
-const tocItems = [...headings.filter((h) => h.depth > 1), ...extraHeadings];
+const exploreHeading = extraHeadings.filter((h) => h.slug === 'explore');
+const tocItems = [...exploreHeading, ...headings.filter((h) => h.depth > 1), ...extraHeadings.filter((h) => h.slug !== 'explore')];
 
 Astro.locals.page = { docId: entry.id, projectId: project?.id, headings: tocItems };
 
@@ -71,7 +80,7 @@ const crumbs = project && domain
   title={entry.data.title}
   description={entry.data.description}
   headings={tocItems}
-  renderTitle={!hasOwnH1}
+  renderTitle={!hasOwnH1 && !project}
   eyebrow={domain?.name ?? t('nav.guides')}
   eyebrowHue={domain?.hue}
   crumbs={crumbs}
@@ -82,6 +91,24 @@ const crumbs = project && domain
   ogImage={`/og/${entry.id}.png`}
   pageType={project ? 'Project' : 'Guide'}
 >
-  <Content components={{ PageMeta: PageIntro }} />
+  {
+    project && (
+      <div slot="lead" class="project-lead">
+        <ProjectHero id={project.id} title={entry.data.title} description={entry.data.description} docId={entry.id} sourceFile={entry.filePath} />
+        <ProjectFacts id={project.id} />
+        <ExploreSection id={project.id} />
+      </div>
+    )
+  }
+  <Content components={{ PageMeta: PageIntro, PageTitleBlock }} />
   {project && <ProjectDetails id={project.id} slot="after" />}
 </DocsLayout>
+
+<style>
+  .project-lead {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-6);
+    margin-block-end: var(--space-8);
+  }
+</style>

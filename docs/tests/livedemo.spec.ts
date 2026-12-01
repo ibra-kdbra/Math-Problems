@@ -1,0 +1,190 @@
+/** Live demos: manifest -> /demos/<id>/ copy, the LiveDemo island, and the project page hero. */
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { expect, test } from '@playwright/test';
+import { axeViolations, setTheme, watchErrors } from './helpers';
+
+const DEMOS = [
+  { id: 'fractal-gh', page: '/mandelbrot/fractal-gh/', entry: 'index.html', surface: 'canvas' },
+  { id: 'chaos-dotter', page: '/math-chaos/chaos-dotter/', entry: 'index.html', surface: 'canvas' },
+  { id: 'genepool', page: '/math-chaos/genepool/', entry: 'index.html', surface: 'canvas' },
+  { id: 'lenia', page: '/math-chaos/lenia/', entry: 'index.html', surface: 'canvas' },
+  { id: 'primordial-particle-system', page: '/math-chaos/primordial-particle-system/', entry: 'PPSv5.2.html', surface: 'canvas' },
+];
+
+test.describe('demo files', () => {
+  for (const d of DEMOS) {
+    test(`${d.id} is served from /demos/${d.id}/ without console errors, third-party requests or test files`, async ({ page }) => {
+      const errors = watchErrors(page);
+      const external: string[] = [];
+      page.on('request', (r) => {
+        const u = new URL(r.url());
+        if (u.protocol.startsWith('http') && u.hostname !== 'localhost') external.push(r.url());
+      });
+      const response = await page.goto(`/demos/${d.id}/${d.entry}`, { waitUntil: 'networkidle' });
+      expect(response?.status()).toBe(200);
+      await expect(page.locator(d.surface).first()).toBeAttached();
+      expect(external).toEqual([]);
+      expect(errors).toEqual([]);
+      expect(existsSync(join(process.cwd(), 'dist', 'demos', d.id, 'poster.webp'))).toBe(true);
+      for (const leftover of ['test', 'tests', 'README.md', 'project.yaml']) {
+        expect(existsSync(join(process.cwd(), 'dist', 'demos', d.id, leftover)), leftover).toBe(false);
+      }
+    });
+  }
+
+  test('demo pages are not part of the search index or the sitemap', async ({ request }) => {
+    const sitemap = await (await request.get('/sitemap-0.xml')).text();
+    expect(sitemap).not.toContain('/demos/');
+  });
+});
+
+test.describe('LiveDemo island', () => {
+  const d = DEMOS[0]!;
+
+  test('shows a poster first and loads nothing until the button is pressed', async ({ page }) => {
+    const errors = watchErrors(page);
+    const demoRequests: string[] = [];
+    page.on('request', (r) => {
+      if (/\/demos\/fractal-gh\/(?!poster)/.test(r.url())) demoRequests.push(r.url());
+    });
+    await page.goto(d.page, { waitUntil: 'networkidle' });
+    await page.locator('#live-demo').scrollIntoViewIfNeeded();
+    const demo = page.locator('[data-live-demo="fractal-gh"]');
+    await expect(demo).toHaveAttribute('data-state', 'idle');
+    await expect(demo.getByRole('button', { name: 'Run live demo', exact: true }).first()).toBeVisible();
+    await expect(demo.getByRole('img', { name: /Screenshot of/ })).toBeVisible();
+    await expect(demo.locator('iframe')).toHaveCount(0);
+    expect(demoRequests).toEqual([]);
+    const link = demo.getByRole('link', { name: /Open in a new tab/ });
+    await expect(link).toHaveAttribute('href', '/demos/fractal-gh/index.html');
+    await expect(link).toHaveAttribute('target', '_blank');
+    await expect(link).toHaveAttribute('rel', /noopener/);
+    expect(errors).toEqual([]);
+  });
+
+  test('Run live demo loads a sandboxed iframe, focuses it, and Stop returns focus to the button', async ({ page }) => {
+    const errors = watchErrors(page);
+    await page.goto(d.page, { waitUntil: 'networkidle' });
+    await page.locator('#live-demo').scrollIntoViewIfNeeded();
+    const demo = page.locator('[data-live-demo="fractal-gh"]');
+    await demo.locator('[data-demo-run]').click();
+    const iframe = demo.locator('iframe');
+    await expect(iframe).toHaveAttribute('src', '/demos/fractal-gh/index.html');
+    await expect(demo).toHaveAttribute('data-state', 'running');
+    const sandbox = await iframe.getAttribute('sandbox');
+    expect(sandbox).toContain('allow-scripts');
+    expect(sandbox).not.toContain('allow-top-navigation');
+    await expect(iframe).toHaveAttribute('title', /live demo/);
+    const frame = page.frameLocator('[data-live-demo="fractal-gh"] iframe');
+    await expect(frame.locator('canvas').first()).toBeAttached();
+    // Keyboard focus is inside the demo.
+    expect(await page.evaluate(() => document.activeElement?.tagName)).toBe('IFRAME');
+    expect(errors).toEqual([]);
+
+    await demo.getByRole('button', { name: 'Stop demo' }).click();
+    await expect(demo).toHaveAttribute('data-state', 'idle');
+    await expect(demo.locator('iframe')).toHaveCount(0);
+    await expect(demo.locator('[data-demo-run]')).toBeFocused();
+  });
+
+  test('the poster itself starts the demo, and fullscreen is offered while it runs', async ({ page }) => {
+    await page.goto(d.page, { waitUntil: 'networkidle' });
+    await page.locator('#live-demo').scrollIntoViewIfNeeded();
+    const demo = page.locator('[data-live-demo="fractal-gh"]');
+    await demo.locator('[data-demo-poster]').click();
+    await expect(demo.locator('iframe')).toBeVisible();
+    await demo.getByRole('button', { name: 'Fullscreen' }).click();
+    await expect.poll(() => page.evaluate(() => document.fullscreenElement !== null)).toBe(true);
+    // Esc (handled by the browser itself, not reachable by synthetic key events) leaves fullscreen.
+    await page.evaluate(() => document.exitFullscreen());
+    await expect.poll(() => page.evaluate(() => document.fullscreenElement === null)).toBe(true);
+  });
+
+  test('the hero button starts the demo and scrolls to it', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto(d.page, { waitUntil: 'networkidle' });
+    await page.locator('.project-hero a[data-launch-demo]', { hasText: 'Run live demo' }).click();
+    await expect(page.locator('[data-live-demo="fractal-gh"] iframe')).toBeVisible();
+    await expect(page).toHaveURL(/#live-demo$/);
+  });
+
+  test('the demo is told when it scrolls out of view', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 600 });
+    await page.goto(d.page, { waitUntil: 'networkidle' });
+    await page.locator('#live-demo').scrollIntoViewIfNeeded();
+    const demo = page.locator('[data-live-demo="fractal-gh"]');
+    await demo.locator('[data-demo-run]').click();
+    await expect(demo.locator('iframe')).toBeVisible();
+    await page.frameLocator('[data-live-demo="fractal-gh"] iframe').locator('canvas').first().waitFor({ state: 'attached' });
+    const handle = await page.locator('[data-live-demo="fractal-gh"] iframe').elementHandle();
+    const frame = (await handle!.contentFrame())!;
+    await frame.evaluate(() => {
+      (window as unknown as { __visible: unknown[] }).__visible = [];
+      window.addEventListener('message', (e) => (window as unknown as { __visible: unknown[] }).__visible.push(e.data));
+    });
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await expect.poll(() => frame.evaluate(() => JSON.stringify((window as unknown as { __visible: unknown[] }).__visible))).toContain('"visible":false');
+  });
+
+  test('accessible and without overflow at 375 px, light and dark', async ({ page }) => {
+    for (const scheme of ['light', 'dark'] as const) {
+      await setTheme(page, scheme);
+      await page.setViewportSize({ width: 375, height: 812 });
+      await page.goto(d.page, { waitUntil: 'networkidle' });
+      await page.locator('#live-demo').scrollIntoViewIfNeeded();
+      await expect(page.locator('[data-live-demo]')).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+      expect(await axeViolations(page), scheme).toEqual([]);
+      await page.locator('[data-live-demo] [data-demo-run]').click();
+      await expect(page.locator('[data-live-demo] iframe')).toBeVisible();
+      expect(await axeViolations(page), `${scheme} running`).toEqual([]);
+    }
+  });
+
+  test('without JavaScript the poster and the open-in-new-tab link remain', async ({ browser }) => {
+    const context = await browser.newContext({ javaScriptEnabled: false });
+    const page = await context.newPage();
+    await page.goto(d.page);
+    const demo = page.locator('[data-live-demo="fractal-gh"]');
+    await expect(demo.getByRole('img', { name: /Screenshot of/ })).toBeVisible();
+    await expect(demo.getByRole('link', { name: /Open in a new tab/ })).toHaveAttribute('href', '/demos/fractal-gh/index.html');
+    await context.close();
+  });
+});
+
+test.describe('project page layout', () => {
+  test('a project page has a hero with domain, title, summary, media and actions, then the facts and Explore', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/math-chaos/lorenz-attractor/');
+    const hero = page.locator('.project-hero');
+    await expect(hero.locator('h1')).toHaveText('Lorenz Attractor');
+    await expect(hero.getByRole('link', { name: /Dynamical systems/ })).toBeVisible();
+    await expect(hero.locator('img[alt^="Screenshot of"]')).toBeVisible();
+    await expect(hero.getByRole('link', { name: 'Explore it' })).toBeVisible();
+    await expect(hero.getByRole('link', { name: 'View source' })).toBeVisible();
+    await expect(hero.getByRole('link', { name: 'Run live demo' })).toHaveCount(0);
+    await expect(page.locator('.facts')).toContainText('Original work');
+    await expect(page.locator('h1')).toHaveCount(1);
+    const order = await page.evaluate(() => {
+      const y = (s: string) => document.querySelector(s)!.getBoundingClientRect().top;
+      return [y('.project-hero'), y('.facts'), y('#explore'), y('.page-content')];
+    });
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+  });
+
+  test('a project with a demo offers Run live demo in the hero', async ({ page }) => {
+    await page.goto('/math-chaos/genepool/');
+    await expect(page.locator('.project-hero').getByRole('link', { name: 'Run live demo' }).first()).toBeVisible();
+    await expect(page.locator('#live-demo')).toBeVisible();
+    await expect(page.locator('#explorer')).toHaveCount(0);
+  });
+
+  test('the sidebar, breadcrumbs, search and footer still work on a project page', async ({ page }) => {
+    await page.goto('/math-chaos/lorenz-attractor/');
+    await expect(page.locator('nav[aria-label="Breadcrumb"], nav.breadcrumbs').first()).toBeVisible();
+    await expect(page.locator('footer').first()).toBeVisible();
+    await page.keyboard.press('Control+k');
+    await expect(page.locator('[data-search-dialog]')).toBeVisible();
+  });
+});

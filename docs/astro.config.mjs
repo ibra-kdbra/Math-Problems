@@ -2,6 +2,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import mdx from '@astrojs/mdx';
+import react from '@astrojs/react';
 import sitemap from '@astrojs/sitemap';
 import { unified } from '@astrojs/markdown-remark';
 import { defineConfig } from 'astro/config';
@@ -119,8 +120,11 @@ export default defineConfig({
   },
   integrations: [
     mdx(),
+    // Interactive explorers and live demos are React islands (src/islands, see its README).
+    react(),
     sitemap({
-      filter: (page) => !/\/404\/?$/.test(page),
+      // The kit gallery is a developer page: reachable by URL, not listed.
+      filter: (page) => !/\/(404|kit-gallery)\/?$/.test(page),
     }),
   ],
   image: {

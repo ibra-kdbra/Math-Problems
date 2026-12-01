@@ -70,6 +70,17 @@ const projects = defineCollection({
     concepts: z.array(z.string()).min(1),
     related: z.array(z.string()).default([]),
     docs: z.string().optional(),
+    /** A browser demo the docs embed on the page (copied to /demos/<id>/ by scripts/prepare-demos.mjs). */
+    demo: z
+      .object({
+        root: z.string().default('.'),
+        entry: z.string(),
+        include: z.array(z.string()).optional(),
+        exclude: z.array(z.string()).optional(),
+        poster: z.string().optional(),
+        aspect: z.string().regex(/^[0-9]+(\.[0-9]+)? ?\/ ?[0-9]+(\.[0-9]+)?$/).default('16 / 10'),
+      })
+      .optional(),
     ci: z.record(z.string(), z.unknown()).optional(),
     status: z.enum(['working', 'broken']),
   }),

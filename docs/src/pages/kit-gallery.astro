@@ -1,0 +1,41 @@
+---
+/**
+ * Developer page: every component of the island toolkit (src/islands/kit) with live state. Not
+ * linked, not in the sitemap, not indexed. The kit's end-to-end tests run against it.
+ */
+import SiteFooter from '../components/shell/SiteFooter.astro';
+import SiteHeader from '../components/shell/SiteHeader.astro';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import KitGallery from '../islands/KitGallery';
+---
+
+<BaseLayout title="Kit gallery" description="Components of the island toolkit." noindex>
+  <SiteHeader />
+  <main id="main" class="gallery" tabindex="-1">
+    <h1>Island kit gallery</h1>
+    <p>Every component and hook of the explorer toolkit, live. This page is not linked from the site.</p>
+    <KitGallery client:load />
+  </main>
+  <SiteFooter />
+</BaseLayout>
+
+<style>
+  .gallery {
+    max-inline-size: 60rem;
+    margin-inline: auto;
+    padding: var(--space-8) var(--gutter) var(--space-16);
+    outline: none;
+  }
+
+  h1 {
+    color: var(--color-heading);
+    font-family: var(--font-serif);
+    font-size: var(--text-4xl);
+    margin-block-end: var(--space-2);
+  }
+
+  p {
+    margin-block-end: var(--space-6);
+    color: var(--color-fg-muted);
+  }
+</style>

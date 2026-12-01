@@ -93,6 +93,21 @@ def main() -> int:
             if not (page.with_suffix(".mdx").exists() or page.with_suffix(".md").exists()):
                 errors.append(f"{where}: docs page '{p['docs']}' not found under docs/src/content/docs")
 
+        demo = p.get("demo")
+        if demo:
+            project_dir = ROOT / p["path"]
+            demo_root = (project_dir / demo.get("root", ".")).resolve()
+            if not demo_root.is_dir() or project_dir.resolve() not in (demo_root, *demo_root.parents):
+                errors.append(f"{where}: demo root '{demo.get('root', '.')}' is not a directory inside the project")
+            else:
+                if not (demo_root / demo["entry"]).is_file():
+                    errors.append(f"{where}: demo entry '{demo['entry']}' not found in the demo root")
+                for name in demo.get("include", []):
+                    if not (demo_root / name).exists():
+                        errors.append(f"{where}: demo include '{name}' not found in the demo root")
+            if demo.get("poster") and not (project_dir / demo["poster"]).is_file():
+                errors.append(f"{where}: demo poster '{demo['poster']}' not found in the project")
+
     unused = sorted(set(concepts) - used_concepts)
     for err in errors:
         print(f"error: {err}", file=sys.stderr)

@@ -1,0 +1,20 @@
+---
+/**
+ * Places the explorer of a project: a React island hydrated when it scrolls into view, with the
+ * explorer's own static picture (`Fallback`) and text rendered on the server. Used automatically
+ * by the project page's Explore section; also usable in MDX: <Explorer id="lorenz-attractor" />.
+ */
+import ExplorerHost from './ExplorerHost';
+import { loadExplorer } from './registry';
+
+interface Props {
+  id: string;
+}
+
+const { id } = Astro.props;
+const { meta, Fallback } = await loadExplorer(id);
+---
+
+<ExplorerHost client:visible id={id} title={meta.title} summary={meta.summary} aspect={meta.aspect}>
+  {Fallback && <Fallback />}
+</ExplorerHost>

@@ -1,0 +1,9 @@
+---
+/**
+ * Wraps the title block of an MDX page (its leading `# Title`, see plugins/remark-page-meta.mjs).
+ * Project pages show their title in the hero instead, so the block is left out there.
+ */
+const hasHero = Boolean(Astro.locals.page?.projectId);
+---
+
+{!hasHero && <slot />}

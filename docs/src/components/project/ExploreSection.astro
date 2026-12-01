@@ -1,0 +1,79 @@
+---
+/**
+ * The "Explore" section of a project page: the project's interactive explorer (a React island in
+ * src/islands/explorers/<project-id>/) and its live demo (declared in the manifest), when they
+ * exist. Renders nothing for projects that have neither.
+ */
+import Demo from '../../islands/Demo.astro';
+import Explorer from '../../islands/Explorer.astro';
+import { hasExplorer } from '../../islands/registry';
+import { t } from '../../i18n/ui';
+import { getKnowledge } from '../../lib/knowledge';
+
+interface Props {
+  id: string;
+}
+
+const k = await getKnowledge();
+const project = k.projectById.get(Astro.props.id)!;
+const explorer = hasExplorer(project.id);
+const demo = project.demo;
+---
+
+{
+  (explorer || demo) && (
+    <section id="explore" class="explore" aria-labelledby="explore-title">
+      <header class="explore__head">
+        <h2 id="explore-title" class="explore__title">{t('project.explore')}</h2>
+        <p class="explore__hint">{t('project.exploreHint')}</p>
+      </header>
+      <div class="explore__stack">
+        {explorer && (
+          <div id="explorer" class="explore__item">
+            <Explorer id={project.id} />
+          </div>
+        )}
+        {demo && (
+          <div id="live-demo" class="explore__item">
+            <Demo id={project.id} />
+          </div>
+        )}
+      </div>
+    </section>
+  )
+}
+
+<style>
+  .explore {
+    margin-block: var(--space-10) var(--space-8);
+  }
+
+  .explore__head {
+    margin-block-end: var(--space-4);
+  }
+
+  .explore__title {
+    margin: 0;
+    color: var(--color-heading);
+    font-family: var(--font-serif);
+    font-size: var(--text-3xl);
+    font-weight: 650;
+    letter-spacing: var(--tracking-tight);
+    line-height: var(--leading-tight);
+  }
+
+  .explore__hint {
+    margin: var(--space-1-5) 0 0;
+    color: var(--color-fg-muted);
+    font-size: var(--text-sm);
+  }
+
+  .explore__stack {
+    display: grid;
+    gap: var(--space-6);
+  }
+
+  .explore__item {
+    min-inline-size: 0;
+  }
+</style>

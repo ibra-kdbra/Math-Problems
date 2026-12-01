@@ -90,6 +90,28 @@
     },
     "related": { "type": "array", "uniqueItems": true, "items": { "type": "string" }, "description": "Ids of related projects." },
     "docs": { "type": "string", "description": "Docs page path relative to docs/src/content/docs, without extension." },
+    "demo": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["entry"],
+      "description": "A browser demo that the docs site embeds on the project's page. docs/scripts/prepare-demos.mjs copies it to /demos/<id>/ when the site is built (only files inside root, minus the excluded ones).",
+      "properties": {
+        "root": { "type": "string", "default": ".", "description": "Directory served as the demo's root, relative to the project directory." },
+        "entry": { "type": "string", "description": "Page loaded in the frame, relative to root." },
+        "include": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Paths relative to root to copy (files or directories). Default: everything except the excluded paths."
+        },
+        "exclude": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Paths relative to root to leave out, on top of the defaults (tests, node_modules, Markdown, manifests)."
+        },
+        "poster": { "type": "string", "description": "Image shown before the demo is started, relative to the project directory. Default: the best image on the docs page." },
+        "aspect": { "type": "string", "pattern": "^[0-9]+(\\.[0-9]+)? ?/ ?[0-9]+(\\.[0-9]+)?$", "default": "16 / 10", "description": "Width / height of the frame, such as 16 / 10." }
+      }
+    },
     "ci": {
       "type": "object",
       "additionalProperties": false,
