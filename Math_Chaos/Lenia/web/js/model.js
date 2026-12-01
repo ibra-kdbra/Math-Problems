@@ -1,84 +1,17 @@
-// The Lenia model for the browser (and Node, for the tests): kernel and growth shapes, a world on a
-// torus advanced by FFT convolution, creature encoding and statistics. The same formulas as the
-// Python package in ../python/lenia, so creatures from creatures.json behave the same in both.
+// The Lenia world for the browser (and Node, for the tests): a grid on a torus advanced by FFT
+// convolution. The same formulas as the Python package in ../../python/lenia.
 //
 //   U = K * A                        potential, K the ring kernel normalised to sum 1
 //   A <- clip(A + dt G(U), 0, 1)     one Euler step of dA/dt = G(U)
 (function (root, factory) {
-    const fft = typeof module === 'object' && module.exports ? require('./fft.js') : root.LeniaFFT;
-    const api = factory(fft);
-    if (typeof module === 'object' && module.exports) module.exports = api;
+    const isNode = typeof module === 'object' && module.exports;
+    const api = factory(isNode ? require('./fft.js') : root.LeniaFFT, isNode ? require('./shapes.js') : root.LeniaShapes);
+    if (isNode) module.exports = api;
     else root.LeniaModel = api;
-})(typeof self !== 'undefined' ? self : this, function (FFT) {
+})(typeof self !== 'undefined' ? self : this, function (FFT, Shapes) {
     'use strict';
 
-    // --- shapes ------------------------------------------------------------------------------
-
-    // Kernel cores: bumps on [0, 1] that vanish at both ends and peak at r = 1/2 with height 1.
-    const KERNEL_CORES = {
-        polynomial: (r) => (r >= 0 && r <= 1 ? (4 * r * (1 - r)) ** 4 : 0),
-        exponential: (r) => (r > 0 && r < 1 ? Math.exp(4 - 1 / (r * (1 - r))) : 0),
-        rectangle: (r) => (r >= 0.25 && r <= 0.75 ? 1 : 0),
-    };
-
-    // Growth maps: +1 at u = mu, falling to -1 away from it; sigma sets the width.
-    const GROWTH_MAPS = {
-        polynomial: (u, mu, sigma) => {
-            const b = Math.max(0, 1 - ((u - mu) * (u - mu)) / (9 * sigma * sigma));
-            const b2 = b * b;
-            return 2 * b2 * b2 - 1;
-        },
-        gaussian: (u, mu, sigma) => 2 * Math.exp(-((u - mu) * (u - mu)) / (2 * sigma * sigma)) - 1,
-        rectangle: (u, mu, sigma) => (Math.abs(u - mu) <= sigma ? 1 : -1),
-    };
-
-    // Kernel value at normalised distance r: one scaled core per ring, rings of equal width.
-    function shell(r, peaks, core = 'polynomial') {
-        if (!(r >= 0 && r < 1)) return 0;
-        const rings = peaks.length;
-        const x = rings * r;
-        const i = Math.min(Math.floor(x), rings - 1);
-        return peaks[i] * KERNEL_CORES[core](x - i);
-    }
-
-    const DEFAULT_RULE = { radius: 13, peaks: [1], mu: 0.15, sigma: 0.015, dt: 0.1, kernel: 'polynomial', growth: 'polynomial' };
-
-    // A validated copy of a rule with defaults filled in.
-    function makeRule(rule = {}) {
-        const r = Object.assign({}, DEFAULT_RULE, rule);
-        r.radius = Math.round(Number(r.radius));
-        r.peaks = Array.from(r.peaks, Number);
-        r.mu = Number(r.mu);
-        r.sigma = Number(r.sigma);
-        r.dt = Number(r.dt);
-        if (!(r.radius >= 1)) throw new RangeError('radius must be at least 1');
-        if (!r.peaks.length || r.peaks.some((p) => !(p >= 0)) || Math.max(...r.peaks) <= 0) {
-            throw new RangeError('peaks must be non-negative with at least one positive height');
-        }
-        if (!(r.sigma > 0)) throw new RangeError('sigma must be positive');
-        if (!(r.dt > 0 && r.dt <= 1)) throw new RangeError('dt must be in (0, 1]');
-        if (!(r.kernel in KERNEL_CORES)) throw new RangeError(`unknown kernel core ${r.kernel}`);
-        if (!(r.growth in GROWTH_MAPS)) throw new RangeError(`unknown growth map ${r.growth}`);
-        return r;
-    }
-
-    // The kernel on the (2R+1) x (2R+1) square of offsets, normalised to sum 1 unless raw is set.
-    function kernelPatch(rule, raw = false) {
-        const R = rule.radius;
-        const size = 2 * R + 1;
-        const values = new Float64Array(size * size);
-        let total = 0;
-        for (let i = 0; i < size; i++) {
-            for (let j = 0; j < size; j++) {
-                const v = shell(Math.hypot(i - R, j - R) / R, rule.peaks, rule.kernel);
-                values[i * size + j] = v;
-                total += v;
-            }
-        }
-        if (total <= 0) throw new RangeError('the kernel has no weight');
-        if (!raw) for (let k = 0; k < values.length; k++) values[k] /= total;
-        return { size, values, total };
-    }
+    const { GROWTH_MAPS, makeRule, kernelPatch } = Shapes;
 
     // Circular convolution by direct summation, the slow reference for tests.
     function convolveDirect(cells, rows, cols, patch) {
@@ -100,11 +33,47 @@
         return out;
     }
 
-    // --- the world ---------------------------------------------------------------------------
+    function wrapIndex(i, n) {
+        return ((i % n) + n) % n;
+    }
+
+    // The shortest arc of a circular 0/1 array that holds every 1: { start, span } (the whole circle
+    // when there is no 0), or null when the array is empty.
+    function occupiedArc(has) {
+        const n = has.length;
+        let first = -1;
+        for (let i = 0; i < n; i++) if (has[i]) { first = i; break; }
+        if (first < 0) return null;
+        // Longest run of zeros, circularly; the arc starts right after it.
+        let bestStart = -1;
+        let bestLen = 0;
+        let run = 0;
+        for (let k = 1; k <= n; k++) {
+            const i = (first + k) % n; // walk around starting after the first one
+            if (has[i]) {
+                if (run > bestLen) { bestLen = run; bestStart = (i - run + n) % n; }
+                run = 0;
+            } else {
+                run++;
+            }
+        }
+        if (bestLen === 0) return { start: 0, span: n };
+        const start = (bestStart + bestLen) % n;
+        return { start, span: n - bestLen };
+    }
+
+    // Smallest power of two >= need (at least 8), or `full` when that is not smaller.
+    function windowSize(need, full) {
+        let p = 8;
+        while (p < need) p <<= 1;
+        return p >= full ? full : p;
+    }
 
     class World {
         constructor(rows, cols, rule) {
-            if (!FFT.isPowerOfTwo(rows) || !FFT.isPowerOfTwo(cols)) throw new RangeError('world sides must be powers of two');
+            if (!FFT.isPowerOfTwo(rows) || !FFT.isPowerOfTwo(cols) || rows < 4 || cols < 4) {
+                throw new RangeError('world sides must be powers of two, at least 4');
+            }
             this.rows = rows;
             this.cols = cols;
             const n = rows * cols;
@@ -114,6 +83,13 @@
             this.convolver = new FFT.Convolver(rows, cols);
             this.steps = 0;
             this.time = 0;
+            this.fresh = false; // potential and growth belong to the current cells
+            this.growthValid = false; // growth is that of the last step (set by step(), cleared by edits)
+            this.sparse = true; // convolve only a window around the pattern when it is small (see stepWindow)
+            this.windowed = 0; // steps taken through a window, for the tests and the status line
+            this.windows = new Map();
+            this.rowHas = new Uint8Array(rows);
+            this.colHas = new Uint8Array(cols);
             this.setRule(rule);
         }
 
@@ -121,22 +97,25 @@
         // d -> -d, so its Fourier transform is real: only the real part is kept.
         setRule(rule) {
             const r = makeRule(rule);
-            if (2 * r.radius + 1 > Math.min(this.rows, this.cols)) {
+            const patch = kernelPatch(r);
+            if (patch.size > Math.min(this.rows, this.cols)) {
                 throw new RangeError(`radius ${r.radius} is too large for a ${this.rows} x ${this.cols} world`);
             }
             this.rule = r;
-            this.patch = kernelPatch(r);
+            this.patch = patch;
             const { rows, cols } = this;
             const torus = new Float64Array(rows * cols); // kernel centred on cell (0, 0)
-            const R = r.radius;
-            for (let i = 0; i < this.patch.size; i++) {
-                for (let j = 0; j < this.patch.size; j++) {
-                    const y = (i - R + rows) % rows;
-                    const x = (j - R + cols) % cols;
-                    torus[y * cols + x] = this.patch.values[i * this.patch.size + j];
+            const R = (patch.size - 1) / 2;
+            for (let i = 0; i < patch.size; i++) {
+                for (let j = 0; j < patch.size; j++) {
+                    torus[wrapIndex(i - R, rows) * cols + wrapIndex(j - R, cols)] = patch.values[i * patch.size + j];
                 }
             }
             this.spectrum = Float64Array.from(this.convolver.forward(torus).re);
+            this.windows.clear();
+            // Empty space stays empty only if the growth of a zero potential is not positive.
+            this.quiet = GROWTH_MAPS[r.growth](0, r.mu, r.sigma) <= 0;
+            this.rest = GROWTH_MAPS[r.growth](0, r.mu, r.sigma);
             this.fresh = false;
         }
 
@@ -144,25 +123,131 @@
         computeFields() {
             const { potential, growth } = this;
             this.convolver.convolve(this.cells, this.spectrum, potential);
-            const g = GROWTH_MAPS[this.rule.growth];
-            const { mu, sigma } = this.rule;
-            for (let k = 0; k < potential.length; k++) growth[k] = g(potential[k], mu, sigma);
+            const { mu, sigma, growth: name } = this.rule;
+            const n = potential.length;
+            if (name === 'polynomial') {
+                const k9 = 1 / (9 * sigma * sigma);
+                for (let k = 0; k < n; k++) {
+                    const d = potential[k] - mu;
+                    const b = 1 - d * d * k9;
+                    if (b > 0) {
+                        const b2 = b * b;
+                        growth[k] = 2 * b2 * b2 - 1;
+                    } else {
+                        growth[k] = -1;
+                    }
+                }
+            } else if (name === 'gaussian') {
+                const k2 = 1 / (2 * sigma * sigma);
+                for (let k = 0; k < n; k++) {
+                    const d = potential[k] - mu;
+                    growth[k] = 2 * Math.exp(-d * d * k2) - 1;
+                }
+            } else {
+                const g = GROWTH_MAPS[name];
+                for (let k = 0; k < n; k++) growth[k] = g(potential[k], mu, sigma);
+            }
             this.fresh = true;
         }
 
         step(count = 1) {
             for (let s = 0; s < count; s++) {
-                this.computeFields();
-                const { cells, growth } = this;
-                const dt = this.rule.dt;
-                for (let k = 0; k < cells.length; k++) {
-                    const v = cells[k] + dt * growth[k];
+                if (!(this.sparse && this.quiet && this.stepWindow())) this.stepFull();
+                this.steps += 1;
+                this.time += this.rule.dt;
+                this.fresh = false;
+                this.growthValid = true;
+            }
+        }
+
+        stepFull() {
+            this.computeFields();
+            const { cells, growth } = this;
+            const dt = this.rule.dt;
+            for (let k = 0; k < cells.length; k++) {
+                const v = cells[k] + dt * growth[k];
+                cells[k] = v < 0 ? 0 : v > 1 ? 1 : v;
+            }
+        }
+
+        // A step that convolves only a window around the pattern. Cells far from every nonzero cell
+        // (more than R away) have potential 0, so their growth is G(0) <= 0 and they stay 0: only the
+        // window that holds the pattern and a margin of R needs the FFT. The window is the smallest
+        // power of two that fits on each axis (the pattern may straddle the edge of the world), with
+        // its own kernel spectrum; circular convolution in a window at least span + 2R long equals the
+        // linear one, so the result is the same as the full step up to rounding. Returns false (and
+        // does nothing) when the pattern is too large for a window to pay off.
+        stepWindow() {
+            const { rows, cols, cells, rowHas, colHas } = this;
+            const R = (this.patch.size - 1) / 2;
+            rowHas.fill(0);
+            colHas.fill(0);
+            for (let y = 0; y < rows; y++) {
+                const base = y * cols;
+                for (let x = 0; x < cols; x++) {
+                    if (cells[base + x] !== 0) {
+                        rowHas[y] = 1;
+                        colHas[x] = 1;
+                    }
+                }
+            }
+            const ry = occupiedArc(rowHas);
+            const rx = occupiedArc(colHas);
+            if (ry === null) { // an empty world stays empty
+                this.potential.fill(0);
+                this.growth.fill(this.rest);
+                return true;
+            }
+            const pH = windowSize(ry.span + 2 * R, rows);
+            const pW = windowSize(rx.span + 2 * R, cols);
+            if (pH * pW * 2 > rows * cols) return false;
+            const oy = pH === rows ? 0 : (ry.start - R + rows) % rows;
+            const ox = pW === cols ? 0 : (rx.start - R + cols) % cols;
+            const win = this.windowFor(pH, pW);
+            const { buffer, field } = win;
+            for (let y = 0; y < pH; y++) {
+                const src = ((oy + y) % rows) * cols;
+                for (let x = 0; x < pW; x++) buffer[y * pW + x] = cells[src + ((ox + x) % cols)];
+            }
+            win.convolver.convolve(buffer, win.spectrum, field);
+            const { potential, growth } = this;
+            potential.fill(0);
+            growth.fill(this.rest);
+            const { mu, sigma, growth: name, dt } = this.rule;
+            const g = GROWTH_MAPS[name];
+            for (let y = 0; y < pH; y++) {
+                const dst = ((oy + y) % rows) * cols;
+                for (let x = 0; x < pW; x++) {
+                    const k = dst + ((ox + x) % cols);
+                    const u = field[y * pW + x];
+                    const gv = g(u, mu, sigma);
+                    potential[k] = u;
+                    growth[k] = gv;
+                    const v = cells[k] + dt * gv;
                     cells[k] = v < 0 ? 0 : v > 1 ? 1 : v;
                 }
-                this.steps += 1;
-                this.time += dt;
-                this.fresh = false;
             }
+            this.windowed += 1;
+            return true;
+        }
+
+        // Convolver, kernel spectrum and scratch buffers for a pH x pW window (cached per size).
+        windowFor(pH, pW) {
+            const key = `${pH}x${pW}`;
+            let win = this.windows.get(key);
+            if (!win) {
+                const convolver = new FFT.Convolver(pH, pW);
+                const torus = new Float64Array(pH * pW);
+                const R = (this.patch.size - 1) / 2;
+                for (let i = 0; i < this.patch.size; i++) {
+                    for (let j = 0; j < this.patch.size; j++) {
+                        torus[wrapIndex(i - R, pH) * pW + wrapIndex(j - R, pW)] = this.patch.values[i * this.patch.size + j];
+                    }
+                }
+                win = { convolver, spectrum: Float64Array.from(convolver.forward(torus).re), buffer: new Float64Array(pH * pW), field: new Float64Array(pH * pW) };
+                this.windows.set(key, win);
+            }
+            return win;
         }
 
         // Potential and growth of the current cells (computed on demand for display).
@@ -171,25 +256,31 @@
             return { potential: this.potential, growth: this.growth };
         }
 
+        // Called after the cells were changed from outside.
+        touch() {
+            this.fresh = false;
+            this.growthValid = false;
+        }
+
         clear() {
             this.cells.fill(0);
             this.steps = 0;
             this.time = 0;
-            this.fresh = false;
+            this.touch();
         }
 
         // Write a pattern (Float64Array of h x w) with its middle at (cy, cx). mode: 'set' or 'add'.
         place(pattern, h, w, cy = this.rows >> 1, cx = this.cols >> 1, mode = 'set') {
             for (let i = 0; i < h; i++) {
-                const y = (((cy - (h >> 1) + i) % this.rows) + this.rows) % this.rows;
+                const y = wrapIndex(cy - (h >> 1) + i, this.rows);
                 for (let j = 0; j < w; j++) {
-                    const x = (((cx - (w >> 1) + j) % this.cols) + this.cols) % this.cols;
+                    const x = wrapIndex(cx - (w >> 1) + j, this.cols);
                     const k = y * this.cols + x;
                     const v = pattern[i * w + j];
                     this.cells[k] = mode === 'add' ? Math.min(1, this.cells[k] + v) : v;
                 }
             }
-            this.fresh = false;
+            this.touch();
         }
 
         // Random values in a disc: a 'soup' from which creatures may emerge.
@@ -203,7 +294,7 @@
                     if (dy * dy + dx * dx <= radius * radius) this.cells[y * this.cols + x] = keep ? v : 0;
                 }
             }
-            this.fresh = false;
+            this.touch();
         }
 
         // Paint a soft round brush: value moves towards target with the given strength.
@@ -213,186 +304,29 @@
                 for (let dx = -r; dx <= r; dx++) {
                     const d = Math.hypot(dy, dx) / radius;
                     if (d > 1) continue;
-                    const y = (((cy + dy) % this.rows) + this.rows) % this.rows;
-                    const x = (((cx + dx) % this.cols) + this.cols) % this.cols;
-                    const k = y * this.cols + x;
-                    const a = strength * (1 - d * d);
-                    this.cells[k] += a * (target - this.cells[k]);
+                    const k = wrapIndex(cy + dy, this.rows) * this.cols + wrapIndex(cx + dx, this.cols);
+                    this.cells[k] += strength * (1 - d * d) * (target - this.cells[k]);
                 }
             }
-            this.fresh = false;
+            this.touch();
+        }
+
+        // Move every cell by (dy, dx) with wrap-around.
+        shift(dy, dx) {
+            const { rows, cols } = this;
+            const out = new Float64Array(rows * cols);
+            for (let y = 0; y < rows; y++) {
+                const sy = wrapIndex(y - dy, rows) * cols;
+                for (let x = 0; x < cols; x++) out[y * cols + x] = this.cells[sy + wrapIndex(x - dx, cols)];
+            }
+            this.cells.set(out);
+            this.touch();
         }
     }
-
-    // --- measurements ------------------------------------------------------------------------
 
     function wrapDelta(d, period) {
         return ((((d + period / 2) % period) + period) % period) - period / 2;
     }
 
-    // Circular mean of positions 0..period-1 weighted by w.
-    function circularMean(w, period) {
-        let c = 0;
-        let s = 0;
-        for (let i = 0; i < period; i++) {
-            const a = (2 * Math.PI * i) / period;
-            c += w[i] * Math.cos(a);
-            s += w[i] * Math.sin(a);
-        }
-        if (Math.hypot(c, s) < 1e-12) return period / 2;
-        const angle = (Math.atan2(s, c) + 2 * Math.PI) % (2 * Math.PI);
-        return (angle * period) / (2 * Math.PI);
-    }
-
-    // Mass, centre of mass (on the torus), radius of gyration, occupied area and peak value.
-    function measure(cells, rows, cols) {
-        const rowSum = new Float64Array(rows);
-        const colSum = new Float64Array(cols);
-        let mass = 0;
-        let area = 0;
-        let peak = 0;
-        for (let y = 0; y < rows; y++) {
-            for (let x = 0; x < cols; x++) {
-                const v = cells[y * cols + x];
-                rowSum[y] += v;
-                colSum[x] += v;
-                mass += v;
-                if (v > 0.1) area++;
-                if (v > peak) peak = v;
-            }
-        }
-        const row = circularMean(rowSum, rows);
-        const col = circularMean(colSum, cols);
-        let spread = 0;
-        if (mass > 0) {
-            for (let y = 0; y < rows; y++) {
-                const dy = wrapDelta(y - row, rows);
-                for (let x = 0; x < cols; x++) {
-                    const dx = wrapDelta(x - col, cols);
-                    spread += cells[y * cols + x] * (dy * dy + dx * dx);
-                }
-            }
-        }
-        return { mass, row, col, gyration: mass > 0 ? Math.sqrt(spread / mass) : 0, area, peak };
-    }
-
-    // Tracks measurements over time and derives rates (mass change, speed and heading).
-    class Recorder {
-        constructor(limit = 2000) {
-            this.limit = limit;
-            this.samples = [];
-        }
-
-        reset() {
-            this.samples = [];
-        }
-
-        record(world) {
-            const m = measure(world.cells, world.rows, world.cols);
-            const sample = { step: world.steps, time: world.time, ...m, growth: 0, speed: 0, heading: 0 };
-            const prev = this.samples[this.samples.length - 1];
-            if (prev && world.time > prev.time) {
-                const elapsed = world.time - prev.time;
-                const dy = wrapDelta(m.row - prev.row, world.rows);
-                const dx = wrapDelta(m.col - prev.col, world.cols);
-                sample.growth = (m.mass - prev.mass) / elapsed;
-                sample.speed = Math.hypot(dy, dx) / elapsed;
-                sample.heading = ((Math.atan2(-dy, dx) * 180) / Math.PI + 360) % 360;
-            }
-            this.samples.push(sample);
-            if (this.samples.length > this.limit) this.samples.shift();
-            return sample;
-        }
-    }
-
-    // --- creatures ---------------------------------------------------------------------------
-
-    function base64ToBytes(text) {
-        const bin = atob(text);
-        const out = new Uint8Array(bin.length);
-        for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-        return out;
-    }
-
-    function bytesToBase64(bytes) {
-        let bin = '';
-        for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
-        return btoa(bin);
-    }
-
-    // Cells of a catalogue entry as a Float64Array of rows x cols values in [0, 1].
-    function decodeCells(entry) {
-        const bytes = base64ToBytes(entry.cells);
-        if (bytes.length !== entry.rows * entry.cols) throw new RangeError(`${entry.id}: wrong number of cells`);
-        const out = new Float64Array(bytes.length);
-        for (let i = 0; i < bytes.length; i++) out[i] = bytes[i] / 255;
-        return out;
-    }
-
-    function encodeCells(values) {
-        const bytes = new Uint8Array(values.length);
-        for (let i = 0; i < values.length; i++) bytes[i] = Math.round(Math.min(1, Math.max(0, values[i])) * 255);
-        return bytesToBase64(bytes);
-    }
-
-    // Integer up-scaling: each cell becomes a factor x factor block (the radius scales with it).
-    function scalePattern(values, h, w, factor) {
-        const out = new Float64Array(h * factor * w * factor);
-        const W = w * factor;
-        for (let i = 0; i < h * factor; i++) {
-            for (let j = 0; j < W; j++) out[i * W + j] = values[Math.floor(i / factor) * w + Math.floor(j / factor)];
-        }
-        return { values: out, rows: h * factor, cols: W };
-    }
-
-    // Quarter turns (counter-clockwise) and mirror images of a pattern.
-    function rotatePattern(values, h, w) {
-        const out = new Float64Array(h * w);
-        for (let i = 0; i < h; i++) for (let j = 0; j < w; j++) out[(w - 1 - j) * h + i] = values[i * w + j];
-        return { values: out, rows: w, cols: h };
-    }
-
-    function mirrorPattern(values, h, w) {
-        const out = new Float64Array(h * w);
-        for (let i = 0; i < h; i++) for (let j = 0; j < w; j++) out[i * w + (w - 1 - j)] = values[i * w + j];
-        return { values: out, rows: h, cols: w };
-    }
-
-    // The smallest box around cells above threshold, taken around the centre of mass.
-    function cropAround(cells, rows, cols, threshold = 1e-3, margin = 1) {
-        const m = measure(cells, rows, cols);
-        const cy = Math.round(m.row);
-        const cx = Math.round(m.col);
-        let top = rows, bottom = -1, left = cols, right = -1;
-        const half = { r: rows >> 1, c: cols >> 1 };
-        for (let y = 0; y < rows; y++) {
-            for (let x = 0; x < cols; x++) {
-                if (cells[y * cols + x] <= threshold) continue;
-                const i = wrapDelta(y - cy, rows) + half.r;
-                const j = wrapDelta(x - cx, cols) + half.c;
-                top = Math.min(top, i); bottom = Math.max(bottom, i);
-                left = Math.min(left, j); right = Math.max(right, j);
-            }
-        }
-        if (bottom < 0) return { values: new Float64Array(1), rows: 1, cols: 1 };
-        top = Math.max(0, top - margin); left = Math.max(0, left - margin);
-        bottom = Math.min(rows - 1, bottom + margin); right = Math.min(cols - 1, right + margin);
-        const h = bottom - top + 1;
-        const w = right - left + 1;
-        const out = new Float64Array(h * w);
-        for (let i = 0; i < h; i++) {
-            const y = (((cy - half.r + top + i) % rows) + rows) % rows;
-            for (let j = 0; j < w; j++) {
-                const x = (((cx - half.c + left + j) % cols) + cols) % cols;
-                out[i * w + j] = cells[y * cols + x];
-            }
-        }
-        return { values: out, rows: h, cols: w };
-    }
-
-    return {
-        KERNEL_CORES, GROWTH_MAPS, DEFAULT_RULE, shell, makeRule, kernelPatch, convolveDirect, World,
-        wrapDelta, circularMean, measure, Recorder, decodeCells, encodeCells, scalePattern, rotatePattern,
-        mirrorPattern, cropAround,
-    };
+    return Object.assign({ convolveDirect, World, wrapDelta, occupiedArc, windowSize }, Shapes);
 });

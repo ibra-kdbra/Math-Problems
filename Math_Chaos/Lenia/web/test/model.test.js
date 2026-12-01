@@ -4,9 +4,10 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const FFT = require('../js/fft.js');
+const Shapes = require('../js/shapes.js');
 const Model = require('../js/model.js');
 const { Random } = require('../js/rng.js');
-const { GifEncoder, lzwEncode } = require('../js/gif.js');
+const Pattern = require('../js/pattern.js');
 const catalogue = require('../js/creatures.js');
 
 function close(a, b, tol, what) {
@@ -14,41 +15,82 @@ function close(a, b, tol, what) {
 }
 
 test('FFT matches the defining sum and inverts', () => {
-    const n = 32;
-    const rng = new Random(5);
-    const re = Float64Array.from({ length: n }, () => rng.next() - 0.5);
-    const im = Float64Array.from({ length: n }, () => rng.next() - 0.5);
-    const [r0, i0] = [re.slice(), im.slice()];
-    FFT.fft(re, im);
-    for (let f = 0; f < n; f++) {
-        let sr = 0;
-        let si = 0;
-        for (let t = 0; t < n; t++) {
-            const a = (-2 * Math.PI * f * t) / n;
-            sr += r0[t] * Math.cos(a) - i0[t] * Math.sin(a);
-            si += r0[t] * Math.sin(a) + i0[t] * Math.cos(a);
+    for (const n of [1, 2, 4, 8, 32, 64]) {
+        const rng = new Random(5 + n);
+        const re = Float64Array.from({ length: n }, () => rng.next() - 0.5);
+        const im = Float64Array.from({ length: n }, () => rng.next() - 0.5);
+        const [r0, i0] = [re.slice(), im.slice()];
+        FFT.fft(re, im);
+        for (let f = 0; f < n; f++) {
+            let sr = 0;
+            let si = 0;
+            for (let t = 0; t < n; t++) {
+                const a = (-2 * Math.PI * f * t) / n;
+                sr += r0[t] * Math.cos(a) - i0[t] * Math.sin(a);
+                si += r0[t] * Math.sin(a) + i0[t] * Math.cos(a);
+            }
+            close(re[f], sr, 1e-12, `n=${n} X[${f}] real`);
+            close(im[f], si, 1e-12, `n=${n} X[${f}] imaginary`);
         }
-        close(re[f], sr, 1e-12, `X[${f}] real`);
-        close(im[f], si, 1e-12, `X[${f}] imaginary`);
+        FFT.fft(re, im, true);
+        for (let t = 0; t < n; t++) close(re[t], r0[t], 1e-14, `n=${n} round trip`);
     }
-    FFT.fft(re, im, true);
-    for (let t = 0; t < n; t++) close(re[t], r0[t], 1e-14, 'round trip');
     assert.throws(() => FFT.fft(new Float64Array(12), new Float64Array(12)), RangeError);
 });
 
+test('the 2D transform inverts and the convolver equals a naive circular convolution', () => {
+    const rows = 8;
+    const cols = 16;
+    const rng = new Random(3);
+    const re = Float64Array.from({ length: rows * cols }, () => rng.next());
+    const im = new Float64Array(rows * cols);
+    const r0 = re.slice();
+    FFT.fft2(re, im, rows, cols);
+    FFT.fft2(re, im, rows, cols, true);
+    for (let k = 0; k < re.length; k++) close(re[k], r0[k], 1e-13, 'fft2 round trip');
+    // Convolution with a random real kernel, against the sum over all offsets.
+    const kernel = Float64Array.from({ length: rows * cols }, () => rng.next());
+    const conv = new FFT.Convolver(rows, cols);
+    const spectrum = Float64Array.from(conv.forward(kernel).re);
+    const complexSpectrum = (() => {
+        const c = new FFT.Convolver(rows, cols);
+        const f = c.forward(kernel);
+        return { re: Float64Array.from(f.re), im: Float64Array.from(f.im) };
+    })();
+    assert.ok(complexSpectrum.re.length === (cols / 2 + 1) * rows);
+    // The kernel above is not symmetric, so its spectrum is complex: convolve() needs a real one.
+    const sym = new Float64Array(rows * cols);
+    for (let y = 0; y < rows; y++) {
+        for (let x = 0; x < cols; x++) sym[y * cols + x] = kernel[y * cols + x] + kernel[((rows - y) % rows) * cols + ((cols - x) % cols)];
+    }
+    const symSpectrum = Float64Array.from(new FFT.Convolver(rows, cols).forward(sym).re);
+    const out = new Float64Array(rows * cols);
+    conv.convolve(r0, symSpectrum, out);
+    for (let y = 0; y < rows; y++) {
+        for (let x = 0; x < cols; x++) {
+            let sum = 0;
+            for (let dy = 0; dy < rows; dy++) {
+                for (let dx = 0; dx < cols; dx++) sum += sym[dy * cols + dx] * r0[((y - dy + rows) % rows) * cols + ((x - dx + cols) % cols)];
+            }
+            close(out[y * cols + x], sum, 1e-11, `convolution at ${y},${x}`);
+        }
+    }
+    assert.ok(spectrum.length > 0);
+});
+
 test('kernel cores, shell and growth maps take their defining values', () => {
-    for (const name of Object.keys(Model.KERNEL_CORES)) {
-        const core = Model.KERNEL_CORES[name];
+    for (const name of Object.keys(Shapes.KERNEL_CORES)) {
+        const core = Shapes.KERNEL_CORES[name];
         assert.equal(core(0.5), 1, `${name} peaks at 1/2`);
         assert.equal(core(0), 0, `${name} vanishes at 0`);
         assert.equal(core(1), 0, `${name} vanishes at 1`);
     }
-    close(Model.KERNEL_CORES.polynomial(0.1), (4 * 0.1 * 0.9) ** 4, 1e-15, 'polynomial core');
-    close(Model.KERNEL_CORES.exponential(0.3), Math.exp(4 - 1 / 0.21), 1e-15, 'exponential core');
+    close(Shapes.KERNEL_CORES.polynomial(0.1), (4 * 0.1 * 0.9) ** 4, 1e-15, 'polynomial core');
+    close(Shapes.KERNEL_CORES.exponential(0.3), Math.exp(4 - 1 / 0.21), 1e-15, 'exponential core');
     const peaks = [0.5, 2 / 3, 1];
-    [1 / 6, 1 / 2, 5 / 6].forEach((r, i) => close(Model.shell(r, peaks), peaks[i], 1e-12, `ring ${i}`));
-    assert.equal(Model.shell(1, peaks), 0);
-    const { polynomial, gaussian, rectangle } = Model.GROWTH_MAPS;
+    [1 / 6, 1 / 2, 5 / 6].forEach((r, i) => close(Shapes.shell(r, peaks), peaks[i], 1e-12, `ring ${i}`));
+    assert.equal(Shapes.shell(1, peaks), 0);
+    const { polynomial, gaussian, rectangle } = Shapes.GROWTH_MAPS;
     close(polynomial(0.15, 0.15, 0.015), 1, 1e-15, 'polynomial at mu');
     close(polynomial(0.15 + 3 * 0.015, 0.15, 0.015), -1, 1e-12, 'polynomial at mu + 3 sigma');
     close(gaussian(0.16, 0.15, 0.01), 2 * Math.exp(-0.5) - 1, 1e-12, 'gaussian at mu + sigma');
@@ -56,16 +98,30 @@ test('kernel cores, shell and growth maps take their defining values', () => {
     assert.equal(rectangle(0.17, 0.15, 0.01), -1);
 });
 
+test('rules are validated', () => {
+    assert.throws(() => Shapes.makeRule({ peaks: [0, 0] }), /peaks/);
+    assert.throws(() => Shapes.makeRule({ peaks: 'x' }), /peaks/);
+    assert.throws(() => Shapes.makeRule({ radius: 0 }), /radius/);
+    assert.throws(() => Shapes.makeRule({ radius: 1e9 }), /radius/);
+    assert.throws(() => Shapes.makeRule({ sigma: 0 }), /sigma/);
+    assert.throws(() => Shapes.makeRule({ dt: 2 }), /dt/);
+    assert.throws(() => Shapes.makeRule({ kernel: 'nope' }), /kernel/);
+    assert.throws(() => Shapes.makeRule({ growth: '__proto__' }), /growth/);
+    assert.throws(() => Shapes.makeRule({ peaks: new Array(9).fill(1) }), /peaks/);
+    assert.equal(Shapes.makeRule({ kernel: 'life', radius: 7 }).radius, 1);
+});
+
 test('the normalised kernel sums to one and the FFT convolution equals the direct sum', () => {
-    const rule = Model.makeRule({ radius: 5, peaks: [1, 0.4], kernel: 'exponential' });
-    const patch = Model.kernelPatch(rule);
-    close(patch.values.reduce((a, b) => a + b, 0), 1, 1e-12, 'kernel sum');
-    const world = new Model.World(16, 32, rule);
-    const rng = new Random(9);
-    for (let k = 0; k < world.cells.length; k++) world.cells[k] = rng.next();
-    const { potential } = world.fields();
-    const direct = Model.convolveDirect(world.cells, 16, 32, patch);
-    for (let k = 0; k < direct.length; k++) close(potential[k], direct[k], 1e-12, `cell ${k}`);
+    for (const rule of [Shapes.makeRule({ radius: 5, peaks: [1, 0.4], kernel: 'exponential' }), Shapes.LIFE_RULE]) {
+        const patch = Shapes.kernelPatch(Shapes.makeRule(rule));
+        close(patch.values.reduce((a, b) => a + b, 0), 1, 1e-12, 'kernel sum');
+        const world = new Model.World(16, 32, rule);
+        const rng = new Random(9);
+        for (let k = 0; k < world.cells.length; k++) world.cells[k] = rng.next();
+        const { potential } = world.fields();
+        const direct = Model.convolveDirect(world.cells, 16, 32, patch);
+        for (let k = 0; k < direct.length; k++) close(potential[k], direct[k], 1e-12, `cell ${k}`);
+    }
 });
 
 test('a uniform world has a uniform potential, and steps stay in [0, 1]', () => {
@@ -80,33 +136,58 @@ test('a uniform world has a uniform potential, and steps stay in [0, 1]', () => 
     }
     assert.equal(world.steps, 5);
     close(world.time, 2.5, 1e-12, 'time');
+    assert.throws(() => new Model.World(48, 48, {}), RangeError);
+    assert.throws(() => new Model.World(16, 16, { radius: 12 }), /too large/);
 });
 
-test('centre of mass and motion are measured across the wrap-around', () => {
-    const cells = new Float64Array(16 * 16);
-    cells[0 * 16 + 15] = 1;
-    cells[0 * 16 + 0] = 1; // two cells straddling the left/right edge of row 0
-    const m = Model.measure(cells, 16, 16);
-    close(Model.wrapDelta(m.col - 15.5, 16), 0, 1e-9, 'column');
-    close(m.row, 0, 1e-9, 'row');
-    close(m.gyration, 0.5, 1e-9, 'gyration');
-    assert.equal(Model.wrapDelta(15, 16), -1);
+test('with the Life kernel one step is one generation of Conway\'s rule', () => {
+    const n = 32;
+    const world = new Model.World(n, n, Shapes.LIFE_RULE);
+    const rng = new Random(21);
+    let grid = Float64Array.from({ length: n * n }, () => (rng.next() < 0.35 ? 1 : 0));
+    world.cells.set(grid);
+    for (let gen = 0; gen < 40; gen++) {
+        const next = new Float64Array(n * n);
+        for (let y = 0; y < n; y++) {
+            for (let x = 0; x < n; x++) {
+                let live = 0;
+                for (let dy = -1; dy <= 1; dy++) {
+                    for (let dx = -1; dx <= 1; dx++) if (dy || dx) live += grid[((y + dy + n) % n) * n + ((x + dx + n) % n)];
+                }
+                next[y * n + x] = live === 3 || (grid[y * n + x] === 1 && live === 2) ? 1 : 0;
+            }
+        }
+        grid = next;
+        world.step();
+        assert.deepEqual(Array.from(world.cells), Array.from(grid), `generation ${gen + 1}`);
+    }
 });
 
-test('patterns survive encoding, rotation, mirroring and scaling', () => {
-    const values = Float64Array.from([0, 1, 0.5, 0.2, 0.4, 0.6]);
-    const text = Model.encodeCells(values);
-    const back = Model.decodeCells({ id: 't', rows: 2, cols: 3, cells: text });
-    back.forEach((v, i) => close(v, values[i], 0.5 / 255, 'quantised value'));
-    let p = { values, rows: 2, cols: 3 };
-    for (let k = 0; k < 4; k++) p = Model.rotatePattern(p.values, p.rows, p.cols);
-    assert.deepEqual(Array.from(p.values), Array.from(values));
-    const r = Model.rotatePattern(values, 2, 3);
-    assert.deepEqual([r.rows, r.cols, r.values[0]], [3, 2, 0.5]); // top-right corner moves to top-left
-    const m = Model.mirrorPattern(values, 2, 3);
-    assert.deepEqual(Array.from(m.values.slice(0, 3)), [0.5, 1, 0]);
-    const s = Model.scalePattern(values, 2, 3, 2);
-    assert.deepEqual([s.rows, s.cols, s.values[0], s.values[3], s.values[6 * 3 + 5]], [4, 6, 0, 1, 0.6]);
+test('every catalogued creature loads, and a glider survives and moves', () => {
+    assert.equal(catalogue.format, 'lenia-creatures/1');
+    assert.ok(catalogue.creatures.length >= 8);
+    const ids = new Set();
+    for (const c of catalogue.creatures) {
+        assert.ok(!ids.has(c.id), `duplicate id ${c.id}`);
+        ids.add(c.id);
+        assert.equal(Pattern.decodeCells(c).length, c.rows * c.cols);
+        Shapes.makeRule(c.rule);
+    }
+    const Stats = require('../js/stats.js');
+    const glider = catalogue.creatures.find((c) => c.kind === 'glider' && c.rule.radius <= 13 && c.rule.kernel !== 'life');
+    const world = new Model.World(64, 64, glider.rule);
+    world.place(Pattern.decodeCells(glider), glider.rows, glider.cols);
+    const start = Stats.measure(world.cells, 64, 64);
+    let travelled = 0;
+    let prev = start;
+    for (let s = 0; s < 300; s++) {
+        world.step();
+        const now = Stats.measure(world.cells, 64, 64);
+        travelled += Math.hypot(Stats.wrapDelta(now.row - prev.row, 64), Stats.wrapDelta(now.col - prev.col, 64));
+        prev = now;
+    }
+    close(prev.mass / start.mass, 1, 0.1, 'mass ratio');
+    assert.ok(travelled > glider.rule.radius, `travelled ${travelled} cells`);
 });
 
 test('the random generator is reproducible and roughly uniform', () => {
@@ -121,116 +202,45 @@ test('the random generator is reproducible and roughly uniform', () => {
     assert.ok(xs.every((x) => x >= 0 && x < 1));
 });
 
-// A minimal GIF reader, enough to check what the encoder writes.
-function readGif(bytes) {
-    const text = (i, n) => String.fromCharCode(...bytes.subarray(i, i + n));
-    const word = (i) => bytes[i] | (bytes[i + 1] << 8);
-    assert.equal(text(0, 6), 'GIF89a');
-    const width = word(6);
-    const height = word(8);
-    let i = 13 + 3 * (1 << ((bytes[10] & 7) + 1));
-    const frames = [];
-    for (;;) {
-        const b = bytes[i];
-        if (b === 0x3b) break;
-        if (b === 0x21) {
-            i += 2;
-            while (bytes[i] !== 0) i += bytes[i] + 1;
-            i++;
-            continue;
+test('the windowed step equals the full step, also for patterns across the edge of the world', () => {
+    const rule = { radius: 6, peaks: [1, 0.5], mu: 0.26, sigma: 0.04, dt: 0.1, kernel: 'exponential', growth: 'gaussian' };
+    const rng = new Random(77);
+    for (const [row, col] of [[20, 20], [1, 62], [60, 2], [0, 0]]) {
+        const a = new Model.World(128, 64, rule);
+        const b = new Model.World(128, 64, rule);
+        b.sparse = false;
+        // A blob of random values around (row, col), wrapping.
+        for (let dy = -9; dy <= 9; dy++) {
+            for (let dx = -7; dx <= 7; dx++) {
+                const k = ((row + dy + 128) % 128) * 64 + ((col + dx + 64) % 64);
+                a.cells[k] = b.cells[k] = rng.next() * 0.7;
+            }
         }
-        assert.equal(b, 0x2c, 'image descriptor');
-        i += 10;
-        const minBits = bytes[i++];
-        const data = [];
-        while (bytes[i] !== 0) {
-            data.push(...bytes.subarray(i + 1, i + 1 + bytes[i]));
-            i += bytes[i] + 1;
+        for (let s = 0; s < 25; s++) {
+            a.step();
+            b.step();
+            for (let k = 0; k < a.cells.length; k++) close(a.cells[k], b.cells[k], 1e-12, `step ${s} cell ${k} near ${row},${col}`);
+            for (let k = 0; k < a.cells.length; k += 7) {
+                close(a.potential[k], b.potential[k], 1e-12, 'potential');
+                close(a.growth[k], b.growth[k], 1e-12, 'growth');
+            }
         }
-        i++;
-        frames.push(lzwDecode(Uint8Array.from(data), minBits));
+        assert.ok(a.windowed > 0, 'the window was used');
+        assert.equal(b.windowed, 0);
     }
-    return { width, height, frames };
-}
-
-function lzwDecode(data, minBits) {
-    const clear = 1 << minBits;
-    const end = clear + 1;
-    let width = minBits + 1;
-    let table = [];
-    const reset = () => {
-        table = [];
-        for (let k = 0; k < clear; k++) table.push([k]);
-        table.push(null, null);
-        width = minBits + 1;
-    };
-    reset();
-    const out = [];
-    let pos = 0;
-    let prev = null;
-    const read = () => {
-        let code = 0;
-        for (let b = 0; b < width; b++, pos++) code |= ((data[pos >> 3] >> (pos & 7)) & 1) << b;
-        return code;
-    };
-    for (;;) {
-        const code = read();
-        if (code === clear) {
-            reset();
-            prev = null;
-            continue;
-        }
-        if (code === end) break;
-        let entry;
-        if (code < table.length && table[code]) entry = table[code];
-        else entry = prev.concat([prev[0]]);
-        out.push(...entry);
-        if (prev && table.length < 4096) {
-            table.push(prev.concat([entry[0]]));
-            if (table.length === 1 << width && width < 12) width++;
-        }
-        prev = entry;
-    }
-    return out;
-}
-
-test('the GIF encoder writes frames that decode back to the same pixels', () => {
-    const rng = new Random(7);
-    const w = 97;
-    const h = 61; // enough pixels to fill the 4096-entry code table and force clear codes
-    const palette = new Uint8Array(768).map((_, k) => k % 256);
-    const gif = new GifEncoder(w, h, palette, { delay: 5 });
-    const smooth = Uint8Array.from({ length: w * h }, (_, k) => (k % w) + Math.floor(k / w));
-    const noisy = Uint8Array.from({ length: w * h }, () => rng.below(256));
-    gif.addFrame(smooth);
-    gif.addFrame(noisy);
-    const decoded = readGif(gif.finish());
-    assert.deepEqual([decoded.width, decoded.height, decoded.frames.length], [w, h, 2]);
-    assert.deepEqual(decoded.frames[0], Array.from(smooth));
-    assert.deepEqual(decoded.frames[1], Array.from(noisy));
-    assert.deepEqual(lzwDecode(lzwEncode(Uint8Array.from([3]), 2), 2), [3]);
-});
-
-test('every catalogued creature loads, and a glider survives and moves', () => {
-    assert.equal(catalogue.format, 'lenia-creatures/1');
-    assert.ok(catalogue.creatures.length >= 8);
-    for (const c of catalogue.creatures) {
-        const cells = Model.decodeCells(c);
-        assert.equal(cells.length, c.rows * c.cols);
-        Model.makeRule(c.rule);
-    }
-    const glider = catalogue.creatures.find((c) => c.kind === 'glider' && c.rule.radius <= 13);
-    const world = new Model.World(64, 64, glider.rule);
-    world.place(Model.decodeCells(glider), glider.rows, glider.cols);
-    const start = Model.measure(world.cells, 64, 64);
-    let travelled = 0;
-    let prev = start;
-    for (let s = 0; s < 300; s++) {
-        world.step();
-        const now = Model.measure(world.cells, 64, 64);
-        travelled += Math.hypot(Model.wrapDelta(now.row - prev.row, 64), Model.wrapDelta(now.col - prev.col, 64));
-        prev = now;
-    }
-    close(prev.mass / start.mass, 1, 0.1, 'mass ratio');
-    assert.ok(travelled > glider.rule.radius, `travelled ${travelled} cells`);
+    // A world that is full uses the full transform; an empty one stays empty; a rule with G(0) > 0 never windows.
+    const full = new Model.World(32, 32, rule);
+    full.cells.fill(0.3);
+    full.step(2);
+    assert.equal(full.windowed, 0);
+    const empty = new Model.World(32, 32, rule);
+    empty.step(3);
+    assert.ok(empty.cells.every((v) => v === 0));
+    const lively = new Model.World(64, 64, { radius: 4, mu: 0.01, sigma: 0.05 });
+    lively.cells[100] = 0.5;
+    lively.step(2);
+    assert.equal(lively.windowed, 0);
+    assert.deepEqual(Model.occupiedArc(Uint8Array.from([0, 0, 1, 1, 0, 0, 0, 0, 1, 0])), { start: 8, span: 6 });
+    assert.equal(Model.occupiedArc(new Uint8Array(5)), null);
+    assert.deepEqual(Model.occupiedArc(Uint8Array.from([1, 1, 1])), { start: 0, span: 3 });
 });

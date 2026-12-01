@@ -3,28 +3,34 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Lenia: a cellular automaton with continuous states, space and time.">
 <title>Lenia</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<a class="skip" href="#world">Skip to the simulation</a>
 <header class="masthead">
   <h1>Lenia</h1>
-  <p>A cellular automaton with continuous states, space and time: <span class="formula">A &larr; clip(A + &Delta;t&middot;G(K&lowast;A), 0, 1)</span></p>
+  <p class="tagline">A cellular automaton with continuous states, space and time:
+    <span class="formula">A &larr; clip(A + &Delta;t&middot;G(K&lowast;A), 0, 1)</span></p>
+  <button id="help-open" class="ghost" aria-haspopup="dialog" title="Keys and help (?)">Help <kbd>?</kbd></button>
 </header>
 
 <main class="layout">
   <section class="stage" aria-label="Simulation">
-    <div class="viewport">
-      <canvas id="world" width="512" height="512" aria-label="The world" tabindex="0"></canvas>
+    <div class="viewport" id="viewport">
+      <canvas id="world" width="512" height="512" tabindex="0" role="img"
+              aria-label="The Lenia world. Space plays or pauses, N steps, the mouse draws, the wheel zooms."></canvas>
+      <div class="badge" id="badge" aria-hidden="true"></div>
     </div>
     <div class="toolbar" role="toolbar" aria-label="Playback">
       <button id="play" title="Play or pause (Space)">Pause</button>
-      <button id="step" title="Advance one step (N)">Step</button>
+      <button id="step" title="Advance one step (N or right arrow)">Step</button>
       <button id="reset" title="Put the selected creature back (R)">Reset</button>
       <button id="soup" title="Random soup from a new seed (S)">Soup</button>
       <button id="clear" title="Empty the world (C)">Clear</button>
       <label title="Steps computed per animation frame (+ / -)">Speed
-        <select id="speed"><option>1</option><option selected>2</option><option>4</option><option>8</option></select>
+        <select id="speed"><option>1</option><option selected>2</option><option>4</option><option>8</option><option>16</option><option>32</option></select>
       </label>
     </div>
     <div class="toolbar" role="toolbar" aria-label="View">
@@ -36,26 +42,53 @@
           <option value="kernel">kernel K</option>
         </select>
       </label>
-      <label>Colours <select id="palette"></select></label>
+      <label title="Colour map (K)">Colours <select id="palette"></select></label>
+      <label title="Reverse the colour map"><input type="checkbox" id="reverse"> Reverse</label>
+      <label title="Interpolate between cells when zoomed (smooth) or show square cells"><input type="checkbox" id="smooth" checked> Smooth</label>
       <label title="Keep the centre of mass in the middle of the view (F)"><input type="checkbox" id="follow"> Follow</label>
+      <span class="group" role="group" aria-label="Zoom">
+        <button id="zoom-out" title="Zoom out (X)" aria-label="Zoom out">&minus;</button>
+        <button id="zoom-fit" title="Show the whole world (0)">Fit</button>
+        <button id="zoom-in" title="Zoom in (Z)" aria-label="Zoom in">+</button>
+      </span>
+    </div>
+    <div class="toolbar" role="toolbar" aria-label="Export">
       <button id="png" title="Save the view as PNG (P)">PNG</button>
       <button id="gif" title="Record an animated GIF (G)">Record GIF</button>
-      <span id="gif-status" class="muted" aria-live="polite"></span>
+      <button id="video" title="Record a WebM video of the view (W)">Record video</button>
+      <button id="link" title="Copy a link to this state (L)">Copy link</button>
+      <span id="gif-status" class="muted" role="status"></span>
     </div>
     <p class="status" id="status" aria-live="off"></p>
+    <p class="notice" id="notice" role="status"></p>
   </section>
 
-  <aside class="panels">
-    <details open>
-      <summary>Creature</summary>
+  <aside class="panels" aria-label="Controls">
+    <div class="tabs" role="tablist" aria-label="Panels" id="tabs">
+      <button role="tab" id="tab-creature-b" aria-controls="tab-creature" aria-selected="true">Creature</button>
+      <button role="tab" id="tab-rule-b" aria-controls="tab-rule" aria-selected="false" tabindex="-1">Rule</button>
+      <button role="tab" id="tab-stats-b" aria-controls="tab-stats" aria-selected="false" tabindex="-1">Statistics</button>
+      <button role="tab" id="tab-plot3d-b" aria-controls="tab-plot3d" aria-selected="false" tabindex="-1">3D</button>
+      <button role="tab" id="tab-beta-b" aria-controls="tab-beta" aria-selected="false" tabindex="-1">Beta cube</button>
+      <button role="tab" id="tab-files-b" aria-controls="tab-files" aria-selected="false" tabindex="-1">Files</button>
+      <button role="tab" id="tab-about-b" aria-controls="tab-about" aria-selected="false" tabindex="-1">About</button>
+    </div>
+
+    <section role="tabpanel" id="tab-creature" aria-labelledby="tab-creature-b" class="panel">
       <div class="row">
+        <label>Kind
+          <select id="kind-filter"><option value="">all</option></select>
+        </label>
         <select id="creature" aria-label="Creature"></select>
       </div>
+      <div id="gallery" class="gallery" role="group" aria-label="Catalogue"></div>
       <p id="creature-notes" class="muted"></p>
       <div class="row">
-        <label>Scale <select id="scale"><option>1</option><option selected>2</option><option>3</option></select></label>
+        <label>Scale <select id="scale"><option>1</option><option selected>2</option><option>3</option><option>4</option></select></label>
         <button id="rotate" title="Quarter turn (T)">Rotate</button>
         <button id="mirror" title="Mirror image (M)">Mirror</button>
+        <button id="flip" title="Upside down (Y)">Flip</button>
+        <label>Turn <input id="angle" type="number" min="0" max="345" step="15" value="0" title="Turn the pattern by any angle (degrees)"></label>
       </div>
       <div class="row">
         <label>Mouse
@@ -67,86 +100,168 @@
         </label>
         <label>Brush <input id="brush" type="number" min="1" max="40" value="6"></label>
       </div>
-    </details>
+    </section>
 
-    <details open>
-      <summary>Rule</summary>
+    <section role="tabpanel" id="tab-rule" aria-labelledby="tab-rule-b" class="panel" hidden>
       <div class="grid2">
-        <label for="radius">Radius R</label><span><input id="radius" type="range" min="4" max="60" step="1"><output for="radius"></output></span>
-        <label for="peaks">Ring peaks</label><span><input id="peaks" type="text" spellcheck="false" title="Heights of the kernel's rings, innermost first, e.g. 1 or 0.5, 1"></span>
+        <label for="radius">Radius R</label><span><input id="radius" type="range" min="1" max="64" step="1"><output for="radius"></output></span>
+        <label for="peaks">Ring peaks &beta;</label><span><input id="peaks" type="text" spellcheck="false" autocomplete="off" title="Heights of the kernel's rings, innermost first, e.g. 1 or 0.5, 1"></span>
         <label for="mu">Growth centre &mu;</label><span><input id="mu" type="range" min="0.01" max="0.6" step="0.001"><output for="mu"></output></span>
         <label for="sigma">Growth width &sigma;</label><span><input id="sigma" type="range" min="0.001" max="0.15" step="0.0005"><output for="sigma"></output></span>
         <label for="dt">Time step &Delta;t</label><span><input id="dt" type="range" min="0.01" max="1" step="0.01"><output for="dt"></output></span>
         <label for="kernel">Kernel core</label>
-        <select id="kernel"><option value="polynomial">polynomial (4r(1&minus;r))&#8308;</option><option value="exponential">exponential exp(4 &minus; 1/(r(1&minus;r)))</option><option value="rectangle">rectangle 1 on [&frac14;, &frac34;]</option></select>
+        <select id="kernel"><option value="polynomial">polynomial (4r(1&minus;r))&#8308;</option><option value="exponential">exponential exp(4 &minus; 1/(r(1&minus;r)))</option><option value="rectangle">rectangle 1 on [&frac14;, &frac34;]</option><option value="life">life: 3 &times; 3 Moore</option></select>
         <label for="growth">Growth map</label>
         <select id="growth"><option value="polynomial">polynomial</option><option value="gaussian">gaussian</option><option value="rectangle">rectangle</option></select>
         <label for="size">World</label>
-        <select id="size"><option value="64">64 &times; 64</option><option value="128">128 &times; 128</option><option value="256">256 &times; 256</option></select>
+        <select id="size"><option value="64">64 &times; 64</option><option value="128">128 &times; 128</option><option value="256">256 &times; 256</option><option value="512">512 &times; 512</option></select>
       </div>
       <p class="muted" id="rule-error" role="alert"></p>
+      <div class="row">
+        <button id="rule-life" title="Conway's Game of Life as a Lenia rule">Game of Life rule</button>
+        <button id="rule-restore" title="Back to the creature's own rule">Creature's rule</button>
+        <span class="muted" id="rule-t"></span>
+      </div>
       <h3>Kernel profile K(r)</h3>
       <canvas class="plot" id="kernel-plot" aria-label="Kernel profile"></canvas>
       <h3>Growth map G(u)</h3>
       <canvas class="plot" id="growth-plot" aria-label="Growth map"></canvas>
-    </details>
+      <details>
+        <summary>Calculations for this rule</summary>
+        <pre id="calc" class="calc"></pre>
+      </details>
+    </section>
 
-    <details open>
-      <summary>Statistics</summary>
+    <section role="tabpanel" id="tab-stats" aria-labelledby="tab-stats-b" class="panel" hidden>
+      <p class="kind-line">Pattern: <strong id="kind-estimate">measuring</strong> <span class="muted" id="kind-note"></span></p>
       <table class="stats" id="stats"><tbody></tbody></table>
+      <div id="series-slots"></div>
+      <div class="row">
+        <button id="csv" title="Download every recorded sample as CSV">Download CSV</button>
+        <button id="stats-reset" title="Forget the recorded history">Clear history</button>
+      </div>
+    </section>
+
+    <section role="tabpanel" id="tab-plot3d" aria-labelledby="tab-plot3d-b" class="panel" hidden>
       <div class="row">
         <label>Plot
-          <select id="series">
-            <option value="mass">mass</option>
-            <option value="growth">mass change rate</option>
-            <option value="speed">speed</option>
-            <option value="gyration">radius of gyration</option>
-            <option value="area">area</option>
+          <select id="p3-mode">
+            <option value="surface">surface of a field</option>
+            <option value="path">trajectory of statistics</option>
+          </select>
+        </label>
+        <label id="p3-field-label">Field
+          <select id="p3-field">
+            <option value="cells">cells A</option>
+            <option value="potential">potential U</option>
+            <option value="growth">growth G(U)</option>
+            <option value="kernel">kernel K</option>
           </select>
         </label>
       </div>
-      <canvas class="plot" id="series-plot" aria-label="Statistic over time"></canvas>
-    </details>
+      <div class="row" id="p3-axes" hidden>
+        <label>x <select id="p3-x"></select></label>
+        <label>y <select id="p3-y"></select></label>
+        <label>z <select id="p3-z"></select></label>
+      </div>
+      <canvas id="plot3d" class="plot3d" tabindex="0" role="img" aria-label="3D plot. Drag to turn, wheel to zoom, arrow keys turn, plus and minus zoom, Home resets."></canvas>
+      <div class="row">
+        <button id="p3-reset">Reset view</button>
+        <label><input type="checkbox" id="p3-spin"> Turn slowly</label>
+        <span class="muted">Drag to turn, wheel or pinch to zoom.</span>
+      </div>
+    </section>
 
-    <details>
-      <summary>Pattern file</summary>
-      <p class="muted">The world's main pattern as a catalogue entry (the format of creatures.json). Paste an entry and press Load to place it.</p>
+    <section role="tabpanel" id="tab-beta" aria-labelledby="tab-beta-b" class="panel" hidden>
+      <p class="muted">The heights of the kernel's first three rings &beta;<sub>1</sub>, &beta;<sub>2</sub>, &beta;<sub>3</sub> span a
+        cube. Each dot is a catalogue creature (coloured by kind); the circle is the current kernel. Click a dot to load that creature.</p>
+      <canvas id="beta-cube" class="plot3d" tabindex="0" role="img" aria-label="Cube of ring heights"></canvas>
+      <div class="grid2">
+        <label for="rings">Rings</label>
+        <select id="rings"><option>1</option><option>2</option><option>3</option></select>
+        <label for="b1">&beta;<sub>1</sub></label><span><input id="b1" type="range" min="0" max="1" step="0.01"><output for="b1"></output></span>
+        <label for="b2">&beta;<sub>2</sub></label><span><input id="b2" type="range" min="0" max="1" step="0.01"><output for="b2"></output></span>
+        <label for="b3">&beta;<sub>3</sub></label><span><input id="b3" type="range" min="0" max="1" step="0.01"><output for="b3"></output></span>
+      </div>
+    </section>
+
+    <section role="tabpanel" id="tab-files" aria-labelledby="tab-files-b" class="panel" hidden>
+      <p class="muted">The world's main pattern as a catalogue entry (the format of creatures.json). Paste an entry and press Load, or open a file.</p>
       <textarea id="pattern-text" rows="6" spellcheck="false" aria-label="Pattern JSON"></textarea>
       <div class="row">
         <button id="pattern-export">Export</button>
         <button id="pattern-load">Load</button>
+        <button id="pattern-download">Download</button>
+        <label class="file">Open file <input id="pattern-file" type="file" accept=".json,application/json"></label>
       </div>
-    </details>
+      <h3>My creatures</h3>
+      <div class="row">
+        <input id="save-name" type="text" maxlength="40" placeholder="name" aria-label="Name for the saved creature">
+        <button id="save-mine" title="Keep the world's main pattern in this browser">Save</button>
+        <button id="clear-mine">Forget all</button>
+      </div>
+      <p class="muted" id="files-note" role="status"></p>
+      <h3>Link</h3>
+      <input id="link-text" type="text" readonly aria-label="Link to this state">
+    </section>
 
-    <details>
-      <summary>Keys and notes</summary>
-      <dl class="keys">
-        <dt>Space</dt><dd>play / pause</dd>
-        <dt>N</dt><dd>one step</dd>
-        <dt>R / S / C</dt><dd>reset creature / random soup / clear</dd>
-        <dt>[ ]</dt><dd>previous / next creature</dd>
-        <dt>T / M</dt><dd>rotate / mirror the creature</dd>
-        <dt>V</dt><dd>next view</dd>
-        <dt>F</dt><dd>follow the centre of mass</dd>
-        <dt>+ / &minus;</dt><dd>speed</dd>
-        <dt>P / G</dt><dd>PNG snapshot / GIF recording</dd>
-      </dl>
-      <p class="muted">Each step convolves the world with the ring kernel K (normalised to sum 1) using a
-        two-dimensional FFT, maps the potential through the growth map G, and moves every cell by &Delta;t&middot;G,
-        clipped to [0, 1]. The world wraps round at its edges. Statistics: mass &sum;A, its rate of change,
-        the centre of mass (a circular mean on the torus), speed and heading of the centre, radius of gyration,
-        and the area of cells above 0.1.</p>
-    </details>
+    <section role="tabpanel" id="tab-about" aria-labelledby="tab-about-b" class="panel" hidden>
+      <p>Each step convolves the world with the ring kernel K (normalised to sum 1) using a two-dimensional FFT,
+        maps the potential U through the growth map G, and moves every cell by &Delta;t&middot;G, clipped to [0, 1].
+        The world wraps round at its edges.</p>
+      <dl class="keys" id="about-defs"></dl>
+      <p class="muted">Everything runs in this page; nothing is sent anywhere. Links carry the state in the part after #.</p>
+    </section>
   </aside>
 </main>
 
+<dialog id="help" aria-labelledby="help-title">
+  <form method="dialog">
+    <h2 id="help-title">Keys</h2>
+    <dl class="keys">
+      <dt>Space</dt><dd>play / pause</dd>
+      <dt>N, &rarr;</dt><dd>one step</dd>
+      <dt>R / S / C</dt><dd>reset creature / random soup / clear</dd>
+      <dt>[ &nbsp;]</dt><dd>previous / next creature</dd>
+      <dt>T / M / Y</dt><dd>rotate / mirror / flip the creature</dd>
+      <dt>V / K</dt><dd>next view / next colour map</dd>
+      <dt>F</dt><dd>follow the centre of mass</dd>
+      <dt>+ / &minus;</dt><dd>steps per frame</dd>
+      <dt>Z / X / 0</dt><dd>zoom in / out / show the whole world</dd>
+      <dt>Shift + arrows</dt><dd>move the pattern one cell (Alt: ten cells)</dd>
+      <dt>P / G / W</dt><dd>PNG / GIF recording / video recording</dd>
+      <dt>L</dt><dd>copy a link to this state</dd>
+      <dt>1 &ndash; 7</dt><dd>choose a panel</dd>
+      <dt>? / H</dt><dd>this help</dd>
+    </dl>
+    <h2>Mouse and touch</h2>
+    <dl class="keys">
+      <dt>Click, drag</dt><dd>place the creature, paint or erase (see the Creature panel)</dd>
+      <dt>Wheel, pinch</dt><dd>zoom about the pointer</dd>
+      <dt>Right or middle button, Shift + drag</dt><dd>pan the view (the world wraps round)</dd>
+      <dt>Double click</dt><dd>show the whole world</dd>
+      <dt>3D plots</dt><dd>drag to turn, wheel or pinch to zoom, arrow keys turn, Home resets</dd>
+    </dl>
+    <div class="row"><button value="close" autofocus>Close</button></div>
+  </form>
+</dialog>
+
 <script src="js/fft.js"></script>
 <script src="js/rng.js"></script>
+<script src="js/shapes.js"></script>
 <script src="js/model.js"></script>
+<script src="js/stats.js"></script>
+<script src="js/pattern.js"></script>
 <script src="js/colormaps.js"></script>
 <script src="js/plots.js"></script>
+<script src="js/plot3d.js"></script>
+<script src="js/view.js"></script>
 <script src="js/gif.js"></script>
+<script src="js/state.js"></script>
 <script src="js/creatures.js"></script>
 <script src="js/app.js"></script>
+<script src="js/panels.js"></script>
+<script src="js/exports.js"></script>
+<script src="js/start.js"></script>
 </body>
 </html>

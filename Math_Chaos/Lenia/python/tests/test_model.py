@@ -126,3 +126,85 @@ def test_changing_the_rule_rebuilds_the_kernel():
     world.set_rule(Rule(radius=9))
     large = world.potential()
     assert np.count_nonzero(large > 1e-12) > np.count_nonzero(small > 1e-12)
+
+
+# --- the windowed step --------------------------------------------------------------------------
+
+@pytest.mark.parametrize("centre", [(20, 20), (1, 62), (60, 2), (0, 0)])
+def test_windowed_step_equals_full_step(centre):
+    """Convolving only a window around a small pattern gives the full result, also across the world's edge."""
+    rule = Rule(radius=6, peaks=(1.0, 0.5), mu=0.26, sigma=0.04, dt=0.1, kernel="exponential", growth="gaussian")
+    rng = np.random.default_rng(5)
+    pattern = rng.random((19, 15)) * 0.7
+    fast = Automaton(rule, (96, 64))
+    full = Automaton(rule, (96, 64))
+    full.sparse = False
+    fast.place(pattern, centre)
+    full.place(pattern, centre)
+    for _ in range(25):
+        fast.step()
+        full.step()
+        np.testing.assert_allclose(fast.state, full.state, atol=1e-12)
+        np.testing.assert_allclose(fast.last_potential, full.last_potential, atol=1e-12)
+        np.testing.assert_allclose(fast.last_growth, full.last_growth, atol=1e-12)
+    assert fast.windowed == 25 and full.windowed == 0
+
+
+def test_windowing_is_skipped_when_it_cannot_apply():
+    rule = Rule(radius=6, mu=0.26, sigma=0.04)
+    full = Automaton(rule, (32, 32), state=np.full((32, 32), 0.3))
+    full.step(2)
+    assert full.windowed == 0                       # the pattern fills the world
+    empty = Automaton(rule, (32, 32))
+    empty.step(3)
+    assert empty.state.sum() == 0 and empty.steps == 3
+    lively = Automaton(Rule(radius=4, mu=0.01, sigma=0.05), (64, 64))   # G(0) > 0: empty space grows
+    lively.state[10, 10] = 0.5
+    lively.step(2)
+    assert lively.windowed == 0
+
+
+def test_occupied_arc_and_fast_length():
+    from lenia.model import fast_length, occupied_arc
+
+    assert occupied_arc(np.array([0, 0, 1, 1, 0, 0, 0, 0, 1, 0], bool)) == (8, 6)
+    assert occupied_arc(np.array([1, 1, 0, 0, 0, 0, 0, 1], bool)) == (7, 3)
+    assert occupied_arc(np.zeros(4, bool)) is None
+    assert occupied_arc(np.ones(4, bool)) == (0, 4)
+    assert [fast_length(n) for n in (1, 7, 11, 13, 17, 31, 97)] == [1, 8, 12, 15, 18, 32, 100]
+
+
+# --- Game of Life -------------------------------------------------------------------------------
+
+def test_life_rule_is_conways_rule():
+    from lenia.life import life_automaton, life_step
+
+    rng = np.random.default_rng(2)
+    grid = (rng.random((32, 32)) < 0.35).astype(float)
+    world = life_automaton((32, 32))
+    world.state[...] = grid
+    for generation in range(60):
+        grid = life_step(grid)
+        world.step()
+        np.testing.assert_array_equal(world.state, grid, err_msg=f"generation {generation + 1}")
+
+
+def test_life_kernel_and_rule_constraints():
+    from lenia.model import LIFE_RULE, kernel_patch
+
+    patch = kernel_patch(LIFE_RULE)
+    assert patch.shape == (3, 3) and patch.sum() == pytest.approx(1.0)
+    assert patch[1, 1] == pytest.approx(0.5 / 8.5) and patch[0, 0] == pytest.approx(1 / 8.5)
+    assert Rule(kernel="life", radius=9).radius == 1
+
+
+def test_life_glider_moves_a_cell_every_four_generations():
+    from lenia.life import LIFE_PATTERNS, life_automaton, life_pattern
+
+    world = life_automaton((16, 16))
+    world.place(life_pattern(LIFE_PATTERNS["life-glider"][2]), (8, 8))
+    before = np.argwhere(world.state > 0).mean(axis=0)
+    world.step(40)
+    after = np.argwhere(world.state > 0).mean(axis=0)
+    shift = (after - before + 8) % 16 - 8   # on a torus of side 16: 10 cells is -6
+    np.testing.assert_allclose(shift, (-6, -6), atol=1e-9)

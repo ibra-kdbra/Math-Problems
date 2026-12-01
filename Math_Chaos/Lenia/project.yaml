@@ -4,16 +4,17 @@ schema: 1
 id: lenia
 name: Lenia
 summary: 'Continuous cellular automata: a real-valued grid is convolved by FFT with a smooth ring-shaped kernel and
-  updated by a growth function, producing self-organising gliders, rotators and oscillators; a browser app, a NumPy
-  package with a creature search, and an Octave script.'
+  updated by a growth function, producing self-organising gliders, rotators and oscillators; a browser app with a
+  63-creature catalogue, statistics and 3D plots, a NumPy package with a creature search and notebooks, and Octave
+  functions with an interactive window.'
 domain: complex-systems
 languages: [JavaScript, Python, Octave]
 build:
   system: python
   commands: [python3 -m venv .venv, .venv/bin/pip install -r python/requirements.txt]
   requires:
-    apt: [octave]
-    pip: [numpy, matplotlib, pillow, pytest, scipy, nbformat, nbclient, ipykernel]
+    apt: [octave, xvfb]
+    pip: [numpy, matplotlib, pillow, pytest, scipy, nbformat, nbclient, ipykernel, ipywidgets]
     other: [a web browser for web/index.html; Node.js 22 for the JavaScript tests; Playwright with Chromium for the
         browser test (skipped without it)]
 run: {command: python3 -m http.server -d web 8000, gui: true, headless: cd python && ../.venv/bin/python -m lenia run

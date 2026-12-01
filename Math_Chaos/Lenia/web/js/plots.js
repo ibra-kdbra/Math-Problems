@@ -14,7 +14,7 @@
         const power = 10 ** Math.floor(Math.log10(raw));
         const step = [1, 2, 5, 10].map((m) => m * power).find((s) => s >= raw);
         const ticks = [];
-        for (let t = Math.ceil(lo / step) * step; t <= hi + step * 1e-9; t += step) ticks.push(Math.abs(t) < step * 1e-9 ? 0 : t);
+        for (let k = Math.ceil(lo / step - 1e-9); k * step <= hi + step * 1e-9; k++) ticks.push(k === 0 ? 0 : Number((k * step).toPrecision(12)));
         return ticks;
     }
 
@@ -165,5 +165,5 @@
         return { px, py };
     }
 
-    return { niceTicks, lineChart };
+    return { niceTicks, lineChart, prepare, cssColour, format };
 });

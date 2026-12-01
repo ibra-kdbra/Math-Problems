@@ -49,6 +49,26 @@ KERNEL_CORES: dict[str, Callable[[ArrayLike], np.ndarray]] = {
     "rectangle": core_rectangle,
 }
 
+#: The Moore neighbourhood kernel of Conway's Game of Life, a kernel "core" of its own: it has no ring
+#: shape and no radius (R = 1). See :func:`life_patch`.
+LIFE = "life"
+KERNEL_NAMES: tuple[str, ...] = (*KERNEL_CORES, LIFE)
+#: Weight of the cell itself in the Life kernel (the eight neighbours weigh 1).
+LIFE_CENTRE = 0.5
+
+
+def life_patch() -> np.ndarray:
+    """3 x 3 weights of the Game of Life kernel, normalised to sum 1: the eight neighbours weigh 1 and the
+    cell itself 1/2, all divided by 8.5.
+
+    With ``n`` live neighbours the potential of a cell with value A in {0, 1} is u = (n + A/2) / 8.5. The
+    rectangle growth map with mu = 3 / 8.5, sigma = 0.75 / 8.5 is +1 exactly when n + A/2 lies in [2.25, 3.75]:
+    n = 3 for a dead cell (3.0), n = 2 or 3 for a live one (2.5, 3.5). So with dt = 1 the clipped update
+    A + G(u) is one generation of Conway's rule."""
+    patch = np.ones((3, 3))
+    patch[1, 1] = LIFE_CENTRE
+    return patch / patch.sum()
+
 
 def shell(r: ArrayLike, peaks, core: str = "polynomial") -> np.ndarray:
     """Kernel value at normalised distance r (r = |x| / R).

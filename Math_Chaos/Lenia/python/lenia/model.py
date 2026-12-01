@@ -15,7 +15,7 @@ from dataclasses import dataclass, field, replace
 
 import numpy as np
 
-from .shapes import GROWTH_MAPS, KERNEL_CORES, shell
+from .shapes import GROWTH_MAPS, KERNEL_NAMES, LIFE, LIFE_CENTRE, life_patch, shell
 
 
 @dataclass(frozen=True)
@@ -27,7 +27,8 @@ class Rule:
     mu      potential at which growth is maximal (the preferred neighbourhood density)
     sigma   width of the growth band around mu
     dt      Euler time step, 1/T
-    kernel  kernel core name, one of shapes.KERNEL_CORES
+    kernel  kernel core name, one of shapes.KERNEL_NAMES ("life" is the 3 x 3 Game of Life neighbourhood,
+            for which radius and peaks play no part and the radius is 1)
     growth  growth map name, one of shapes.GROWTH_MAPS
     """
 
@@ -50,8 +51,10 @@ class Rule:
             raise ValueError("sigma must be positive")
         if not 0 < self.dt <= 1:
             raise ValueError("dt must be in (0, 1]")
-        if self.kernel not in KERNEL_CORES:
-            raise ValueError(f"unknown kernel core {self.kernel!r}; choose from {sorted(KERNEL_CORES)}")
+        if self.kernel not in KERNEL_NAMES:
+            raise ValueError(f"unknown kernel core {self.kernel!r}; choose from {sorted(KERNEL_NAMES)}")
+        if self.kernel == LIFE:
+            object.__setattr__(self, "radius", 1)
         if self.growth not in GROWTH_MAPS:
             raise ValueError(f"unknown growth map {self.growth!r}; choose from {sorted(GROWTH_MAPS)}")
 
@@ -72,12 +75,19 @@ class Rule:
         return GROWTH_MAPS[self.growth](u, self.mu, self.sigma)
 
 
+#: Conway's Game of Life as a Lenia rule: one step is one generation (see shapes.life_patch).
+LIFE_RULE = Rule(radius=1, peaks=(1.0,), mu=3 / 8.5, sigma=0.75 / 8.5, dt=1.0, kernel=LIFE, growth="rectangle")
+
+
 def kernel_patch(rule: Rule, normalise: bool = True) -> np.ndarray:
     """The kernel on the (2R+1) x (2R+1) square of offsets, centred at [R, R].
 
     Each cell gets shell(|d| / R) for its integer offset d from the centre. With normalise=True
     the weights sum to 1, so the potential of a uniform world equals its value.
     """
+    if rule.kernel == LIFE:
+        patch = life_patch()
+        return patch if normalise else patch * (8.0 + LIFE_CENTRE)
     R = rule.radius
     d = np.arange(-R, R + 1, dtype=np.float64)
     distance = np.hypot(d[:, None], d[None, :]) / R
@@ -131,6 +141,33 @@ def convolve_direct(world: np.ndarray, patch: np.ndarray) -> np.ndarray:
     return out
 
 
+def fast_length(n: int) -> int:
+    """The smallest m >= n whose only prime factors are 2, 3 and 5 (FFTs of such lengths are fast)."""
+    m = max(int(n), 1)
+    while True:
+        k = m
+        for p in (2, 3, 5):
+            while k % p == 0:
+                k //= p
+        if k == 1:
+            return m
+        m += 1
+
+
+def occupied_arc(has: np.ndarray) -> tuple[int, int] | None:
+    """The shortest arc (start, span) of a circular boolean array that holds every True; the whole
+    circle when there is no False; None when nothing is True."""
+    n = has.size
+    ones = np.flatnonzero(has)
+    if ones.size == 0:
+        return None
+    gaps = np.diff(np.concatenate([ones, [ones[0] + n]])) - 1   # empty cells after each occupied one
+    k = int(np.argmax(gaps))
+    if gaps[k] == 0:
+        return 0, n
+    return int(ones[(k + 1) % ones.size]), n - int(gaps[k])
+
+
 @dataclass
 class Automaton:
     """A world of shape H x W evolving under a rule. The world wraps round at its edges."""
@@ -139,6 +176,12 @@ class Automaton:
     shape: tuple[int, int] = (128, 128)
     state: np.ndarray | None = None
     steps: int = 0
+    #: potential and growth the last step used (they belong to the world before that step)
+    last_potential: np.ndarray | None = field(default=None, repr=False)
+    last_growth: np.ndarray | None = field(default=None, repr=False)
+    #: convolve only a window around a small pattern (same result up to rounding, much faster in a large world)
+    sparse: bool = True
+    windowed: int = 0   # steps taken through a window
 
     def __post_init__(self) -> None:
         self.shape = (int(self.shape[0]), int(self.shape[1]))
@@ -147,14 +190,21 @@ class Automaton:
         else:
             self.state = np.array(self.state, dtype=np.float64)
             self.shape = self.state.shape
+        self._windows: dict[tuple[int, int], np.ndarray] = {}
+        self._refresh_rule()
+
+    def _refresh_rule(self) -> None:
         self._spectrum = kernel_spectrum(self.rule, self.shape)
+        self._windows.clear()
+        self._rest = float(self.rule.growth_of(0.0))   # growth of an empty neighbourhood
+        self._quiet = self._rest <= 0.0                # then empty space stays empty
 
     # --- configuration ---------------------------------------------------------------------
 
     def set_rule(self, rule: Rule) -> None:
         """Change the rule (and rebuild the kernel spectrum); the world is kept."""
         self.rule = rule
-        self._spectrum = kernel_spectrum(rule, self.shape)
+        self._refresh_rule()
 
     @property
     def time(self) -> float:
@@ -174,10 +224,54 @@ class Automaton:
     def step(self, count: int = 1) -> "Automaton":
         dt = self.rule.dt
         for _ in range(count):
-            rate = self.rule.growth_of(convolve_fft(self.state, self._spectrum))
-            np.clip(self.state + dt * rate, 0.0, 1.0, out=self.state)
+            if not (self.sparse and self._quiet and self._step_window()):
+                self.last_potential = convolve_fft(self.state, self._spectrum)
+                self.last_growth = self.rule.growth_of(self.last_potential)
+                np.clip(self.state + dt * self.last_growth, 0.0, 1.0, out=self.state)
             self.steps += 1
         return self
+
+    def _window_spectrum(self, size: tuple[int, int]) -> np.ndarray:
+        if size not in self._windows:
+            self._windows[size] = kernel_spectrum(self.rule, size)
+        return self._windows[size]
+
+    def _step_window(self) -> bool:
+        """One step that convolves only a window around the pattern: cells farther than R from every
+        non-zero cell have potential 0, so their growth is G(0) <= 0 and they stay 0. Circular convolution
+        in a window of at least span + 2R cells per axis equals the linear one. False when the pattern is
+        too large for that to pay off (nothing is done then)."""
+        H, W = self.shape
+        R = self.rule.radius
+        occupied = self.state != 0.0
+        rows = occupied.any(axis=1)
+        cols = occupied.any(axis=0)
+        arc_y = occupied_arc(rows)
+        if arc_y is None:                                 # an empty world stays empty
+            self.last_potential = np.zeros(self.shape)
+            self.last_growth = np.full(self.shape, self._rest)
+            return True
+        arc_x = occupied_arc(cols)
+        pad = 1 if self.rule.kernel == "life" else R      # the kernel reaches R cells (1 for Life)
+        wh = H if arc_y[1] + 2 * pad >= H else fast_length(arc_y[1] + 2 * pad)
+        ww = W if arc_x[1] + 2 * pad >= W else fast_length(arc_x[1] + 2 * pad)
+        if wh >= H and ww >= W or wh * ww * 2 > H * W:
+            return False
+        oy = 0 if wh >= H else (arc_y[0] - pad) % H
+        ox = 0 if ww >= W else (arc_x[0] - pad) % W
+        ys = (oy + np.arange(min(wh, H))) % H
+        xs = (ox + np.arange(min(ww, W))) % W
+        block = np.ix_(ys, xs)
+        spectrum = self._window_spectrum((len(ys), len(xs)))
+        potential = convolve_fft(self.state[block], spectrum)
+        growth = self.rule.growth_of(potential)
+        self.last_potential = np.zeros(self.shape)
+        self.last_growth = np.full(self.shape, self._rest)
+        self.last_potential[block] = potential
+        self.last_growth[block] = growth
+        self.state[block] = np.clip(self.state[block] + self.rule.dt * growth, 0.0, 1.0)
+        self.windowed += 1
+        return True
 
     # --- editing ---------------------------------------------------------------------------
 
