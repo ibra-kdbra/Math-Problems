@@ -6,3 +6,6 @@ build/
 .idea/
 out/
 bin/
+
+# Screenshots saved with F12
+particle-life-*.png

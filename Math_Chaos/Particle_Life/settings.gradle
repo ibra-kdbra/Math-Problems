@@ -1,1 +1,3 @@
+// The project name is also the name of the installed distribution (build/install/Particle_Life)
+// and of its start script (bin/Particle_Life).
 rootProject.name = 'Particle_Life'

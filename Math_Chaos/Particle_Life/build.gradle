@@ -1,149 +1,37 @@
-import org.gradle.internal.os.OperatingSystem
+// Particle Life: build with the Gradle wrapper, `./gradlew build installDist`.
+// Every dependency comes from Maven Central and is pinned to an exact version.
 
 plugins {
     id 'java'
-    id 'application'                                     // for "run", "installDist" and "distZip"
-    id 'edu.sc.seis.launch4j' version '4.0.0'            // for generating the Windows .exe
-    id 'org.beryx.runtime' version '2.0.1'               // for generating the bundled JRE
-    id 'com.gradleup.shadow' version '9.4.3'             // for the single "-all" JAR (9.5+ needs Gradle 9)
+    id 'application'
 }
 
-group = 'com.particle.life.app'
+group = 'particlelife'
+version = '2.0.0'
 
-ext {
-    lwjglVersion = '3.3.6'
-    imguiVersion = '1.86.12'
-}
+def lwjglVersion = '3.4.1'
+def imguiVersion = '1.92.7.1'
+def junitVersion = '5.14.5'
 
-application {
-    mainClass = 'com.particle_life.app.Main'
-
-    if (OperatingSystem.current() == OperatingSystem.MAC_OS) {
-        applicationDefaultJvmArgs = ['-XstartOnFirstThread']
-    }
-}
-
-// The shaders and palettes in src/main/resources are read from the classpath. They are packed
-// into the JAR like any other resource, so "run", the "installDist"/"distZip" start scripts and
-// "java -jar build/libs/Particle_Life-all.jar" all find them.
-
-// ---------------------------------------------------------------------------------------------
-// Windows bundle ("zipApp"): Particle_Life.exe, a bundled JRE in jre/, the libraries in lib/ and
-// the resources as editable files in resources/. The .exe wraps a JAR without the resources, so
-// that the files in resources/ are the ones the app reads.
-
-tasks.register('classesJar', Jar) {
-    archiveClassifier = 'classes'
-    from sourceSets.main.output.classesDirs
-}
-
-launch4j {
-    icon = "${projectDir}/favicon.ico"
-    mainClassName = application.mainClass
-    jarTask = tasks.classesJar
-    dontWrapJar = true
-    requires64Bit = true
-    bundledJrePath = 'jre'
-    jreMinVersion = java.targetCompatibility.majorVersion  // the plugin's default reads a deprecated Gradle API
-    classpath = [
-            // "classpath" replaces the default, so the libraries must be listed too
-            'lib/*',
-            'resources/*'
-    ]
-}
-
-// creates folder "jre"
-runtime {
-    options = ['--compress', '2']
-    modules = [
-            'jdk.zipfs'  // needed for "jar" FileSystemProvider (ZipFileSystemProvider), not detected automatically by plugin
-    ]
-    additive = true
-}
-
-tasks.register('copyJre', Copy) {
-    dependsOn tasks.runtime
-
-    from layout.buildDirectory.dir('jre')
-    into layout.buildDirectory.dir('app/jre')
-}
-
-tasks.register('copyResources', Copy) {
-    from layout.projectDirectory.dir('src/main/resources')
-    into layout.buildDirectory.dir('app/resources')
-}
-
-tasks.register('copyLaunch4j', Copy) {
-    dependsOn tasks.createExe
-
-    from layout.buildDirectory.dir('launch4j')
-    into layout.buildDirectory.dir('app')
-}
-
-tasks.register('assembleApp') {
-    dependsOn tasks.copyLaunch4j, tasks.copyResources, tasks.copyJre
-}
-
-tasks.register('zipApp', Zip) {
-    dependsOn tasks.assembleApp
-    from layout.buildDirectory.dir('app')
-    destinationDirectory = layout.buildDirectory.dir('zipApp')
-    archiveFileName = 'particle-life-app.zip'
-}
-
-// ---------------------------------------------------------------------------------------------
-// Native libraries for the current platform
-
-switch (OperatingSystem.current()) {
-    case OperatingSystem.LINUX:
-        def osArch = System.getProperty('os.arch')
-        project.ext.imguiNatives = osArch.startsWith('arm') || osArch.startsWith('aarch64')
-                ? "linux-${osArch.contains('64') || osArch.startsWith('armv8') ? 'arm64' : 'arm32'}"
-                : 'linux'
-        project.ext.lwjglNatives = osArch.startsWith('arm') || osArch.startsWith('aarch64')
-                ? "natives-linux-${osArch.contains('64') || osArch.startsWith('armv8') ? 'arm64' : 'arm32'}"
-                : 'natives-linux'
-        break
-    case OperatingSystem.MAC_OS:
-        project.ext.imguiNatives = 'macos'
-        project.ext.lwjglNatives = System.getProperty('os.arch').startsWith('aarch64') ? 'natives-macos-arm64' : 'natives-macos'
-        break
-    case OperatingSystem.WINDOWS:
-        def osArch = System.getProperty('os.arch')
-        project.ext.imguiNatives = osArch.contains('64')
-                ? "windows${osArch.startsWith('aarch64') ? '-arm64' : ''}"
-                : 'windows-x86'
-        project.ext.lwjglNatives = osArch.contains('64')
-                ? "natives-windows${osArch.startsWith('aarch64') ? '-arm64' : ''}"
-                : 'natives-windows-x86'
-        break
-}
+// LWJGL and Dear ImGui ship their native libraries as separate jars, one per platform.
+// The distribution built here runs on the platform that built it.
+def osName = System.getProperty('os.name').toLowerCase(Locale.ROOT)
+def osArch = System.getProperty('os.arch').toLowerCase(Locale.ROOT)
+def arm64 = osArch == 'aarch64' || osArch == 'arm64'
+def isMac = osName.contains('mac') || osName.contains('darwin')
+def isWindows = osName.contains('windows')
+def lwjglNatives = isWindows ? (arm64 ? 'natives-windows-arm64' : 'natives-windows')
+        : isMac ? (arm64 ? 'natives-macos-arm64' : 'natives-macos')
+        : (arm64 ? 'natives-linux-arm64' : 'natives-linux')
+def imguiNatives = isWindows ? 'imgui-java-natives-windows'
+        : isMac ? 'imgui-java-natives-macos'
+        : 'imgui-java-natives-linux'
 
 repositories {
     mavenCentral()
-    mavenLocal()
-
-    // JitPack allows to easily add dependencies on GitHub repos
-    // (e.g. implementation 'com.github.User:Repo:Tag')
-    maven { url = 'https://jitpack.io' }  // this line should be at the end of the repositories
 }
 
 dependencies {
-
-    // Particle Life backend (physics), built by JitPack from github.com/tom-mohr/particle-life
-    implementation 'com.github.tom-mohr:particle-life:v0.2.0'
-
-    // YamlBeans for parsing YAML files conveniently
-    implementation 'com.esotericsoftware.yamlbeans:yamlbeans:1.17'
-
-    // JOML
-    implementation 'org.joml:joml:1.10.9'
-
-    // Dear ImGui
-    implementation "io.github.spair:imgui-java-binding:$imguiVersion"
-    implementation "io.github.spair:imgui-java-natives-$imguiNatives:$imguiVersion"
-
-    // LWJGL (see https://www.lwjgl.org/customize)
     implementation platform("org.lwjgl:lwjgl-bom:$lwjglVersion")
     implementation 'org.lwjgl:lwjgl'
     implementation 'org.lwjgl:lwjgl-glfw'
@@ -152,12 +40,39 @@ dependencies {
     runtimeOnly "org.lwjgl:lwjgl-glfw::$lwjglNatives"
     runtimeOnly "org.lwjgl:lwjgl-opengl::$lwjglNatives"
 
-    // Tests
-    testImplementation platform('org.junit:junit-bom:5.13.4')
+    implementation "io.github.spair:imgui-java-binding:$imguiVersion"
+    implementation "io.github.spair:imgui-java-lwjgl3:$imguiVersion"
+    runtimeOnly "io.github.spair:$imguiNatives:$imguiVersion"
+
+    testImplementation platform("org.junit:junit-bom:$junitVersion")
     testImplementation 'org.junit.jupiter:junit-jupiter'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 
-tasks.named('test') {
+// Bytecode for Java 17, so the program runs on every JDK from 17 on.
+tasks.withType(JavaCompile).configureEach {
+    options.release = 17
+    options.encoding = 'UTF-8'
+    options.compilerArgs += ['-Xlint:all', '-Werror']
+}
+
+application {
+    mainClass = 'particlelife.Launcher'
+    // LWJGL loads native code through JNI; newer JDKs warn unless this is allowed explicitly.
+    // GLFW on macOS must run on the process's first thread.
+    applicationDefaultJvmArgs = ['--enable-native-access=ALL-UNNAMED'] + (isMac ? ['-XstartOnFirstThread'] : [])
+}
+
+tasks.named('test', Test) {
     useJUnitPlatform()
+    testLogging {
+        events 'failed'
+        exceptionFormat = 'full'
+    }
+}
+
+tasks.named('jar', Jar) {
+    manifest {
+        attributes('Main-Class': application.mainClass.get(), 'Implementation-Version': project.version)
+    }
 }

@@ -1,0 +1,7 @@
+# Palette files packaged with the program, in menu order (after the built-in hue wheel).
+# Format of each file: one colour per line, "R G B" with integers 0..255 or "#rrggbb".
+neon.map
+ember.map
+lagoon.map
+candy.map
+meadow.map

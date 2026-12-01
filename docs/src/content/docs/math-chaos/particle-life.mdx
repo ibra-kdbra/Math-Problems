@@ -1,108 +1,163 @@
 ---
 title: Particle Life
-description: A GUI-based framework for exploring emergent life-like behaviors in particle systems.
+description: Thousands of particles of several types attract or repel each other through an asymmetric matrix with a short-range repulsion and friction; cells, chains and travelling creatures emerge. Java, OpenGL and a Dear ImGui control panel.
 ---
 
-import { GroupName, TextBlock, Aside, Steps, Badge, Card, CardGrid } from '../../../components/components'
+import { GroupName, TextBlock, ControlsTable, Aside, Card, CardGrid } from '../../../components/components'
 
 <div class="space-y-0">
 <GroupName>Math Chaos</GroupName>
-# Particle Life Simulation
+# Particle Life
 </div>
 
 <TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
-Particle Life is an interactive simulation where simple attraction and repulsion rules between different types of particles give rise to complex, life-like behaviors, including cells, clusters, and self-organizing structures.
+Ten thousand coloured particles move on a torus. Every colour (type) pulls on or pushes away every other colour with its own strength, and the rules need not be mutual: red may chase green while green flees from red. From one small matrix of numbers come cells with membranes, chains, swarms and "creatures" that travel and spin. The program is a Java desktop application: the physics runs on several threads, OpenGL draws the particles, and a Dear ImGui panel changes every parameter while the simulation runs.
 </TextBlock>
 
-## Core Mechanics
+<Aside type="note">
+The source, with build instructions and tests, is in [Math_Chaos/Particle_Life](https://github.com/ibra-kdbra/Math-Problems/tree/main/Math_Chaos/Particle_Life).
+</Aside>
 
-The simulation is based on a set of simple interactions between particle types (colours). An n x n matrix gives, for every pair of types, how strongly a particle of one type is attracted to (positive) or repelled by (negative) a particle of the other. The matrix need not be symmetric: red may chase green while green flees from red.
+## The Mathematics
 
-### Rules of Interaction
-- **Short range**: Only particles closer than `rmax` interact. Below 30% of `rmax` every pair repels, so particles do not overlap.
-- **Matrix-weighted force**: Between 30% and 100% of `rmax` the force rises linearly to the matrix value at 65% of `rmax` and falls back to zero at `rmax`.
-- **Friction**: Every step, velocities decay so that half of a particle's speed is lost after the "velocity half life".
-- **Wrap-around world**: By default the square world is a torus, so particles leaving one side re-enter on the other.
-- **Emergence**: From these basic rules, higher-order structures emerge that appear to move, rotate, and interact in ways similar to microorganisms.
+### World and Rules
 
-Alternative force laws ("accelerators": force divided by r or r², two rotating forces, and "planets" gravity) can be chosen in the advanced GUI. The [README](https://github.com/ibra-kdbra/Math-Problems/tree/main/Math_Chaos/Particle_Life#model) gives the exact formulas.
+<TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
+The particles live in the unit square $[0, 1)^2$. With wrapping on (the default) the square is a torus: a particle leaving one edge comes back at the opposite edge, and distances are measured along the shortest way. On a circle of circumference $L$ the shortest signed displacement from $a$ to $b$ is
 
-## Key Features
+$$
+\delta(a, b) = (b - a) - L\,\operatorname{rint}\!\left(\frac{b - a}{L}\right) \in \left[-\tfrac{L}{2}, \tfrac{L}{2}\right],
+$$
+
+and two particles are $d_{ij} = \sqrt{\delta(x_i, x_j)^2 + \delta(y_i, y_j)^2}$ apart. With wrapping off the square is a closed box whose walls reflect the particles.
+
+With $n$ types the rules are an $n \times n$ matrix $M$: the entry $M_{ab}$, usually in $[-1, 1]$, is how strongly a particle of type $a$ is attracted to (positive) or repelled by (negative) a particle of type $b$. In general $M_{ab} \ne M_{ba}$.
+</TextBlock>
+
+### Force Law
+
+<TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
+Only pairs closer than the interaction radius $r_{\max}$ interact. With $r = d_{ij} / r_{\max}$, the repulsion radius $\beta \in (0, 1)$ (0.3 by default) and $a = M_{t_i t_j}$ for the types $t_i, t_j$, the force of particle $j$ on particle $i$ along the unit vector $\hat{\mathbf u}_{ij}$ pointing from $i$ to $j$ is
+
+$$
+F(r, a) = \begin{cases}
+r / \beta - 1 & 0 \le r < \beta \\
+a \left(1 - \dfrac{|2r - 1 - \beta|}{1 - \beta}\right) & \beta \le r < 1 \\
+0 & r \ge 1.
+\end{cases}
+$$
+
+The first branch is a core that repels every pair, $-1$ at contact and $0$ at $\beta$; it stops particles from collapsing and gives clusters their size. Outside the core the matrix entry takes over through a tent that is zero at $\beta$, reaches $a$ at $r = (1 + \beta)/2$ and is zero again at $r = 1$, so the force is continuous. The **smooth** law replaces the tent by the half sine wave $a \sin\big(\pi (r - \beta)/(1 - \beta)\big)$; the **swirl** law applies the tent at a right angle to $\hat{\mathbf u}_{ij}$ instead of along it, so clusters rotate and orbit each other.
+</TextBlock>
+
+### Motion and Friction
+
+<TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
+The acceleration of particle $i$ sums over its neighbours,
+
+$$
+\mathbf a_i = k\, r_{\max} \sum_{j \ne i,\ d_{ij} < r_{\max}} F\!\left(\frac{d_{ij}}{r_{\max}}, M_{t_i t_j}\right) \hat{\mathbf u}_{ij},
+$$
+
+with the force scale $k$ in $1/\text{s}^2$. A time step $\Delta t$ is a semi-implicit Euler step with exponential friction, computed from the old positions for all particles before any of them moves:
+
+$$
+\mathbf v_i \leftarrow 2^{-\Delta t / t_{1/2}}\, \mathbf v_i + \mathbf a_i\, \Delta t, \qquad \mathbf x_i \leftarrow \mathbf x_i + \mathbf v_i\, \Delta t.
+$$
+
+The friction half-life $t_{1/2}$ is the time in which a free particle loses half of its speed. Under a constant acceleration $a$ the speed approaches $a\,\Delta t / (1 - 2^{-\Delta t / t_{1/2}}) \approx a\, t_{1/2} / \ln 2$, so a short half-life gives calm, static structures and a long one lively, chaotic motion.
+</TextBlock>
+
+### Why Asymmetry Makes Things Move
+
+<TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
+If $M$ is symmetric, the force of $j$ on $i$ is exactly opposite to the force of $i$ on $j$. The accelerations then sum to zero and the total momentum only decays, $\mathbf P \leftarrow 2^{-\Delta t / t_{1/2}}\, \mathbf P$; such systems settle into still patterns. An asymmetric matrix breaks Newton's third law. With $M_{01} = 1$ and $M_{10} = -1$ a particle of type 0 is pulled towards one of type 1 while that one is pushed away, so both accelerate in the same direction and the pair runs off together. Larger groups of types combine such chases into membranes, rotating cells and travelling creatures. The unit tests check both statements.
+</TextBlock>
+
+### Neighbour Grid
+
+<TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
+Checking all $N(N-1)$ pairs would cost about $10^8$ distance computations per step for 10,000 particles. Each step therefore sorts the particles into a $G \times G$ grid with $G = \lfloor 1 / r_{\max} \rfloor$, so every cell is at least $r_{\max}$ wide and every interacting pair lies in the same or in neighbouring cells of a $3 \times 3$ block (taken cyclically on the torus). A stable counting sort also copies positions and types into cell order, so scanning a cell reads memory contiguously. The forces are summed in parallel with each particle's sum in a fixed order, so a run is bit-for-bit reproducible from its seed with any number of threads.
+</TextBlock>
+
+## Features
 
 <CardGrid>
-  <Card title="Interactive GUI" icon="rocket">
-    A control panel built with Dear ImGui (imgui-java) to change every parameter while the simulation runs.
+  <Card title="Live control panel" icon="settings">
+    A Dear ImGui panel (imgui-java) changes particle and type counts, the matrix, presets, layouts, time step, radii, friction, force law, wrapping, palette and style while the simulation runs.
   </Card>
-
-  <Card title="Rule Customization" icon="settings">
-    Edit the attraction/repulsion matrix cell by cell, or generate new ones ("fully random", "symmetry", "chains", "snakes", ...) to discover entirely different "ecosystems."
+  <Card title="Matrix editor and presets" icon="rocket">
+    Click matrix cells to change them, copy and paste the matrix as text, or generate one: random, symmetric, chains, snakes, predator-prey, cells, zero.
   </Card>
-
-  <Card title="Real-time Visualization" icon="eye">
-    Watch thousands of particles (10,000 by default) interact, drawn by OpenGL shaders.
+  <Card title="OpenGL drawing" icon="eye">
+    Instanced particles in four styles (disc, glow, ring, speed), periodic copies across the edges, fading trails, six palettes and your own palette files.
   </Card>
-
-  <Card title="Cross-Platform" icon="laptop">
-    Built with Java/Gradle and LWJGL, allowing it to run on Windows, macOS, and Linux.
+  <Card title="Reproducible" icon="laptop">
+    A seed fixes every random choice; a headless benchmark prints a fingerprint of the final state that does not depend on the thread count.
   </Card>
 </CardGrid>
 
-## Getting Started
+## Controls
 
-### Building from Source
+<TextBlock size="base" maxWidth="3xl" isProse={true} invertInDark={true}>
+The panel on the left has the sections Particles, Matrix, Physics, Graphics, Mouse and Keys and mouse. In the matrix, row $a$ and column $b$ show $M_{ab}$ in green (attraction) or red (repulsion): left click adds 0.2, right click subtracts 0.2, middle click sets 0, and hovering shows the value.
+</TextBlock>
 
-You need a JDK from 17 to 24 (tested with 21; the Gradle plugins need 17, and the Gradle 8.14 wrapper runs on Java up to 24) and a graphics driver with OpenGL 4.1. The Gradle wrapper downloads everything else.
+<ControlsTable
+  controls={[
+    { key: "Left drag", description: "Mouse tool inside the cursor circle: drag particles along, spawn new ones, or erase" },
+    { key: "Right / middle drag, arrows", description: "Move the camera" },
+    { key: "Scroll, + / =, -", description: "Zoom (scrolling keeps the point under the mouse in place)" },
+    { key: "Ctrl + scroll", description: "Particle size" },
+    { key: "Shift + scroll", description: "Cursor radius" },
+    { key: "z / Z", description: "Reset the view / zoom until the world fills the window" },
+    { key: "Space, n", description: "Pause or resume, advance one step" },
+    { key: "m", description: "New matrix from the current preset" },
+    { key: "r / R", description: "Next / previous matrix preset, applied at once" },
+    { key: "p, x / X", description: "Reset positions, next / previous position layout" },
+    { key: "t", description: "Reassign the types with the type layout" },
+    { key: "v / V", description: "Next / previous force law (classic, smooth, swirl)" },
+    { key: "s / S, l / L", description: "Next / previous style, palette" },
+    { key: "w, c", description: "Toggle wrapping, trails" },
+    { key: "1 2 3", description: "Mouse tool: drag, spawn, erase" },
+    { key: "Ctrl+C / Ctrl+V", description: "Copy / paste the matrix as text (Cmd on macOS)" },
+    { key: "h, F11, F12", description: "Hide the panel, full screen, save a screenshot" },
+  ]}
+/>
 
-<Steps>
-1. **Navigate to the directory**
-   ```bash
-   cd Math_Chaos/Particle_Life
-   ```
+## Build and Run
 
-2. **Run with Gradle**
-   ```bash
-   ./gradlew run
-   ```
+<TextBlock size="base" maxWidth="3xl" isProse={true} invertInDark={true}>
+Needs a JDK from 17 to 24 (tested with 21) and OpenGL 3.3. The Gradle wrapper downloads Gradle 8.14.3 and the libraries from Maven Central: LWJGL 3.4.1, imgui-java 1.92.7.1 and JUnit 5.14.5. The shaders and palettes are packaged in the application jar, so the installed program runs from any directory; on macOS the start scripts add `-XstartOnFirstThread`.
+</TextBlock>
 
-3. **Or build a standalone JAR**
-   ```bash
-   ./gradlew build
-   java -jar build/libs/Particle_Life-all.jar
-   ```
-   On macOS add `-XstartOnFirstThread` after `java`. `./gradlew test` runs the unit tests.
-</Steps>
+```bash
+cd Math_Chaos/Particle_Life
+./gradlew run                                    # build and start
+./gradlew run --args="--preset chains --seed 1"  # with options
+./gradlew test                                   # unit tests
+./gradlew build installDist                      # build, test and install
+build/install/Particle_Life/bin/Particle_Life --particles 20000 --types 8 --law swirl
+build/install/Particle_Life/bin/Particle_Life --benchmark 500 --seed 7 --threads 4
+timeout 20 xvfb-run -a build/install/Particle_Life/bin/Particle_Life   # headless smoke run, exit 124 = still running
+```
 
-### Main Controls
+<TextBlock size="base" maxWidth="3xl" isProse={true} invertInDark={true}>
+Command-line options: `--particles N`, `--types K` (1 to 32), `--preset NAME`, `--matrix FILE`, `--layout NAME` (uniform, gaussian, disk, ring, spiral), `--law NAME`, `--dt SECONDS`, `--steps-per-frame N`, `--seed S`, `--threads T`, `--palette NAME`, `--palettes DIR`, `--size WxH`, `--hide-gui`, `--frames N`, `--screenshot FILE` and `--benchmark STEPS`; `--help` lists them with their defaults. The defaults are 10,000 particles, 6 types, $r_{\max} = 0.03$, $\beta = 0.3$, $t_{1/2} = 0.04$ s, $k = 40$ and $\Delta t = 0.01$ s.
+</TextBlock>
 
-| Control | What it does |
-| ------- | ------------ |
-| Matrix editor | Left click +0.2, right click -0.2, middle click 0 on a cell; `m` generates a new matrix |
-| **rmax** | Interaction radius (the world is 2 units wide): larger values make bigger structures |
-| **velocity half life** | Friction: the time in which a particle loses half its speed |
-| **force scaling** | Multiplies all forces |
-| particle count, types | Number of particles and of colours |
-| `p` / `t` | Reset positions / reset colours |
-| Space | Pause the physics |
-| Left drag | Move particles (other cursor actions: brush, delete) |
-| Scroll, middle drag | Zoom and move the camera |
-| `a`, `h` | Advanced GUI, hide the GUI |
+### File Formats
 
-Help > Shortcuts in the app lists all keyboard shortcuts.
+<TextBlock size="base" maxWidth="3xl" isProse={true} invertInDark={true}>
+A **matrix** (clipboard and `--matrix`) is written one row per line with six decimals. Reading is forgiving: spaces, commas, semicolons and brackets separate entries and words that are not numbers are skipped, so `[[1, 0.25], [0, 1]]` is accepted; the count of numbers must be a perfect square, otherwise the text is rejected. A **palette** file (`*.map`) has one colour per line, `R G B` with integers from 0 to 255 or `#rrggbb`; the colours are spread evenly and interpolated, and type $i$ of $n$ takes the colour at $(i + \tfrac12)/n$.
+</TextBlock>
 
-## Technical Details
+### Tests
 
-### Framework Architecture
-- **Language**: Java
-- **Build System**: Gradle
-- **Physics**: the [particle-life](https://github.com/tom-mohr/particle-life) backend (v0.2.0), multi-threaded
-- **Rendering**: OpenGL 4.1 through [LWJGL](https://www.lwjgl.org/) 3.3, with GLSL vertex, geometry and fragment shaders (`src/main/resources/shaders`) and colour palettes (`src/main/resources/palettes`)
-- **GUI**: Dear ImGui through [imgui-java](https://github.com/SpaiR/imgui-java)
+<TextBlock size="base" maxWidth="3xl" isProse={true} invertInDark={true}>
+`./gradlew test` runs 93 JUnit 5 tests: torus wrapping and distances; the force laws (core values, peaks, continuity, cut-off); the neighbour grid against a brute-force pair search for grids from 1 x 1 to 33 x 33; grid force sums against brute-force sums; bit-identical runs for one seed with 1, 3 and 4 threads; one integration step against the formula; the friction half-life; zero total force and exactly decaying momentum for symmetric matrices; a chasing pair; wrapping and walls; the matrix text format; palettes, packaged shaders, the camera and the command line.
+</TextBlock>
 
 <Aside type="tip">
-Lower the "velocity half life" (more friction) to see more stable, static structures, or raise it (less friction) for highly dynamic, chaotic systems.
-</Aside>
-
-<Aside type="note">
-App by Tom Mohr ([tom-mohr/particle-life-app](https://github.com/tom-mohr/particle-life-app) v1.2.0), with physics from his [particle-life](https://github.com/tom-mohr/particle-life) framework, licensed under GPL-3.0.
-Explore the source at [Math_Chaos/Particle_Life](https://github.com/ibra-kdbra/Math-Problems/tree/main/Math_Chaos/Particle_Life).
+Lower the friction half-life for calm, crystal-like structures, or raise it for lively, chaotic swarms. The chains, cells and predator-prey presets are good starting points; then click a few matrix cells and watch the creatures change.
 </Aside>

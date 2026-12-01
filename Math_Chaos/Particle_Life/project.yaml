@@ -15,8 +15,8 @@ build:
     other: [JDK 17 to 24 (tested with 21)]
 run: {command: ./gradlew run, gui: true, headless: timeout 20 xvfb-run -a build/install/Particle_Life/bin/Particle_Life}
 test: {command: ./gradlew test}
-license: GPL-3.0-only
-upstream: {url: 'https://github.com/tom-mohr/particle-life-app', author: Tom Mohr, ref: v1.2.0}
+license: MIT
+upstream: null
 concepts: [particle-systems, self-organisation, euler-method]
 related: [primordial-particle-system, gravity-particles, lenia, physarum]
 docs: math-chaos/particle-life
