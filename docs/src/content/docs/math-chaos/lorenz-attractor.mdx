@@ -1,14 +1,14 @@
 ---
 title: Lorenz Attractor
-description: Animated 3D rendering of the Lorenz attractor with OpenGL and GLUT, six selectable integrators and keyboard control of the parameters.
+description: Animated 3D rendering of the Lorenz attractor with OpenGL and GLUT, six selectable Runge-Kutta integrators and keyboard control of the parameters.
 ---
 
 import { GroupName, TextBlock, Album, ControlsTable, Aside } from '../../../components/components'
 
 export const lorenzImages = [
-  { src: '/imgs/lorenz_attractor/screenshot1.png', alt: 'Lorenz attractor drawn as points' },
-  { src: '/imgs/lorenz_attractor/screenshot2.png', alt: 'Lorenz attractor seen from another angle' },
-  { src: '/imgs/lorenz_attractor/screenshot3.png', alt: 'Lorenz attractor with the x, y and z projection graphs' }
+  { src: '/imgs/lorenz_attractor/screenshot1.png', alt: 'Lorenz attractor drawn as points, preset 1' },
+  { src: '/imgs/lorenz_attractor/screenshot2.png', alt: 'Preset 3 drawn as a translucent triangle strip from another angle' },
+  { src: '/imgs/lorenz_attractor/screenshot3.png', alt: 'Preset 4 next to graphs of x, y and z over time' }
 ];
 
 <div class="space-y-0">
@@ -17,19 +17,14 @@ export const lorenzImages = [
 </div>
 
 <TextBlock size="lg" maxWidth="3xl" weight="medium" isProse invertInDark>
-An animated 3D rendering of the Lorenz attractor, the classic example of sensitive dependence on initial
-conditions (the butterfly effect). The program integrates the Lorenz system with a selectable numerical
-method, stores the trajectory in a vertex buffer and draws it with legacy (fixed-function) OpenGL and GLUT.
-Parameters, integrator, step size and drawing style can be changed from the keyboard.
+An animated 3D view of the Lorenz system, the classic example of deterministic chaos and of sensitive dependence on initial conditions (the butterfly effect). The program integrates the equations with one of six explicit Runge-Kutta methods, keeps the trajectory in an OpenGL vertex buffer and draws it with fixed-function OpenGL and GLUT. Parameters, integrator, step size, drawing style and animation are controlled from the keyboard or the command line.
 </TextBlock>
 
 <Album title="Lorenz Attractor Visualizations" images={lorenzImages} columns={3} />
 
-## Mathematical Foundation
+## The System
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-  The Lorenz attractor is defined by a system of three coupled ordinary differential equations:
-
   $$
   \begin{align}
         \frac{dx}{dt} &= \sigma(y - x) \\
@@ -38,53 +33,44 @@ Parameters, integrator, step size and drawing style can be changed from the keyb
       \end{align}
   $$
 
-  The program starts with the classic parameters $\sigma = 10$, $\rho = 28$
-  (`r` in the code) and $\beta = 8/3$ (`b`). For these values almost every trajectory
-  settles on a bounded, two-lobed strange attractor and never repeats, and two trajectories that start
-  close together soon end up far apart.
+  Lorenz derived these equations in 1963 from a model of convection; the program starts with his parameters $\sigma = 10$, $\rho = 28$, $\beta = 8/3$.
+
+  - **Equilibria**: the origin and, for $\rho > 1$, $C_\pm = (\pm\sqrt{\beta(\rho-1)}, \pm\sqrt{\beta(\rho-1)}, \rho - 1)$, the centres of the two wings (white dots in the view). All three are unstable for the classic parameters.
+  - **Dissipation**: the divergence of the vector field is $-(\sigma + 1 + \beta) \approx -13.7$ everywhere, so volumes of initial conditions shrink like $e^{-13.7 t}$ and trajectories collapse onto the strange attractor.
+  - **Symmetry**: $(x, y, z) \mapsto (-x, -y, z)$ maps solutions to solutions; the wings are mirror images.
+  - **Chaos**: nearby trajectories separate like $e^{\lambda t}$ with largest Lyapunov exponent $\lambda \approx 0.906$. Presets 4 and 5 start 0.1 apart and soon follow completely different paths.
 </TextBlock>
 
 ## Numerical Integration
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-  The trajectory is computed once and stored: `points` steps of size `dt` from the initial point, keeping
-  every `skip + 1`-th step. Six integrators can be selected with `i` (the default is RungeKutta3):
+  The trajectory is computed once and stored: `points` points from the initial point, with `skip + 1` steps of size `dt` between consecutive points, covering $T = (\text{points} - 1)(\text{skip} + 1)\,dt$. The `i` key cycles through six methods (the default is RungeKutta3):
 
   - **Euler**: $y_{n+1} = y_n + h f(y_n)$, first order
-  - **EulerMod** and **RungeKutta2**: the midpoint method, second order
-  - **RungeKutta3**: Kutta's third-order method
-  - **RungeKutta4**: the classic fourth-order method below
-  - **RKF45**: adaptive Runge-Kutta-Fehlberg 4(5); each output step of size `dt` is split into substeps that keep the estimated local error below $10^{-9}$
+  - **EulerMod**: Heun's method, $y_{n+1} = y_n + \frac{h}{2}\big(f(y_n) + f(y_n + h f(y_n))\big)$, second order
+  - **RungeKutta2**: the explicit midpoint rule, $y_{n+1} = y_n + h f\big(y_n + \frac{h}{2} f(y_n)\big)$, second order
+  - **RungeKutta3**: Kutta's third-order rule with weights $\frac16, \frac46, \frac16$
+  - **RungeKutta4**: the classical fourth-order method below
+  - **RKF45**: adaptive Runge-Kutta-Fehlberg 4(5); each step of size `dt` is split into substeps that keep the estimated local error below $10^{-9}(1 + |y_i|)$ in every component
 
   $$
-  \vec{y}_{n+1} = \vec{y}_n + \frac{1}{6}(k_1 + 2k_2 + 2k_3 + k_4)
+  \vec{y}_{n+1} = \vec{y}_n + \frac{h}{6}(\vec k_1 + 2\vec k_2 + 2\vec k_3 + \vec k_4)
   $$
 
-  with $k_1 = h f(t_n, \vec{y}_n)$, $k_2 = h f(t_n + \frac{h}{2}, \vec{y}_n + \frac{k_1}{2})$,
-  $k_3 = h f(t_n + \frac{h}{2}, \vec{y}_n + \frac{k_2}{2})$ and $k_4 = h f(t_n + h, \vec{y}_n + k_3)$.
-  `make test` checks the observed order of accuracy of every method against a fine reference solution.
+  with $\vec k_1 = f(\vec y_n)$, $\vec k_2 = f(\vec y_n + \frac{h}{2}\vec k_1)$, $\vec k_3 = f(\vec y_n + \frac{h}{2}\vec k_2)$ and $\vec k_4 = f(\vec y_n + h\vec k_3)$.
+
+  `make test` measures the order of accuracy of every method, checks that on the $z$ axis (where $\dot z = -\beta z$) one step multiplies $z$ by the Taylor polynomial of $e^{-\beta h}$ of the method's order, verifies the mirror symmetry exactly and estimates the Lyapunov exponent.
 </TextBlock>
-
-```cpp
-// solver.cpp
-void RK4Step(double t, Vector& y, double h) {
-    Vector k1 = h * f(t, y);
-    Vector k2 = h * f(t + 0.5*h, y + 0.5 * k1);
-    Vector k3 = h * f(t + 0.5*h, y + 0.5 * k2);
-    Vector k4 = h * f(t+h, y + k3);
-    y += (k1 + 2 * k2 + 2 * k3 + k4) / 6.0;
-}
-```
 
 ## Visualization
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-- The trajectory is coloured from blue to red along time and drawn as points, a line strip, separate line segments or a triangle strip (`o`).
-- Animation modes (`u`): the full graph, the path from the start to the current point, or a moving trail of 1 000 points.
-- `p` shows graphs of the x, y and z coordinates over time next to (or instead of) the 3D figure.
-- The view auto-rotates; drag with the mouse to rotate and use `+`/`-` to zoom. The projection is orthographic.
+- The trajectory is coloured from blue to red along time and drawn as points, a line strip, separate line segments or a translucent triangle strip (`o`).
+- Animation modes (`u`): the full graph (a white dot runs along it while playing), the path from the start to the current point, or a moving trail of 1 000 points.
+- `p` shows graphs of x, y and z over time next to (or instead of) the 3D figure; each pixel column shows the range of values it covers.
+- The view auto-rotates; drag with the mouse to rotate, use `+`/`-` or the wheel to zoom. The projection is orthographic.
 - `m` switches from the vertex buffer to immediate-mode drawing of the same data, for comparison.
-- The status line shows the frame rate, the integrator, points, skip, dt, the integrated time and the parameters.
+- The status lines show the frame rate, the integrator, points, skip, `dt`, the integrated time, the parameters and the drawing settings; `?` shows the key list in the window.
 </TextBlock>
 
 ## Controls
@@ -93,39 +79,40 @@ void RK4Step(double t, Vector& y, double h) {
   controls={[
     { key: "Space", description: "Play / pause" },
     { key: "Esc", description: "Exit" },
-    { key: "Mouse drag", description: "Rotate" },
+    { key: "Mouse drag / wheel", description: "Rotate / zoom" },
     { key: "1 - 5", description: "Presets (see below)" },
     { key: "+ / -", description: "Zoom in / out" },
     { key: "a / z", description: "sigma × 1.2 / ÷ 1.2" },
-    { key: "s / x", description: "beta (b) × 1.2 / ÷ 1.2" },
-    { key: "d / c", description: "rho (r) × 1.2 / ÷ 1.2" },
+    { key: "s / x", description: "beta × 1.2 / ÷ 1.2" },
+    { key: "d / c", description: "rho × 1.2 / ÷ 1.2" },
     { key: "f / v", description: "dt × 2 / ÷ 2" },
-    { key: "g / b", description: "Number of points × 2 (at most 1 000 000) / ÷ 2" },
+    { key: "g / b", description: "Number of points × 2 (at most 1 000 000) / ÷ 2 (at least 100)" },
     { key: "h / n", description: "Skip × 2 (at most 10) / ÷ 2" },
     { key: "i", description: "Next integrator" },
     { key: "r / t", description: "Animation slower / faster" },
     { key: "y", description: "Restart the animation" },
     { key: "u", description: "Animation mode: full graph, start to current, trail" },
     { key: "o", description: "Draw mode: triangle strip, points, line strip, lines" },
-    { key: "p", description: "Cycle views: 3D figure, projection graphs, both" },
+    { key: "p", description: "View: 3D figure, x/y/z graphs, both" },
     { key: "k / l", description: "Auto-rotation faster / slower" },
     { key: ", / .", description: "Opacity − 0.1 / + 0.1" },
     { key: "m", description: "Toggle immediate-mode rendering" },
+    { key: "?", description: "Show / hide the key list" },
   ]}
 />
 
 ### Presets
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-All presets use $\sigma=10, \rho=28, \beta=8/3$; they differ in the initial point, the step and the drawing.
+All presets set $\sigma=10, \rho=28, \beta=8/3$ and keep the current integrator.
 
 | Key | Initial point | dt | skip | points | Draw mode | Animation |
 |---|---|---|---|---|---|---|
 | `1` | (1, −2, 1) | 0.001 | 1 | 50 000 | points | full graph |
 | `2` | (5, −30, 5) | 0.001 | 2 | 50 000 | points, opacity 0.2 | full graph |
-| `3` | (0, 10, 0) | 0.005 | 4 | 100 000 | triangle strip, opacity 0.08 | start to current |
-| `4` | (5, −30, 5) | 0.001 | 1 | 100 000 | line strip | start to current |
-| `5` | (5.1, −29.9, 5.1) | 0.001 | 1 | 100 000 | line strip | moving trail, starts playing |
+| `3` | (0, 10, 0) | 0.005 | 4 | 100 000 | triangle strip, opacity 0.08 | start to current, playing |
+| `4` | (5, −30, 5) | 0.001 | 1 | 100 000 | line strip | start to current, playing |
+| `5` | (5.1, −29.9, 5.1) | 0.001 | 1 | 100 000 | line strip | moving trail, playing |
 
 Presets 4 and 5 start 0.1 apart in each coordinate: compare them to see the trajectories diverge.
 </TextBlock>
@@ -133,17 +120,23 @@ Presets 4 and 5 start 0.1 apart in each coordinate: compare them to see the traj
 ## Build and Run
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-Needs a C++17 compiler, OpenGL, GLU and GLUT: on Debian/Ubuntu `sudo apt-get install g++ make freeglut3-dev libglu1-mesa-dev`; on macOS the Xcode command line tools.
+Needs a C++17 compiler, OpenGL and GLUT: on Debian/Ubuntu `sudo apt-get install g++ make freeglut3-dev libglu1-mesa-dev`; on macOS the Xcode command line tools.
 </TextBlock>
 
 ```bash
 cd Math_Chaos/Lorenz-Attractor
-make          # builds ./lorenz
-make test     # numerical tests of the integrators, no display needed
-./lorenz
+make                                     # builds ./lorenz
+make test                                # numerical tests of the integrators, no display needed
+./lorenz                                 # preset 1
+./lorenz --preset 4 --view both          # trajectory and x/y/z graphs
+./lorenz --method RKF45 --rho 99.96      # settles on a periodic orbit
+./lorenz --preset 3 --snapshot out.ppm   # render once to an image and exit
 ```
 
+<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
+Other options: `--sigma`, `--rho`, `--beta`, `--start X,Y,Z`, `--dt`, `--skip`, `--points`, `--view 3d|graphs|both`, `--yaw`, `--pitch`, `--spin` and `--size WxH`; `./lorenz --help` lists them.
+</TextBlock>
+
 <Aside type="note">
-Based on [lorenz](https://github.com/MarioAriasGa/lorenz) by Mario Arias. Explore the source at
-[Math_Chaos/Lorenz-Attractor](https://github.com/ibra-kdbra/Math-Problems/tree/main/Math_Chaos/Lorenz-Attractor).
+Explore the source at [Math_Chaos/Lorenz-Attractor](https://github.com/ibra-kdbra/Math-Problems/tree/main/Math_Chaos/Lorenz-Attractor).
 </Aside>
