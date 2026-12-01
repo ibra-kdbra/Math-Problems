@@ -12,6 +12,8 @@ CTest runs it as "dnspython_crosscheck" when dnspython is installed.
 """
 
 import argparse
+import base64
+import datetime
 import ipaddress
 import random
 import re
@@ -19,6 +21,7 @@ import socket
 import subprocess
 import sys
 
+import dns.edns
 import dns.flags
 import dns.message
 import dns.name
@@ -75,13 +78,38 @@ def random_string(rng):
                  for _ in range(rng.choice([0, 1, 5, 20, 255])))
 
 
+def random_dnssec(rng, pool, kind):
+    """DS, DNSKEY, RRSIG and NSEC records, built from their presentation form."""
+    blob = bytes(rng.randrange(256) for _ in range(rng.randint(1, 80)))
+    if kind == "DS":
+        digest_type, size = rng.choice([(1, 20), (2, 32), (4, 48)])  # dnspython checks the digest length
+        digest = bytes(rng.randrange(256) for _ in range(size))
+        text = f"{rng.randrange(65536)} {rng.randrange(256)} {digest_type} {digest.hex()}"
+    elif kind == "DNSKEY":
+        text = f"{rng.randrange(65536)} {rng.randrange(256)} {rng.randrange(256)} {base64.b64encode(blob).decode()}"
+    elif kind == "RRSIG":
+        def stamp():
+            moment = datetime.datetime(1970, 1, 1) + datetime.timedelta(seconds=rng.randrange(2 ** 32))
+            return moment.strftime("%Y%m%d%H%M%S")
+        covered = rng.choice(["A", "MX", "NS", "SOA", "AAAA", "TYPE4000"])
+        text = (f"{covered} {rng.randrange(256)} {rng.randrange(256)} {rng.randrange(2 ** 32)} {stamp()} {stamp()} "
+                f"{rng.randrange(65536)} {random_name(rng, pool).to_text()} {base64.b64encode(blob).decode()}")
+    else:
+        kinds = sorted(rng.sample([1, 2, 5, 6, 15, 16, 28, 33, 46, 47, 48, 255, 1234, 4000, 40000], rng.randint(1, 8)))
+        text = random_name(rng, pool).to_text() + " " + " ".join(dns.rdatatype.to_text(k) for k in kinds)
+    rdtype = {"DS": 43, "DNSKEY": 48, "RRSIG": 46, "NSEC": 47}[kind]
+    return dns.rdata.from_text(IN, rdtype, text)
+
+
 def random_rdata(rng, pool):
     from dns.rdtypes.ANY import CNAME, HINFO, MX, NS, PTR, SOA, TXT
     from dns.rdtypes.IN import AAAA, NAPTR, SRV, WKS, A
 
     kind = rng.choice(["A", "AAAA", "NS", "CNAME", "PTR", "MX", "SOA", "TXT", "HINFO", "SRV", "NAPTR", "WKS",
-                       "generic"])
+                       "DS", "DNSKEY", "RRSIG", "NSEC", "generic"])
     t = dns.rdatatype
+    if kind in ("DS", "DNSKEY", "RRSIG", "NSEC"):
+        return random_dnssec(rng, pool, kind)
     if kind == "A":
         return A.A(IN, t.A, str(ipaddress.IPv4Address(rng.randrange(2 ** 32))))
     if kind == "AAAA":
@@ -129,11 +157,22 @@ def random_message(rng):
             rrset.update_ttl(rng.randrange(2 ** 31))
             rrset.add(rd)
             section.append(rrset)
+    if rng.random() < 0.3:
+        # option codes that dnspython keeps as generic options
+        options = [dns.edns.GenericOption(rng.choice([3, 12, 40000, 65001]),
+                                          bytes(rng.randrange(256) for _ in range(rng.randint(0, 16))))
+                   for _ in range(rng.randint(0, 3))]
+        m.use_edns(0, rng.choice([0, dns.flags.DO]), rng.choice([512, 1232, 4096]), options=options)
     return m
 
 
 def normalise(line):
     """dnspython splits generic hex into 128-character chunks and leaves a space after '\\# 0'."""
+    fixed = {"DS": 7, "DNSKEY": 7, "RRSIG": 12}.get(line.split()[3] if len(line.split()) > 3 else "")
+    if fixed and len(line.split()) > fixed:
+        # dnspython breaks long hex and base64 fields into chunks separated by spaces
+        parts = line.split()
+        line = " ".join(parts[:fixed] + ["".join(parts[fixed:])])
     line = re.sub(r"\\# (\d+)((?: [0-9a-f]+)*)",
                   lambda mo: "\\# " + mo.group(1) + (" " + mo.group(2).replace(" ", "") if mo.group(2) else ""),
                   line)
@@ -145,7 +184,7 @@ def check_codec(dnsdump, count, seed):
     messages = []
     for _ in range(count):
         m = random_message(rng)
-        messages.append((m, m.to_wire()))
+        messages.append((m, m.to_wire(max_size=65535)))
     stdin = "".join(wire.hex() + "\n" for _, wire in messages)
     out = subprocess.run([dnsdump, "-x", "-e"], input=stdin, capture_output=True, text=True, check=False).stdout
     blocks = out.split("\n\n")
@@ -155,6 +194,9 @@ def check_codec(dnsdump, count, seed):
         lines = blocks[index].splitlines() if index < len(blocks) else []
         ours_wire = next((l[len(";; wire "):] for l in lines if l.startswith(";; wire ")), None)
         ours_records = [normalise(l) for l in lines if l and not l.startswith(";;")][len(m.question):]
+        # the OPT pseudo record is not part of dnspython's sections: check it separately
+        ours_opt = [l for l in ours_records if l.split()[3:4] == ["OPT"]]
+        ours_records = [l for l in ours_records if l.split()[3:4] != ["OPT"]]
         # compare with dnspython's own decoding of the bytes: a compressed name takes the letter case of
         # the name its pointer refers to, so the original objects may differ in case
         parsed = dns.message.from_wire(wire, one_rr_per_rrset=True)
@@ -162,6 +204,14 @@ def check_codec(dnsdump, count, seed):
                           for section in (parsed.answer, parsed.authority, parsed.additional) for rr in section]
         header = lines[0] if lines else ""
         problems = []
+        if len(ours_opt) != (1 if parsed.edns >= 0 else 0):
+            problems.append(f"OPT record: {ours_opt}")
+        elif ours_opt:
+            names = {3: "NSID", 8: "ECS", 10: "COOKIE", 12: "PADDING"}
+            expected = [f". {parsed.ednsflags} CLASS{parsed.payload} OPT"]
+            expected += [f"{names.get(o.otype, 'OPTION%d' % o.otype)}={o.to_wire().hex()}" for o in parsed.options]
+            if ours_opt[0] != " ".join(expected):
+                problems.append(f"OPT record: {ours_opt[0]!r} != {' '.join(expected)!r}")
         if ours_wire != wire.hex():
             problems.append(f"re-encoded bytes differ\n  dnspython {wire.hex()}\n  dnslib    {ours_wire}")
         if ours_records != theirs_records:

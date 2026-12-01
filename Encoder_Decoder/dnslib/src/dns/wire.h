@@ -5,9 +5,9 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
-#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -47,6 +47,9 @@ public:
 
 private:
     void need(std::size_t count) const;
+    // Walks one name, calling visit(label bytes, label length) for each label in turn.
+    template <class Visit>
+    void walkName(Visit&& visit);
 
     const std::uint8_t* data_;
     std::size_t size_;
@@ -80,15 +83,27 @@ public:
     // when compression is on, mirroring what common encoders do.
     void name(std::string_view text, bool compress = true);
     void nameLabels(const Labels& labels, bool compress);
+    void wireName(const WireName& name, bool compress);
 
 private:
     void reserve(std::size_t count);
+    bool suffixAt(std::size_t offset, const std::uint8_t* suffix, std::size_t length) const;
+    std::optional<std::uint16_t> findSuffix(std::uint64_t hash, const std::uint8_t* suffix, std::size_t length) const;
+    void addSuffix(std::uint64_t hash, std::uint16_t offset);
+
+    // A hash table from (hash of a lower-cased name suffix) to the offset where that suffix starts;
+    // only offsets below 0x4000 fit into the 14 bits of a pointer. Hits are verified against the
+    // bytes written so far, so a hash collision costs time but never correctness.
+    struct Slot {
+        std::uint64_t hash = 0;
+        std::uint16_t offset = 0;
+        bool used = false;
+    };
 
     std::vector<std::uint8_t> out_;
     std::size_t sizeLimit_;
-    // Lower-cased wire form of a name suffix -> offset where it starts (only offsets < 0x4000 fit
-    // into the 14 bits of a pointer).
-    std::unordered_map<std::string, std::uint16_t> suffixes_;
+    std::vector<Slot> slots_;
+    std::size_t slotsUsed_ = 0;
 };
 
 }  // namespace dns

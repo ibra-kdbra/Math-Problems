@@ -143,7 +143,7 @@ explains the task runner and the manifests.
 
 | Project | What it is | Stack | Docs |
 | --- | --- | --- | --- |
-| **dnslib**<br>[`Encoder_Decoder/dnslib`](Encoder_Decoder/dnslib) | A C++20 library that maps DNS wire-format messages (header, questions and many resource-record types, with name compression and loop-proof decompression) to C++ values and back, plus a toy UDP server, a query tool and fuzz tests. | C++ · CMake | [page](https://docs-math.vercel.app/encoder-decoder/dnslib/) |
+| **dnslib**<br>[`Encoder_Decoder/dnslib`](Encoder_Decoder/dnslib) | A C++20 library that maps DNS wire-format messages (header, questions, EDNS(0) and many resource-record types including DNSSEC, with name compression and loop-proof decompression) to C++ values and back, plus a toy UDP and TCP server, a dig-like query tool, a benchmark and fuzz tests. | C++ · CMake | [page](https://docs-math.vercel.app/encoder-decoder/dnslib/) |
 | **JPEG Encoder and Decoder**<br>[`Encoder_Decoder/image_en-decoding`](Encoder_Decoder/image_en-decoding) | A dependency-free C++17 JPEG codec - a baseline, extended and progressive Huffman JPEG decoder that writes BMP and a baseline JFIF encoder that reads 24-bit BMP - implementing the DCT, quantisation, Huffman coding and YCbCr. | C++ · Make | [page](https://docs-math.vercel.app/encoder-decoder/img-encoding/) |
 
 <!-- project-index:end -->

@@ -38,6 +38,7 @@ add_library(dns STATIC
   dns/message.cpp
   dns/name.cpp
   dns/rdata.cpp
+  dns/tcp.cpp
   dns/types.cpp
   dns/wire.cpp)
 target_include_directories(dns PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
@@ -47,10 +48,21 @@ target_compile_options(dns PRIVATE ${DNSLIB_WARNINGS})
 add_executable(fakesrv tools/fakesrv.cpp tools/responder.cpp)
 add_executable(dnsq tools/dnsq.cpp)
 add_executable(dnsdump tools/dnsdump.cpp)
-foreach(program fakesrv dnsq dnsdump)
+add_executable(dnsbench tools/dnsbench.cpp)
+foreach(program fakesrv dnsq dnsdump dnsbench)
   target_link_libraries(${program} PRIVATE dns)
   target_compile_options(${program} PRIVATE ${DNSLIB_WARNINGS})
 endforeach()
+
+# --- alternative names -------------------------------------------------------------------------
+# `fakecli` (the query client) is dnsq, `unittests` the unit test program and `fuzz_replay` the
+# corpus replay program. Each name is a build target and a link next to the real binary.
+function(dnslib_alias alias target)
+  add_custom_target(${alias} ALL DEPENDS ${target}
+    COMMAND "${CMAKE_COMMAND}" -E create_symlink "$<TARGET_FILE_NAME:${target}>" "$<TARGET_FILE_DIR:${target}>/${alias}"
+    COMMENT "Linking ${alias} -> ${target}"
+    VERBATIM)
+endfunction()
 
 # --- tests ------------------------------------------------------------------------------------
 add_library(dns_roundtrip STATIC "${DNSLIB_ROOT}/fuzz/roundtrip.cpp")
@@ -70,6 +82,16 @@ if(DNSLIB_FUZZER)
   target_link_libraries(fuzz_decode PRIVATE dns_roundtrip)
   target_link_options(fuzz_decode PRIVATE -fsanitize=fuzzer)
 endif()
+
+dnslib_alias(fakecli dnsq)
+dnslib_alias(unittests unit_tests)
+dnslib_alias(fuzz_replay corpus_replay)
+
+# --- installation -------------------------------------------------------------------------------
+include(GNUInstallDirs)
+install(TARGETS dns ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}")
+install(DIRECTORY dns/ DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/dns" FILES_MATCHING PATTERN "*.h")
+install(TARGETS fakesrv dnsq dnsdump RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
 
 enable_testing()
 add_test(NAME unit_tests COMMAND unit_tests)

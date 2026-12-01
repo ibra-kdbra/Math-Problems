@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: MIT
 #include "dns/rdata.h"
 
+#include <algorithm>
+#include <array>
 #include <cstdio>
 #include <type_traits>
+#include <utility>
 
 #include "dns/error.h"
 #include "dns/name.h"
@@ -40,6 +43,20 @@ std::string hex(const std::vector<std::uint8_t>& data)
         out.push_back(kHexDigits[byte & 15]);
     }
     return out;
+}
+
+// Mnemonics of the registered EDNS option codes, "OPTION<n>" for the others.
+std::string ednsOptionName(std::uint16_t code)
+{
+    switch (code) {
+    case 3: return "NSID";
+    case 8: return "ECS";
+    case 9: return "EXPIRE";
+    case 10: return "COOKIE";
+    case 11: return "KEEPALIVE";
+    case 12: return "PADDING";
+    default: return "OPTION" + std::to_string(code);
+    }
 }
 
 // Reads the fields of one layout; the reader's limit is the end of the RDATA.
@@ -118,6 +135,69 @@ RData readLayout(std::size_t layout, WireReader& in)
         naptr.replacement = in.name();
         return naptr;
     }
+    case indexOf<rdata::OPT>(): {
+        rdata::OPT opt;
+        while (in.remaining() > 0) {
+            rdata::EdnsOption option;
+            option.code = in.u16();
+            const std::size_t length = in.u16();
+            option.data = in.bytes(length);
+            opt.options.push_back(std::move(option));
+        }
+        return opt;
+    }
+    case indexOf<rdata::DS>(): {
+        rdata::DS ds;
+        ds.keyTag = in.u16();
+        ds.algorithm = in.u8();
+        ds.digestType = in.u8();
+        ds.digest = in.bytes(in.remaining());
+        return ds;
+    }
+    case indexOf<rdata::DNSKEY>(): {
+        rdata::DNSKEY key;
+        key.flags = in.u16();
+        key.protocol = in.u8();
+        key.algorithm = in.u8();
+        key.publicKey = in.bytes(in.remaining());
+        return key;
+    }
+    case indexOf<rdata::RRSIG>(): {
+        rdata::RRSIG sig;
+        sig.covered = static_cast<Type>(in.u16());
+        sig.algorithm = in.u8();
+        sig.labels = in.u8();
+        sig.originalTtl = in.u32();
+        sig.expiration = in.u32();
+        sig.inception = in.u32();
+        sig.keyTag = in.u16();
+        sig.signer = in.name();
+        sig.signature = in.bytes(in.remaining());
+        return sig;
+    }
+    case indexOf<rdata::NSEC>(): {
+        rdata::NSEC nsec;
+        nsec.next = in.name();
+        // type bitmap: blocks of (window number, length 1..32, bitmap), windows strictly ascending
+        int previousWindow = -1;
+        while (in.remaining() > 0) {
+            const unsigned window = in.u8();
+            const unsigned length = in.u8();
+            if (static_cast<int>(window) <= previousWindow)
+                throw Error("NSEC type bitmap windows are not in ascending order");
+            if (length == 0 || length > 32)
+                throw Error("NSEC type bitmap block must be 1 to 32 bytes long");
+            previousWindow = static_cast<int>(window);
+            const std::vector<std::uint8_t> bits = in.bytes(length);
+            for (unsigned byte = 0; byte < length; ++byte) {
+                for (unsigned bit = 0; bit < 8; ++bit) {
+                    if (bits[byte] & (0x80u >> bit))
+                        nsec.types.push_back(static_cast<Type>(window * 256 + byte * 8 + bit));
+                }
+            }
+        }
+        return nsec;
+    }
     default:
         return rdata::Opaque{in.bytes(in.remaining())};
     }
@@ -138,6 +218,11 @@ std::size_t layoutIndex(Type type, Class cls)
     case Type::MR:
     case Type::PTR:
         return indexOf<rdata::Domain>();
+    case Type::OPT: return indexOf<rdata::OPT>();
+    case Type::DS: return indexOf<rdata::DS>();
+    case Type::DNSKEY: return indexOf<rdata::DNSKEY>();
+    case Type::RRSIG: return indexOf<rdata::RRSIG>();
+    case Type::NSEC: return indexOf<rdata::NSEC>();
     case Type::SOA: return indexOf<rdata::SOA>();
     case Type::MX: return indexOf<rdata::MX>();
     case Type::TXT: return indexOf<rdata::TXT>();
@@ -222,6 +307,60 @@ void encodeRData(Type type, Class cls, const RData& data, WireWriter& out)
                        out.characterString(v.regexp);
                        out.name(v.replacement, false);
                    },
+                   [&](const rdata::OPT& v) {
+                       for (const rdata::EdnsOption& option : v.options) {
+                           if (option.data.size() > 0xFFFF)
+                               throw Error("EDNS option longer than 65535 bytes");
+                           out.u16(option.code);
+                           out.u16(static_cast<std::uint16_t>(option.data.size()));
+                           out.bytes(option.data);
+                       }
+                   },
+                   [&](const rdata::DS& v) {
+                       out.u16(v.keyTag);
+                       out.u8(v.algorithm);
+                       out.u8(v.digestType);
+                       out.bytes(v.digest);
+                   },
+                   [&](const rdata::DNSKEY& v) {
+                       out.u16(v.flags);
+                       out.u8(v.protocol);
+                       out.u8(v.algorithm);
+                       out.bytes(v.publicKey);
+                   },
+                   [&](const rdata::RRSIG& v) {
+                       out.u16(static_cast<std::uint16_t>(v.covered));
+                       out.u8(v.algorithm);
+                       out.u8(v.labels);
+                       out.u32(v.originalTtl);
+                       out.u32(v.expiration);
+                       out.u32(v.inception);
+                       out.u16(v.keyTag);
+                       out.name(v.signer, false);  // never compressed (RFC 4034 section 3.1.7)
+                       out.bytes(v.signature);
+                   },
+                   [&](const rdata::NSEC& v) {
+                       out.name(v.next, false);
+                       // one block per 256 types: the window number, the byte count and the bits
+                       std::vector<std::uint16_t> types(v.types.size());
+                       std::transform(v.types.begin(), v.types.end(), types.begin(),
+                                      [](Type member) { return static_cast<std::uint16_t>(member); });
+                       std::sort(types.begin(), types.end());
+                       types.erase(std::unique(types.begin(), types.end()), types.end());
+                       for (std::size_t i = 0; i < types.size();) {
+                           const unsigned window = types[i] >> 8;
+                           std::array<std::uint8_t, 32> bits{};
+                           unsigned used = 0;
+                           for (; i < types.size() && (types[i] >> 8) == window; ++i) {
+                               const unsigned low = types[i] & 0xFFu;
+                               bits[low / 8] = static_cast<std::uint8_t>(bits[low / 8] | (0x80u >> (low % 8)));
+                               used = low / 8 + 1;
+                           }
+                           out.u8(static_cast<std::uint8_t>(window));
+                           out.u8(static_cast<std::uint8_t>(used));
+                           out.bytes(bits.data(), used);
+                       }
+                   },
                },
                data);
 }
@@ -268,6 +407,35 @@ std::string toString(const RData& data)
                        " " + quoteString(v.services) + " " + quoteString(v.regexp) + " " +
                        absoluteName(v.replacement);
             },
+            [](const rdata::OPT& v) {
+                std::string text;
+                for (const rdata::EdnsOption& option : v.options) {
+                    if (!text.empty())
+                        text += " ";
+                    text += ednsOptionName(option.code) + "=" + hex(option.data);
+                }
+                return text;
+            },
+            [](const rdata::DS& v) {
+                return std::to_string(v.keyTag) + " " + std::to_string(v.algorithm) + " " +
+                       std::to_string(v.digestType) + " " + hex(v.digest);
+            },
+            [](const rdata::DNSKEY& v) {
+                return std::to_string(v.flags) + " " + std::to_string(v.protocol) + " " + std::to_string(v.algorithm) +
+                       " " + base64(v.publicKey);
+            },
+            [](const rdata::RRSIG& v) {
+                return dns::toString(v.covered) + " " + std::to_string(v.algorithm) + " " + std::to_string(v.labels) +
+                       " " + std::to_string(v.originalTtl) + " " + formatTime(v.expiration) + " " +
+                       formatTime(v.inception) + " " + std::to_string(v.keyTag) + " " + absoluteName(v.signer) + " " +
+                       base64(v.signature);
+            },
+            [](const rdata::NSEC& v) {
+                std::string text = absoluteName(v.next);
+                for (Type type : v.types)
+                    text += " " + dns::toString(type);
+                return text;
+            },
         },
         data);
 }
@@ -302,6 +470,43 @@ void rdata::WKS::setPorts(const std::vector<std::uint16_t>& portList)
 
 // ---------------------------------------------------------------------------------------------
 // Text helpers
+
+std::string base64(const std::vector<std::uint8_t>& data)
+{
+    static constexpr char kDigits[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    std::string out;
+    out.reserve((data.size() + 2) / 3 * 4);
+    for (std::size_t i = 0; i < data.size(); i += 3) {
+        const std::size_t left = data.size() - i;
+        const unsigned chunk = static_cast<unsigned>(data[i]) << 16 | (left > 1 ? static_cast<unsigned>(data[i + 1]) << 8 : 0u) |
+                               (left > 2 ? data[i + 2] : 0u);
+        out.push_back(kDigits[chunk >> 18]);
+        out.push_back(kDigits[(chunk >> 12) & 63]);
+        out.push_back(left > 1 ? kDigits[(chunk >> 6) & 63] : '=');
+        out.push_back(left > 2 ? kDigits[chunk & 63] : '=');
+    }
+    return out;
+}
+
+std::string formatTime(std::uint32_t seconds)
+{
+    // civil date from the day number (days since 1970-01-01), proleptic Gregorian calendar
+    const std::int64_t days = seconds / 86400;
+    const unsigned rest = seconds % 86400;
+    const std::int64_t z = days + 719468;
+    const std::int64_t era = z / 146097;
+    const auto dayOfEra = static_cast<unsigned>(z - era * 146097);
+    const unsigned yearOfEra = (dayOfEra - dayOfEra / 1460 + dayOfEra / 36524 - dayOfEra / 146096) / 365;
+    const unsigned dayOfYear = dayOfEra - (365 * yearOfEra + yearOfEra / 4 - yearOfEra / 100);
+    const unsigned mp = (5 * dayOfYear + 2) / 153;
+    const unsigned day = dayOfYear - (153 * mp + 2) / 5 + 1;
+    const unsigned month = mp < 10 ? mp + 3 : mp - 9;
+    const std::int64_t year = static_cast<std::int64_t>(yearOfEra) + era * 400 + (month <= 2 ? 1 : 0);
+    char text[32];
+    std::snprintf(text, sizeof text, "%04d%02u%02u%02u%02u%02u", static_cast<int>(year), month, day, rest / 3600,
+                  rest / 60 % 60, rest % 60);
+    return text;
+}
 
 std::string quoteString(std::string_view text)
 {

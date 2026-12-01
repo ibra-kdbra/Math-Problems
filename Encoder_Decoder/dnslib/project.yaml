@@ -3,13 +3,16 @@
 schema: 1
 id: dnslib
 name: dnslib
-summary: A C++20 library that maps DNS wire-format messages (header, questions and many resource-record types, with
-  name compression and loop-proof decompression) to C++ values and back, plus a toy UDP server, a query tool and fuzz tests.
+summary: A C++20 library that maps DNS wire-format messages (header, questions, EDNS(0) and many resource-record types
+  including DNSSEC, with name compression and loop-proof decompression) to C++ values and back, plus a toy UDP and TCP
+  server, a dig-like query tool, a benchmark and fuzz tests.
 domain: signals-coding
 languages: [C++]
 build:
   system: cmake
   commands: [cmake -S src -B build, cmake --build build]
+  requires:
+    apt: [cmake, g++]
 run: {command: ./build/fakesrv -p 5300 -v, gui: false, headless: bash tests/udp_smoke.sh build/fakesrv build/dnsq}
 test: {command: ctest --test-dir build --output-on-failure}
 license: MIT

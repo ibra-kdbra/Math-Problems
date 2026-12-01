@@ -32,6 +32,10 @@ enum class Type : std::uint16_t {
     SRV = 33,    // RFC 2782: service location
     NAPTR = 35,  // RFC 2915: naming authority pointer
     OPT = 41,    // RFC 6891: EDNS(0) pseudo record
+    DS = 43,     // RFC 4034: delegation signer
+    RRSIG = 46,  // RFC 4034: signature over a record set
+    NSEC = 47,   // RFC 4034: next secure record
+    DNSKEY = 48, // RFC 4034: public key
     IXFR = 251,  // query types (QTYPE) only
     AXFR = 252,
     MAILB = 253,
@@ -68,6 +72,15 @@ enum class Rcode : std::uint8_t {
     NXRRSET = 8,
     NOTAUTH = 9,
     NOTZONE = 10,
+    // 16 and above need the extended bits of an OPT record (see Message::fullRcode)
+    BADVERS = 16,  // also BADSIG (TSIG)
+    BADKEY = 17,
+    BADTIME = 18,
+    BADMODE = 19,
+    BADNAME = 20,
+    BADALG = 21,
+    BADTRUNC = 22,
+    BADCOOKIE = 23,
 };
 
 // Mnemonics ("AAAA", "IN", "NXDOMAIN"); values without one are written in the generic form of

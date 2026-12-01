@@ -37,9 +37,7 @@ dns::Record zoneSoa(const dns::Labels& labels, const Config& config)
     return dns::Record{zone, dns::Type::SOA, dns::Class::IN, config.ttl, soa};
 }
 
-}  // namespace
-
-dns::Message answer(const dns::Message& query, const Config& config)
+dns::Message answerQuery(const dns::Message& query, const Config& config)
 {
     dns::Message response = dns::Message::responseTo(query);
     response.header.aa = true;
@@ -87,14 +85,44 @@ dns::Message answer(const dns::Message& query, const Config& config)
     return response;
 }
 
-std::optional<std::vector<std::uint8_t>> reply(const std::uint8_t* data, std::size_t size, const Config& config)
+}  // namespace
+
+dns::Message answer(const dns::Message& query, const Config& config)
+{
+    dns::Message response = answerQuery(query, config);
+    // a query with EDNS gets an OPT record in return (RFC 6891 section 6.1.1); a version we do not
+    // speak is answered with BADVERS and nothing else
+    if (const auto edns = query.edns()) {
+        dns::Edns mine;
+        mine.udpSize = config.ednsPayload;
+        if (edns->version != 0) {
+            response = dns::Message::responseTo(query);
+            response.header.aa = true;
+            mine.extendedRcode = 1;  // BADVERS = 16 = (1 << 4) | 0
+        }
+        response.setEdns(mine);
+    }
+    return response;
+}
+
+std::optional<std::vector<std::uint8_t>> reply(const std::uint8_t* data, std::size_t size, const Config& config,
+                                               Transport transport)
 {
     if (size < 12 || (data[2] & 0x80u) != 0)
         return std::nullopt;
 
     dns::Message response;
+    std::size_t limit = transport == Transport::Tcp ? 65535 : config.udpLimit;
     try {
-        response = answer(dns::Message::decode(data, size), config);
+        const dns::Message query = dns::Message::decode(data, size);
+        response = answer(query, config);
+        if (transport == Transport::Udp) {
+            if (const auto edns = query.edns()) {
+                // the client says how much it can take; never promise more than we advertise
+                const std::size_t offered = edns->udpSize < 512 ? 512 : edns->udpSize;
+                limit = offered < config.ednsPayload ? offered : config.ednsPayload;
+            }
+        }
     } catch (const dns::Error&) {
         // FORMERR with the request's id, opcode and RD flag and nothing else (RFC 1035 4.1.1)
         response = dns::Message{};
@@ -105,14 +133,14 @@ std::optional<std::vector<std::uint8_t>> reply(const std::uint8_t* data, std::si
     }
 
     try {
-        return response.encode(config.udpLimit);
+        return response.encode(limit);
     } catch (const dns::SizeError&) {
-        // too large for UDP: keep the header and question, set TC so the client can retry over TCP
+        // too large for UDP: keep the header, question and OPT record, set TC so the client can retry over TCP
         response.header.tc = true;
         response.answers.clear();
         response.authority.clear();
-        response.additional.clear();
-        return response.encode(config.udpLimit);
+        std::erase_if(response.additional, [](const dns::Record& rr) { return rr.type != dns::Type::OPT; });
+        return response.encode(limit);
     }
 }
 

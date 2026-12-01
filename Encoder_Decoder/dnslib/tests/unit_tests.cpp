@@ -4,6 +4,7 @@
 // Messages marked "dnspython" were produced with dnspython 2.9 (dns.message.make_response and
 // dns.rrset.from_text, then to_wire()); the library must decode them and re-encode them to the same
 // bytes, which also checks that it compresses names exactly where dnspython does.
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 #include <random>
@@ -531,6 +532,234 @@ TEST(rdataOpaque)
     CHECK_THROWS(decodeData(dns::Type::NS, Bytes{}, dns::Class::IN));
 }
 
+TEST(rdataDnssec)
+{
+    // the examples of RFC 4034 sections 2.3, 3.3 and 4.3; the wire forms come from dnspython
+    const Bytes dnskeyWire = hex(
+        "0100030501039e8a247418e318903b215a848acfd5f37f026bd4062db26c774c690968d5d56df8bfda91e6f36d9a279888f41333357c5e"
+        "6029990d10fdf5663062a512763326980a615ddbf17a05ddfcce7e5fb3abcca05a31b0957452d4521e83870789063115bf97f6c308ccf5"
+        "7cdc9ce7fe10f6ed1bd0cc0660038c50dcdb0feb963c2f17");
+    const dns::RData key = decodeData(dns::Type::DNSKEY, dnskeyWire);
+    const auto& dnskey = std::get<dns::rdata::DNSKEY>(key);
+    CHECK(dnskey.flags == 256 && dnskey.protocol == 3 && dnskey.algorithm == 5 && dnskey.publicKey.size() == 130);
+    CHECK(dns::toString(key) ==
+          "256 3 5 AQOeiiR0GOMYkDshWoSKz9XzfwJr1AYtsmx3TGkJaNXVbfi/2pHm822aJ5iI9BMzNXxeYCmZDRD99WYwYqUSdjMmmAphXdvx"
+          "egXd/M5+X7OrzKBaMbCVdFLUUh6DhweJBjEVv5f2wwjM9XzcnOf+EPbtG9DMBmADjFDc2w/rljwvFw==");
+    CHECK(encodeData(dns::Type::DNSKEY, key) == dnskeyWire);
+
+    const dns::RData ds = decodeData(dns::Type::DS, hex("ec45 05 01 2bb183af5f22588179a53b0a98631fad1a292118"));
+    CHECK(dns::toString(ds) == "60485 5 1 2bb183af5f22588179a53b0a98631fad1a292118");
+    CHECK(encodeData(dns::Type::DS, ds) == hex("ec45 05 01 2bb183af5f22588179a53b0a98631fad1a292118"));
+    CHECK_THROWS(decodeData(dns::Type::DS, hex("ec45 05")));
+
+    const Bytes rrsigWire = hex(
+        "0001050300015180 3e7c9dd7 3e5510d7 0a52 076578616d706c6503636f6d00"
+        "a090755ba58d1affa576f4375831b4310920e481218d18a9f164eb3d81afd3b875d3c75428631e0cf2a28d50875f70c329d7dbfafea807"
+        "dc1fba1dc34c95d401f23f334ce63bfcf3f1b5b44739e5f0eded18d6b33f040a911376d173d757a9f0c1fa1798941bb0b36b2df906279"
+        "0fa7f0166f2737eea907378341fb12dc0a77a");
+    const dns::RData sig = decodeData(dns::Type::RRSIG, rrsigWire);
+    const auto& rrsig = std::get<dns::rdata::RRSIG>(sig);
+    CHECK(rrsig.covered == dns::Type::A && rrsig.algorithm == 5 && rrsig.labels == 3 && rrsig.originalTtl == 86400);
+    CHECK(rrsig.keyTag == 2642 && rrsig.signer == "example.com" && rrsig.signature.size() == 128);
+    CHECK(dns::toString(sig).rfind("A 5 3 86400 20030322173103 20030220173103 2642 example.com. oJB1W6WNGv+ldvQ3", 0) == 0);
+    CHECK(encodeData(dns::Type::RRSIG, sig) == rrsigWire);
+    // the signer is never compressed, even after the same name was written
+    {
+        dns::WireWriter out;
+        out.name("example.com");
+        dns::encodeRData(dns::Type::RRSIG, dns::Class::IN, sig, out);
+        CHECK(out.size() == 13 + rrsigWire.size());
+    }
+
+    // window 4 holds type 1234 = 4 * 256 + 210: byte 26, bit 2, so 26 zero bytes and 0x20
+    const Bytes nsecWire = hex("04686f7374076578616d706c6503636f6d00 0006400100000003 041b"
+                               "0000000000000000000000000000000000000000000000000000 20");
+    const dns::RData nsec = decodeData(dns::Type::NSEC, nsecWire);
+    const auto& n = std::get<dns::rdata::NSEC>(nsec);
+    CHECK(n.next == "host.example.com");
+    CHECK((n.types == std::vector<dns::Type>{dns::Type::A, dns::Type::MX, dns::Type::RRSIG, dns::Type::NSEC,
+                                              static_cast<dns::Type>(1234)}));
+    CHECK(dns::toString(nsec) == "host.example.com. A MX RRSIG NSEC TYPE1234");
+    CHECK(encodeData(dns::Type::NSEC, nsec) == nsecWire);
+    // bitmap windows must ascend, and a block has 1..32 bytes
+    CHECK_THROWS(decodeData(dns::Type::NSEC, hex("00 0102 0001 40 0001 40")));
+    CHECK_THROWS(decodeData(dns::Type::NSEC, hex("00 0100")));
+    CHECK_THROWS(decodeData(dns::Type::NSEC, hex("00 0001")));
+    CHECK_THROWS(decodeData(dns::Type::NSEC, hex("00 0120 00")));
+    // types given in any order are written sorted and without duplicates
+    CHECK(encodeData(dns::Type::NSEC, dns::rdata::NSEC{"a", {dns::Type::MX, dns::Type::A, dns::Type::A}}) ==
+          hex("0161 00 00 02 4001"));
+
+    CHECK(dns::formatTime(0) == "19700101000000");
+    CHECK(dns::formatTime(951782400) == "20000229000000");  // a leap day
+    CHECK(dns::formatTime(0xFFFFFFFFu) == "21060207062815");
+    CHECK(dns::base64({}) == "");
+    CHECK(dns::base64({'f'}) == "Zg==");
+    CHECK(dns::base64({'f', 'o'}) == "Zm8=");
+    CHECK(dns::base64({'f', 'o', 'o'}) == "Zm9v");
+    CHECK(dns::parseType("dnskey") == dns::Type::DNSKEY && dns::toString(dns::Type::RRSIG) == "RRSIG");
+}
+
+TEST(ednsRecords)
+{
+    // OPT with NSID (empty), cookie and padding options
+    const dns::RData opt = decodeData(dns::Type::OPT, hex("0003 0000  000a 0008 0102030405060708  000c 0002 0000"),
+                                      static_cast<dns::Class>(4096));
+    const auto& options = std::get<dns::rdata::OPT>(opt).options;
+    CHECK(options.size() == 3 && options[0].code == 3 && options[0].data.empty());
+    CHECK(options[1].code == 10 && options[1].data == hex("0102030405060708") && options[2].code == 12);
+    CHECK(dns::toString(opt) == "NSID= COOKIE=0102030405060708 PADDING=0000");
+    CHECK(encodeData(dns::Type::OPT, opt, static_cast<dns::Class>(4096)) ==
+          hex("0003 0000  000a 0008 0102030405060708  000c 0002 0000"));
+    // options must fit exactly
+    CHECK_THROWS(decodeData(dns::Type::OPT, hex("0003 0001")));
+    CHECK_THROWS(decodeData(dns::Type::OPT, hex("0003")));
+    CHECK_THROWS(decodeData(dns::Type::OPT, hex("000a 0008 0102")));
+
+    dns::Message m = dns::Message::query("example.com", dns::Type::MX, 7);
+    CHECK(!m.edns().has_value() && m.fullRcode() == 0);
+    dns::Edns e;
+    e.udpSize = 4096;
+    e.dnssecOk = true;
+    e.extendedRcode = 1;  // with RCODE 0 this is BADVERS (16)
+    e.options.push_back({10, hex("0102030405060708")});
+    m.setEdns(e);
+    CHECK(m.additional.size() == 1 && m.edns() == e && m.fullRcode() == 16);
+    m.setEdns(dns::Edns{});  // replaces, never duplicates
+    CHECK(m.additional.size() == 1 && m.edns()->udpSize == 1232);
+    m.setEdns(e);
+    const Bytes wire = m.encode();
+    // root name, type OPT, class 4096, TTL = ext-rcode 1, version 0, DO flag
+    CHECK(wire.size() == 12 + 17 + 11 + 12);
+    CHECK((Bytes(wire.begin() + 29, wire.end()) == hex("00 0029 1000 01008000 000c 000a 0008 0102030405060708")));
+    const dns::Message back = dns::Message::decode(wire);
+    CHECK(back == m && back.edns() == e);
+    m.removeEdns();
+    CHECK(m.additional.empty() && !m.edns().has_value());
+
+    const std::string dig = back.toDig();
+    CHECK(dig.find(";; ->>HEADER<<- opcode: QUERY, status: BADVERS, id: 7\n") != std::string::npos);
+    CHECK(dig.find(";; OPT PSEUDOSECTION:\n; EDNS: version: 0, flags: do; udp: 4096\n; COOKIE=0102030405060708\n") !=
+          std::string::npos);
+    CHECK(dig.find("ADDITIONAL: 1") != std::string::npos && dig.find(";; ADDITIONAL SECTION") == std::string::npos);
+}
+
+TEST(digOutput)
+{
+    dns::Message reply = dns::Message::responseTo(dns::Message::query("www.example.com", dns::Type::MX, 4660));
+    reply.header.aa = reply.header.ra = true;
+    reply.answers.push_back({"www.example.com", dns::Type::MX, dns::Class::IN, 300, dns::rdata::MX{10, "mail.example.com"}});
+    reply.additional.push_back({"mail.example.com", dns::Type::A, dns::Class::IN, 300, dns::rdata::A{{192, 0, 2, 25}}});
+    CHECK(reply.toDig() ==
+          ";; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 4660\n"
+          ";; flags: qr aa rd ra; QUERY: 1, ANSWER: 1, AUTHORITY: 0, ADDITIONAL: 1\n"
+          "\n;; QUESTION SECTION:\n;www.example.com.\t\tIN\tMX\n"
+          "\n;; ANSWER SECTION:\nwww.example.com.\t300\tIN\tMX\t10 mail.example.com.\n"
+          "\n;; ADDITIONAL SECTION:\nmail.example.com.\t300\tIN\tA\t192.0.2.25\n");
+}
+
+// A message whose question is "x." and whose n answers each name a pointer to the previous answer's
+// name, so the k-th answer's name is a chain of k pointers.
+Bytes pointerChain(unsigned answers)
+{
+    Bytes m = hex("0000 8000 0001 0000 0000 0000 0178 00 0001 0001");
+    m[6] = static_cast<std::uint8_t>(answers >> 8);
+    m[7] = static_cast<std::uint8_t>(answers);
+    std::size_t previous = 12;
+    for (unsigned i = 0; i < answers; ++i) {
+        const std::size_t here = m.size();
+        m.push_back(static_cast<std::uint8_t>(0xC0 | previous >> 8));
+        m.push_back(static_cast<std::uint8_t>(previous));
+        const Bytes rest = hex("0001 0001 00000000 0004 7f000001");
+        m.insert(m.end(), rest.begin(), rest.end());
+        previous = here;
+    }
+    return m;
+}
+
+TEST(pointerChainsAreBounded)
+{
+    // a name may follow at most kMaxPointerHops pointers (a name has at most 127 labels), however it is built
+    const unsigned limit = static_cast<unsigned>(dns::kMaxPointerHops);
+    const dns::Message ok = dns::Message::decode(pointerChain(limit));
+    CHECK(ok.answers.size() == limit && ok.answers.back().name == "x");
+    CHECK_THROWS(dns::Message::decode(pointerChain(limit + 1)));
+    // 20000 hops would take a quadratic amount of work if they were followed
+    CHECK_THROWS(dns::Message::decode(pointerChain(2000)));
+}
+
+TEST(compressionWithManyNames)
+{
+    // many names that share suffixes in different letter cases: every one decodes to the name that was
+    // written (compared without regard to case) and the message is smaller than the uncompressed one
+    std::mt19937 random(7);
+    dns::Message m;
+    m.header.qr = true;
+    std::size_t plain = 12;
+    const char* zones[] = {"example.com", "EXAMPLE.org", "Sub.Example.COM", "a.b.c.d.example.net"};
+    for (int i = 0; i < 600; ++i) {
+        std::string name;
+        for (auto labels = random() % 3; labels > 0; --labels)
+            name += "h" + std::to_string(random() % 40) + ".";
+        name += zones[random() % 4];
+        m.answers.push_back({name, dns::Type::NS, dns::Class::IN, 1, dns::rdata::Domain{name + (i % 2 ? "" : ".")}});
+        plain += dns::parseName(name).length * 2 + 10;
+    }
+    const Bytes wire = m.encode();
+    CHECK(wire.size() < plain / 2);
+    const dns::Message back = dns::Message::decode(wire);
+    CHECK(back.answers.size() == m.answers.size());
+    for (std::size_t i = 0; i < back.answers.size(); ++i) {
+        CHECK(dns::sameName(back.answers[i].name, m.answers[i].name));
+        CHECK(dns::sameName(std::get<dns::rdata::Domain>(back.answers[i].data).name, m.answers[i].name));
+    }
+    CHECK(back.encode() == wire);
+}
+
+TEST(namesFastPathsAgreeWithTheGeneralCode)
+{
+    // absoluteName has a fast path for plain names; whatever it accepts must equal the general form
+    std::mt19937 random(11);
+    const std::string alphabet = "ab.AZ-_\\0123 \"@";
+    for (int i = 0; i < 20000; ++i) {
+        std::string text;
+        for (auto n = random() % 14; n > 0; --n)
+            text.push_back(alphabet[random() % alphabet.size()]);
+        std::string general;
+        bool generalThrew = false;
+        try {
+            general = dns::joinName(dns::splitName(text)) + ".";
+        } catch (const dns::Error&) {
+            generalThrew = true;
+        }
+        std::string quick;
+        bool quickThrew = false;
+        try {
+            quick = dns::absoluteName(text);
+        } catch (const dns::Error&) {
+            quickThrew = true;
+        }
+        CHECK(generalThrew == quickThrew);
+        CHECK(generalThrew || quick == general);
+    }
+    for (std::size_t length : {63u, 64u, 253u, 254u}) {
+        const std::string name = longName(length);
+        bool generalOk = true;
+        try {
+            (void)dns::splitName(name);
+        } catch (const dns::Error&) {
+            generalOk = false;
+        }
+        bool quickOk = true;
+        try {
+            (void)dns::absoluteName(name);
+        } catch (const dns::Error&) {
+            quickOk = false;
+        }
+        CHECK(generalOk == quickOk);
+    }
+}
+
 TEST(addressText)
 {
     const struct {
@@ -677,7 +906,9 @@ TEST(messageEdnsQuery)
     CHECK(m.additional.size() == 1);
     const dns::Record& opt = m.additional[0];
     CHECK(opt.type == dns::Type::OPT && static_cast<unsigned>(opt.rclass) == 1232);  // class = UDP payload size
-    CHECK(opt.name.empty() && std::get<dns::rdata::Opaque>(opt.data).data.empty());
+    CHECK(opt.name.empty() && std::get<dns::rdata::OPT>(opt.data).options.empty());
+    const auto edns = m.edns();
+    CHECK(edns.has_value() && edns->udpSize == 1232 && edns->version == 0 && !edns->dnssecOk);
     checkReencodes(wire);
 }
 
@@ -784,6 +1015,77 @@ TEST(responderEdgeCases)
     config.udpLimit = 64;
     const dns::Message truncated = ask(config, dns::Message::query("www.example.test", dns::Type::ANY));
     CHECK(truncated.header.tc && truncated.answers.empty() && truncated.questions.size() == 1);
+}
+
+TEST(responderEdns)
+{
+    fakesrv::Config config;
+    // no EDNS in the query, none in the answer
+    CHECK(!ask(config, dns::Message::query("a.test", dns::Type::A)).edns().has_value());
+
+    dns::Message query = dns::Message::query("a.test", dns::Type::A, 5);
+    dns::Edns edns;
+    edns.udpSize = 4096;
+    edns.dnssecOk = true;
+    query.setEdns(edns);
+    const dns::Message answer = ask(config, query);
+    CHECK(answer.edns().has_value() && answer.edns()->udpSize == config.ednsPayload && answer.edns()->version == 0);
+    CHECK(answer.header.rcode == dns::Rcode::NOERROR && answer.fullRcode() == 0 && answer.answers.size() == 1);
+
+    // an EDNS version this server does not speak: BADVERS (16) and nothing else
+    edns.version = 1;
+    query.setEdns(edns);
+    const dns::Message badvers = ask(config, query);
+    CHECK(badvers.fullRcode() == 16 && badvers.header.rcode == dns::Rcode::NOERROR && badvers.answers.empty());
+    CHECK(badvers.edns().has_value() && badvers.edns()->version == 0);
+
+    // the size limit follows what the client offers: tight limits truncate, EDNS or TCP lifts them
+    config.udpLimit = 64;
+    dns::Message any = dns::Message::query("www.example.test", dns::Type::ANY);
+    CHECK(ask(config, any).header.tc);
+    any.setEdns(dns::Edns{});
+    const dns::Message big = ask(config, any);
+    CHECK(!big.header.tc && big.answers.size() == 4);
+    edns.version = 0;
+    edns.udpSize = 100;  // below 512 counts as 512
+    any.setEdns(edns);
+    CHECK(!ask(config, any).header.tc);
+    const Bytes wire = dns::Message::query("www.example.test", dns::Type::ANY).encode();
+    const auto tcp = fakesrv::reply(wire.data(), wire.size(), config, fakesrv::Transport::Tcp);
+    CHECK(tcp.has_value() && !dns::Message::decode(*tcp).header.tc);
+}
+
+TEST(tcpFraming)
+{
+    const Bytes first = dns::Message::query("a.test", dns::Type::A, 1).encode();
+    const Bytes second = dns::Message::query("b.test", dns::Type::MX, 2).encode();
+    Bytes stream = dns::tcpFrame(first);
+    const Bytes framedSecond = dns::tcpFrame(second);
+    stream.insert(stream.end(), framedSecond.begin(), framedSecond.end());
+    CHECK(stream[0] == 0 && stream[1] == first.size());
+
+    // however the stream is cut into pieces, the same two messages come out
+    for (std::size_t piece : {1u, 2u, 3u, 7u, 1000u}) {
+        dns::TcpDeframer deframer;
+        std::vector<Bytes> got;
+        for (std::size_t at = 0; at < stream.size(); at += piece) {
+            const std::size_t n = std::min(piece, stream.size() - at);
+            deframer.feed(stream.data() + at, n);
+            while (auto message = deframer.next())
+                got.push_back(*message);
+        }
+        CHECK(got.size() == 2 && got[0] == first && got[1] == second);
+        CHECK(deframer.pending() == 0 && !deframer.next().has_value());
+    }
+    dns::TcpDeframer partial;
+    partial.feed(hex("0005 0102"));
+    CHECK(!partial.next().has_value() && partial.pending() == 4);
+    partial.feed(hex("030405 00"));
+    CHECK(partial.next() == hex("0102030405") && partial.pending() == 1);
+
+    CHECK_THROWS(dns::tcpFrame(Bytes(65536)));
+    CHECK(dns::tcpFrame(Bytes(65535)).size() == 65537);
+    CHECK(dns::tcpFrame({}) == hex("0000"));
 }
 
 }  // namespace

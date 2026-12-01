@@ -83,21 +83,39 @@ std::string WireReader::characterString()
 
 std::string WireReader::name()
 {
-    return joinName(nameLabels());
+    std::string text;
+    walkName([&](const std::uint8_t* label, std::size_t length) {
+        if (!text.empty())
+            text.push_back('.');
+        appendEscapedLabel(text, label, length);
+    });
+    return text;
+}
+
+Labels WireReader::nameLabels()
+{
+    Labels labels;
+    walkName([&](const std::uint8_t* label, std::size_t length) {
+        labels.emplace_back(reinterpret_cast<const char*>(label), length);
+    });
+    return labels;
 }
 
 // A name is a run of labels ended either by a zero byte or by a two-byte pointer (top bits 11) to
 // the rest of the name somewhere earlier in the message. To guarantee termination on hostile input,
 // every pointer must jump strictly backwards: below the start of the name and below the previous
-// pointer target. The labels collected may not exceed 255 bytes in wire form.
-Labels WireReader::nameLabels()
+// pointer target. The labels collected may not exceed 255 bytes in wire form, and at most
+// kMaxPointerHops pointers are followed (a name has at most 127 labels, so well-formed data never
+// needs more), which bounds the work per name no matter how the message was crafted.
+template <class Visit>
+void WireReader::walkName(Visit&& visit)
 {
-    Labels labels;
     std::size_t length = 1;        // wire length of the expanded name, including the root byte
     std::size_t cursor = pos_;
     std::size_t bound = limit_;    // labels written in place must stay inside the current field
     std::size_t lowest = pos_;     // the next pointer target must lie below this offset
     std::size_t resumeAt = 0;      // where reading continues after the first pointer
+    std::size_t hops = 0;
     bool followedPointer = false;
 
     for (;;) {
@@ -116,7 +134,7 @@ Labels WireReader::nameLabels()
             length += 1u + head;
             if (length > kMaxNameLength)
                 throw Error("domain name longer than 255 bytes");
-            labels.emplace_back(reinterpret_cast<const char*>(data_ + cursor + 1), head);
+            visit(data_ + cursor + 1, static_cast<std::size_t>(head));
             cursor += 1u + head;
         } else if (kind == 0xC0) {
             if (bound - cursor < 2)
@@ -124,6 +142,8 @@ Labels WireReader::nameLabels()
             const std::size_t target = (static_cast<std::size_t>(head & 0x3Fu) << 8) | data_[cursor + 1];
             if (target >= lowest)
                 throw Error("compression pointer does not point backwards");
+            if (++hops > kMaxPointerHops)
+                throw Error("too many compression pointers in one name");
             if (!followedPointer) {
                 followedPointer = true;
                 resumeAt = cursor + 2;
@@ -138,7 +158,6 @@ Labels WireReader::nameLabels()
     }
 
     pos_ = followedPointer ? resumeAt : cursor;
-    return labels;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -146,6 +165,7 @@ Labels WireReader::nameLabels()
 
 WireWriter::WireWriter(std::size_t sizeLimit) : sizeLimit_(sizeLimit)
 {
+    out_.reserve(sizeLimit < 512 ? sizeLimit : 512);
 }
 
 void WireWriter::reserve(std::size_t count)
@@ -198,36 +218,139 @@ void WireWriter::characterString(std::string_view text)
 
 void WireWriter::name(std::string_view text, bool compress)
 {
-    nameLabels(splitName(text), compress);
+    WireName parsed;
+    parseName(text, parsed);
+    wireName(parsed, compress);
 }
 
 void WireWriter::nameLabels(const Labels& labels, bool compress)
 {
     if (wireLength(labels) > kMaxNameLength)
         throw Error("domain name longer than 255 bytes");
+    WireName parsed;
+    std::size_t at = 0;
+    for (const std::string& label : labels) {
+        if (label.empty() || label.size() > kMaxLabelLength)
+            throw Error("label must be 1 to 63 bytes long");
+        parsed.starts[parsed.labelCount++] = static_cast<std::uint8_t>(at);
+        parsed.bytes[at++] = static_cast<std::uint8_t>(label.size());
+        for (char c : label)
+            parsed.bytes[at++] = static_cast<std::uint8_t>(c);
+    }
+    parsed.bytes[at] = 0;
+    parsed.length = at + 1;
+    wireName(parsed, compress);
+}
 
-    for (std::size_t first = 0; first < labels.size(); ++first) {
+namespace {
+
+std::uint8_t fold(std::uint8_t c)
+{
+    return (c >= 'A' && c <= 'Z') ? static_cast<std::uint8_t>(c - 'A' + 'a') : c;
+}
+
+// Hash of the suffix that starts with the label at `labelAt`, given the hash of the suffix after it.
+std::uint64_t extendHash(std::uint64_t next, const std::uint8_t* label)
+{
+    std::uint64_t h = 0xCBF29CE484222325ull;  // FNV-1a over the length byte and the folded label bytes
+    for (std::size_t i = 0; i <= label[0]; ++i)
+        h = (h ^ fold(label[i])) * 0x100000001B3ull;
+    h = (h ^ next) * 0x9E3779B97F4A7C15ull;
+    return h ^ (h >> 29);
+}
+
+}  // namespace
+
+// Does the name stored at `offset` of the output (labels, possibly ending in a pointer) equal the
+// wire-form suffix `suffix`, ignoring ASCII case?
+bool WireWriter::suffixAt(std::size_t offset, const std::uint8_t* suffix, std::size_t length) const
+{
+    std::size_t at = 0;
+    std::size_t cursor = offset;
+    for (;;) {
+        if (cursor >= out_.size())
+            return false;
+        const std::uint8_t head = out_[cursor];
+        if ((head & 0xC0u) == 0xC0u) {
+            if (cursor + 1 >= out_.size())
+                return false;
+            cursor = (static_cast<std::size_t>(head & 0x3Fu) << 8) | out_[cursor + 1];
+            continue;
+        }
+        if (at >= length || head != suffix[at])
+            return false;
+        if (head == 0)
+            return at + 1 == length;
+        if (cursor + head >= out_.size())
+            return false;
+        for (std::size_t i = 1; i <= head; ++i) {
+            if (fold(out_[cursor + i]) != fold(suffix[at + i]))
+                return false;
+        }
+        cursor += 1u + head;
+        at += 1u + head;
+    }
+}
+
+std::optional<std::uint16_t> WireWriter::findSuffix(std::uint64_t hash, const std::uint8_t* suffix, std::size_t length) const
+{
+    if (slots_.empty())
+        return std::nullopt;
+    const std::size_t mask = slots_.size() - 1;
+    for (std::size_t i = hash & mask;; i = (i + 1) & mask) {
+        const Slot& slot = slots_[i];
+        if (!slot.used)
+            return std::nullopt;
+        if (slot.hash == hash && suffixAt(slot.offset, suffix, length))
+            return slot.offset;
+    }
+}
+
+void WireWriter::addSuffix(std::uint64_t hash, std::uint16_t offset)
+{
+    if (slots_.empty() || (slotsUsed_ + 1) * 2 > slots_.size()) {
+        std::vector<Slot> old(slots_.empty() ? 32 : slots_.size() * 2);
+        old.swap(slots_);
+        const std::size_t mask = slots_.size() - 1;
+        for (const Slot& slot : old) {
+            if (!slot.used)
+                continue;
+            std::size_t i = slot.hash & mask;
+            while (slots_[i].used)
+                i = (i + 1) & mask;
+            slots_[i] = slot;
+        }
+    }
+    const std::size_t mask = slots_.size() - 1;
+    std::size_t i = hash & mask;
+    while (slots_[i].used)
+        i = (i + 1) & mask;
+    slots_[i] = Slot{hash, offset, true};
+    ++slotsUsed_;
+}
+
+void WireWriter::wireName(const WireName& name, bool compress)
+{
+    std::uint64_t hashes[kMaxNameLength / 2 + 1];
+    if (compress) {
+        std::uint64_t next = 0x1234567ull;  // the root
+        for (std::size_t i = name.labelCount; i-- > 0;) {
+            next = extendHash(next, &name.bytes[name.starts[i]]);
+            hashes[i] = next;
+        }
+    }
+
+    for (std::size_t first = 0; first < name.labelCount; ++first) {
+        const std::size_t at = name.starts[first];
         if (compress) {
-            // key: the suffix labels[first..] in wire form, letters folded to lower case
-            std::string key;
-            for (std::size_t i = first; i < labels.size(); ++i) {
-                key.push_back(static_cast<char>(labels[i].size()));
-                for (char c : labels[i])
-                    key.push_back((c >= 'A' && c <= 'Z') ? static_cast<char>(c - 'A' + 'a') : c);
-            }
-            const auto found = suffixes_.find(key);
-            if (found != suffixes_.end()) {
-                u16(static_cast<std::uint16_t>(0xC000u | found->second));
+            if (const auto found = findSuffix(hashes[first], &name.bytes[at], name.length - at)) {
+                u16(static_cast<std::uint16_t>(0xC000u | *found));
                 return;
             }
             if (out_.size() <= 0x3FFF)
-                suffixes_.emplace(std::move(key), static_cast<std::uint16_t>(out_.size()));
+                addSuffix(hashes[first], static_cast<std::uint16_t>(out_.size()));
         }
-        const std::string& label = labels[first];
-        if (label.empty() || label.size() > kMaxLabelLength)
-            throw Error("label must be 1 to 63 bytes long");
-        u8(static_cast<std::uint8_t>(label.size()));
-        bytes(reinterpret_cast<const std::uint8_t*>(label.data()), label.size());
+        bytes(&name.bytes[at], 1u + name.bytes[at]);
     }
     u8(0);
 }

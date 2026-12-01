@@ -8,12 +8,13 @@
 namespace dns {
 namespace {
 
-constexpr std::array<std::pair<Type, std::string_view>, 25> kTypeNames{{
+constexpr std::array<std::pair<Type, std::string_view>, 29> kTypeNames{{
     {Type::A, "A"},         {Type::NS, "NS"},       {Type::MD, "MD"},       {Type::MF, "MF"},
     {Type::CNAME, "CNAME"}, {Type::SOA, "SOA"},     {Type::MB, "MB"},       {Type::MG, "MG"},
     {Type::MR, "MR"},       {Type::NULL_, "NULL"},  {Type::WKS, "WKS"},     {Type::PTR, "PTR"},
     {Type::HINFO, "HINFO"}, {Type::MINFO, "MINFO"}, {Type::MX, "MX"},       {Type::TXT, "TXT"},
     {Type::AAAA, "AAAA"},   {Type::SRV, "SRV"},     {Type::NAPTR, "NAPTR"}, {Type::OPT, "OPT"},
+    {Type::DS, "DS"},       {Type::RRSIG, "RRSIG"}, {Type::NSEC, "NSEC"},   {Type::DNSKEY, "DNSKEY"},
     {Type::IXFR, "IXFR"},   {Type::AXFR, "AXFR"},   {Type::MAILB, "MAILB"}, {Type::MAILA, "MAILA"},
     {Type::ANY, "ANY"},
 }};
@@ -23,9 +24,10 @@ constexpr std::array<std::pair<Class, std::string_view>, 6> kClassNames{{
     {Class::HS, "HS"}, {Class::NONE, "NONE"}, {Class::ANY, "ANY"},
 }};
 
-constexpr std::array<std::string_view, 11> kRcodeNames{
-    "NOERROR", "FORMERR", "SERVFAIL", "NXDOMAIN", "NOTIMP", "REFUSED",
-    "YXDOMAIN", "YXRRSET", "NXRRSET", "NOTAUTH", "NOTZONE",
+constexpr std::array<std::string_view, 24> kRcodeNames{
+    "NOERROR", "FORMERR", "SERVFAIL", "NXDOMAIN", "NOTIMP", "REFUSED", "YXDOMAIN", "YXRRSET",
+    "NXRRSET", "NOTAUTH", "NOTZONE", "", "", "", "", "",
+    "BADVERS", "BADKEY", "BADTIME", "BADMODE", "BADNAME", "BADALG", "BADTRUNC", "BADCOOKIE",
 };
 
 bool equalsIgnoringCase(std::string_view a, std::string_view b)
@@ -90,7 +92,7 @@ std::string toString(Opcode opcode)
 std::string toString(Rcode rcode)
 {
     const auto index = static_cast<std::size_t>(rcode);
-    if (index < kRcodeNames.size())
+    if (index < kRcodeNames.size() && !kRcodeNames[index].empty())
         return std::string(kRcodeNames[index]);
     return "RCODE" + std::to_string(index);
 }

@@ -9,7 +9,9 @@
 // a backslash and bytes outside 0x21..0x7E as \DDD.
 #pragma once
 
+#include <array>
 #include <cstddef>
+#include <cstdint>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -19,9 +21,28 @@ namespace dns {
 inline constexpr std::size_t kMaxLabelLength = 63;
 // Wire length of a name: one length byte plus the bytes of every label, plus the final zero byte.
 inline constexpr std::size_t kMaxNameLength = 255;
+// Compression pointers followed while reading one name; a name has at most 127 labels, so
+// well-formed data never needs more.
+inline constexpr std::size_t kMaxPointerHops = 128;
 
 // The raw bytes of each label, leftmost first; the root name has no labels.
 using Labels = std::vector<std::string>;
+
+// A name in uncompressed wire form (length-prefixed labels and the final zero byte) in a fixed buffer,
+// so that the encoder can work on it without allocating memory.
+struct WireName {
+    std::array<std::uint8_t, kMaxNameLength> bytes{};
+    std::size_t length = 1;  // used bytes, including the final zero
+    std::size_t labelCount = 0;
+    std::array<std::uint8_t, kMaxNameLength / 2> starts{};  // offset of each label's length byte
+};
+
+// Parses the text form into wire form; throws dns::Error for the same inputs as splitName.
+void parseName(std::string_view text, WireName& out);
+WireName parseName(std::string_view text);
+
+// Appends the text form of one raw label to `out` (the escapes of escapeLabel).
+void appendEscapedLabel(std::string& out, const std::uint8_t* label, std::size_t length);
 
 // Splits a text name into labels, undoing escapes. Throws dns::Error for empty labels ("a..b",
 // ".a", "a.."), labels over 63 bytes, names over 255 wire bytes and malformed escapes.

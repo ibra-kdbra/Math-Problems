@@ -2,7 +2,7 @@
 // RDATA: the type-specific part of a resource record.
 //
 // Each layout is a plain struct and a record's data is a std::variant of them. Types this library
-// does not interpret (NULL, OPT, anything unknown) keep their bytes in rdata::Opaque, which can also
+// does not interpret (NULL, anything unknown) keep their bytes in rdata::Opaque, which can also
 // carry the data of any known type in the generic form of RFC 3597.
 #pragma once
 
@@ -122,14 +122,72 @@ struct NAPTR {
     bool operator==(const NAPTR&) const = default;
 };
 
+// One EDNS(0) option (RFC 6891 section 6.1.2): a 16-bit option code and its data, for example
+// NSID (3), client subnet (8), cookie (10), TCP keepalive (11) or padding (12).
+struct EdnsOption {
+    std::uint16_t code = 0;
+    std::vector<std::uint8_t> data;
+    bool operator==(const EdnsOption&) const = default;
+};
+
+// OPT (RFC 6891): the RDATA of the EDNS(0) pseudo record, a list of options. The record's class
+// holds the sender's UDP payload size and its TTL the extended RCODE, version and flags; see
+// dns::Edns, which Message::edns() builds from them.
+struct OPT {
+    std::vector<EdnsOption> options;
+    bool operator==(const OPT&) const = default;
+};
+
+// DS (RFC 4034 section 5): the digest of a child zone's key, published in the parent zone.
+struct DS {
+    std::uint16_t keyTag = 0;
+    std::uint8_t algorithm = 0;
+    std::uint8_t digestType = 0;
+    std::vector<std::uint8_t> digest;
+    bool operator==(const DS&) const = default;
+};
+
+// DNSKEY (RFC 4034 section 2): a zone's public key (flags 256 = zone key, 257 = key signing key).
+struct DNSKEY {
+    std::uint16_t flags = 0;
+    std::uint8_t protocol = 3;
+    std::uint8_t algorithm = 0;
+    std::vector<std::uint8_t> publicKey;
+    bool operator==(const DNSKEY&) const = default;
+};
+
+// RRSIG (RFC 4034 section 3): a signature over the record set of type `covered`; the validity
+// period is given in seconds since 1970 (mod 2^32).
+struct RRSIG {
+    Type covered = Type::A;
+    std::uint8_t algorithm = 0;
+    std::uint8_t labels = 0;
+    std::uint32_t originalTtl = 0;
+    std::uint32_t expiration = 0;
+    std::uint32_t inception = 0;
+    std::uint16_t keyTag = 0;
+    std::string signer;
+    std::vector<std::uint8_t> signature;
+    bool operator==(const RRSIG&) const = default;
+};
+
+// NSEC (RFC 4034 section 4): the next name in the zone and the record types that exist at this
+// name, in ascending order (written on the wire as a windowed bitmap).
+struct NSEC {
+    std::string next;
+    std::vector<Type> types;
+    bool operator==(const NSEC&) const = default;
+};
+
 }  // namespace rdata
 
 using RData = std::variant<rdata::Opaque, rdata::A, rdata::AAAA, rdata::Domain, rdata::MX, rdata::SOA,
-                           rdata::TXT, rdata::HINFO, rdata::MINFO, rdata::WKS, rdata::SRV, rdata::NAPTR>;
+                           rdata::TXT, rdata::HINFO, rdata::MINFO, rdata::WKS, rdata::SRV, rdata::NAPTR,
+                           rdata::OPT, rdata::DS, rdata::DNSKEY, rdata::RRSIG, rdata::NSEC>;
 
 // The variant alternative (index into RData) that decodeRData produces for a record of this type and
-// class: A, AAAA, WKS, SRV and NAPTR are defined for class IN only, the RFC 1035 name and text types
-// for every class, and everything else is Opaque.
+// class: A, AAAA, WKS, SRV and NAPTR are defined for class IN only, the RFC 1035 name and text types,
+// OPT and the DNSSEC types for every class, and everything else is Opaque.
 std::size_t layoutIndex(Type type, Class cls);
 
 // Decodes `length` bytes of RDATA at the reader's position (names may point into the rest of the
@@ -152,6 +210,11 @@ std::string formatIPv4(const IPv4& address);
 std::string formatIPv6(const IPv6& address);
 bool parseIPv4(std::string_view text, IPv4& address);
 bool parseIPv6(std::string_view text, IPv6& address);
+
+// Base64 (RFC 4648, with padding) of the bytes, and the master-file form of a time in seconds
+// since 1970 as used by RRSIG: YYYYMMDDHHmmSS in UTC.
+std::string base64(const std::vector<std::uint8_t>& data);
+std::string formatTime(std::uint32_t seconds);
 
 // A character-string in double quotes, with " and \ escaped by a backslash and bytes outside
 // 0x20..0x7E as \DDD.

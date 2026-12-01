@@ -13,6 +13,8 @@ usage: python3 fuzz/make_corpus.py
 import pathlib
 import struct
 
+import dns.edns
+import dns.flags
 import dns.message
 import dns.rcode
 import dns.rrset
@@ -51,6 +53,17 @@ def generic(rdata):
     return r"\# %d %s" % (len(rdata), rdata.hex())
 
 
+def pointer_chain(answers):
+    """A question "x." and `answers` records, each named by a pointer to the previous one's name."""
+    message = header(qd=1, an=answers) + wire_name("x") + b"\x00\x01\x00\x01"
+    previous = 12
+    for _ in range(answers):
+        here = len(message)
+        message += struct.pack("!H", 0xC000 | previous) + struct.pack("!HHIH", 1, 1, 60, 4) + b"\x7f\x00\x00\x01"
+        previous = here
+    return message
+
+
 def build():
     files = {
         "seed-a.bin": answer("www.example.com.", "A", [("www.example.com.", "A", "192.0.2.1")]),
@@ -78,6 +91,22 @@ def build():
         "seed-nxdomain.bin": answer("nope.example.", "A", [], rcode=dns.rcode.NXDOMAIN),
         "seed-edns-query.bin": dns.message.make_query("example.com.", "AAAA", use_edns=0, payload=1232,
                                                       id=0x4242).to_wire(),
+        # EDNS with options and the DO bit, and the DNSSEC record types of RFC 4034
+        "seed-edns-options.bin": dns.message.make_query(
+            "example.com.", "A", use_edns=0, ednsflags=dns.flags.DO, payload=4096, id=0x4343,
+            options=[dns.edns.GenericOption(3, b""), dns.edns.GenericOption(65001, b"\x01\x02\x03")]).to_wire(),
+        "seed-dnskey.bin": answer("example.com.", "DNSKEY", [
+            ("example.com.", "DNSKEY", "256 3 5 AQOeiiR0GOMYkDshWoSKz9XzfwJr1AYtsmx3TGkJaNXVbfi/2pHm822aJ5iI9BMzNXx"
+             "eYCmZDRD99WYwYqUSdjMmmAphXdvxegXd/M5+X7OrzKBaMbCVdFLUUh6DhweJBjEVv5f2wwjM9XzcnOf+EPbtG9DMBmADjFDc2w/"
+             "rljwvFw==")]),
+        "seed-ds.bin": answer("dskey.example.com.", "DS", [
+            ("dskey.example.com.", "DS", "60485 5 1 2BB183AF5F22588179A53B0A98631FAD1A292118")]),
+        "seed-rrsig.bin": answer("host.example.com.", "RRSIG", [
+            ("host.example.com.", "RRSIG", "A 5 3 86400 20030322173103 20030220173103 2642 example.com. "
+             "oJB1W6WNGv+ldvQ3WDG0MQkg5IEhjRip8WTrPYGv07h108dUKGMeDPKijVCHX3DDKdfb+v6oB9wfuh3DTJXUAfI/M0zmO/zz8bW0Rz"
+             "nl8O3tGNazPwQKkRN20XPXV6nwwfoXmJQbsLNrLfkGJ5D6fwFm8nN+6pBzeDQfsS3Ap3o=")]),
+        "seed-nsec.bin": answer("alfa.example.com.", "NSEC", [
+            ("alfa.example.com.", "NSEC", "host.example.com. A MX RRSIG NSEC TYPE1234")]),
         # RFC 2136 "delete an RRset": class ANY and empty RDATA, here for an NS record
         "seed-update-empty-rdata.bin": header(flags=0x2800, an=1)
                                        + record(wire_name("example.com"), 2, b"", rclass=255, ttl=0),
@@ -105,6 +134,14 @@ def build():
                                        + b"\x00\x01\x00\x01",
         # label length bytes 0x40 and 0x80 are the retired extended label types
         "regress-reserved-label-type.bin": header(qd=1) + b"\x41a\x00\x00\x01\x00\x01",
+        # an answer whose name is a chain of 129 pointers, one more than a name may follow
+        "regress-pointer-chain.bin": pointer_chain(129),
+        # NSEC type bitmaps with windows out of order and with an empty block
+        "regress-nsec-window-order.bin": header(an=1) + record(wire_name("a"), 47,
+                                                               b"\x00" + b"\x00\x01\x40" + b"\x00\x01\x40"),
+        "regress-nsec-empty-block.bin": header(an=1) + record(wire_name("a"), 47, b"\x00" + b"\x00\x00"),
+        # an EDNS option that claims more data than the OPT record holds
+        "regress-opt-short-option.bin": header(ar=1) + record(b"\x00", 41, b"\x00\x0a\x00\x08\x01\x02", rclass=4096, ttl=0),
         # one byte after the last record
         "regress-trailing-byte.bin": header(qd=1) + wire_name("example") + b"\x00\x01\x00\x01\x00",
     }

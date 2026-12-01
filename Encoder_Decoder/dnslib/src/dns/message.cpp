@@ -2,6 +2,7 @@
 #include "dns/message.h"
 
 #include <utility>
+#include <variant>
 
 #include "dns/error.h"
 #include "dns/name.h"
@@ -178,6 +179,58 @@ std::vector<std::uint8_t> Message::encode(std::size_t sizeLimit) const
 }
 
 // ---------------------------------------------------------------------------------------------
+// EDNS
+
+namespace {
+
+bool isOpt(const Record& rr)
+{
+    return rr.type == Type::OPT && std::holds_alternative<rdata::OPT>(rr.data);
+}
+
+}  // namespace
+
+std::optional<Edns> Message::edns() const
+{
+    for (const Record& rr : additional) {
+        if (!isOpt(rr))
+            continue;
+        Edns e;
+        e.udpSize = static_cast<std::uint16_t>(rr.rclass);
+        e.extendedRcode = static_cast<std::uint8_t>(rr.ttl >> 24);
+        e.version = static_cast<std::uint8_t>(rr.ttl >> 16);
+        e.dnssecOk = (rr.ttl & 0x8000u) != 0;
+        e.reservedFlags = static_cast<std::uint16_t>(rr.ttl & 0x7FFFu);
+        e.options = std::get<rdata::OPT>(rr.data).options;
+        return e;
+    }
+    return std::nullopt;
+}
+
+void Message::removeEdns()
+{
+    std::erase_if(additional, isOpt);
+}
+
+void Message::setEdns(const Edns& e)
+{
+    removeEdns();
+    Record rr;
+    rr.type = Type::OPT;
+    rr.rclass = static_cast<Class>(e.udpSize);
+    rr.ttl = static_cast<std::uint32_t>(e.extendedRcode) << 24 | static_cast<std::uint32_t>(e.version) << 16 |
+             (e.dnssecOk ? 0x8000u : 0u) | (e.reservedFlags & 0x7FFFu);
+    rr.data = rdata::OPT{e.options};
+    additional.push_back(std::move(rr));
+}
+
+std::uint16_t Message::fullRcode() const
+{
+    const auto e = edns();
+    return static_cast<std::uint16_t>((e ? e->extendedRcode << 4 : 0) | static_cast<unsigned>(header.rcode));
+}
+
+// ---------------------------------------------------------------------------------------------
 // Text
 
 std::string Record::toString() const
@@ -208,6 +261,51 @@ std::string Message::toString() const
         text += ";; " + std::string(title) + " (" + std::to_string(records->size()) + ")\n";
         for (const Record& rr : *records)
             text += rr.toString() + "\n";
+    }
+    return text;
+}
+
+std::string Message::toDig() const
+{
+    const unsigned code = fullRcode();
+    const std::string status = dns::toString(static_cast<Rcode>(code));  // 12 bits, but names stop at 23
+    std::string text = ";; ->>HEADER<<- opcode: " + dns::toString(header.opcode) + ", status: " + status +
+                       ", id: " + std::to_string(header.id) + "\n;; flags:";
+    const std::pair<bool, const char*> flagNames[] = {
+        {header.qr, "qr"}, {header.aa, "aa"}, {header.tc, "tc"}, {header.rd, "rd"},
+        {header.ra, "ra"}, {header.z, "z"},   {header.ad, "ad"}, {header.cd, "cd"},
+    };
+    for (const auto& [set, label] : flagNames) {
+        if (set)
+            text += std::string(" ") + label;
+    }
+    text += "; QUERY: " + std::to_string(questions.size()) + ", ANSWER: " + std::to_string(answers.size()) +
+            ", AUTHORITY: " + std::to_string(authority.size()) + ", ADDITIONAL: " + std::to_string(additional.size()) +
+            "\n";
+
+    if (const auto e = edns()) {
+        text += "\n;; OPT PSEUDOSECTION:\n; EDNS: version: " + std::to_string(e->version) + ", flags:" +
+                (e->dnssecOk ? " do" : "") + "; udp: " + std::to_string(e->udpSize) + "\n";
+        for (const rdata::EdnsOption& option : e->options)
+            text += "; " + dns::toString(RData{rdata::OPT{{option}}}) + "\n";
+    }
+    if (!questions.empty()) {
+        text += "\n;; QUESTION SECTION:\n";
+        for (const Question& q : questions)
+            text += ";" + absoluteName(q.name) + "\t\t" + dns::toString(q.qclass) + "\t" + dns::toString(q.type) + "\n";
+    }
+    const std::pair<const char*, const std::vector<Record>*> sections[] = {
+        {"ANSWER", &answers}, {"AUTHORITY", &authority}, {"ADDITIONAL", &additional}};
+    for (const auto& [title, records] : sections) {
+        std::string block;
+        for (const Record& rr : *records) {
+            if (isOpt(rr))
+                continue;  // shown in the pseudo section
+            block += absoluteName(rr.name) + "\t" + std::to_string(rr.ttl) + "\t" + dns::toString(rr.rclass) + "\t" +
+                     dns::toString(rr.type) + "\t" + dns::toString(rr.data) + "\n";
+        }
+        if (!block.empty())
+            text += "\n;; " + std::string(title) + " SECTION:\n" + block;
     }
     return text;
 }

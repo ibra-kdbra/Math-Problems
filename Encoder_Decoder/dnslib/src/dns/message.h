@@ -4,6 +4,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -58,6 +59,21 @@ struct Record {
     bool operator==(const Record&) const = default;
 };
 
+// The EDNS(0) parameters of RFC 6891 carried by the OPT pseudo record in the additional section: the
+// record's class is the sender's UDP payload size and its TTL packs the extended RCODE (the upper 8
+// bits of a 12-bit response code), the version and 16 flag bits, of which only DO (DNSSEC OK, RFC
+// 3225) is defined.
+struct Edns {
+    std::uint16_t udpSize = 1232;
+    std::uint8_t extendedRcode = 0;
+    std::uint8_t version = 0;
+    bool dnssecOk = false;
+    std::uint16_t reservedFlags = 0;  // the 15 flag bits below DO, zero unless a newer RFC defines them
+    std::vector<rdata::EdnsOption> options;
+
+    bool operator==(const Edns&) const = default;
+};
+
 struct Message {
     Header header;
     std::vector<Question> questions;
@@ -79,7 +95,19 @@ struct Message {
     // would exceed sizeLimit bytes (512 is the classic UDP limit, 65535 the protocol's).
     std::vector<std::uint8_t> encode(std::size_t sizeLimit = 65535) const;
 
-    // Human-readable dump in the style of dig: header line, flags, then one section per block.
+    // The EDNS parameters of the first OPT record of the additional section, if there is one.
+    std::optional<Edns> edns() const;
+    // Adds an OPT record built from `edns` to the additional section, replacing an existing one.
+    void setEdns(const Edns& edns);
+    void removeEdns();
+    // The 12-bit response code: the header's RCODE with the extended bits of the OPT record on top.
+    std::uint16_t fullRcode() const;
+
+    // The same information in the layout of dig's default output (header, flags, pseudo section,
+    // question and record sections).
+    std::string toDig() const;
+
+    // Compact human-readable dump: one header line, then one block per section.
     std::string toString() const;
 
     bool operator==(const Message&) const = default;

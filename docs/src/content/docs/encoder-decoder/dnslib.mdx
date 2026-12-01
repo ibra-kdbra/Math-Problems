@@ -1,6 +1,6 @@
 ---
 title: DNS Protocol Library
-description: A C++20 library that encodes and decodes DNS messages, with name compression, loop-proof decompression, a toy UDP server and fuzz tests.
+description: A C++20 library that encodes and decodes DNS messages (EDNS, DNSSEC records, TCP framing), with name compression, loop-proof decompression, a toy UDP/TCP server, a dig-like query tool and fuzz tests.
 ---
 
 import { GroupName, TextBlock, TextNumber, CommandChecklist, Steps, Aside, Algorithm, Definition } from '../../../components/components'
@@ -11,10 +11,11 @@ import { GroupName, TextBlock, TextNumber, CommandChecklist, Steps, Aside, Algor
 </div>
 
 <TextBlock size="lg" maxWidth="3xl" isProse invertInDark>
-dnslib maps DNS messages to plain C++ values and back: the 12-byte header with every flag, questions and
-resource records of the common types, with name compression when encoding and loop-proof decompression
-when decoding. It does no networking itself; three small programs use it: `fakesrv` (a toy DNS server over
-UDP), `dnsq` (send one query, print the answer) and `dnsdump` (decode saved messages).
+dnslib maps DNS messages to plain C++ values and back: the 12-byte header with every flag, questions, EDNS(0)
+and resource records of the common types, with name compression when encoding and loop-proof decompression
+when decoding. It does no networking itself; four small programs use it: `fakesrv` (a toy DNS server over
+UDP and TCP), `dnsq` (send one query, print the answer in the layout of dig), `dnsdump` (decode saved messages)
+and `dnsbench` (time decoding, encoding and printing).
 </TextBlock>
 
 ### Standards covered
@@ -27,7 +28,11 @@ UDP), `dnsq` (send one query, print the answer) and `dnsdump` (decode saved mess
     { code: "RFC 2782", description: "SRV records (service location)" },
     { code: "RFC 2915", description: "NAPTR records (naming authority pointer)" },
     { code: "RFC 3596", description: "AAAA records (IPv6 addresses)" },
-    { code: "RFC 3597", description: "Unknown record types, kept as opaque bytes and printed as \\# length hex" }
+    { code: "RFC 3597", description: "Unknown record types, kept as opaque bytes and printed as \\# length hex" },
+    { code: "RFC 4034", description: "DNSSEC records DS, DNSKEY, RRSIG and NSEC" },
+    { code: "RFC 4035", description: "The AD and CD header bits" },
+    { code: "RFC 6891", description: "EDNS(0): the OPT record, its options and the DO bit" },
+    { code: "RFC 7766", description: "DNS over TCP: the two-byte length prefix" }
   ]}
 />
 
@@ -77,9 +82,11 @@ choices, and the cross-check test confirms that both libraries produce identical
 **Safe decompression.** A hostile message can contain pointers that point to themselves or chase each other.
 The decoder follows a pointer only if it points *strictly backwards*: below the start of the name and below the
 previous pointer target. The targets then form a strictly decreasing sequence $t_1 > t_2 > \dots \ge 0$, so a
-name can follow at most as many pointers as there are bytes before it, and decoding always ends. Labels must
-lie inside the message, the expanded name may not exceed 255 bytes, and the retired label types `01` and `10`
-are rejected.
+name can follow at most as many pointers as there are bytes before it, and decoding always ends. A single name
+may follow at most 128 pointers (a name has at most 127 labels, so honest data never needs more), which bounds the
+work per name even for a message built as a long chain of pointers to pointers. Labels must lie inside the
+message, the expanded name may not exceed 255 bytes, a record count that promises more records than the remaining
+bytes can hold is rejected before any memory is reserved, and the retired label types `01` and `10` are rejected.
 
 ## Record types
 
@@ -93,7 +100,11 @@ are rejected.
 | WKS | `WKS{address, protocol, bitmap}` with `ports()` and `setPorts()` (class IN) |
 | SRV | `SRV{priority, weight, port, target}` (class IN) |
 | NAPTR | `NAPTR{order, preference, flags, services, regexp, replacement}` (class IN) |
-| NULL, OPT, anything else | `Opaque{data}` |
+| OPT | `OPT{options}`: a list of `EdnsOption{code, data}`; the record's class holds the UDP payload size and its TTL the extended RCODE, version and flags (`Message::edns()`) |
+| DS, DNSKEY | `DS{keyTag, algorithm, digestType, digest}`, `DNSKEY{flags, protocol, algorithm, publicKey}` |
+| RRSIG | `RRSIG{covered, algorithm, labels, originalTtl, expiration, inception, keyTag, signer, signature}` |
+| NSEC | `NSEC{next, types}`; the windowed type bitmap is written from the sorted list `types` |
+| NULL, anything else | `Opaque{data}` |
 
 A record's data is a `std::variant` of these structs. Names are text such as `"www.example.com"` (one trailing
 dot is optional, `""` is the root); bytes that mean something in text are escaped as in master files (`\.`,
@@ -103,46 +114,87 @@ exceed its size limit.
 ## Build and run
 
 <Steps>
-1. Configure and build (CMake 3.16+, a C++20 compiler)
+1. Configure, build and test (CMake 3.16+, a C++20 compiler)
     ```
-    cmake -S src -B build
-    cmake --build build
+    ./build.sh -t
     ```
+    which is `cmake -S src -B build`, `cmake --build build` and `ctest --test-dir build` (`cmake ../src` from a build directory works as well). The binaries `fakecli`, `unittests` and `fuzz_replay` are links to `dnsq`, `unit_tests` and `corpus_replay`.
 
 2. Start the toy server and query it from a second terminal
     ```
     ./build/fakesrv -p 5300 -v
     ./build/dnsq -p 5300 -t MX www.example.test
+    ./build/dnsq -p 5300 -T -D www.example.test
     ```
 
-3. Decode a saved message
+3. Decode a saved message, or time the library
     ```
-    ./build/dnsdump fuzz/corpus/seed-soa.bin
+    ./build/dnsdump -d fuzz/corpus/seed-soa.bin
+    ./build/dnsbench
     ```
 </Steps>
+
+`build.sh` options: `-d DIR`, `-j N`, `-t` (run ctest), `-c` (clean first), `--asan`, `--fuzz`, `--release`, `--debug`, `--`.
 
 `fakesrv` answers every name: A with the `-4` address (default 192.0.2.1), AAAA with `-6` (default
 2001:db8::1), TXT with `"served by fakesrv"`, MX with the name itself (address in the additional section) and
 ANY with all four. Other types get NODATA with an SOA, names starting with the label `nxdomain` get NXDOMAIN,
-other opcodes NOTIMP, other classes REFUSED and undecodable queries FORMERR; answers over 512 bytes are sent
-with TC set. Further options: `-p PORT` (0 picks a free port), `-b ADDRESS`, `-t TTL`, `-c COUNT`, `-v`.
-`dnsq [-s SERVER] [-p PORT] [-t TYPE] [-w SECONDS] [-n] NAME` also works against a real resolver on port 53.
+other opcodes NOTIMP, other classes REFUSED and undecodable queries FORMERR. A query with an EDNS OPT record gets one
+back (unknown versions get BADVERS). Over UDP an answer larger than 512 bytes, or than the size the client offers in
+EDNS (at most 1232), is sent with TC set; over TCP, on the same port, nothing is truncated. Further options: `-p PORT`
+(0 picks a free port), `-b ADDRESS`, `-t TTL`, `-c COUNT`, `-v`, `--no-tcp`.
+
+`dnsq` (also installed as `fakecli`) prints the answer in the layout of dig, with query time, server and size:
+
+```
+;; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 31822
+;; flags: qr aa rd; QUERY: 1, ANSWER: 1, AUTHORITY: 0, ADDITIONAL: 1
+
+;; QUESTION SECTION:
+;example.test.		IN	MX
+
+;; ANSWER SECTION:
+example.test.	60	IN	MX	10 example.test.
+```
+
+Options: `-s SERVER` (IPv4, IPv6 or a host name), `-p PORT`, `-t TYPE`, `-c CLASS`, `-x ADDRESS` (reverse lookup),
+`-w SECONDS`, `-n` (clear RD), `-T` (TCP), `-U` (no retry over TCP after a truncated answer), `-b SIZE` (EDNS payload
+size), `-D` (DO bit), `-S` (answer data only), `-C` (compact form), `-h`. It also works against a real resolver on port
+53. `dnsdump [-x] [-e] [-d] [FILE...]` decodes binary files or hex lines; `-e` shows the library's re-encoding and
+`-d` the layout of dig.
+
+## Performance
+
+`dnsbench` reports nanoseconds per message (best of 7 rounds of CPU time) for a 406-byte response with 15 records and a
+737-byte one with long names that share suffixes. The decoder writes a name straight into its text form, the encoder
+parses a name into a fixed buffer and finds compression targets in a hash table verified against the bytes already
+written, and plain-character names skip the general escaping code when printed.
+
+| Message | Step | Before | After |
+| --- | --- | --- | --- |
+| response, 406 bytes | decode | 6316 | 2591 |
+| | encode | 7324 | 3252 |
+| | print | 10147 | 4904 |
+| long names, 737 bytes | decode | 33922 | 11901 |
+| | encode | 45216 | 17636 |
+| | print | 51872 | 12852 |
 
 ## Tests
 
-`ctest --test-dir build` runs `unit_tests` (names and escapes, bounds checks, compression, every header bit
-with every opcode and RCODE, each record type, messages produced by dnspython, fakesrv's answers),
-`fuzz_corpus` (every file in `fuzz/corpus/` must either be rejected with `dns::Error` or decode, print, encode,
-decode again and re-encode to identical bytes), `udp_server` (`fakesrv` queried by `dnsq`) and, when dnspython
-is installed, `dnspython_crosscheck` (3000 random dnspython messages must re-encode to the same bytes and print
-the same records). Commands run from the project directory.
+`ctest --test-dir build` runs `unit_tests` (also `unittests`: names and escapes, bounds checks, pointer chains,
+compression, every header bit with every opcode and RCODE, each record type including the RFC 4034 examples and EDNS,
+TCP framing, messages produced by dnspython, fakesrv's answers), `fuzz_corpus` (every file in `fuzz/corpus/` must either
+be rejected with `dns::Error` or decode, print, encode, decode again and re-encode to identical bytes), `udp_server`
+(`fakesrv` queried by `dnsq` over UDP and TCP) and, when dnspython is installed, `dnspython_crosscheck` (3000 random
+dnspython messages, with DNSSEC records and EDNS options, must re-encode to the same bytes and print the same records).
+Commands run from the project directory.
 
 <CommandChecklist
   theme="light"
   size="lg"
   commands={[
-    { label: "Tests under AddressSanitizer and UBSan", code: "cmake -S src -B build-asan -DDNSLIB_SANITIZERS=ON && cmake --build build-asan && ctest --test-dir build-asan" },
-    { label: "Fuzz with libFuzzer (clang)", code: "cmake -S src -B build-fuzz -DCMAKE_CXX_COMPILER=clang++ -DDNSLIB_FUZZER=ON && cmake --build build-fuzz && cp -r fuzz/corpus /tmp/dnslib-corpus && build-fuzz/fuzz_decode -max_len=512 -max_total_time=300 /tmp/dnslib-corpus" },
+    { label: "Tests under AddressSanitizer and UBSan", code: "./build.sh -d build-asan --asan -t" },
+    { label: "Fuzz with libFuzzer (clang)", code: "./build.sh -d build-fuzz --fuzz && cp -r fuzz/corpus /tmp/dnslib-corpus && build-fuzz/fuzz_decode -max_len=512 -max_total_time=300 /tmp/dnslib-corpus" },
     { label: "Enable the dnspython cross-check, then configure again", code: "pip install -r tests/requirements.txt" },
     { label: "Regenerate the corpus (needs dnspython)", code: "python3 fuzz/make_corpus.py" },
     { label: "Memory check with valgrind", code: "valgrind --leak-check=full build/unit_tests" }
@@ -150,7 +202,7 @@ the same records). Commands run from the project directory.
 />
 
 <Aside type="note" title="Limitations">
-UDP-sized messages only (no TCP framing, zone transfers or zone files). DNSSEC records, EDNS options and newer
-record types are carried as opaque bytes. `fakesrv` and `dnsq` use IPv4 and one thread; the server is a
-demonstration, not a name server.
+No zone transfers, zone-file parser, DNSSEC validation or TSIG; record types the library does not interpret (CAA,
+SVCB, HTTPS, ...) are carried as opaque bytes. `fakesrv` and `dnsq` use one thread and blocking sockets; the server is
+a demonstration, not a name server.
 </Aside>
