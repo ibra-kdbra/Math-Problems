@@ -1,485 +1,210 @@
-import math
+#!/usr/bin/env python3
+"""Fly through the example fractals of PySpace.
+
+    python3 ray_marcher_demo.py [SCENE] [--size WxH] [--samples N] [--shadows K] [--render FILE]
+
+Mouse: look around.  W/A/S/D: fly (Space: 10x faster).  Insert/Delete, Home/End, Page Up/Down
+and the keypad pairs 7/4, 8/5, 9/6 change the live parameters '0' to '5' (hold Left Shift for
+10x slower, Right Shift for 10x faster).  R: start/stop recording.  P: play the recording back,
+saving every frame to playback/.  C: screenshot.  Esc: quit.
+"""
+
+from __future__ import annotations
+
+import argparse
 import os
-import random
 import sys
-from ctypes import *
+from pathlib import Path
 
-import numpy as np
-import pygame
-import pyspace
-from OpenGL.GL import *
-from pygame.locals import *
-from pyspace.camera import Camera
-from pyspace.coloring import *
-from pyspace.fold import *
-from pyspace.geo import *
-from pyspace.object import *
-from pyspace.shader import Shader
+os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
 
-os.environ["SDL_VIDEO_CENTERED"] = "1"
+import numpy as np  # noqa: E402
+import pygame  # noqa: E402
 
-# Size of the window and rendering
-win_size = (640, 480)
+from pyspace.examples import EXAMPLES, live_values  # noqa: E402
+from pyspace.flight import (FlyCamera, load_recording, look_at, resample,  # noqa: E402
+                            save_recording)
+from pyspace.options import RenderOptions  # noqa: E402
+from pyspace.renderer import Renderer, ShaderError, read_pixels, save_image  # noqa: E402
 
-# Maximum frames per second
-max_fps = 60
+DEFAULT_SCENE = "tree_planet"
+MOUSE_SENSITIVITY = 0.003      # radians per pixel of mouse movement
+SPEED_PER_DISTANCE = 1.0       # flying speed per unit of distance to the surface (per second)
+MIN_SPEED = 0.002              # so that you can always back out of a surface
+CLOSEST_APPROACH = 1e-3        # a move that would bring the camera nearer than this is refused
+BOOST = 10.0                   # Space multiplies the speed by this
+PARAM_RATE = 0.5               # change of a live parameter per second of holding its key
+PLAYBACK_FACTOR = 2            # frames rendered per recorded frame on playback
 
-# Forces an 'up' orientation when True, free-camera when False
-gimbal_lock = False
-
-# Mouse look speed
-look_speed = 0.003
-
-# Use this avoids collisions with the fractal
-auto_velocity = True
-auto_multiplier = 2.0
-
-# Maximum velocity of the camera
-max_velocity = 2.0
-
-# Amount of acceleration when moving
-speed_accel = 2.0
-
-# Velocity decay factor when keys are released
-speed_decel = 0.6
-
-clicking = False
-mouse_pos = None
-screen_center = (win_size[0] / 2, win_size[1] / 2)
-start_pos = [0, 0, 12.0]
-vel = np.zeros((3,), dtype=np.float32)
-look_x = 0.0
-look_y = 0.0
-
-# ----------------------------------------------
-#    When building your own fractals, you can
-# substitute numbers with string placeholders
-# which can be tuned real-time with key bindings.
-#
-# In this example program:
-#    '0'   +Insert  -Delete
-#    '1'   +Home    -End
-#    '2'   +PageUp  -PageDown
-#    '3'   +NumPad7 -NumPad4
-#    '4'   +NumPad8 -NumPad5
-#    '5'   +NumPad9 -NumPad6
-#
-# Hold down left-shift to decrease rate 10x
-# Hold down right-shift to increase rate 10x
-#
-# Set initial values of '0' through '5' below
-# ----------------------------------------------
-keyvars = [1.5, 1.5, 2.0, 1.0, 1.0, 1.0]
+# (increase, decrease) key for each live parameter '0' .. '5'
+PARAM_KEYS = [
+    (pygame.K_INSERT, pygame.K_DELETE),
+    (pygame.K_HOME, pygame.K_END),
+    (pygame.K_PAGEUP, pygame.K_PAGEDOWN),
+    (pygame.K_KP7, pygame.K_KP4),
+    (pygame.K_KP8, pygame.K_KP5),
+    (pygame.K_KP9, pygame.K_KP6),
+]
 
 
-# ----------------------------------------------
-#            Fractal Examples Below
-# ----------------------------------------------
-def infinite_spheres():
-    obj = Object()
-    obj.add(FoldRepeatX(2.0))
-    obj.add(FoldRepeatY(2.0))
-    obj.add(FoldRepeatZ(2.0))
-    obj.add(Sphere(0.5, (1.0, 1.0, 1.0), color=(0.9, 0.9, 0.5)))
-    return obj
+def parse_args(argv: list[str] | None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Real-time ray marcher for 3D fractals.")
+    parser.add_argument("scene", nargs="?", default=DEFAULT_SCENE, choices=sorted(EXAMPLES),
+                        help=f"example to show (default {DEFAULT_SCENE})")
+    parser.add_argument("--size", default="640x480", help="window size WxH (default 640x480)")
+    parser.add_argument("--samples", type=int, default=1, help="anti-aliasing samples per axis")
+    parser.add_argument("--shadows", type=float, default=None,
+                        help="soft-shadow sharpness, 0 turns shadows off (default: per scene)")
+    parser.add_argument("--render", metavar="FILE",
+                        help="render one frame from the start view to FILE (.png/.jpg) and exit")
+    args = parser.parse_args(argv)
+    try:
+        width, height = (int(v) for v in args.size.lower().split("x"))
+    except ValueError:
+        parser.error("--size must look like 640x480")
+    args.size = (width, height)
+    return args
 
 
-def butterweed_hills():
-    obj = Object()
-    obj.add(OrbitInitZero())
-    for _ in range(30):
-        obj.add(FoldAbs())
-        obj.add(FoldScaleTranslate(1.5, (-1.0, -0.5, -0.2)))
-        obj.add(OrbitSum((0.5, 0.03, 0.0)))
-        obj.add(FoldRotateX(3.61))
-        obj.add(FoldRotateY(2.03))
-    obj.add(Sphere(1.0, color="orbit"))
-    return obj
+class Demo:
+    def __init__(self, args: argparse.Namespace):
+        self.size = args.size
+        example = EXAMPLES[args.scene]
+        self.scene = example.build()
+        options = RenderOptions(samples=args.samples).with_(**example.options)
+        if args.shadows is not None:
+            options = options.with_(shadows=args.shadows)
+        self.renderer = Renderer(self.scene, options)
+        self.camera = FlyCamera(look_at(example.position, example.target))
+        self.live = live_values(args.scene)
+        self.recording: list[tuple[np.ndarray, list[float]]] | None = None
+        self.playback: list[tuple[np.ndarray, np.ndarray]] | None = None
+        self.playback_index = 0
+        self.screenshot_wanted = False
+
+    # ------------------------------------------------------------------ input
+
+    def handle_key(self, key: int) -> bool:
+        """React to a key press; returns False to quit."""
+        if key == pygame.K_ESCAPE:
+            return False
+        if key == pygame.K_r and self.playback is None:
+            if self.recording is None:
+                self.recording = []
+                print("Recording... press R again to stop.", flush=True)
+            else:
+                poses = [pose for pose, _ in self.recording]
+                save_recording(".", poses, [values for _, values in self.recording])
+                print(f"Finished Recording. {len(poses)} frames saved to recording.npy and "
+                      "rec_vars.npy.", flush=True)
+                self.recording = None
+        elif key == pygame.K_p and self.playback is None:
+            loaded = load_recording(".")
+            if loaded is None:
+                print("No recording found: press R to record a flight first.", flush=True)
+            else:
+                self.recording = None
+                self.playback = resample(*loaded, factor=PLAYBACK_FACTOR)
+                self.playback_index = 0
+                Path("playback").mkdir(exist_ok=True)
+                print(f"Playing back {len(self.playback)} frames into playback/ ...", flush=True)
+        elif key == pygame.K_c:
+            self.screenshot_wanted = True
+        return True
+
+    def steer(self, dt: float, mouse: tuple[int, int]) -> None:
+        """Mouse look, flying and live-parameter keys."""
+        self.camera.turn(mouse[0] * MOUSE_SENSITIVITY, -mouse[1] * MOUSE_SENSITIVITY)
+        keys = pygame.key.get_pressed()
+        direction = np.array([keys[pygame.K_d] - keys[pygame.K_a], 0.0, keys[pygame.K_s] - keys[pygame.K_w]],
+                             dtype=np.float64)
+        # the distance to the fractal caps the speed, so you slow down near the surface ...
+        distance = self.scene.distance(self.camera.position, self.live)
+        speed = max(distance * SPEED_PER_DISTANCE, MIN_SPEED) * (BOOST if keys[pygame.K_SPACE] else 1.0)
+        before = self.camera.position.copy()
+        self.camera.fly(direction, speed, dt)
+        # ... and a move that would touch it is undone (moving away is always allowed)
+        after = self.scene.distance(self.camera.position, self.live)
+        if after < min(distance, CLOSEST_APPROACH):
+            self.camera.pose[3, :3] = before
+            self.camera.velocity[:] = 0.0
+
+        rate = PARAM_RATE * dt
+        if keys[pygame.K_LSHIFT]:
+            rate *= 0.1
+        if keys[pygame.K_RSHIFT]:
+            rate *= 10.0
+        for i, (up, down) in enumerate(PARAM_KEYS):
+            self.live[str(i)] += rate * (keys[up] - keys[down])
+
+    # ------------------------------------------------------------------ main loop
+
+    def render(self) -> None:
+        self.renderer.draw(self.size, self.camera.pose, self.live)
+
+    def run(self) -> int:
+        clock = pygame.time.Clock()
+        pygame.event.set_grab(True)
+        pygame.mouse.set_visible(False)
+        pygame.mouse.get_rel()
+        running = True
+        while running:
+            dt = min(clock.tick(60) / 1000.0, 0.1)
+            for event in pygame.event.get():
+                if event.type == pygame.QUIT:
+                    running = False
+                elif event.type == pygame.KEYDOWN:
+                    running = self.handle_key(event.key) and running
+            if not running:
+                break
+            mouse = pygame.mouse.get_rel()
+            if self.playback is not None:
+                pose, values = self.playback[self.playback_index]
+                self.camera.pose = pose.copy()
+                self.live.update({str(i): float(v) for i, v in enumerate(values)})
+            else:
+                self.steer(dt, mouse)
+
+            self.render()
+
+            if self.screenshot_wanted:
+                save_image(read_pixels(self.size), "screenshot.png")
+                print("Saved screenshot.png", flush=True)
+                self.screenshot_wanted = False
+            if self.recording is not None:
+                self.recording.append((self.camera.pose.copy(), [self.live[str(i)] for i in range(6)]))
+            if self.playback is not None:
+                save_image(read_pixels(self.size), f"playback/frame{self.playback_index:04d}.png")
+                self.playback_index += 1
+                if self.playback_index == len(self.playback):
+                    print("Playback finished.", flush=True)
+                    running = False
+            pygame.display.flip()
+        return 0
 
 
-def mandelbox():
-    obj = Object()
-    obj.add(OrbitInitInf())
-    for _ in range(16):
-        obj.add(FoldBox(1.0))
-        obj.add(FoldSphere(0.5, 1.0))
-        obj.add(FoldScaleOrigin(2.0))
-        obj.add(OrbitMinAbs(1.0))
-    obj.add(Box(6.0, color="orbit"))
-    return obj
+def main(argv: list[str] | None = None) -> int:
+    args = parse_args(argv)
+    pygame.display.init()
+    pygame.display.set_mode(args.size, pygame.OPENGL | pygame.DOUBLEBUF)
+    pygame.display.set_caption(f"PySpace - {args.scene}")
+    demo = Demo(args)
+    try:
+        demo.renderer.build()
+    except ShaderError as error:
+        print(error, file=sys.stderr)
+        pygame.quit()
+        return 1
+    if args.render:
+        demo.render()
+        save_image(read_pixels(args.size), args.render)
+        print(f"Saved {args.render}")
+        pygame.quit()
+        return 0
+    status = demo.run()
+    pygame.quit()
+    return status
 
-
-def mausoleum():
-    obj = Object()
-    obj.add(OrbitInitZero())
-    for _ in range(8):
-        obj.add(FoldBox(0.34))
-        obj.add(FoldMenger())
-        obj.add(FoldScaleTranslate(3.28, (-5.27, -0.34, 0.0)))
-        obj.add(FoldRotateX(math.pi / 2))
-        obj.add(OrbitMax((0.42, 0.38, 0.19)))
-    obj.add(Box(2.0, color="orbit"))
-    return obj
-
-
-def menger():
-    obj = Object()
-    for _ in range(8):
-        obj.add(FoldAbs())
-        obj.add(FoldMenger())
-        obj.add(FoldScaleTranslate(3.0, (-2, -2, 0)))
-        obj.add(FoldPlane((0, 0, -1), -1))
-    obj.add(Box(2.0, color=(0.2, 0.5, 1)))
-    return obj
-
-
-def tree_planet():
-    obj = Object()
-    obj.add(OrbitInitInf())
-    for _ in range(30):
-        obj.add(FoldRotateY(0.44))
-        obj.add(FoldAbs())
-        obj.add(FoldMenger())
-        obj.add(OrbitMinAbs((0.24, 2.28, 7.6)))
-        obj.add(FoldScaleTranslate(1.3, (-2, -4.8, 0)))
-        obj.add(FoldPlane((0, 0, -1), 0))
-    obj.add(Box(4.8, color="orbit"))
-    return obj
-
-
-def sierpinski_tetrahedron():
-    obj = Object()
-    obj.add(OrbitInitZero())
-    for _ in range(9):
-        obj.add(FoldSierpinski())
-        obj.add(FoldScaleTranslate(2, -1))
-    obj.add(Tetrahedron(color=(0.8, 0.8, 0.5)))
-    return obj
-
-
-def snow_stadium():
-    obj = Object()
-    obj.add(OrbitInitInf())
-    for _ in range(30):
-        obj.add(FoldRotateY(3.33))
-        obj.add(FoldSierpinski())
-        obj.add(FoldRotateX(0.15))
-        obj.add(FoldMenger())
-        obj.add(FoldScaleTranslate(1.57, (-6.61, -4.0, -2.42)))
-        obj.add(OrbitMinAbs(1.0))
-    obj.add(Box(4.8, color="orbit"))
-    return obj
-
-
-def test_fractal():
-    obj = Object()
-    obj.add(OrbitInitInf())
-    for _ in range(20):
-        obj.add(FoldSierpinski())
-        obj.add(FoldMenger())
-        obj.add(FoldRotateY(math.pi / 2))
-        obj.add(FoldAbs())
-        obj.add(FoldRotateZ("0"))
-        obj.add(FoldScaleTranslate(1.89, (-7.10, 0.396, -6.29)))
-        obj.add(OrbitMinAbs((1, 1, 1)))
-    obj.add(Box(6.0, color="orbit"))
-    return obj
-
-
-# ----------------------------------------------
-#             Helper Utilities
-# ----------------------------------------------
-def interp_data(x, f=2.0):
-    new_dim = int(x.shape[0] * f)
-    output = np.empty((new_dim,) + x.shape[1:], dtype=np.float32)
-    for i in range(new_dim):
-        a, b1 = math.modf(float(i) / f)
-        b2 = min(b1 + 1, x.shape[0] - 1)
-        output[i] = x[int(b1)] * (1 - a) + x[int(b2)] * a
-    return output
-
-
-def make_rot(angle, axis_ix):
-    s = math.sin(angle)
-    c = math.cos(angle)
-    if axis_ix == 0:
-        return np.array([[1, 0, 0], [0, c, -s], [0, s, c]], dtype=np.float32)
-    elif axis_ix == 1:
-        return np.array([[c, 0, s], [0, 1, 0], [-s, 0, c]], dtype=np.float32)
-    elif axis_ix == 2:
-        return np.array([[c, -s, 0], [s, c, 0], [0, 0, 1]], dtype=np.float32)
-
-
-def reorthogonalize(mat):
-    u, s, v = np.linalg.svd(mat)
-    return np.dot(u, v)
-
-
-def save_frame(path):
-    # The display surface of an OpenGL window holds no pixels (saving it gives a
-    # black image), so read the frame just drawn back from OpenGL, before the
-    # buffers are swapped.
-    data = glReadPixels(0, 0, win_size[0], win_size[1], GL_RGB, GL_UNSIGNED_BYTE)
-    image = pygame.image.frombuffer(data, win_size, "RGB")
-    pygame.image.save(pygame.transform.flip(image, False, True), path)
-
-
-# move the cursor back , only if the window is focused
-def center_mouse():
-    if pygame.key.get_focused():
-        pygame.mouse.set_pos(screen_center)
-
-
-# --------------------------------------------------
-#                  Video Recording
-#
-#    When you're ready to record a video, press 'r'
-# to start recording, and then move around.  The
-# camera's path and live '0' through '5' parameters
-# are recorded to a file.  Press 'r' when finished.
-#
-#    Now you can exit the program and turn up the
-# camera parameters for better rendering.  For
-# example; window size, anti-aliasing, motion blur,
-# and depth of field are great options.
-#
-#    When you're ready to playback and render, press
-# 'p' and the recorded movements are played back.
-# Images are saved to a './playback' folder.  You
-# can import the image sequence to editing software
-# to convert it to a video.
-#
-#    You can press 'c' anytime for a screenshot
-# (saved as screenshot.png).
-# ---------------------------------------------------
 
 if __name__ == "__main__":
-    pygame.init()
-    window = pygame.display.set_mode(win_size, OPENGL | DOUBLEBUF)
-    pygame.mouse.set_visible(False)
-    center_mouse()
-
-    # ======================================================
-    #               Change the fractal here
-    # ======================================================
-    obj_render = tree_planet()
-    # ======================================================
-
-    # ======================================================
-    #             Change camera settings here
-    # See pyspace/camera.py for all camera options
-    # ======================================================
-    camera = Camera()
-    camera["ANTIALIASING_SAMPLES"] = 1
-    camera["AMBIENT_OCCLUSION_STRENGTH"] = 0.01
-    # ======================================================
-
-    shader = Shader(obj_render)
-    program = shader.compile(camera)
-    print("Compiled!")
-
-    matID = glGetUniformLocation(program, "iMat")
-    prevMatID = glGetUniformLocation(program, "iPrevMat")
-    resID = glGetUniformLocation(program, "iResolution")
-    ipdID = glGetUniformLocation(program, "iIPD")
-
-    glUseProgram(program)
-    glUniform2fv(resID, 1, win_size)
-    glUniform1f(ipdID, 0.04)
-
-    fullscreen_quad = np.array(
-        [-1.0, -1.0, 0.0, 1.0, -1.0, 0.0, -1.0, 1.0, 0.0, 1.0, 1.0, 0.0],
-        dtype=np.float32,
-    )
-    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 0, fullscreen_quad)
-    glEnableVertexAttribArray(0)
-
-    mat = np.identity(4, np.float32)
-    mat[3, :3] = np.array(start_pos)
-    prevMat = np.copy(mat)
-    for i in range(len(keyvars)):
-        shader.set(str(i), keyvars[i])
-
-    recording = None
-    rec_vars = None
-    playback = None
-    playback_vars = None
-    playback_ix = -1
-    frame_num = 0
-    save_path = None  # where to save the next frame drawn (screenshot, playback)
-
-    def start_playback():
-        global playback
-        global playback_vars
-        global playback_ix
-        global prevMat
-        if not (os.path.exists("recording.npy") and os.path.exists("rec_vars.npy")):
-            print("No recording found - press 'r' to start and stop recording first.")
-            return
-        if not os.path.exists("playback"):
-            os.makedirs("playback")
-        playback = np.load("recording.npy")
-        playback_vars = np.load("rec_vars.npy")
-        playback = interp_data(playback, 2)
-        playback_vars = interp_data(playback_vars, 2)
-        playback_ix = 0
-        prevMat = playback[0]
-
-    clock = pygame.time.Clock()
-    while True:
-        for event in pygame.event.get():
-            if event.type == pygame.QUIT:
-                sys.exit(0)
-            elif event.type == pygame.KEYDOWN:
-                if event.key == pygame.K_r:
-                    if recording is None:
-                        print("Recording...")
-                        recording = []
-                        rec_vars = []
-                    else:
-                        np.save("recording.npy", np.array(recording, dtype=np.float32))
-                        np.save("rec_vars.npy", np.array(rec_vars, dtype=np.float32))
-                        recording = None
-                        rec_vars = None
-                        print("Finished Recording.")
-                elif event.key == pygame.K_p:
-                    start_playback()
-                elif event.key == pygame.K_c:
-                    save_path = "screenshot.png"
-                elif event.key == pygame.K_ESCAPE:
-                    sys.exit(0)
-
-        mat[3, :3] += vel * (clock.get_time() / 1000)
-
-        if auto_velocity:
-            de = obj_render.DE(mat[3]) * auto_multiplier
-            if not np.isfinite(de):
-                de = 0.0
-        else:
-            de = 1e20
-
-        all_keys = pygame.key.get_pressed()
-
-        rate = 0.01
-        if all_keys[pygame.K_LSHIFT]:
-            rate *= 0.1
-        elif all_keys[pygame.K_RSHIFT]:
-            rate *= 10.0
-
-        if all_keys[pygame.K_INSERT]:
-            keyvars[0] += rate
-            print(keyvars)
-        if all_keys[pygame.K_DELETE]:
-            keyvars[0] -= rate
-            print(keyvars)
-        if all_keys[pygame.K_HOME]:
-            keyvars[1] += rate
-            print(keyvars)
-        if all_keys[pygame.K_END]:
-            keyvars[1] -= rate
-            print(keyvars)
-        if all_keys[pygame.K_PAGEUP]:
-            keyvars[2] += rate
-            print(keyvars)
-        if all_keys[pygame.K_PAGEDOWN]:
-            keyvars[2] -= rate
-            print(keyvars)
-        if all_keys[pygame.K_KP7]:
-            keyvars[3] += rate
-            print(keyvars)
-        if all_keys[pygame.K_KP4]:
-            keyvars[3] -= rate
-            print(keyvars)
-        if all_keys[pygame.K_KP8]:
-            keyvars[4] += rate
-            print(keyvars)
-        if all_keys[pygame.K_KP5]:
-            keyvars[4] -= rate
-            print(keyvars)
-        if all_keys[pygame.K_KP9]:
-            keyvars[5] += rate
-            print(keyvars)
-        if all_keys[pygame.K_KP6]:
-            keyvars[5] -= rate
-            print(keyvars)
-
-        if playback is None:
-            prev_mouse_pos = mouse_pos
-            mouse_pos = pygame.mouse.get_pos()
-            dx, dy = 0, 0
-            if prev_mouse_pos is not None:
-                center_mouse()
-                time_rate = (clock.get_time() / 1000.0) / (1 / max_fps)
-                dx = (mouse_pos[0] - screen_center[0]) * time_rate
-                dy = (mouse_pos[1] - screen_center[1]) * time_rate
-
-            if pygame.key.get_focused():
-                if gimbal_lock:
-                    look_x += dx * look_speed
-                    look_y += dy * look_speed
-                    look_y = min(max(look_y, -math.pi / 2), math.pi / 2)
-
-                    rx = make_rot(look_x, 1)
-                    ry = make_rot(look_y, 0)
-
-                    mat[:3, :3] = np.dot(ry, rx)
-                else:
-                    rx = make_rot(dx * look_speed, 1)
-                    ry = make_rot(dy * look_speed, 0)
-
-                    mat[:3, :3] = np.dot(ry, np.dot(rx, mat[:3, :3]))
-                    mat[:3, :3] = reorthogonalize(mat[:3, :3])
-
-            acc = np.zeros((3,), dtype=np.float32)
-            if all_keys[pygame.K_a]:
-                acc[0] -= speed_accel / max_fps
-            if all_keys[pygame.K_d]:
-                acc[0] += speed_accel / max_fps
-            if all_keys[pygame.K_w]:
-                acc[2] -= speed_accel / max_fps
-            if all_keys[pygame.K_s]:
-                acc[2] += speed_accel / max_fps
-
-            if np.dot(acc, acc) == 0.0:
-                vel *= speed_decel  # TODO
-            else:
-                vel += np.dot(mat[:3, :3].T, acc)
-                vel_ratio = min(max_velocity, de) / (np.linalg.norm(vel) + 1e-12)
-                if vel_ratio < 1.0:
-                    vel *= vel_ratio
-            if all_keys[pygame.K_SPACE]:
-                vel *= 10.0
-
-            if recording is not None:
-                recording.append(np.copy(mat))
-                rec_vars.append(np.array(keyvars, dtype=np.float32))
-        else:
-            if playback_ix >= playback.shape[0]:
-                playback = None
-                break
-            else:
-                mat = prevMat * 0.98 + playback[playback_ix] * 0.02
-                mat[:3, :3] = reorthogonalize(mat[:3, :3])
-                keyvars = playback_vars[playback_ix].tolist()
-                save_path = "playback/frame%04d.png" % playback_ix
-                playback_ix += 1
-
-        for i in range(3):
-            shader.set(str(i), keyvars[i])
-        shader.set("v", np.array(keyvars[3:6]))
-        shader.set("pos", mat[3, :3])
-
-        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT)
-        glUniformMatrix4fv(matID, 1, False, mat)
-        glUniformMatrix4fv(prevMatID, 1, False, prevMat)
-        prevMat = np.copy(mat)
-
-        glDrawArrays(GL_TRIANGLE_STRIP, 0, 4)
-        if save_path is not None:
-            save_frame(save_path)
-            print("Saved", save_path)
-            save_path = None
-        pygame.display.flip()
-        clock.tick(max_fps)
-        frame_num += 1
-        print(clock.get_fps())
+    sys.exit(main())

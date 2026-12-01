@@ -1,6 +1,6 @@
-# Python 3.10 or newer (tested with 3.12 and 3.13); needs an OpenGL 2.1 / GLSL 1.20 capable GPU or Mesa
+# Python 3.12 or 3.13; needs an OpenGL 2.1 / GLSL 1.20 capable GPU or Mesa
 PyOpenGL==3.1.10
 pygame==2.6.1
 numpy==2.5.5
-# Tests
+# tests
 pytest==9.2.0

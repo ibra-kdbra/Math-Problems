@@ -17,7 +17,10 @@ sys.path.insert(0, HERE)
 import pygame  # noqa: E402
 
 if __name__ == "__main__":
-    presses = [pygame.key.key_code(name) for name in sys.argv[1:]]
+    # K_c, K_p, K_r ... and K_ESCAPE (pygame.key.key_code would need pygame.init())
+    presses = [getattr(pygame, f"K_{name}", None) or getattr(pygame, f"K_{name.upper()}")
+               for name in sys.argv[1:]]
+    names = sys.argv[1:]
     real_get = pygame.event.get
     frame = [0]
 
@@ -26,8 +29,9 @@ if __name__ == "__main__":
         frame[0] += 1
         step = frame[0] - 3
         if 0 <= step < len(presses):
-            print(f"pressing {pygame.key.name(presses[step])}", flush=True)
-            events.append(pygame.event.Event(pygame.KEYDOWN, key=presses[step], mod=0, unicode="", scancode=0))
+            print(f"pressing {names[step]}", flush=True)
+            events.append(pygame.event.Event(pygame.KEYDOWN, key=presses[step], mod=0, unicode="",
+                                             scancode=0))
         return events
 
     pygame.event.get = scripted_get

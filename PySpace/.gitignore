@@ -1,8 +1,9 @@
-*.bmp
-*.mp4
-*.npy
-*.png
-*.prproj
-*.pyc
+# written by the demo in the folder it runs from
+screenshot.png
+recording.npy
+rec_vars.npy
+playback/
 
-frag_gen.glsl
+__pycache__/
+*.pyc
+.venv/
