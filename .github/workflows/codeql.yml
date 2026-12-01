@@ -53,8 +53,6 @@ jobs:
             paths-ignore:
               - "**/node_modules/**"
               - docs/dist
-              - Math_Chaos/LeaPHI/lib/ImGui
-              - Math_Chaos/Lenia/JavaScript/libs
       - name: Build the Go module
         if: matrix.language == 'go'
         working-directory: Math_Chaos/Physarum
@@ -83,7 +81,7 @@ jobs:
         run: |
           cppcheck --enable=warning,performance,portability --inline-suppr --library=qt --std=c++17 \
             --quiet -j "$(nproc)" --xml --suppress=missingIncludeSystem \
-            -i Math_Chaos/LeaPHI/lib -i Math_Chaos/Lenia -i docs . 2> cppcheck.xml
+            -i docs . 2> cppcheck.xml
           python3 scripts/cppcheck_sarif.py cppcheck.xml cppcheck.sarif | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: github/codeql-action/upload-sarif@v4
         with:

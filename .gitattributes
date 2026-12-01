@@ -28,8 +28,6 @@ gradlew             text eol=lf
 *.wasm  binary
 
 # GitHub language statistics: vendored and generated code.
-Math_Chaos/LeaPHI/lib/**               linguist-vendored
-Math_Chaos/Lenia/JavaScript/libs/**    linguist-vendored
 **/*.min.js                            linguist-vendored
 Math_Chaos/Lenia/**/*.ipynb            linguist-language=Python
 Math_Chaos/Lenia/**/*.html             linguist-language=JavaScript
