@@ -189,7 +189,8 @@ void RDataNULL::decode(Buffer &buffer, const uint size)
     // get data from buffer
     const char *data = buffer.getBytes(size);
 
-    // allocate new memory
+    // replace data from an earlier decode
+    delete[] mData;
     mData = new char[size];
 
     // copy rdata
@@ -257,7 +258,7 @@ std::string RDataSOA::asString()
 {
     ostringstream text;
     text << "<<SOA mname=" << mMName << " rname=" << mRName << " serial=" << mSerial;
-    text << " refresh=" << mRefresh << " retry=" << mRefresh << " retry=" << mRetry;
+    text << " refresh=" << mRefresh << " retry=" << mRetry;
     text << " expire=" << mExpire << " minimum=" << mMinimum;
     return text.str();
 }
@@ -322,6 +323,10 @@ RDataWKS::~RDataWKS()
 
 void RDataWKS::decode(Buffer &buffer, const uint size)
 {
+    // address (4 bytes) and protocol (1 byte) are mandatory, the bitmap may be empty
+    if (size < 5)
+        throw(Exception("Decoding of WKS record failed - RDATA is shorter than 5 bytes."));
+
     // get ip address
     const char *data = buffer.getBytes(4);
     for (uint i = 0; i < 4; i++)
@@ -331,14 +336,18 @@ void RDataWKS::decode(Buffer &buffer, const uint size)
     mProtocol = buffer.get8bits();
 
     // get bitmap
-    mBitmapSize = size - 5;
-    data = buffer.getBytes(mBitmapSize);
+    const uint bitmapSize = size - 5;
+    data = buffer.getBytes(bitmapSize);
 
-    // allocate new memory
-    mBitmap = new char[size];
-
-    // copy rdata
-    std::memcpy(mBitmap, data, mBitmapSize);
+    // replace any bitmap from an earlier decode
+    delete[] mBitmap;
+    mBitmap = NULL;
+    mBitmapSize = bitmapSize;
+    if (mBitmapSize > 0)
+    {
+        mBitmap = new char[mBitmapSize];
+        std::memcpy(mBitmap, data, mBitmapSize);
+    }
 }
 
 void RDataWKS::encode(Buffer &buffer)
@@ -528,7 +537,7 @@ void ResourceRecord::decode(Buffer &buffer)
                 mRData = new RDataA();
                 break;
             case RDATA_WKS:
-                mRData = new RDataA();
+                mRData = new RDataWKS();
                 break;
             case RDATA_AAAA:
                 mRData = new RDataAAAA();

@@ -394,6 +394,7 @@ class RDataWKS: public RData {
         uint getProtocol() { return mProtocol; };
 
         uint getBitmapSize() { return mBitmapSize; }
+        const char* getBitmap() { return mBitmap; }
 
         virtual void decode(Buffer &buffer, const uint size);
         virtual void encode(Buffer &buffer);
@@ -446,13 +447,13 @@ class RDataNAPTR : public RData {
         uint getOrder() { return mOrder; };
         void setPreference(uint newPreference) { mPreference = newPreference; };
         uint getPreference() { return mPreference; };
-        void setFlags (std::string newFlags) { mFlags = newFlags; };
+        void setFlags (const std::string& newFlags) { mFlags = newFlags; };
         std::string getFlags () { return mFlags; };
-        void setServices (std::string newServices) { mServices = newServices; };
+        void setServices (const std::string& newServices) { mServices = newServices; };
         std::string getServices () { return mServices; };
-        void setRegExp (std::string newRegExp) { mRegExp = newRegExp; };
+        void setRegExp (const std::string& newRegExp) { mRegExp = newRegExp; };
         std::string getRegExp () { return mRegExp; };
-        void setReplacement (std::string newReplacement) { mReplacement = newReplacement; };
+        void setReplacement (const std::string& newReplacement) { mReplacement = newReplacement; };
         std::string getReplacement () { return mReplacement; };
 
         virtual void decode(Buffer &buffer, const uint size);
@@ -486,7 +487,7 @@ class RDataSRV : public RData {
         uint getWeight() const { return mWeight; };
         void setPort(const uint newPort) { mPort = newPort; };
         uint getPort() const { return mPort; };
-        void setTarget(const std::string newTarget) { mTarget = newTarget; };
+        void setTarget(const std::string& newTarget) { mTarget = newTarget; };
         std::string getTarget() const { return mTarget; };
 
     private:
@@ -555,20 +556,21 @@ class ResourceRecord
         ResourceRecord() : mName(""), mType (RDATA_NULL), mClass(CLASS_IN), mTtl(0), mRDataSize(0), mRData(NULL) { };
         ~ResourceRecord();
 
-        void setName(std::string newName) { mName = newName; };
-        uint getName() const;
+        void setName(const std::string& newName) { mName = newName; };
+        std::string getName() const { return mName; };
 
         void setType(const eRDataType type) { mType = type; };
-        eRDataType getType() const;
+        eRDataType getType() const { return mType; };
 
         void setClass(eClass newClass) { mClass = newClass; };
-        eClass getClass() const;
+        eClass getClass() const { return mClass; };
 
         void setTtl(uint newTtl) { mTtl = newTtl; };
-        uint getTtl() const;
+        uint getTtl() const { return mTtl; };
 
         void setRData(RData *newRData) { mRData = newRData; mType = newRData->getType(); };
-        //const char* getRData() const;
+        // decoded RDATA (owned by the record), NULL when RDLENGTH is 0
+        RData* getRData() const { return mRData; };
 
         void decode(Buffer &buffer);
         void encode(Buffer &buffer);

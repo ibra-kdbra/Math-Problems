@@ -152,7 +152,7 @@ class Message {
         static const uint typeResponse = 1;
 
         // Constructor.
-        Message() : mId(0), mQr(typeQuery), mOpCode(0), mAA(0), mTC(0), mRD(0), mRA(0), mRCode(0) { }
+        Message() : mId(0), mQr(typeQuery), mOpCode(0), mAA(0), mTC(0), mRD(0), mRA(0), mZ(0), mRCode(0) { }
 
         // Virtual desctructor
         ~Message();
@@ -189,6 +189,10 @@ class Message {
         void setRA(const uint newRA) { mRA = newRA & 1; }
         uint getRA() { return mRA; }
 
+        // The three bits between RA and RCODE: Z (reserved, must be zero in RFC 1035), AD and CD (RFC 4035)
+        void setZ(const uint newZ) { mZ = newZ & 7; }
+        uint getZ() { return mZ; }
+
         void setRCode(const uint newRCode) { mRCode = newRCode & 15; }
         uint getRCode() { return mRCode; }
 
@@ -219,6 +223,7 @@ class Message {
         uint mTC;
         uint mRD;
         uint mRA;
+        uint mZ;
         uint mRCode;
 
         std::vector<QuerySection*> mQueries;

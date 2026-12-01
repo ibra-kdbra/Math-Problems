@@ -1,3 +1,4 @@
+#!/usr/bin/env bash
 set -o errexit
 set -o pipefail
 set -o nounset
@@ -7,4 +8,4 @@ cd build
 
 cmake ../src
 make
-./unittests
+ctest --output-on-failure

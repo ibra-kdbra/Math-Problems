@@ -25,23 +25,34 @@ and vice versa.
   theme="dark"
   items={[
     { code: "RFC 1035", description: "DOMAIN NAMES - IMPLEMENTATION AND SPECIFICATION" },
+    { code: "RFC 2782", description: "A DNS RR for specifying the location of services (DNS SRV)" },
     { code: "RFC 2915", description: "The Naming Authority Pointer (NAPTR) DNS Resource Record" },
     { code: "RFC 3596", description: "DNS Extensions to Support IP Version 6" }
   ]}
 />
 
 
-### Other tests
+### Tests
+
+`ctest --test-dir build` runs `unittests` (every record type, header flags and RCODE, name compression,
+and wire-format messages captured with dnspython) and `fuzz_corpus`, which feeds every file in
+`fuzz/corpus/` (seed messages and regression inputs for fixed bugs) to the fuzz target
+`src/fuzz_decode.cpp`. The fuzz target decodes, prints and re-encodes each input and checks that the
+library decodes its own output back to the same bytes. Commands are run from the project directory.
 
 <CommandChecklist
   theme="light"
   size="lg"
   commands={[
-    { label: "Memory check with valgrind", code: "valgrind --leak-check=full ./unittests" },
-    { label: "Lint with cppcheck", code: "cppcheck --enable=all *cpp" },
-    { label: "Fake server tested against", code: "Codenomicon DNS suite" }
+    { label: "Unit and corpus tests under ASan and UBSan", code: "cmake -S src -B build-asan -DDNSLIB_SANITIZERS=ON && cmake --build build-asan && ctest --test-dir build-asan" },
+    { label: "Fuzz with libFuzzer (clang)", code: "cmake -S src -B build-fuzz -DCMAKE_CXX_COMPILER=clang++ -DDNSLIB_FUZZER=ON && cmake --build build-fuzz && cp -r fuzz/corpus /tmp/dnslib-corpus && build-fuzz/fuzz_decode -max_len=512 -max_total_time=300 /tmp/dnslib-corpus" },
+    { label: "Regenerate the corpus (needs dnspython)", code: "python3 fuzz/make_corpus.py" },
+    { label: "Memory check with valgrind", code: "valgrind --leak-check=full build/unittests" },
+    { label: "Lint with cppcheck", code: "cppcheck --enable=warning src/*.cpp" }
   ]}
 />
+
+The original author also tested the fake server against the Codenomicon DNS suite, which is not part of this repository.
 
 
 
@@ -72,6 +83,7 @@ and vice versa.
     ```
     ./unittests
     ```
+    or, from the project directory, `ctest --test-dir build`.
 </Steps>
 
 ## Credits

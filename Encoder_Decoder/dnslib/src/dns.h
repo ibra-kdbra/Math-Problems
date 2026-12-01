@@ -51,6 +51,8 @@ const uint MAX_LABEL_LEN = 63;
 const uint MAX_DOMAIN_LEN = 255;
 // A name of N text characters (without a trailing dot) takes N + 2 bytes on the wire (RFC 1035 limit: 255).
 const uint MAX_DOMAIN_TEXT_LEN = MAX_DOMAIN_LEN - 2;
+// largest message offset a compression pointer can hold (14 bits)
+const uint MAX_COMPRESSION_OFFSET = 0x3FFF;
 
 // CLASS types
 enum eClass : unsigned int {

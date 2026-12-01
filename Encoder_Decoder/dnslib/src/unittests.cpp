@@ -39,11 +39,22 @@
 #include "message.h"
 #include "rr.h"
 #include "buffer.h"
-#include "assert.h"
 #include <algorithm>
+#include <cstdio>
+#include <cstdlib>
 #include <cstring>
 
 using namespace std;
+
+// Like CHECK(), but never compiled out (NDEBUG has no effect), so the checked expression may call
+// the code under test.
+#define CHECK(cond) \
+    do { \
+        if (!(cond)) { \
+            fprintf(stderr, "%s:%d: check failed: %s\n", __FILE__, __LINE__, #cond); \
+            abort(); \
+        } \
+    } while (0)
 
 void testBuffer()
 {
@@ -52,16 +63,16 @@ void testBuffer()
     dns::Buffer b(b1, sizeof(b1));
 
     std::string strCheck = b.getDnsCharacterString();
-    assert (strCheck == "hello");
+    CHECK (strCheck == "hello");
 
     strCheck = b.getDnsCharacterString();
-    assert (strCheck == "");
+    CHECK (strCheck == "");
 
     // check decoding of domain name
     char b2[] = "\x03\x77\x77\x77\x06\x67\x6f\x6f\x67\x6c\x65\x03\x63\x6f\x6d\x00";
     dns::Buffer buff2(b2, sizeof(b2) - 1);
     strCheck  = buff2.getDnsDomainName();
-    assert (strCheck == "www.google.com");
+    CHECK (strCheck == "www.google.com");
 }
 
 // check encoding of empty domain name
@@ -70,8 +81,8 @@ void testBufferEmptyDomainName()
     char buffer[] = "xxxxxxxxxxxxxxxxxxxxxxxxxxxxx";
     dns::Buffer dnsBuffer(buffer, sizeof(buffer) - 1);
     dnsBuffer.putDnsDomainName("");
-    assert (buffer[0] == '\x00');
-    assert (buffer[1] == 'x');
+    CHECK (buffer[0] == '\x00');
+    CHECK (buffer[1] == 'x');
 }
 
 // check encoding of domain name
@@ -80,17 +91,17 @@ void testBufferDomainName()
     char buffer[] = "xxxxxxxxxxxxxxxxxxxxxxxxxxxxx";
     dns::Buffer dnsBuffer(buffer, sizeof(buffer) - 1);
     dnsBuffer.putDnsDomainName("abc.com");
-    assert (buffer[0] == '\x03');
-    assert (buffer[1] == 'a');
-    assert (buffer[2] == 'b');
-    assert (buffer[3] == 'c');
-    assert (buffer[4] == '\x03');
-    assert (buffer[5] == 'c');
-    assert (buffer[6] == 'o');
-    assert (buffer[7] == 'm');
+    CHECK (buffer[0] == '\x03');
+    CHECK (buffer[1] == 'a');
+    CHECK (buffer[2] == 'b');
+    CHECK (buffer[3] == 'c');
+    CHECK (buffer[4] == '\x03');
+    CHECK (buffer[5] == 'c');
+    CHECK (buffer[6] == 'o');
+    CHECK (buffer[7] == 'm');
     // check proper termination
-    assert (buffer[8] == '\x00');
-    assert (buffer[9] == 'x');
+    CHECK (buffer[8] == '\x00');
+    CHECK (buffer[9] == 'x');
 }
 
 // check encoding of domain name which ends with '.'
@@ -99,17 +110,17 @@ void testBufferDotEndedDomainName()
     char buffer[] = "xxxxxxxxxxxxxxxxxxxxxxxxxxxxx";
     dns::Buffer dnsBuffer(buffer, sizeof(buffer) - 1);
     dnsBuffer.putDnsDomainName("abc.com.");
-    assert (buffer[0] == '\x03');
-    assert (buffer[1] == 'a');
-    assert (buffer[2] == 'b');
-    assert (buffer[3] == 'c');
-    assert (buffer[4] == '\x03');
-    assert (buffer[5] == 'c');
-    assert (buffer[6] == 'o');
-    assert (buffer[7] == 'm');
+    CHECK (buffer[0] == '\x03');
+    CHECK (buffer[1] == 'a');
+    CHECK (buffer[2] == 'b');
+    CHECK (buffer[3] == 'c');
+    CHECK (buffer[4] == '\x03');
+    CHECK (buffer[5] == 'c');
+    CHECK (buffer[6] == 'o');
+    CHECK (buffer[7] == 'm');
     // check proper termination
-    assert (buffer[8] == '\x00');
-    assert (buffer[9] == 'x');
+    CHECK (buffer[8] == '\x00');
+    CHECK (buffer[9] == 'x');
 }
 
 void testBufferCharacterString()
@@ -118,15 +129,15 @@ void testBufferCharacterString()
     char b1[] = "xxxxxxxxxxxxxxxxxxxxxxxxxxxxx";
     dns::Buffer buff1(b1, sizeof(b1) - 1);
     buff1.putDnsCharacterString("");
-    assert (b1[0] == '\x00');
-    assert (b1[1] == 'x');
+    CHECK (b1[0] == '\x00');
+    CHECK (b1[1] == 'x');
 
     buff1.setPos(0);
     buff1.putDnsCharacterString("ah");
-    assert (b1[0] == '\x02');
-    assert (b1[1] == 'a');
-    assert (b1[2] == 'h');
-    assert (b1[3] == 'x');
+    CHECK (b1[0] == '\x02');
+    CHECK (b1[1] == 'a');
+    CHECK (b1[2] == 'h');
+    CHECK (b1[3] == 'x');
 }
 
 void testCNAME_MB_MD_MF_MG_MR_NS_PTR()
@@ -137,87 +148,87 @@ void testCNAME_MB_MD_MF_MG_MR_NS_PTR()
 
     dns::RDataCNAME rCNAME;
     rCNAME.decode(buff, wireDataSize);
-    assert (rCNAME.getName() == "www.google.com");
-    assert (rCNAME.getType() == dns::RDATA_CNAME);
+    CHECK (rCNAME.getName() == "www.google.com");
+    CHECK (rCNAME.getType() == dns::RDATA_CNAME);
 
     dns::RDataMB rMB;
     buff.setPos(0);
     rMB.decode(buff, wireDataSize);
-    assert (rMB.getName() == "www.google.com");
-    assert (rMB.getType() == dns::RDATA_MB);
+    CHECK (rMB.getName() == "www.google.com");
+    CHECK (rMB.getType() == dns::RDATA_MB);
 
     dns::RDataMD rMD;
     buff.setPos(0);
     rMD.decode(buff, wireDataSize);
-    assert (rMD.getName() == "www.google.com");
-    assert (rMD.getType() == dns::RDATA_MD);
+    CHECK (rMD.getName() == "www.google.com");
+    CHECK (rMD.getType() == dns::RDATA_MD);
 
     dns::RDataMF rMF;
     buff.setPos(0);
     rMF.decode(buff, wireDataSize);
-    assert (rMF.getName() == "www.google.com");
-    assert (rMF.getType() == dns::RDATA_MF);
+    CHECK (rMF.getName() == "www.google.com");
+    CHECK (rMF.getType() == dns::RDATA_MF);
 
     dns::RDataMG rMG;
     buff.setPos(0);
     rMG.decode(buff, wireDataSize);
-    assert (rMG.getName() == "www.google.com");
-    assert (rMG.getType() == dns::RDATA_MG);
+    CHECK (rMG.getName() == "www.google.com");
+    CHECK (rMG.getType() == dns::RDATA_MG);
 
     dns::RDataMR rMR;
     buff.setPos(0);
     rMR.decode(buff, wireDataSize);
-    assert (rMR.getName() == "www.google.com");
-    assert (rMR.getType() == dns::RDATA_MR);
+    CHECK (rMR.getName() == "www.google.com");
+    CHECK (rMR.getType() == dns::RDATA_MR);
 
     dns::RDataNS rNS;
     buff.setPos(0);
     rNS.decode(buff, wireDataSize);
-    assert (rNS.getName() == "www.google.com");
-    assert (rNS.getType() == dns::RDATA_NS);
+    CHECK (rNS.getName() == "www.google.com");
+    CHECK (rNS.getType() == dns::RDATA_NS);
 
     dns::RDataPTR rPTR;
     buff.setPos(0);
     rPTR.decode(buff, wireDataSize);
-    assert (rPTR.getName() == "www.google.com");
-    assert (rPTR.getType() == dns::RDATA_PTR);
+    CHECK (rPTR.getName() == "www.google.com");
+    CHECK (rPTR.getType() == dns::RDATA_PTR);
 }
 
 void testHINFO()
 {
     dns::RDataHINFO r;
-    assert (r.getType() == dns::RDATA_HINFO);
+    CHECK (r.getType() == dns::RDATA_HINFO);
 }
 
 
 void testMINFO()
 {
     dns::RDataMINFO r;
-    assert (r.getType() == dns::RDATA_MINFO);
+    CHECK (r.getType() == dns::RDATA_MINFO);
 }
 
 void testMX()
 {
     dns::RDataMX r;
-    assert (r.getType() == dns::RDATA_MX);
+    CHECK (r.getType() == dns::RDATA_MX);
 }
 
 void testNULL()
 {
     dns::RDataNULL r;
-    assert (r.getType() == dns::RDATA_NULL);
+    CHECK (r.getType() == dns::RDATA_NULL);
 }
 
 void testSOA()
 {
     dns::RDataSOA r;
-    assert (r.getType() == dns::RDATA_SOA);
+    CHECK (r.getType() == dns::RDATA_SOA);
 }
 
 void testTXT()
 {
     dns::RDataTXT r;
-    assert (r.getType() == dns::RDATA_TXT);
+    CHECK (r.getType() == dns::RDATA_TXT);
 
     char txtData[] = { '\x02', '\x65', '\x65', '\x00'};
     dns::Buffer b(txtData, sizeof(txtData));
@@ -231,16 +242,16 @@ void testTXT()
 void testRDataA()
 {
     dns::RDataA r;
-    assert (r.getType() == dns::RDATA_A);
+    CHECK (r.getType() == dns::RDATA_A);
 
     char addr[] = { '\x01', '\x02', '\x03', '\x04' };
     dns::Buffer b(addr, sizeof(addr));
     r.decode(b, sizeof(addr));
     dns::uchar *addr2 = r.getAddress();
-    assert (addr2[0] == 1);
-    assert (addr2[1] == 2);
-    assert (addr2[2] == 3);
-    assert (addr2[3] == 4);
+    CHECK (addr2[0] == 1);
+    CHECK (addr2[1] == 2);
+    CHECK (addr2[2] == 3);
+    CHECK (addr2[3] == 4);
 
     b.setPos(0);
     r.encode(b);
@@ -249,14 +260,14 @@ void testRDataA()
 void testWKS()
 {
     dns::RDataWKS r;
-    assert (r.getType() == dns::RDATA_WKS);
+    CHECK (r.getType() == dns::RDATA_WKS);
 
     char wksData[] = { '\x01', '\x02', '\x03', '\x04', '\xaa', '\xff', '\xef'};
     dns::Buffer b(wksData, sizeof(wksData));
     r.decode(b, sizeof(wksData));
 
-    assert(r.getProtocol() == 0xaa);
-    assert(r.getBitmapSize() == 2);
+    CHECK(r.getProtocol() == 0xaa);
+    CHECK(r.getBitmapSize() == 2);
 
     b.setPos(0);
     r.encode(b);
@@ -265,14 +276,14 @@ void testWKS()
 void testRDataAAAA()
 {
     dns::RDataAAAA r;
-    assert (r.getType() == dns::RDATA_AAAA);
+    CHECK (r.getType() == dns::RDATA_AAAA);
 
     char addr[] = { '\x01', '\x02', '\x03', '\x04', '\x05', '\x06', '\x07', '\x08', '\x09', '\x0a', '\x0b', '\x0c', '\x0d', '\x0e', '\x0f', '\x10' };
     dns::Buffer b(addr, sizeof(addr));
     r.decode(b, sizeof(addr));
     dns::uchar *addr2 = r.getAddress();
     for (unsigned int i = 0; i < 16; i++)
-        assert (addr2[i] == i + 1);
+        CHECK (addr2[i] == i + 1);
 
     b.setPos(0);
     r.encode(b);
@@ -285,12 +296,12 @@ void testNAPTR()
     char naptr1[] = "\x00\x32\x00\x33\x01\x73\x07\x53\x49\x50\x2b\x44\x32\x54\x00\x04\x5f\x73\x69\x70\x04\x5f\x74\x63\x70\x05\x69\x63\x73\x63\x66\x05\x62\x72\x6e\x35\x36\x03\x69\x69\x74\x03\x69\x6d\x73\x00";
     dns::Buffer b(naptr1, sizeof(naptr1) - 1);
     r.decode(b, sizeof(naptr1) - 1);
-    assert (r.getOrder() == 50);
-    assert (r.getPreference() == 51);
-    assert (r.getFlags() == "s");
-    assert (r.getServices() == "SIP+D2T");
-    assert (r.getRegExp() == "");
-    assert (r.getReplacement() == "_sip._tcp.icscf.brn56.iit.ims");
+    CHECK (r.getOrder() == 50);
+    CHECK (r.getPreference() == 51);
+    CHECK (r.getFlags() == "s");
+    CHECK (r.getServices() == "SIP+D2T");
+    CHECK (r.getRegExp() == "");
+    CHECK (r.getReplacement() == "_sip._tcp.icscf.brn56.iit.ims");
 }
 
 void testSRV()
@@ -298,13 +309,13 @@ void testSRV()
     dns::RDataSRV r;
     char dasrv[] = "\x00\x14\x00\x00\x14\x95\x04\x61\x6c\x74\x32\x0b\x78\x6d\x70\x70\x2d\x73\x65\x72\x76\x65\x72\x01\x6c\x06\x67\x6f\x6f\x67\x6c\x65\x03\x63\x6f\x6d\x00";
 
-    assert (r.getType() == dns::RDATA_SRV);
+    CHECK (r.getType() == dns::RDATA_SRV);
     dns::Buffer b(dasrv, sizeof(dasrv) - 1);
     r.decode(b, sizeof(dasrv) - 1);
-    assert (r.getPriority() == 20);
-    assert (r.getWeight() == 0);
-    assert (r.getPort() == 5269);
-    assert (r.getTarget() == "alt2.xmpp-server.l.google.com");
+    CHECK (r.getPriority() == 20);
+    CHECK (r.getWeight() == 0);
+    CHECK (r.getPort() == 5269);
+    CHECK (r.getTarget() == "alt2.xmpp-server.l.google.com");
 }
 
 // returns true if fn() throws dns::Exception
@@ -329,7 +340,7 @@ void testSRVShortRdata()
     {
         dns::RDataSRV r;
         dns::Buffer b(rdata, size);
-        assert (throwsDnsException([&] { r.decode(b, size); }));
+        CHECK (throwsDnsException([&] { r.decode(b, size); }));
     }
 }
 
@@ -345,8 +356,8 @@ void testSRVRoundTrip()
     char out[64];
     dns::Buffer b(out, sizeof(out));
     r.encode(b);
-    assert (b.getPos() == size);
-    assert (memcmp(out, dasrv, size) == 0);
+    CHECK (b.getPos() == size);
+    CHECK (memcmp(out, dasrv, size) == 0);
 }
 
 // a name of n characters made of 63-character labels
@@ -371,16 +382,16 @@ void testDomainNameLimits()
     {
         dns::Buffer w(buffer, sizeof(buffer));
         w.putDnsDomainName(nameOfLength(253), false);
-        assert (w.getPos() == 255);
+        CHECK (w.getPos() == 255);
         dns::Buffer r(buffer, sizeof(buffer));
-        assert (r.getDnsDomainName(false) == nameOfLength(253));
+        CHECK (r.getDnsDomainName(false) == nameOfLength(253));
     }
 
     // 254 and 255 characters would need 256 and 257 bytes
     for (size_t n : {254, 255})
     {
         dns::Buffer w(buffer, sizeof(buffer));
-        assert (throwsDnsException([&] { w.putDnsDomainName(nameOfLength(n), false); }));
+        CHECK (throwsDnsException([&] { w.putDnsDomainName(nameOfLength(n), false); }));
     }
 
     // a 255-character name on the wire (257 bytes) is rejected when decoding
@@ -394,14 +405,266 @@ void testDomainNameLimits()
         }
         buffer[pos++] = 0;
         dns::Buffer r(buffer, pos);
-        assert (throwsDnsException([&] { r.getDnsDomainName(false); }));
+        CHECK (throwsDnsException([&] { r.getDnsDomainName(false); }));
     }
 
     // empty labels are invalid
     {
         dns::Buffer w(buffer, sizeof(buffer));
-        assert (throwsDnsException([&] { w.putDnsDomainName("a..b", false); }));
+        CHECK (throwsDnsException([&] { w.putDnsDomainName("a..b", false); }));
     }
+}
+
+// RFC 1035 3.4.2: WKS RDATA is a 4-byte address, a protocol byte and a bitmap; anything shorter than
+// 5 bytes must be rejected instead of underflowing the bitmap size
+void testWKSShortRdata()
+{
+    char rdata[] = { '\x01', '\x02', '\x03', '\x04', '\x06', '\xff', '\xff', '\x00' };
+    for (uint size = 0; size < 5; size++)
+    {
+        dns::RDataWKS r;
+        dns::Buffer b(rdata, sizeof(rdata));
+        CHECK (throwsDnsException([&] { r.decode(b, size); }));
+    }
+
+    // an empty bitmap is valid
+    dns::RDataWKS r;
+    dns::Buffer b(rdata, 5);
+    r.decode(b, 5);
+    CHECK (r.getBitmapSize() == 0);
+}
+
+// a huge read must not wrap the bounds check around
+void testBufferHugeRead()
+{
+    char data[8] = { 0 };
+    dns::Buffer b(data, sizeof(data));
+    b.getBytes(4);
+    CHECK (throwsDnsException([&] { b.getBytes(0xFFFFFFFCu); }));
+    CHECK (throwsDnsException([&] { b.getBytes(5); }));
+    b.getBytes(4);
+    CHECK (b.getPos() == 8);
+}
+
+// encode the message again and compare it with the wire data it was decoded from
+static void checkReencodesTo(dns::Message& m, const char* wire, uint size)
+{
+    char out[dns::MAX_MSG_LEN];
+    uint outSize = 0;
+    m.encode(out, sizeof(out), outSize);
+    CHECK (outSize == size);
+    CHECK (memcmp(out, wire, size) == 0);
+}
+
+// response with one WKS answer (1.2.3.4, protocol 6, ports 0-15), encoded with dnspython 2.9
+void testWKSMessage()
+{
+    char packet[] = "\x01\x02\x81\x00\x00\x01\x00\x01\x00\x00\x00\x00\x04\x68\x6f\x73\x74\x07\x65\x78\x61\x6d\x70\x6c\x65\x00\x00\x0b\x00\x01\xc0\x0c\x00\x0b\x00\x01\x00\x00\x01\x2c\x00\x07\x01\x02\x03\x04\x06\xff\xff";
+    const uint size = sizeof(packet) - 1;
+    dns::Message m;
+    m.decode(packet, size);
+    CHECK (m.getAnCount() == 1);
+
+    dns::ResourceRecord* rr = m.getAnswers()[0];
+    CHECK (rr->getType() == dns::RDATA_WKS);
+    CHECK (rr->getName() == "host.example");
+    CHECK (rr->getTtl() == 300);
+    CHECK (rr->getRData()->getType() == dns::RDATA_WKS);
+    dns::RDataWKS* wks = static_cast<dns::RDataWKS*>(rr->getRData());
+    const dns::uchar* addr = wks->getAddress();
+    CHECK (addr[0] == 1 && addr[1] == 2 && addr[2] == 3 && addr[3] == 4);
+    CHECK (wks->getProtocol() == 6);
+    CHECK (wks->getBitmapSize() == 2);
+    CHECK (memcmp(wks->getBitmap(), "\xff\xff", 2) == 0);
+
+    checkReencodesTo(m, packet, size);
+}
+
+// responses whose last two bytes are a compression pointer (CNAME, MX), encoded with dnspython 2.9
+void testTrailingCompressionPointer()
+{
+    // www.example.com. 3600 IN CNAME example.com.  (RDATA is the pointer c0 10)
+    char cname[] = "\x12\x34\x81\x00\x00\x01\x00\x01\x00\x00\x00\x00\x03\x77\x77\x77\x07\x65\x78\x61\x6d\x70\x6c\x65\x03\x63\x6f\x6d\x00\x00\x05\x00\x01\xc0\x0c\x00\x05\x00\x01\x00\x00\x0e\x10\x00\x02\xc0\x10";
+    dns::Message m;
+    m.decode(cname, sizeof(cname) - 1);
+    CHECK (m.getAnCount() == 1);
+    dns::ResourceRecord* rr = m.getAnswers()[0];
+    CHECK (rr->getName() == "www.example.com");
+    CHECK (rr->getType() == dns::RDATA_CNAME);
+    CHECK (static_cast<dns::RDataCNAME*>(rr->getRData())->getName() == "example.com");
+    checkReencodesTo(m, cname, sizeof(cname) - 1);
+
+    // example.com. 300 IN MX 10 mail.example.com.  (RDATA ends with the pointer c0 0c)
+    char mx[] = "\x00\x07\x81\x00\x00\x01\x00\x01\x00\x00\x00\x00\x07\x65\x78\x61\x6d\x70\x6c\x65\x03\x63\x6f\x6d\x00\x00\x0f\x00\x01\xc0\x0c\x00\x0f\x00\x01\x00\x00\x01\x2c\x00\x09\x00\x0a\x04\x6d\x61\x69\x6c\xc0\x0c";
+    m.decode(mx, sizeof(mx) - 1);
+    rr = m.getAnswers()[0];
+    dns::RDataMX* rmx = static_cast<dns::RDataMX*>(rr->getRData());
+    CHECK (rmx->getPreference() == 10);
+    CHECK (rmx->getExchange() == "mail.example.com");
+    checkReencodesTo(m, mx, sizeof(mx) - 1);
+
+    // the position just past the end of a buffer is a valid position, beyond it is not
+    char data[4] = { 0 };
+    dns::Buffer b(data, sizeof(data));
+    b.setPos(4);
+    CHECK (throwsDnsException([&] { b.get8bits(); }));
+    CHECK (throwsDnsException([&] { b.setPos(5); }));
+}
+
+// every header bit and every RCODE survive encode + decode (RFC 1035 4.1.1)
+void testHeaderRoundTrip()
+{
+    for (uint rcode = 0; rcode < 16; rcode++)
+    {
+        for (uint bits = 0; bits < 64; bits++)
+        {
+            dns::Message m;
+            m.setId(0xa5c3);
+            m.setQr(bits & 1);
+            m.setAA((bits >> 1) & 1);
+            m.setTC((bits >> 2) & 1);
+            m.setRD((bits >> 3) & 1);
+            m.setRA((bits >> 4) & 1);
+            m.setZ(bits & 1 ? 5 : 2);
+            m.setOpCode((bits + rcode) & 15);
+            m.setRCode(rcode);
+
+            char wire[12];
+            uint size = 0;
+            m.encode(wire, sizeof(wire), size);
+            CHECK (size == 12);
+
+            dns::Message d;
+            d.decode(wire, size);
+            CHECK (d.getId() == 0xa5c3);
+            CHECK (d.getQr() == m.getQr());
+            CHECK (d.getOpCode() == m.getOpCode());
+            CHECK (d.getAA() == m.getAA());
+            CHECK (d.getTC() == m.getTC());
+            CHECK (d.getRD() == m.getRD());
+            CHECK (d.getRA() == m.getRA());
+            CHECK (d.getZ() == m.getZ());
+            CHECK (d.getRCode() == rcode);
+        }
+    }
+
+    // NXDOMAIN response for nope.example. A, encoded with dnspython 2.9
+    char nx[] = "\xbe\xef\x81\x03\x00\x01\x00\x00\x00\x00\x00\x00\x04\x6e\x6f\x70\x65\x07\x65\x78\x61\x6d\x70\x6c\x65\x00\x00\x01\x00\x01";
+    dns::Message m;
+    m.decode(nx, sizeof(nx) - 1);
+    CHECK (m.getRCode() == 3);
+    CHECK (m.getQr() == 1);
+    CHECK (m.getRD() == 1);
+    checkReencodesTo(m, nx, sizeof(nx) - 1);
+}
+
+// "abc.com." is the fully qualified form of "abc.com" and must give the same wire bytes
+void testBufferDotEndedDomainNameNoCompression()
+{
+    char buffer[] = "xxxxxxxxxxxxxxxxxxxxxxxxxxxxx";
+    dns::Buffer dnsBuffer(buffer, sizeof(buffer) - 1);
+    dnsBuffer.putDnsDomainName("abc.com.", false);
+    CHECK (dnsBuffer.getPos() == 9);
+    CHECK (memcmp(buffer, "\x03" "abc" "\x03" "com" "\x00" "x", 10) == 0);
+
+    // root name: a single zero byte, with and without compression
+    for (int compression = 0; compression < 2; compression++)
+    {
+        char root[] = "xxxx";
+        dns::Buffer b(root, sizeof(root) - 1);
+        b.putDnsDomainName(".", compression);
+        b.putDnsDomainName("", compression);
+        CHECK (b.getPos() == 2);
+        CHECK (memcmp(root, "\x00\x00x", 3) == 0);
+    }
+
+    // empty labels (leading dot, two trailing dots) are rejected
+    for (const char* bad : { ".abc.com", "abc.com..", ".." })
+    {
+        dns::Buffer b(buffer, sizeof(buffer) - 1);
+        CHECK (throwsDnsException([&] { b.putDnsDomainName(bad, false); }));
+        CHECK (throwsDnsException([&] { b.putDnsDomainName(bad, true); }));
+    }
+}
+
+// compression may only point at a complete suffix (labels up to the terminating zero)
+void testCompressionTarget()
+{
+    char buffer[64];
+
+    // "abc.com." after "abc.com.org" shares no suffix with it and is written in full
+    {
+        dns::Buffer b(buffer, sizeof(buffer));
+        b.putDnsDomainName("abc.com.org");
+        b.putDnsDomainName("abc.com.");
+        CHECK (b.getPos() == 13 + 9);
+        CHECK (memcmp(buffer + 13, "\x03" "abc" "\x03" "com" "\x00", 9) == 0);
+
+        dns::Buffer r(buffer, b.getPos());
+        CHECK (r.getDnsDomainName() == "abc.com.org");
+        CHECK (r.getDnsDomainName() == "abc.com");
+    }
+
+    // a repeated name (with or without the trailing dot) becomes a pointer to the first one,
+    // including when the first one ends exactly at the current position
+    {
+        dns::Buffer b(buffer, sizeof(buffer));
+        b.putDnsDomainName("abc.com");
+        b.putDnsDomainName("abc.com.");
+        b.putDnsDomainName("www.abc.com");
+        CHECK (b.getPos() == 9 + 2 + 6);
+        CHECK (memcmp(buffer + 9, "\xc0\x00" "\x03" "www" "\xc0\x00", 8) == 0);
+
+        dns::Buffer r(buffer, b.getPos());
+        CHECK (r.getDnsDomainName() == "abc.com");
+        CHECK (r.getDnsDomainName() == "abc.com");
+        CHECK (r.getDnsDomainName() == "www.abc.com");
+        CHECK (r.getPos() == b.getPos());
+    }
+
+    // "com" is a suffix of "abc.com"
+    {
+        dns::Buffer b(buffer, sizeof(buffer));
+        b.putDnsDomainName("abc.com");
+        b.putDnsDomainName("com");
+        CHECK (b.getPos() == 9 + 2);
+        CHECK (memcmp(buffer + 9, "\xc0\x04", 2) == 0);
+    }
+}
+
+// a link to the root name ends the name without adding a label (found by fuzz_decode)
+void testPointerToRoot()
+{
+    char wire[] = "\x00\x03ns0\xc0\x00";
+    dns::Buffer b(wire, sizeof(wire) - 1);
+    b.setPos(1);
+    CHECK (b.getDnsDomainName() == "ns0");
+    CHECK (b.getPos() == sizeof(wire) - 1);
+}
+
+// pointers hold 14-bit offsets, so names beyond offset 0x3FFF are never used as targets
+void testCompressionOffsetLimit()
+{
+    std::vector<char> big(0x4000 + 64, 'x');
+    dns::Buffer b(big.data(), big.size());
+    b.setPos(0x4000);
+    b.putDnsDomainName("abc.com");
+    const uint second = b.getPos();
+    b.putDnsDomainName("abc.com");
+    CHECK (b.getPos() == second + 9);
+    CHECK (memcmp(big.data() + second, "\x03" "abc" "\x03" "com" "\x00", 9) == 0);
+}
+
+// SOA text form lists every field once (values from dnspython 2.9)
+void testSOAAsString()
+{
+    char soa[] = "\x02\x6e\x73\x07\x65\x78\x61\x6d\x70\x6c\x65\x00\x05\x61\x64\x6d\x69\x6e\x07\x65\x78\x61\x6d\x70\x6c\x65\x00\x78\xa3\xf1\x75\x00\x00\x1c\x20\x00\x00\x0e\x10\x00\x12\x75\x00\x00\x00\x01\x2c";
+    dns::RDataSOA r;
+    dns::Buffer b(soa, sizeof(soa) - 1);
+    r.decode(b, sizeof(soa) - 1);
+    CHECK (r.getRefresh() == 7200);
+    CHECK (r.getRetry() == 3600);
+    CHECK (r.asString() == "<<SOA mname=ns.example rname=admin.example serial=2024010101 refresh=7200 retry=3600 expire=1209600 minimum=300");
 }
 
 void testPacket()
@@ -410,44 +673,44 @@ void testPacket()
     char packet1[] = "\xd5\xad\x81\x80\x00\x00\x00\x00\x00\x00\x00\x00";
     dns::Message m1;
     m1.decode(packet1, sizeof(packet1) - 1);
-    assert (m1.getId() == 0xd5ad);
-    assert (m1.getOpCode() == 0);
-    assert (m1.getAA() == 0);
-    assert (m1.getTC() == 0);
-    assert (m1.getRD() == 1);
-    assert (m1.getRA() == 1);
-    assert (m1.getRCode() == 0);
-    assert (m1.getQdCount() == 0);
-    assert (m1.getAnCount() == 0);
-    assert (m1.getNsCount() == 0);
-    assert (m1.getArCount() == 0);
+    CHECK (m1.getId() == 0xd5ad);
+    CHECK (m1.getOpCode() == 0);
+    CHECK (m1.getAA() == 0);
+    CHECK (m1.getTC() == 0);
+    CHECK (m1.getRD() == 1);
+    CHECK (m1.getRA() == 1);
+    CHECK (m1.getRCode() == 0);
+    CHECK (m1.getQdCount() == 0);
+    CHECK (m1.getAnCount() == 0);
+    CHECK (m1.getNsCount() == 0);
+    CHECK (m1.getArCount() == 0);
 
     // check raw resource records
     char packet2[] = "\xd5\xad\x81\x80\x00\x01\x00\x05\x00\x00\x00\x00\x03\x77\x77\x77\x06\x67\x6f\x6f\x67\x6c\x65\x03\x63\x6f\x6d\x00\x00\x01\x00\x01\xc0\x0c\x00\x05\x00\x01\x00\x00\x00\x05\x00\x08\x03\x77\x77\x77\x01\x6c\xc0\x10\xc0\x2c\x00\x01\x00\x01\x00\x00\x00\x05\x00\x04\x42\xf9\x5b\x68\xc0\x2c\x00\x01\x00\x01\x00\x00\x00\x05\x00\x04\x42\xf9\x5b\x63\xc0\x2c\x00\x01\x00\x01\x00\x00\x00\x05\x00\x04\x42\xf9\x5b\x67\xc0\x2c\x00\x01\x00\x01\x00\x00\x00\x05\x00\x04\x42\xf9\x5b\x93";
     m1.decode(packet2, sizeof(packet2) - 1);
-    assert (m1.getQdCount() == 1);
-    assert (m1.getAnCount() == 5);
-    assert (m1.getNsCount() == 0);
-    assert (m1.getArCount() == 0);
+    CHECK (m1.getQdCount() == 1);
+    CHECK (m1.getAnCount() == 5);
+    CHECK (m1.getNsCount() == 0);
+    CHECK (m1.getArCount() == 0);
 
     std::vector<dns::QuerySection*> qs = m1.getQueries();
-    assert (qs[0]->getType() == dns::CLASS_IN);
-    assert (qs[0]->getClass() == dns::QCLASS_IN);
-    assert (qs[0]->getName() == "www.google.com");
+    CHECK (qs[0]->getType() == dns::CLASS_IN);
+    CHECK (qs[0]->getClass() == dns::QCLASS_IN);
+    CHECK (qs[0]->getName() == "www.google.com");
 
     std::vector<dns::ResourceRecord*> answers = m1.getAnswers();
     std::string expected[] = {"<<CNAME domainName=www.l.google.com\n", "<<RData A addr=66.249.91.104\n", "<<RData A addr=66.249.91.99\n", "<<RData A addr=66.249.91.103\n", "<<RData A addr=66.249.91.147\n"};
     for (long unsigned int i = 0; i < answers.size(); i++) {
-        assert(answers[i]->asString() == expected[i]);
+        CHECK(answers[i]->asString() == expected[i]);
     }
 
     // check naptr resource records
     char packet3[] = "\x14\x38\x85\x80\x00\x01\x00\x03\x00\x00\x00\x00\x05\x62\x72\x6e\x35\x36\x03\x69\x69\x74\x03\x69\x6d\x73\x00\x00\x23\x00\x01\xc0\x0c\x00\x23\x00\x01\x00\x00\x00\x3c\x00\x2e\x00\x32\x00\x33\x01\x73\x07\x53\x49\x50\x2b\x44\x32\x54\x00\x04\x5f\x73\x69\x70\x04\x5f\x74\x63\x70\x05\x69\x63\x73\x63\x66\x05\x62\x72\x6e\x35\x36\x03\x69\x69\x74\x03\x69\x6d\x73\x00\xc0\x4a\x00\x23\x00\x01\x00\x00\x00\x3c\x00\x2f\x00\x0a\x00\x0a\x01\x73\x07\x53\x49\x50\x2b\x44\x32\x53\x00\x04\x5f\x73\x69\x70\x05\x5f\x73\x63\x74\x70\x05\x69\x63\x73\x63\x66\x05\x62\x72\x6e\x35\x36\x03\x69\x69\x74\x03\x69\x6d\x73\x00\xc0\x85\x00\x23\x00\x01\x00\x00\x00\x3c\x00\x2e\x00\x32\x00\x32\x01\x73\x07\x53\x49\x50\x2b\x44\x32\x55\x00\x04\x5f\x73\x69\x70\x04\x5f\x75\x64\x70\x05\x69\x63\x73\x63\x66\x05\x62\x72\x6e\x35\x36\x03\x69\x69\x74\x03\x69\x6d\x73\x00";
     m1.decode(packet3, sizeof(packet3) - 1);
-    assert (m1.getQdCount() == 1);
-    assert (m1.getAnCount() == 3);
-    assert (m1.getNsCount() == 0);
-    assert (m1.getArCount() == 0);
+    CHECK (m1.getQdCount() == 1);
+    CHECK (m1.getAnCount() == 3);
+    CHECK (m1.getNsCount() == 0);
+    CHECK (m1.getArCount() == 0);
 
     char packetSOA[] = "\x00\x00\x21\x00\x00\x01\x00\x01\x00\x00\x00\x00\x03\x64\x6e\x73\x05\x73\x75\x69\x74\x65\x05\x6c\x6f\x63\x61\x6c\x00\x00\x06\x00\x01\x03\x64\x6e\x73\x05\x73\x75\x69\x74\x65\x05\x6c\x6f\x63\x61\x6c\x00\x00\x06\x00\x01\x00\x00\x0e\x10\x00\x36\x03\x64\x6e\x73\x05\x73\x75\x69\x74\x65\x05\x6c\x6f\x63\x61\x6c\x00\x03\x64\x6e\x73\x05\x73\x75\x69\x74\x65\x05\x6c\x6f\x63\x61\x6c\x00\x77\x82\x0d\xbc\x00\x01\x51\x80\x00\x00\x1c\x20\x00\x36\xee\x80\x00\x02\xa3\x00";
     m1.decode(packetSOA, sizeof(packetSOA) - 1);
@@ -570,6 +833,36 @@ int main()
 
     cout << "testDomainNameLimits" << endl;
     testDomainNameLimits();
+
+    cout << "testWKSShortRdata" << endl;
+    testWKSShortRdata();
+
+    cout << "testBufferHugeRead" << endl;
+    testBufferHugeRead();
+
+    cout << "testWKSMessage" << endl;
+    testWKSMessage();
+
+    cout << "testTrailingCompressionPointer" << endl;
+    testTrailingCompressionPointer();
+
+    cout << "testHeaderRoundTrip" << endl;
+    testHeaderRoundTrip();
+
+    cout << "testBufferDotEndedDomainNameNoCompression" << endl;
+    testBufferDotEndedDomainNameNoCompression();
+
+    cout << "testCompressionTarget" << endl;
+    testCompressionTarget();
+
+    cout << "testPointerToRoot" << endl;
+    testPointerToRoot();
+
+    cout << "testCompressionOffsetLimit" << endl;
+    testCompressionOffsetLimit();
+
+    cout << "testSOAAsString" << endl;
+    testSOAAsString();
 
     cout << "testPacket" << endl;
     testPacket();

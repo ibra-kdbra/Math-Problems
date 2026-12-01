@@ -97,6 +97,8 @@ void Message::decode(const char* buffer, const uint bufferSize)
     mTC = (fields >> 9) & 1;
     mRD = (fields >> 8) & 1;
     mRA = (fields >> 7) & 1;
+    mZ = (fields >> 4) & 7;
+    mRCode = fields & 15;
     uint qdCount = buff.get16bits();
     uint anCount = buff.get16bits();
     uint nsCount = buff.get16bits();
@@ -149,6 +151,7 @@ void Message::encode(char* buffer, const uint bufferSize, uint &validSize)
     fields += ((mTC & 1) << 9);
     fields += ((mRD & 1) << 8);
     fields += ((mRA & 1) << 7);
+    fields += ((mZ & 7) << 4);
     fields += ((mRCode & 15));
     buff.put16bits(fields);
     buff.put16bits(mQueries.size());
@@ -180,7 +183,8 @@ string Message::asString()
     ostringstream text;
     text << "Header:" << endl;
     text << "ID: " << showbase << hex << mId << endl << noshowbase;
-    text << "  fields: [ QR: " << mQr << " opCode: " << mOpCode << " ]" << endl;
+    text << "  fields: [ QR: " << mQr << " opCode: " << mOpCode << " AA: " << mAA << " TC: " << mTC;
+    text << " RD: " << mRD << " RA: " << mRA << " Z: " << mZ << " rCode: " << mRCode << " ]" << endl;
     text << "  QDcount: " << mQueries.size() << endl;
     text << "  ANcount: " << mAnswers.size() << endl;
     text << "  NScount: " << mAuthorities.size() << endl;

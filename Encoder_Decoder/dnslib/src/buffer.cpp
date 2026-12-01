@@ -206,8 +206,9 @@ void Buffer::put32bits(const uint value)
 
 void Buffer::setPos(const uint pos)
 {
-    // check if we are inside buffer
-    if (pos >= mBufferSize)
+    // check if we are inside buffer; the position just past the last byte is a valid end position
+    // (reads and writes from there are still rejected by checkAvailableSpace)
+    if (pos > mBufferSize)
         throw(Exception("Try to set pos behind buffer"));
     mBufferPtr = mBuffer + pos;
 }
@@ -288,7 +289,8 @@ std::string Buffer::getDnsDomainName(const bool compressionAllowed)
             setPos(linkAddr);
             std::string linkDomain = getDnsDomainName();
             setPos(saveBuffPos);
-            if (domain.size() > 0)
+            // a link to the root name adds no label (and no separating dot)
+            if (domain.size() > 0 && linkDomain.size() > 0)
                 domain.append(".");
             domain.append(linkDomain);
             // link always terminates the domain name (no zero at the end in this case)
@@ -331,18 +333,18 @@ std::string Buffer::getDnsDomainName(const bool compressionAllowed)
 
 void Buffer::putDnsDomainName(const std::string& value, const bool compressionAllowed)
 {
-    char domain[MAX_DOMAIN_LEN + 1]; // wire form: at most MAX_DOMAIN_LEN bytes, enforced below
-    uint domainLabelIndexes[MAX_DOMAIN_LEN + 1];
+    // A single trailing dot marks a fully qualified name; "abc.com." and "abc.com" are the same name.
+    // The root name is written as "" or ".".
+    std::string name(value);
+    if (!name.empty() && name[name.length() - 1] == '.')
+        name.erase(name.length() - 1);
 
-    // The wire form needs one length byte before the first label and a terminating zero byte, unless the
-    // text already ends with a dot (which takes the place of the terminator).
-    const bool dotEnded = !value.empty() && value[value.length() - 1] == '.';
-    const size_t wireLength = value.length() + (dotEnded ? 1 : 2);
-    if (wireLength > MAX_DOMAIN_LEN)
+    // A name of N text characters takes N + 2 bytes on the wire (first length byte, terminating zero).
+    if (name.length() > MAX_DOMAIN_TEXT_LEN)
         throw(Exception("Domain name too long to be stored in dns message"));
 
-    // write empty domain
-    if (value.length() == 0)
+    // write root domain
+    if (name.empty())
     {
         put8bits(0);
         return;
@@ -350,50 +352,28 @@ void Buffer::putDnsDomainName(const std::string& value, const bool compressionAl
 
     // convert value to <domain> without links as defined in RFC
     // blue.ims.cz -> |4|b|l|u|e|3|i|m|s|2|c|z|0|
-    uint labelLen = 0;
-    uint labelLenPos = 0;
-    uint domainPos = 1;
-    uint ix = 0;
-    uint domainLabelIndexesCount = 0;
+    std::string domain;
+    std::vector<uint> domainLabelIndexes; // offset of every label (and so of every suffix) in domain
+    size_t labelStart = 0;
     while (true)
     {
-        if (value[ix] == '.' || ix == value.length())
-        {
-            if (labelLen > MAX_LABEL_LEN)
-                throw(Exception("Encoding failed because of too long domain label (max length is 63 characters)"));
-            // an empty label is only valid as the root name "."
-            if (labelLen == 0 && value != ".")
-                throw(Exception("Encoding failed because the domain name contains an empty label"));
-            domain[labelLenPos] = labelLen;
-            domainLabelIndexes[domainLabelIndexesCount++] = labelLenPos;
-
-            // ignore dot at the end since we do not want to encode
-            // empty label (which will produce one extra 0x00 byte)
-            if (value[ix] == '.' && ix == value.length() - 1)
-            {
-                break;
-            }
-
-            // finish at the end of the string value
-            if (ix == value.length())
-            {
-                // terminating zero byte
-                domain[domainPos] = 0;
-                domainPos++;
-                break;
-            }
-
-            labelLenPos = domainPos;
-            labelLen = 0;
-        }
-        else
-        {
-            labelLen++;
-            domain[domainPos] = value[ix];
-        }
-        domainPos++;
-        ix++;
+        size_t labelEnd = name.find('.', labelStart);
+        if (labelEnd == std::string::npos)
+            labelEnd = name.length();
+        const size_t labelLen = labelEnd - labelStart;
+        if (labelLen == 0)
+            throw(Exception("Encoding failed because the domain name contains an empty label"));
+        if (labelLen > MAX_LABEL_LEN)
+            throw(Exception("Encoding failed because of too long domain label (max length is 63 characters)"));
+        domainLabelIndexes.push_back(domain.length());
+        domain += static_cast<char>(labelLen);
+        domain.append(name, labelStart, labelLen);
+        if (labelEnd == name.length())
+            break;
+        labelStart = labelEnd + 1;
     }
+    // terminating zero byte (part of every suffix that is searched for compression)
+    domain += '\0';
 
     if (compressionAllowed)
     {
@@ -401,24 +381,24 @@ void Buffer::putDnsDomainName(const std::string& value, const bool compressionAl
         // loop over all domain labels
         bool compressionTipFound = false;
         uint compressionTipPos = 0;
-        for (uint i = 0; i < domainLabelIndexesCount; i++)
+        for (uint i = 0; i < domainLabelIndexes.size(); i++)
         {
             // position of current label in domain buffer
-            uint domainLabelPos = (uint)domainLabelIndexes[i];
-            // pointer to subdomain (including initial byte for first label length)
-            char* subDomain = domain + domainLabelPos;
+            uint domainLabelPos = domainLabelIndexes[i];
+            // pointer to subdomain (including initial byte for first label length and the terminating zero,
+            // so only a complete suffix can match, never the start of a longer name)
+            const char* subDomain = domain.data() + domainLabelPos;
             // length of subdomain (e.g. |3|i|m|s|2|c|z|0| for blue.ims.cz)
-            uint subDomainLen = domainPos - domainLabelPos;
+            uint subDomainLen = domain.length() - domainLabelPos;
 
-            // find buffer range that makes sense to search in
+            // bytes already written to the buffer are the only valid compression targets
             uint buffLen = mBufferPtr - mBuffer;
-            // search if buffer is large enough for searching
-            if (buffLen > subDomainLen)
+            if (buffLen >= subDomainLen)
             {
-                // modify buffer length
-                buffLen -= subDomainLen;
+                // a pointer holds a 14-bit offset
+                uint lastPos = std::min<uint>(buffLen - subDomainLen, MAX_COMPRESSION_OFFSET);
                 // go through buffer from beginning and try to find occurence of compression tip
-                for (uint buffPos = 0; buffPos < buffLen ; buffPos++)
+                for (uint buffPos = 0; buffPos <= lastPos; buffPos++)
                 {
                     // compare compression tip and content at current position in buffer
                     compressionTipFound = (memcmp(mBuffer + buffPos, subDomain, subDomainLen) == 0);
@@ -441,7 +421,7 @@ void Buffer::putDnsDomainName(const std::string& value, const bool compressionAl
             else
             {
                 // write label
-                uint labelLen = subDomain[0];
+                uint labelLen = static_cast<uchar>(subDomain[0]);
                 putBytes(subDomain, labelLen + 1);
             }
         }
@@ -453,7 +433,7 @@ void Buffer::putDnsDomainName(const std::string& value, const bool compressionAl
     else
     {
         // compression is disabled, domain is written as it is
-        putBytes(domain, domainPos);
+        putBytes(domain.data(), domain.length());
     }
 }
 
@@ -485,8 +465,9 @@ void Buffer::checkAvailableSpace(const uint additionalSpace)
     // get position in buffer
     uint bufferPos = (mBufferPtr - mBuffer);
 
-    // check if we are inside buffer
-    if ((bufferPos + additionalSpace) > mBufferSize)
+    // check if we are inside buffer; compare against the remaining space so that a huge
+    // additionalSpace cannot wrap the sum around and pass the check
+    if (bufferPos > mBufferSize || additionalSpace > mBufferSize - bufferPos)
         throw(Exception("Try to read behind buffer"));
 }
 
