@@ -56,16 +56,16 @@ rsa="$dir/rsa"
 if "$client" -b 1024 -m "interoperability test message" -o "$rsa" > "$dir/client.log"; then
     out=$(openssl dgst -sha256 -verify "$rsa/public.pem" -signature "$rsa/message.sig" "$rsa/message.txt" 2>&1)
     [ "$out" = "Verified OK" ] && v=1 || v=0
-    report $v "openssl verifies the signature made by signature_client"
+    report "$v" "openssl verifies the signature made by signature_client"
     openssl dgst -sha256 -sign "$rsa/private.pem" -out "$dir/openssl.sig" "$rsa/message.txt" &&
         cmp -s "$dir/openssl.sig" "$rsa/message.sig" && v=1 || v=0
-    report $v "openssl signs with the exported private key and gets the same bytes"
+    report "$v" "openssl signs with the exported private key and gets the same bytes"
     out=$(openssl rsa -in "$rsa/private.pem" -check -noout 2>&1)
     [ "$out" = "RSA key ok" ] && v=1 || v=0
-    report $v "openssl rsa -check accepts the generated key (p, q prime, d, CRT values consistent)"
+    report "$v" "openssl rsa -check accepts the generated key (p, q prime, d, CRT values consistent)"
     openssl pkey -in "$rsa/private.pem" -pubout -out "$dir/derived.pem" && cmp -s "$dir/derived.pem" "$rsa/public.pem" &&
         v=1 || v=0
-    report $v "the exported public key equals the one openssl derives from the private key"
+    report "$v" "the exported public key equals the one openssl derives from the private key"
 else
     report 0 "signature_client -o"
     cat "$dir/client.log"

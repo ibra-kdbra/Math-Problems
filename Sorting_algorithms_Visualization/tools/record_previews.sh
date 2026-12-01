@@ -27,6 +27,8 @@ clips=(
 
 record() {  # name algorithm columns delay
   local mp4="$out/$1.mp4"
+  # The inner script is single-quoted on purpose: it receives its values as positional parameters.
+  # shellcheck disable=SC2016
   xvfb-run -a -s "-screen 0 640x360x24" bash -c '
     "$0" -geometry 640x360+0+0 --algorithm "$1" --columns "$2" --delay "$3" --seed "$4" --start --exit-when-done &
     app=$!

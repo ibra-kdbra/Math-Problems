@@ -19,6 +19,8 @@ repos:
       - id: mixed-line-ending
         args: [--fix=no]
       - id: detect-private-key
+        # test_rsa.c only checks that exported keys start with the PEM header line
+        exclude: ^Security_Algorithms/Cryptographic_Clang/tests/test_rsa\.c$
 
   - repo: https://github.com/shellcheck-py/shellcheck-py
     rev: v0.11.0.1
