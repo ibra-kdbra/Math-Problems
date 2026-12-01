@@ -48,7 +48,12 @@ struct LexStack {
     Lex* buffer = NULL;
     size_t size = 0;
     size_t capacity = 0;
-    const char* error_at = NULL;  // first unknown identifier, if any (lexing stops there)
+    const char* line = NULL;      // the text that was split into lexemes (for error columns)
+    const char* error_at = NULL;  // first unknown identifier or character, if any (lexing stops there)
+
+    // Set by parse() when the lexemes do not form an expression: where, and what was expected there.
+    mutable const char* parse_error_at = NULL;
+    mutable const char* parse_error = NULL;
 };
 
 void LexStack_ctor(LexStack* stack, size_t start_size);
@@ -59,21 +64,31 @@ void LexStack_push(LexStack* stack, Lex lexeme);
 
 LexStack lexify(const char* line);
 
-#define GRAM_FUNCTION(name) Equation* name(const LexStack stack, int* caret);
+/**
+ * @brief 1-based column of the parse (or lexing) error in stack.line, 0 if there is none.
+ */
+long LexStack_error_column(const LexStack* stack);
 
-//* G = eq
+// Every parsing function returns NULL on a syntax error, after recording it in
+// stack.parse_error / stack.parse_error_at. The partially built tree is freed.
+#define GRAM_FUNCTION(name) Equation* name(const LexStack& stack, int* caret);
+
+//* G = eq END
 GRAM_FUNCTION(parse); 
 
 //* eq = mult ([+-]mult)*
 GRAM_FUNCTION(parse_expr);
 
-//* mult = pow ([*/]pow)*
+//* mult = unary ([*/]unary)*
 GRAM_FUNCTION(parse_mult);
 
-//* pow = brackets ([^]brackets)*
+//* unary = '-'unary | pow                  (-x is parsed as (-1)*x, and -x^2 as -(x^2))
+GRAM_FUNCTION(parse_unary);
+
+//* pow = brackets ('^'unary)?              (right associative: 2^3^2 = 2^(3^2), 2^-x = 2^(-x))
 GRAM_FUNCTION(parse_pow);
 
-//* brackets = number | '('eq')'
+//* brackets = function | '('eq')'
 GRAM_FUNCTION(parse_brackets);
 
 //* function = number | ((sin|cos|ln)'('eq')')

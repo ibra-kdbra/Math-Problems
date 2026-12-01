@@ -18,7 +18,6 @@
 #include "lib/util/argparser.h"
 #include "lib/alloc_tracker/alloc_tracker.h"
 #include "lib/file_helper.h"
-#include "lib/speaker.h"
 
 #include "utils/config.h"
 
@@ -31,6 +30,19 @@
 #define MAIN
 
 #define MAKE_WRAPPER(name) void* __wrapper_##name[] = {&name}
+
+/**
+ * @brief Print the first line of the input with a marker under the given 1-based column.
+ */
+static void show_error_position(const char* line, long column) {
+    const char* end = line;
+    while (*end && *end != '\n' && *end != '\r') ++end;
+    fprintf(stderr, "  %.*s\n  %*s^\n", (int)(end - line), line, (int)(column - 1), "");
+}
+
+// Errors are reported by main itself. errno is cleared before exiting so that the exit hook
+// (log_end_program) does not print a stale value left by the C library, e.g. ERANGE from log(0).
+#define exit_main(status) do { errno = 0; return_clean(status); } while (0)
 
 int main(const int argc, const char** argv) {
     atexit(log_end_program);
@@ -60,6 +72,10 @@ int main(const int argc, const char** argv) {
     log_printf(STATUS_REPORTS, "status", "Opening file %s as the equation source.\n", f_name);
 
     char* source_equation = read_whole(f_name);
+    if (!source_equation) {
+        fprintf(stderr, "Error: cannot open '%s': %s\n", f_name, strerror(errno));
+        exit_main(EXIT_FAILURE);
+    }
 
     log_printf(STATUS_REPORTS, "status", "File content:\n%s\n", source_equation);
 
@@ -71,11 +87,17 @@ int main(const int argc, const char** argv) {
     if (eq_lex_stack.error_at) {
         size_t length = 0;
         while (isalpha(eq_lex_stack.error_at[length])) ++length;
-        fprintf(stderr, "Error: unknown function '%.*s' at column %td (supported: sin, cos, ln).\n",
-                (int)length, eq_lex_stack.error_at, (eq_lex_stack.error_at - source_equation) + 1);
+        const long column = LexStack_error_column(&eq_lex_stack);
+        if (length > 0) {
+            fprintf(stderr, "Error: unknown function '%.*s' at column %ld (supported: sin, cos, ln).\n",
+                    (int)length, eq_lex_stack.error_at, column);
+        } else {
+            fprintf(stderr, "Error: unexpected character '%c' at column %ld.\n", *eq_lex_stack.error_at, column);
+        }
+        show_error_position(source_equation, column);
         LexStack_dtor(&eq_lex_stack);
         free(source_equation);
-        return_clean(EXIT_FAILURE);
+        exit_main(EXIT_FAILURE);
     }
 
     log_printf(STATUS_REPORTS, "status", "Lexeme stack size = %ld.\n", (long int)eq_lex_stack.size);
@@ -84,15 +106,32 @@ int main(const int argc, const char** argv) {
     Equation* equation = parse(eq_lex_stack, &lex_caret);
     track_allocation(equation, Equation_dtor);
 
+    if (!equation) {
+        const long column = LexStack_error_column(&eq_lex_stack);
+        fprintf(stderr, "Error: %s at column %ld.\n",
+                eq_lex_stack.parse_error ? eq_lex_stack.parse_error : "invalid expression", column);
+        if (column > 0) show_error_position(source_equation, column);
+        LexStack_dtor(&eq_lex_stack);
+        free(source_equation);
+        exit_main(EXIT_FAILURE);
+    }
+
     LexStack_dtor(&eq_lex_stack);
 
     free(source_equation);
 
     Equation_dump(equation, ABSOLUTE_IMPORTANCE);
-    _LOG_FAIL_CHECK_(!Equation_get_error(equation), "error", ERROR_REPORTS, return_clean(EXIT_FAILURE), &errno, EAGAIN);
+    if (Equation_get_error(equation)) {
+        fprintf(stderr, "Error: the expression tree is malformed.\n");
+        exit_main(EXIT_FAILURE);
+    }
 
     ArticleProject article = {};
     Article_ctor(&article, "./");
+    if (!Article_is_fine(&article)) {
+        fprintf(stderr, "Error: cannot create the article file: %s\n", strerror(errno));
+        exit_main(EXIT_FAILURE);
+    }
     track_allocation(article, Article_dtor);
 
     fprintf(article.storage.file, "\n\\subsection{Derivatives}\n\n");
@@ -107,5 +146,6 @@ int main(const int argc, const char** argv) {
 
     describe_tangent(&article, equation, series_point);
 
-    return_clean(errno == 0 ? EXIT_SUCCESS : EXIT_FAILURE);
+    // Domain errors while evaluating (log(0), 0^-1, ...) are reported in the article, not as a failure.
+    exit_main(EXIT_SUCCESS);
 }

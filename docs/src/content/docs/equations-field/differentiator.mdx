@@ -1,6 +1,6 @@
 ---
 title: Equation differentiator
-description: The program differentiates given equation and exports the result as a scientific article.
+description: Differentiates a formula symbolically and writes the derivatives, a Taylor expansion and the tangent line as a LaTeX article.
 ---
 
 import { Aside } from '@astrojs/starlight/components'
@@ -13,48 +13,92 @@ import { GroupName, TextBlock } from '../../../components/components'
 </div>
 
 <TextBlock size="lg" weight="medium" maxWidth="3xl" isProse invertInDark>
-The program differentiates given equation and exports the result as a scientific article.
+The program reads a formula in one variable, builds its expression tree, differentiates it symbolically (simplifying after every step) and writes a LaTeX article with the successive derivatives, the Taylor expansion at a point and the tangent line at that point, with a pgfplots graph.
 </TextBlock>
 
+## Requirements
+
+- `g++` with C++20 support and `make`.
+- Optional: graphviz (`dot`) for pictures of the expression tree in the log. Without it the log has no pictures.
+- Optional: TeX Live with `pgfplots` to compile the article (`apt install texlive-latex-base texlive-latex-recommended texlive-pictures`). `make install-deps` installs graphviz and these packages.
+
 ## Usage
-<br></br>
 
 <Steps>
-1. Install necessary packages (ubuntu) *(will install espeak and graphviz)*:
-    ```
-    make install
-    ```
-    
-2. Compile the project:
+1. Build the program (release, `-O2`) and run the tests (debug build with AddressSanitizer and UBSan):
 
-    ```
+    ```bash
+    cd Equations_Field/Differentiator
     make
+    make test
     ```
 
-3. Clean the project:
+2. Differentiate one of the example inputs. `make run` copies `assets/` into `build/` and runs the program there:
 
+    ```bash
+    make run ARGS="simple.math"
+    make run ARGS="trig.math -D3 -S4 -P1"
     ```
+
+3. Compile the article it wrote to `build/main.tex`:
+
+    ```bash
+    cd build && pdflatex main.tex
+    ```
+
+4. Remove the build folder:
+
+    ```bash
     make clean
     ```
-
-4. Differentiate the equation:
-
-    ```
-    make run ARGS="equation_source.math"
-    ```
-
-5. Remove build folders:
-
-    ```
-    make rmbld
-    ```
-
-6. Return project to its original state:
-
-    ```
-    make rm
-    ``` 
 </Steps>
+
+## Input syntax
+
+The first line of the input file (default `simple.math`) holds one expression:
+
+| Element | Syntax |
+| --- | --- |
+| numbers | `2`, `0.5`, `.5`, `1e-3` |
+| variable | `x`; any other single letter is a constant with respect to `x` and evaluates to 0 in the series and tangent |
+| operators | `+ - * / ^` with the usual precedence; `^` is right associative (`2^3^2` = 512) |
+| unary minus | `-x`, `2*-x`, `2^-x`; `-x^2` means `-(x^2)` |
+| functions | `sin(...)`, `cos(...)` (radians), `ln(...)` |
+| brackets | `( ... )` |
+
+`assets/simple.math` contains `(x - 3)^2 * (7 - x) + x^2` and `assets/trig.math` contains `sin(x) + cos(x^2) / 3`. Unknown names and syntax errors are printed with their column (for example `Error: expected ')' at column 6.`) and the program exits with status 1.
+
+## Command-line flags
+
+The value follows the flag without a space (`-D3`, not `-D 3`).
+
+| Flag | Meaning | Default |
+| --- | --- | --- |
+| `-D<n>` | highest order of the derivatives in the article | `2` |
+| `-S<n>` | order of the Taylor expansion (at most 20) | `5` |
+| `-P<x>` | point of the Taylor expansion and of the tangent | `0` |
+| `-I<n>` | log threshold: 0 logs everything, 5 only errors | `1` |
+| `-O`, `--owl` | print ten owls | |
+| `-h`, `--help` | list the flags and exit | |
+
+## Outputs
+
+All files are written to the working directory (`build/` with `make run`):
+
+- `main.tex`: the article.
+- `program_log.html`: the log, with pictures of the expression tree when graphviz is installed.
+- `temp.dot` and `log_assets/*.png`: the graphviz input and the tree pictures.
+
+<Aside>
+If the function or its derivative is not defined at the chosen point (for example `ln(x)` at 0), the article says so instead of printing a series or a tangent, and the program still exits with status 0.
+</Aside>
+
+## Mathematics
+
+Derivatives are computed on the expression tree with the sum, product and quotient rules, the chain rule for `sin`, `cos` and `ln`, and the general power rule (f^g)' = f^(g-1) (g f' + f g' ln f), which covers `x^n`, `a^x` and `x^x`. After each step constant sub-expressions are folded and neutral operations (`x*1`, `x+0`, `x^1`, `0*x`) are removed. The Taylor expansion of order n at a is the sum of f^(k)(a) / k! (x - a)^k for k = 0..n, and the tangent is y = f'(a)(x - a) + f(a), or the vertical line x = a when f'(a) is infinite.
+
+The tests check first and second derivatives against finite differences, Taylor coefficients of known functions, the parser's precedence and error positions, and that the printed TeX evaluates to the same value as the expression tree for thousands of random expressions.
+
 ## Credits
 
 The differentiator is [Sigmarik/differentiator](https://github.com/Sigmarik/differentiator) by Ilya Kudryashov, used under the MIT licence.

@@ -50,7 +50,8 @@ int caret_printf(caret_t* caret, const char* format, ...) __attribute__((format 
  * @brief Read whole content of the file and return pointer to the buffer.
  * 
  * @param fname name of the file to open
- * @return char* pointer to the file buffer
+ * @return char* pointer to the null-terminated content (free() it), or NULL with errno set if the file
+ *         cannot be opened or read
  */
 char* read_whole(const char* fname);
 

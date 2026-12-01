@@ -2,6 +2,8 @@
 
 #include <string.h>
 #include <math.h>
+#include <errno.h>
+#include <sys/stat.h>
 
 #include "lib/util/util.h"
 
@@ -28,13 +30,42 @@ static void put_transition(ArticleProject* article);
  */
 void diff_in_place(Equation** equation);
 
+bool Article_file_path(char* buffer, size_t size, const char* folder, const char* file_name) {
+    if (!buffer || size == 0 || !folder || !file_name) return false;
+    const size_t folder_length = strlen(folder);
+    const bool needs_separator = folder_length > 0 && folder[folder_length - 1] != '/';
+    const int written = snprintf(buffer, size, "%s%s%s", folder, needs_separator ? "/" : "", file_name);
+    if (written < 0 || (size_t)written >= size) {
+        buffer[0] = '\0';
+        return false;
+    }
+    return true;
+}
+
+bool make_directories(const char* path) {
+    if (!path || !*path) return true;
+    char partial[FILENAME_MAX] = "";
+    const size_t length = strlen(path);
+    if (length >= sizeof(partial)) return false;
+    // Create every prefix ending at a '/' and then the whole path, like mkdir -p
+    for (size_t index = 1; index <= length; ++index) {
+        if (index != length && path[index] != '/') continue;
+        memcpy(partial, path, index);
+        partial[index] = '\0';
+        if (mkdir(partial, 0777) != 0 && errno != EEXIST) return false;
+    }
+    errno = 0;
+    return true;
+}
+
 void Article_ctor(ArticleProject* article, const char* dest_folder) {
     _LOG_FAIL_CHECK_(article, "error", ERROR_REPORTS, return, &errno, EFAULT);
     _LOG_FAIL_CHECK_(dest_folder, "error", ERROR_REPORTS, return, &errno, EFAULT);
 
-    static char full_file_name[FILENAME_MAX] = "";
-    strncpy(full_file_name, dest_folder, FILENAME_MAX - 1);
-    strncat(full_file_name, ART_MAIN_NAME, strlen(full_file_name) - strlen(ART_MAIN_NAME));
+    char full_file_name[FILENAME_MAX] = "";
+    _LOG_FAIL_CHECK_(Article_file_path(full_file_name, sizeof(full_file_name), dest_folder, ART_MAIN_NAME),
+                     "error", ERROR_REPORTS, return, &errno, ENAMETOOLONG);
+    _LOG_FAIL_CHECK_(make_directories(dest_folder), "error", ERROR_REPORTS, return, NULL, 0);
 
     article->storage.folder_name = dest_folder;
     article->storage.file = fopen(full_file_name, "w");
@@ -123,6 +154,19 @@ void describe_differentiation(ArticleProject* article, const Equation* equation,
     if (cur_power > article->info.max_dif_power) article->info.max_dif_power = cur_power;
 }
 
+bool series_derivatives(const Equation* equation, double point, unsigned int power, double* values) {
+    if (!equation || !values) return false;
+    Equation* current_stage = Equation_copy(equation);
+    bool finite = true;
+    for (unsigned int k = 0; k <= power; ++k) {
+        if (k > 0) diff_in_place(&current_stage);
+        values[k] = Equation_calculate(current_stage, point);
+        finite = finite && isfinite(values[k]);
+    }
+    Equation_dtor(&current_stage);
+    return finite;
+}
+
 void describe_series(ArticleProject* article, const Equation* equation, double point, unsigned int power) {
     _LOG_FAIL_CHECK_(Article_is_fine(article), "error", ERROR_REPORTS, return, &errno, EINVAL);
     _LOG_FAIL_CHECK_(!Equation_get_error(equation), "error", ERROR_REPORTS, return, &errno, EINVAL);
@@ -132,22 +176,33 @@ void describe_series(ArticleProject* article, const Equation* equation, double p
     PUT("Let's first calculate equation derivatives.\\newline\n");
     describe_differentiation(article, equation, power);
 
+    // k! overflows 64 bits beyond k = 20
+    if (power > SERIES_MAX_POWER) power = SERIES_MAX_POWER;
+    double derivatives[SERIES_MAX_POWER + 1] = {};
+    if (!series_derivatives(equation, point, power, derivatives)) {
+        unsigned int first_undefined = 0;
+        while (first_undefined < power && isfinite(derivatives[first_undefined])) ++first_undefined;
+        if (first_undefined == 0) {
+            PUT("The function is not defined at $x=%lg$, so it has no Taylor series at this point.\n", point);
+        } else {
+            PUT("The derivative of order %u is not defined at $x=%lg$, so the function has no Taylor series "
+                "of order %u at this point.\n", first_undefined, point, power);
+        }
+        return;
+    }
+
     PUT("Then we can just place values to previously calculated derivatives and paste them to the series formula.\n");
 
     FILL_PRINT_BUFFER(equation);
     PUT("\\[%s=", formula_buffer);
 
-    // f(x) = sum_k f^(k)(a) / k! * (x - a)^k + o((x - a)^n). k! overflows 64 bits beyond k = 20.
+    // f(x) = sum_k f^(k)(a) / k! * (x - a)^k + o((x - a)^n)
     unsigned long long factorial = 1;
-    Equation* current_stage = Equation_copy(equation);
     bool any_term = false;
-    for (unsigned int k = 0; k <= power && k <= 20; ++k) {
-        if (k > 0) {
-            factorial *= k;
-            diff_in_place(&current_stage);
-        }
+    for (unsigned int k = 0; k <= power; ++k) {
+        if (k > 0) factorial *= k;
 
-        const double value = Equation_calculate(current_stage, point);
+        const double value = derivatives[k];
         if (is_equal(value, 0.0)) continue;
 
         double top = fabs(value);
@@ -186,8 +241,6 @@ void describe_series(ArticleProject* article, const Equation* equation, double p
     } else {
         PUT("+o(1)");
     }
-    
-    Equation_dtor(&current_stage);
 
     PUT("\\]");
 }
@@ -198,29 +251,39 @@ void describe_tangent(ArticleProject* article, const Equation* equation, double 
 
     INIT_PRINT_BUFFER();
 
-    double value = Equation_calculate(equation, point);
+    const double value = Equation_calculate(equation, point);
 
     Equation* deriv = Equation_diff(equation, 'x');
     Equation_simplify(deriv);
 
-    double slope_k = Equation_calculate(deriv, point);
+    const double slope_k = Equation_calculate(deriv, point);
 
     FILL_PRINT_BUFFER(equation);
     PUT("To find the tangent, first we need to calculate first derivative of the equation at point $x=%lg$.\n", point);
     PUT("\\[(%s)'=", formula_buffer);
 
     FILL_PRINT_BUFFER(deriv);
-    PUT("%s=%lg\\]\n", formula_buffer, slope_k);
+    if (isfinite(value) && isfinite(slope_k)) PUT("%s=%lg\\]\n", formula_buffer, slope_k);
+    else PUT("%s\\]\n", formula_buffer);
 
-    double constant = 0.0;
-
-    if (isinf(slope_k)) {
+    const TangentKind kind = classify_tangent(value, slope_k);
+    switch (kind) {
+    case TANGENT_UNDEFINED_VALUE:
+        PUT("The function itself is not defined at $x=%lg$, so it has no tangent at this point.\\newline\n\n", point);
+        break;
+    case TANGENT_UNDEFINED_SLOPE:
+        PUT("The function is defined at $x=%lg$, but its derivative is not, so it has no tangent "
+            "at this point.\\newline\n\n", point);
+        break;
+    case TANGENT_VERTICAL:
         PUT("As we can see, derivative at this point is reaching infinity, "
-            "meaning, that tangent at this point is a vertical line $x=%lg$", point);
-    } else {
-        constant = value - slope_k * point;
+            "meaning, that tangent at this point is a vertical line $x=%lg$\\newline\n\n", point);
+        break;
+    case TANGENT_LINE:
+    default:
         PUT("Using this data we can assume that the tangent at given point is $y=%lgx%+lg$\\newline\n\n",
-            slope_k, constant);
+            slope_k, value - slope_k * point);
+        break;
     }
 
     PUT(ARTICLE_GRAPH_PREFIX_TEMPLATE, point, point);
@@ -230,14 +293,23 @@ void describe_tangent(ArticleProject* article, const Equation* equation, double 
     *formula_caret = '\0';
     PUT(ARTICLE_GRAPH_TEMPLATE, point, point, "blue", formula_buffer);
 
-    const char* tangent_formula = dynamic_sprintf("%lf*x%+lf", slope_k, constant);
-    PUT(ARTICLE_GRAPH_TEMPLATE, point, point, "red", tangent_formula);
-    free((void*)tangent_formula);
-    tangent_formula = NULL;
+    if (kind == TANGENT_LINE) {
+        const char* tangent_formula = dynamic_sprintf("%lf*x%+lf", slope_k, value - slope_k * point);
+        PUT(ARTICLE_GRAPH_TEMPLATE, point, point, "red", tangent_formula);
+        free((void*)tangent_formula);
+        tangent_formula = NULL;
+    }
 
     PUT(ARTICLE_GRAPH_SUFFIX);
 
     Equation_dtor(&deriv);
+}
+
+TangentKind classify_tangent(double value, double slope) {
+    if (!isfinite(value)) return TANGENT_UNDEFINED_VALUE;
+    if (isnan(slope)) return TANGENT_UNDEFINED_SLOPE;
+    if (isinf(slope)) return TANGENT_VERTICAL;
+    return TANGENT_LINE;
 }
 
 static void put_transition(ArticleProject* article) {

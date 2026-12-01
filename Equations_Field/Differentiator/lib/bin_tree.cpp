@@ -81,6 +81,16 @@ void _Equation_dump_graph(const Equation* equation, unsigned int importance) {
 
     if (status & ~TREE_INV_CONNECTIONS) return_clean();
 
+    // Tree pictures need graphviz. Without it the log just has no pictures (checked once per run).
+    static int dot_available = -1;
+    if (dot_available < 0) {
+        dot_available = system("command -v dot >/dev/null 2>&1") == 0;
+        if (!dot_available) {
+            log_printf(WARNINGS, "warning", "graphviz (dot) was not found, the log will have no tree pictures.\n");
+        }
+    }
+    if (!dot_available) return_clean();
+
     FILE* temp_file = fopen(TREE_TEMP_DOT_FNAME, "w");
     
     _LOG_FAIL_CHECK_(temp_file, "error", ERROR_REPORTS, return_clean(), NULL, 0);
@@ -168,6 +178,42 @@ void Equation_write_as_formula(const Equation* equation, caret_t* caret, int* co
     }
 }
 
+//* True if the child of a binary operator has to be put in brackets in TeX output. The right operand of '-'
+//* also needs them for '+' and '-' of the same priority: x-(x+1) must not be printed as x-x+1.
+static bool tex_needs_brackets(const Equation* child, Operator parent, bool is_right) {
+    if (child->type != TYPE_OP) return false;
+    const int child_priority = OP_PRIORITY[child->value.op];
+    const int parent_priority = OP_PRIORITY[parent];
+    if (is_right && parent == OP_SUB) return child_priority <= parent_priority;
+    return child_priority < parent_priority;
+}
+
+//* True if the TeX text of the equation starts with a digit. A factor like that needs an explicit \cdot
+//* when it follows another one: 3*2^x must not be printed as 32^{x}.
+static bool tex_starts_with_digit(const Equation* equation) {
+    switch (equation->type) {
+    case TYPE_CONST: return equation->value.dbl >= 0;
+    case TYPE_VAR:   return false;
+    case TYPE_OP:
+        switch (equation->value.op) {
+        case OP_POW:
+            return equation->left->type != TYPE_OP && tex_starts_with_digit(equation->left);
+        case OP_MUL:
+        case OP_ADD:
+        case OP_SUB:
+            return !tex_needs_brackets(equation->left, equation->value.op, false) &&
+                   tex_starts_with_digit(equation->left);
+        case OP_DIV:
+        case OP_SIN:
+        case OP_COS:
+        case OP_LN:
+        default:
+            return false;  // \frac, \sin, \cos, \ln
+        }
+    default: return false;
+    }
+}
+
 void Equation_write_as_tex(const Equation* equation, caret_t* caret, int* const err_code) {
     _LOG_FAIL_CHECK_(!Equation_get_error(equation), "error", ERROR_REPORTS, return, err_code, EINVAL);
     _LOG_FAIL_CHECK_(caret, "error", ERROR_REPORTS, return, err_code, EINVAL);
@@ -205,19 +251,18 @@ void Equation_write_as_tex(const Equation* equation, caret_t* caret, int* const 
 
             break;
 
-        case OP_MUL:
+        case OP_MUL: {
             in_brackets("(", { Equation_write_as_tex(equation->left, caret); }, ")",
-                equation->left->type == TYPE_OP &&
-                OP_PRIORITY[equation->left->value.op] < OP_PRIORITY[equation->value.op]);
+                tex_needs_brackets(equation->left, OP_MUL, false));
 
-            if (equation->right->type == TYPE_CONST)
+            const bool right_brackets = tex_needs_brackets(equation->right, OP_MUL, true);
+            if (equation->right->type == TYPE_CONST || (!right_brackets && tex_starts_with_digit(equation->right)))
                 caret_printf(caret, "\\cdot");
 
-            in_brackets("(", { Equation_write_as_tex(equation->right, caret); }, ")",
-                equation->right->type == TYPE_OP &&
-                OP_PRIORITY[equation->right->value.op] < OP_PRIORITY[equation->value.op]);
+            in_brackets("(", { Equation_write_as_tex(equation->right, caret); }, ")", right_brackets);
             
             break;
+        }
 
         case OP_SIN:
         case OP_COS:
@@ -229,14 +274,12 @@ void Equation_write_as_tex(const Equation* equation, caret_t* caret, int* const 
         case OP_ADD:
         case OP_SUB:
             in_brackets("(", { Equation_write_as_tex(equation->left, caret); }, ")",
-                equation->left->type == TYPE_OP &&
-                OP_PRIORITY[equation->left->value.op] < OP_PRIORITY[equation->value.op]);
+                tex_needs_brackets(equation->left, equation->value.op, false));
 
             caret_printf(caret, "%s", OP_TEXT_REPS[equation->value.op]);
 
             in_brackets("(", { Equation_write_as_tex(equation->right, caret); }, ")",
-                equation->right->type == TYPE_OP &&
-                OP_PRIORITY[equation->right->value.op] < OP_PRIORITY[equation->value.op]);
+                tex_needs_brackets(equation->right, equation->value.op, true));
             
             break;
         OP_SWITCH_END
@@ -278,7 +321,6 @@ Equation* Equation_copy(const Equation* equation) {
 #define eq_dR Equation_diff(equation->right, var_id)
 
 static inline Equation* eq_const(double val) { return Equation_new(TYPE_CONST, { .dbl = val }, NULL, NULL); }
-static inline Equation* eq_var(char id) { return Equation_new(TYPE_VAR,    { .id = (unsigned long)id }, NULL, NULL); }
 static inline Equation* eq_op(Operator op, Equation* left, Equation* right) {
     return Equation_new(TYPE_OP, { .op = op }, left, right); 
 }
@@ -338,7 +380,7 @@ void Equation_simplify(Equation* equation, int* const err_code) {
     if (!equation) return;
     _LOG_FAIL_CHECK_(!Equation_get_error(equation), "error", ERROR_REPORTS, return, err_code, EINVAL);
 
-    if (!equation->type == TYPE_OP) return;
+    if (equation->type != TYPE_OP) return;
 
     Equation_simplify(eq_L, err_code);
     Equation_simplify(eq_R, err_code);
@@ -365,8 +407,14 @@ double Equation_calculate(const Equation* equation, const double x_value, int* c
         case OP_ADD: return alpha + beta;
         case OP_SUB: return alpha - beta;
         case OP_MUL: return alpha * beta;
+        // Points outside the domain are not errors: they give IEEE inf or NaN (1/0, 0/0, ln(-1))
+        // and the caller checks the result with isfinite(). Division by zero is spelled out so that
+        // the sanitizer of the debug build does not flag it.
         case OP_DIV:
-            _LOG_FAIL_CHECK_(!is_equal(beta, 0.0), "error", ERROR_REPORTS, return INFINITY, err_code, EINVAL);
+            if (fpclassify(beta) == FP_ZERO) {
+                if (fpclassify(alpha) == FP_ZERO || isnan(alpha)) return NAN;
+                return (alpha > 0) == !signbit(beta) ? INFINITY : -INFINITY;
+            }
             return alpha / beta;
         case OP_COS: return cos(beta);
         case OP_SIN: return sin(beta);

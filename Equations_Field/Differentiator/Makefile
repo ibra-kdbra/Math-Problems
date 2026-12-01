@@ -1,6 +1,34 @@
-CC = g++
+# Equation differentiator and article generator.
+#
+#   make                       release build (-O2) into build/release/
+#   make BUILD=debug           debug build (-O0, ASan/UBSan, strict warnings) into build/debug/
+#   make test                  build the tests with BUILD=debug and run them
+#   make run ARGS="simple.math -D3"
+#                              run the program in build/ (the files in assets/ are copied there)
+#   make clean                 remove build/
+#
+# Every object file depends on its source and on the headers it includes (-MMD -MP), so editing any
+# file rebuilds exactly the objects that use it. Objects live in build/<BUILD>/obj/, never in the source tree.
 
-CFLAGS = -I./ -D _DEBUG -ggdb3 -std=c++2a -O0 -Wall -Wextra -Weffc++\
+CXX ?= g++
+BUILD ?= release
+
+ifeq ($(filter $(BUILD),release debug),)
+$(error BUILD must be release or debug, not '$(BUILD)')
+endif
+
+BLD_FOLDER = build
+OUT_DIR = $(BLD_FOLDER)/$(BUILD)
+OBJ_DIR = $(OUT_DIR)/obj
+ASSET_FOLDER = assets
+
+PROGRAM = $(OUT_DIR)/differentiator
+
+COMMON_FLAGS = -I./ -std=c++2a -Wall -Wextra -MMD -MP
+
+RELEASE_FLAGS = -O2 -DNDEBUG
+
+DEBUG_FLAGS = -D _DEBUG -ggdb3 -O0 -Weffc++\
 -Waggressive-loop-optimizations -Wc++14-compat -Wmissing-declarations\
 -Wcast-align -Wchar-subscripts -Wconditionally-supported\
 -Wconversion -Wctor-dtor-privacy -Wempty-body -Wfloat-equal -Wformat-nonliteral\
@@ -21,94 +49,64 @@ CFLAGS = -I./ -D _DEBUG -ggdb3 -std=c++2a -O0 -Wall -Wextra -Weffc++\
 }unreachable,vla-bound,vptr\
 -pie -Wlarger-than=65536 -Wstack-usage=8192
 
-BLD_FOLDER = build
-TEST_FOLDER = test
-ASSET_FOLDER = assets
+ifeq ($(BUILD),debug)
+CXXFLAGS += $(COMMON_FLAGS) $(DEBUG_FLAGS)
+else
+CXXFLAGS += $(COMMON_FLAGS) $(RELEASE_FLAGS)
+endif
 
-BLD_NAME = processor
-BLD_VERSION = 0.1
-BLD_PLATFORM = linux
-BLD_TYPE = dev
-BLD_FORMAT = .out
+LIB_SOURCES = lib/util/argparser.cpp lib/util/dbg/logger.cpp lib/util/dbg/debug.cpp\
+	lib/alloc_tracker/alloc_tracker.cpp lib/file_helper.cpp lib/bin_tree.cpp lib/grammar.cpp lib/util/util.cpp
+# The article generator is shared by the program and the tests
+ARTICLE_SOURCES = src/utils/artigen.cpp
+MAIN_SOURCES = src/main.cpp src/utils/main_utils.cpp
+TEST_SOURCES = $(wildcard test/*_test.cpp)
 
-BLD_FULL_NAME = $(BLD_NAME)_v$(BLD_VERSION)_$(BLD_TYPE)_$(BLD_PLATFORM)$(BLD_FORMAT)
+LIB_OBJECTS = $(LIB_SOURCES:%.cpp=$(OBJ_DIR)/%.o) $(ARTICLE_SOURCES:%.cpp=$(OBJ_DIR)/%.o)
+MAIN_OBJECTS = $(MAIN_SOURCES:%.cpp=$(OBJ_DIR)/%.o)
+TEST_OBJECTS = $(TEST_SOURCES:%.cpp=$(OBJ_DIR)/%.o)
+TEST_PROGRAMS = $(TEST_SOURCES:test/%.cpp=$(OUT_DIR)/%)
 
-.PHONY: all asset run test install
+.PHONY: all asset run test run-tests clean rmbld rm install-deps
 
-all: asset main
+all: asset $(PROGRAM)
 
-LIB_OBJECTS = argparser.o logger.o debug.o alloc_tracker.o file_helper.o bin_tree.o speaker.o grammar.o util.o
+$(PROGRAM): $(MAIN_OBJECTS) $(LIB_OBJECTS)
+	@mkdir -p $(@D)
+	$(CXX) $^ $(CXXFLAGS) -o $@
 
-MAIN_OBJECTS = main.o main_utils.o artigen.o $(LIB_OBJECTS)
-main: $(MAIN_OBJECTS)
-	mkdir -p $(BLD_FOLDER)
-	$(CC) $(MAIN_OBJECTS) $(CFLAGS) -o $(BLD_FOLDER)/$(BLD_FULL_NAME)
+$(OBJ_DIR)/%.o: %.cpp
+	@mkdir -p $(@D)
+	$(CXX) $(CXXFLAGS) -c $< -o $@
+
+$(OUT_DIR)/%_test: $(OBJ_DIR)/test/%_test.o $(LIB_OBJECTS)
+	@mkdir -p $(@D)
+	$(CXX) $^ $(CXXFLAGS) -o $@
 
 asset:
-	mkdir -p $(BLD_FOLDER)
+	@mkdir -p $(BLD_FOLDER)
 	cp -r $(ASSET_FOLDER)/. $(BLD_FOLDER)
 
-run:
-	cd $(BLD_FOLDER) && exec ./$(BLD_FULL_NAME) $(ARGS)
+run: all
+	cd $(BLD_FOLDER) && exec ./$(BUILD)/differentiator $(ARGS)
 
-parser_test.o:
-	$(CC) $(CFLAGS) -c test/parser_test.cpp
+# The tests always run with the sanitizers of the debug build
+test:
+	$(MAKE) BUILD=debug run-tests
 
-diff_test.o:
-	$(CC) $(CFLAGS) -c test/diff_test.cpp
-
-test: $(LIB_OBJECTS) parser_test.o diff_test.o
-	mkdir -p $(BLD_FOLDER)
-	$(CC) parser_test.o $(LIB_OBJECTS) $(CFLAGS) -o $(BLD_FOLDER)/parser_test$(BLD_FORMAT)
-	$(CC) diff_test.o $(LIB_OBJECTS) $(CFLAGS) -o $(BLD_FOLDER)/diff_test$(BLD_FORMAT)
-	./$(BLD_FOLDER)/parser_test$(BLD_FORMAT)
-	./$(BLD_FOLDER)/diff_test$(BLD_FORMAT)
-
-install:
-	sudo apt install espeak -y
-	sudo apt install graphviz
-
-main.o:
-	$(CC) $(CFLAGS) -c src/main.cpp
-
-main_utils.o:
-	$(CC) $(CFLAGS) -c src/utils/main_utils.cpp
-
-artigen.o:
-	$(CC) $(CFLAGS) -c src/utils/artigen.cpp
-
-alloc_tracker.o:
-	$(CC) $(CFLAGS) -c lib/alloc_tracker/alloc_tracker.cpp
-
-argparser.o:
-	$(CC) $(CFLAGS) -c lib/util/argparser.cpp
-
-logger.o:
-	$(CC) $(CFLAGS) -c lib/util/dbg/logger.cpp
-
-debug.o:
-	$(CC) $(CFLAGS) -c lib/util/dbg/debug.cpp
-
-file_helper.o:
-	$(CC) $(CFLAGS) -c lib/file_helper.cpp
-
-bin_tree.o:
-	$(CC) $(CFLAGS) -c lib/bin_tree.cpp
-
-speaker.o:
-	$(CC) $(CFLAGS) -c lib/speaker.cpp
-
-grammar.o:
-	$(CC) $(CFLAGS) -c lib/grammar.cpp
-
-util.o:
-	$(CC) $(CFLAGS) -c lib/util/util.cpp
+run-tests: $(TEST_PROGRAMS)
+	@set -e; for t in $(TEST_PROGRAMS); do echo "== $$t"; ./$$t; done
 
 clean:
-	rm -rf *.o
-
-rmbld:
 	rm -rf $(BLD_FOLDER)
-	rm -rf $(TEST_FOLDER)
 
-rm: clean rmbld
+# Kept for compatibility: both remove the build folder only
+rmbld: clean
+rm: clean
+
+# System packages needed to render the outputs: graphviz for the tree pictures in the log,
+# TeX Live with pgfplots to compile the generated article
+install-deps:
+	sudo apt-get install -y graphviz texlive-latex-base texlive-latex-extra texlive-pictures
+
+-include $(LIB_OBJECTS:.o=.d) $(MAIN_OBJECTS:.o=.d) $(TEST_OBJECTS:.o=.d)

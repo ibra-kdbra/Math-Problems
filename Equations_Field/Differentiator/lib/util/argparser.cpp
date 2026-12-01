@@ -13,15 +13,6 @@
  */
 static void print_description(const ActionTag& tag);
 
-/**
- * @brief Check if tag was called.
- * 
- * @param str string to check
- * @param tag tag to compare string to
- * @return bool if tag could be called by str
- */
-static inline bool match(const char* str, const ActionTag& tag);
-
 void parse_args(const int argc, const char** argv, const int action_c, const struct ActionTag* actions) {
     for (int arg_id = 1; arg_id < argc; arg_id++) {
         const char* arg = argv[arg_id];
@@ -74,15 +65,4 @@ void print_description(const ActionTag& tag) {
         printf("-%c --%s - %s\n\n", tag.name.short_name, tag.name.long_name, tag.description);
     else
         printf("-%c - %s\n\n", tag.name.short_name, tag.description);
-}
-
-bool match(const char* str, const ActionTag& tag) {
-    if (*str != '-') return false;
-
-    bool short_match = str[1] == tag.name.short_name;
-
-    if (*tag.name.long_name && *str && str[1] == '-') {
-        bool long_match = strcmp(str + 2, tag.name.long_name) == 0;
-        return short_match || long_match;
-    } else return short_match;
 }
