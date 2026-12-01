@@ -18,6 +18,9 @@ std::string to_text(const Expr& e);
 // A Graphviz "digraph" of the tree.
 std::string to_dot(const Expr& e);
 
+// f'(x), f''(x), f'''(x), f^{(4)}(x), ... in TeX.
+std::string derivative_tex(int order);
+
 std::string number_tex(const Number& n);
 std::string number_text(const Number& n);
 

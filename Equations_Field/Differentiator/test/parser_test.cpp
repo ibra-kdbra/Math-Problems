@@ -6,6 +6,8 @@
 #include <string>
 
 #include "check.hpp"
+#include "limits.hpp"
+#include "stack.hpp"
 #include "parser.hpp"
 #include "printer.hpp"
 
@@ -118,6 +120,36 @@ int main() {
     deep += "x" + std::string(5000, ')');
     CHECK(!parse(deep).ok(), "5000 nested brackets are refused instead of exhausting the stack");
     CHECK(parse("((((((((((x))))))))))").ok(), "ten nested brackets are fine");
+
+    // Limits on what comes from outside
+    {
+        const std::string longest(limits::kMaxInputChars, ' ');
+        const ParseResult spaces = parse(longest + "x");
+        CHECK(!spaces.ok() && spaces.error->column == limits::kMaxInputChars + 1 && spaces.error->message.find("longer than 100000") != std::string::npos,
+              "an expression over %zu characters is refused: %s", limits::kMaxInputChars, spaces.error ? spaces.error->message.c_str() : "(accepted)");
+        CHECK(parse(std::string(limits::kMaxInputChars - 1, ' ') + "x").ok(), "an expression of exactly the limit is accepted");
+        std::string chain = "x";
+        for (int i = 0; i < 2 * limits::kMaxTreeDepth; ++i) chain += "+x";
+        const ParseResult too_deep = parse(chain);
+        CHECK(!too_deep.ok() && too_deep.error->message == "expression nested too deeply", "a chain of %d terms is refused: %s", 2 * limits::kMaxTreeDepth + 1,
+              too_deep.error ? too_deep.error->message.c_str() : "(accepted)");
+        std::string powers = "x";
+        for (int i = 0; i < limits::kMaxTreeDepth; ++i) powers += "^x";
+        CHECK(!parse(powers).ok(), "a tower of %d powers is refused", limits::kMaxTreeDepth);
+        std::string products = "x";
+        for (int i = 0; i < limits::kMaxTreeDepth; ++i) products += "*x/x";
+        CHECK(!parse(products).ok(), "a long product chain is refused");
+        CHECK(!parse("1e999").ok() && parse("1e999").error->message.find("too large") != std::string::npos && !parse("x*9e9999999999").ok(),
+              "numbers that overflow a double are refused");
+        CHECK(parse("1e308").ok() && parse("2.5e-320").ok(), "the largest and the denormal numbers are accepted");
+        std::string accepted = "x";
+        for (int i = 0; i < limits::kMaxTreeDepth - 10; ++i) accepted += "+x";
+        CHECK(parse(accepted).ok(), "a chain just inside the depth limit is accepted");
+        // errors inside long inputs point at the right column
+        const std::string late = std::string(5000, ' ') + "x + @";
+        const ParseResult bad = parse(late);
+        CHECK(!bad.ok() && bad.error->column == 5005, "an error after 5000 spaces is reported at column %zu", bad.error ? bad.error->column : 0);
+    }
 
     // Exact numbers: decimal literals become fractions
     const ParseResult quarter = parse("0.25");

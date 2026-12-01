@@ -7,31 +7,17 @@
 #include <fstream>
 #include <sstream>
 
+#include "analysis.hpp"
 #include "calculus.hpp"
+#include "trace.hpp"
+#include "output.hpp"
 #include "printer.hpp"
 
 namespace calc {
 
 namespace {
 
-// A number as it should read: a fraction with a small denominator when it is one, otherwise a
-// decimal with six significant digits.
-Number readable(double v) {
-    const Number exact = Number::approximate(v);
-    if (exact.exact() || !std::isfinite(v)) return exact;
-    char buffer[32];
-    std::snprintf(buffer, sizeof buffer, "%.6g", v);
-    return Number(std::strtod(buffer, nullptr));
-}
-
 std::string shown(double v) { return number_tex(readable(v)); }
-
-std::string order_name(int k) {
-    if (k == 1) return "f'(x)";
-    if (k == 2) return "f''(x)";
-    if (k == 3) return "f'''(x)";
-    return "f^{(" + std::to_string(k) + ")}(x)";
-}
 
 std::string coordinate(double x, double y) {
     char buffer[96];
@@ -73,8 +59,9 @@ std::string plot(const Analysis& a) {
     high += pad;
 
     std::ostringstream out;
-    out << "\\begin{center}\n\\begin{tikzpicture}\n\\begin{axis}[width=0.85\\linewidth, height=0.55\\linewidth,\n"
-        << "  axis lines=middle, xlabel={$x$}, ylabel={$y$}, legend pos=outer north east,\n"
+    out << "\\begin{figure}[!htbp]\n\\centering\n\\begin{tikzpicture}\n\\begin{axis}[width=0.85\\linewidth, height=0.55\\linewidth,\n"
+        << "  axis lines=middle, xlabel={$x$}, ylabel={$y$}, legend pos=outer north east, legend cell align=left,\n"
+        << "  grid=major, grid style={dotted, gray!50},\n"
         << "  xmin=" << from << ", xmax=" << to << ", ymin=" << low << ", ymax=" << high << ",\n"
         << "  restrict y to domain=" << low - 50 * (high - low) << ":" << high + 50 * (high - low)
         << ", unbounded coords=jump]\n";
@@ -110,49 +97,90 @@ std::string plot(const Analysis& a) {
         out << "\\addplot[black!60!green] coordinates {" << coordinate(a.point, low) << " " << coordinate(a.point, high)
             << "};\n\\addlegendentry{tangent}\n";
     }
-    out << "\\end{axis}\n\\end{tikzpicture}\n\\end{center}\n";
+    if (std::isfinite(a.value) && a.value >= low && a.value <= high)
+        out << "\\addplot[only marks, mark=*, mark size=2pt, black] coordinates {" << coordinate(a.point, a.value)
+            << "};\n\\addlegendentry{$(a, f(a))$}\n";
+    const bool taylor = all_finite(a.taylor) && a.taylor.size() > 1;
+    const bool tangent = a.tangent == TangentCase::Line || a.tangent == TangentCase::Vertical;
+    out << "\\end{axis}\n\\end{tikzpicture}\n\\caption{The graph of $f$"
+        << (taylor ? ", its Taylor polynomial of order " + std::to_string(a.taylor.size() - 1) : "")
+        << (tangent ? (taylor ? " and its tangent" : " and its tangent") : "") << " at $x = " << shown(a.point) << "$.}\n\\end{figure}\n";
     return out.str();
 }
 
+// A number for a table cell: "---" when it is not finite.
+std::string cell(double v) { return std::isfinite(v) ? "$" + shown(v) + "$" : "---"; }
+
+// A value as a decimal with six significant digits.
+std::string decimal_cell(double v) {
+    if (!std::isfinite(v)) return "---";
+    char buffer[32];
+    std::snprintf(buffer, sizeof buffer, "%.6g", v);
+    return "$" + number_tex(Number(std::strtod(buffer, nullptr))) + "$";
+}
+
+// An error with three significant digits.
+std::string error_cell(double v) {
+    if (!std::isfinite(v)) return "---";
+    if (v == 0) return "$0$";
+    char buffer[32];
+    std::snprintf(buffer, sizeof buffer, "%.3g", v);
+    return "$" + number_tex(Number(std::strtod(buffer, nullptr))) + "$";
+}
+
+// The rules of differentiation the function needs, with their general form.
+void method(std::ostringstream& out, const Expr& f) {
+    std::vector<const RuleInfo*> used;
+    const std::vector<std::string_view> keys = rules_used(f);
+    for (const RuleInfo& rule : derivative_rules())
+        if (std::find(keys.begin(), keys.end(), rule.key) != keys.end() && rule.key != "constant" && rule.key != "variable") used.push_back(&rule);
+    if (used.empty()) return;
+    out << "\n\\section*{Method}\n"
+           "The expression tree of $f$ is differentiated recursively; after each step constant parts are folded,\n"
+           "neutral elements removed and like terms collected. Letters other than $x$ are constants. The rules that\n"
+           "occur in this function are, for differentiable $u$ and $w$ and constant $c$:\n"
+           "\\begin{itemize}\n";
+    for (const RuleInfo* rule : used) out << "  \\item " << rule->title << ": $" << rule->tex << "$\n";
+    out << "\\end{itemize}\n";
+}
+
+void coefficient_table(std::ostringstream& out, const Analysis& a) {
+    out << "\\begin{center}\n\\begin{tabular}{rll}\n$k$ & $f^{(k)}(a)$ & $c_k = f^{(k)}(a)/k!$ \\\\ \\hline\n";
+    double factorial = 1;
+    for (std::size_t k = 0; k < a.taylor.size(); ++k) {
+        if (k > 0) factorial *= static_cast<double>(k);
+        out << k << " & " << cell(a.taylor[k] * factorial) << " & " << cell(a.taylor[k]) << " \\\\\n";
+    }
+    out << "\\end{tabular}\n\\end{center}\n";
+}
+
+// f, the Taylor polynomial and the tangent at a few points near a.
+void accuracy_table(std::ostringstream& out, const Analysis& a) {
+    std::ostringstream rows;
+    int count = 0;
+    for (const double offset : {-1.0, -0.5, -0.25, 0.25, 0.5, 1.0}) {
+        const double x = a.point + offset;
+        const double fx = evaluate(a.function, x);
+        if (!std::isfinite(fx)) continue;
+        const double taylor = polynomial_value(a.taylor, offset);
+        rows << decimal_cell(x) << " & " << decimal_cell(fx) << " & " << decimal_cell(taylor) << " & " << error_cell(std::fabs(fx - taylor));
+        if (a.tangent == TangentCase::Line) rows << " & " << error_cell(std::fabs(fx - (a.value + a.slope * offset)));
+        rows << " \\\\\n";
+        ++count;
+    }
+    if (count == 0) return;
+    const bool line = a.tangent == TangentCase::Line;
+    const std::size_t next = a.taylor.size();
+    out << "\n\\section*{Accuracy near $x = " << shown(a.point) << "$}\n"
+        << "By Taylor's theorem the error of the polynomial of order $" << next - 1 << "$ is $\\frac{f^{(" << next << ")}(\\xi)}{" << next
+        << "!}(x - a)^{" << next << "}$ for some $\\xi$ between $a$ and $x$, so it shrinks like $|x - a|^{" << next
+        << "}$ close to $a$. Some values:\n"
+        << "\\begin{center}\n\\begin{tabular}{llll" << (line ? "l" : "") << "}\n"
+        << "$x$ & $f(x)$ & Taylor polynomial & $|f - T|$" << (line ? " & $|f - \\text{tangent}|$" : "") << " \\\\ \\hline\n"
+        << rows.str() << "\\end{tabular}\n\\end{center}\n";
+}
+
 }  // namespace
-
-Analysis analyse(const Expr& f, int derivative_order, int series_order, double point) {
-    Analysis a;
-    a.function = f;
-    a.simplified = simplify(f);
-    a.point = point;
-    Expr current = a.simplified;
-    for (int k = 0; k < std::max(derivative_order, 1); ++k) {
-        if (k > 0 && node_count(current) > kMaxDerivativeNodes) break;
-        current = simplify(derivative(current));
-        a.derivatives.push_back(current);
-    }
-    a.taylor = taylor_coefficients(f, point, series_order);
-    a.value = evaluate(f, point);
-    a.slope = evaluate(a.derivatives.front(), point);
-    a.tangent = tangent_case(a.value, a.slope);
-    return a;
-}
-
-Expr taylor_polynomial(const std::vector<double>& coefficients, double point) {
-    const Expr shift = simplify(subtract(variable('x'), number(readable(point))));
-    Expr result;
-    for (std::size_t k = 0; k < coefficients.size(); ++k) {
-        if (coefficients[k] == 0) continue;
-        const Expr term = simplify(multiply(number(readable(coefficients[k])),
-                                            power(shift, number(static_cast<std::int64_t>(k)))));
-        result = result ? add(result, term) : term;
-    }
-    return result ? result : number(0);
-}
-
-Expr tangent_line(double value, double slope, double point) {
-    const Expr linear = simplify(multiply(number(readable(slope)), variable('x')));
-    const Number intercept = readable(value - slope * point);
-    if (is_number(linear, 0)) return number(intercept);
-    if (intercept.value() == 0) return linear;
-    return add(linear, number(intercept));
-}
 
 std::string article_tex(const Analysis& a, int derivative_order) {
     std::ostringstream out;
@@ -173,25 +201,30 @@ std::string article_tex(const Analysis& a, int derivative_order) {
            "\\begin{document}\n"
            "\\maketitle\n\n";
 
+    out << "This article studies one function of $x$. It gives the derivatives up to order " << derivative_order
+        << ", the Taylor polynomial of order " << static_cast<int>(a.taylor.size()) - 1 << " and the tangent line at $" << at
+        << "$, how well they approximate the function, and a graph.\n\n";
+
     out << "\\section*{The function}\n\\fitformula{f(x) = " << to_tex(a.function) << "}\n";
     if (!same(a.simplified, a.function)) out << "which simplifies to\n\\fitformula{f(x) = " << to_tex(a.simplified) << "}\n";
 
     if (derivative_order > 0) {
+        method(out, a.function);
         out << "\n\\section*{Derivatives}\n"
-               "The sum, product and quotient rules, the chain rule and the general power rule\n"
-               "$(u^w)' = u^{w-1}\\,(w\\,u' + u\\,w'\\ln u)$ give, after simplification,\n";
+               "After simplification the derivatives are\n";
         const int shown_orders = std::min(derivative_order, static_cast<int>(a.derivatives.size()));
+        bool too_long = false;
         for (int k = 0; k < shown_orders; ++k) {
             const Expr& d = a.derivatives[static_cast<std::size_t>(k)];
             if (node_count(d) > kMaxDerivativeNodes) {
                 out << "The derivative of order " << k + 1 << " has " << node_count(d)
                     << " nodes in its expression tree, too many to print; higher orders are left out.\n";
+                too_long = true;
                 break;
             }
-            out << "\\fitformula{" << order_name(k + 1) << " = " << to_tex(d) << "}\n";
+            out << "\\fitformula{" << derivative_tex(k + 1) << " = " << to_tex(d) << "}\n";
         }
-        if (shown_orders < derivative_order && node_count(a.derivatives.back()) <= kMaxDerivativeNodes)
-            out << "Higher derivatives are left out: they grow too large to print.\n";
+        if (!too_long && shown_orders < derivative_order) out << "Higher derivatives are left out: " << a.omitted_reason << ".\n";
     }
 
     const int n = static_cast<int>(a.taylor.size()) - 1;
@@ -201,6 +234,7 @@ std::string article_tex(const Analysis& a, int derivative_order) {
         out << "The coefficients $f^{(k)}(a)/k!$ give, as $x \\to " << shown(a.point) << "$,\n"
             << "\\fitformula{f(x) = " << to_tex(taylor_polynomial(a.taylor, a.point)) << " + o\\left("
             << to_tex(simplify(power(shift, number(n)))) << "\\right)}\n";
+        coefficient_table(out, a);
     } else if (!std::isfinite(a.value)) {
         out << "$f$ is not defined at $" << at << "$, so it has no Taylor expansion there.\n";
     } else {
@@ -230,27 +264,15 @@ std::string article_tex(const Analysis& a, int derivative_order) {
             break;
     }
 
-    out << "\n\\section*{Graph}\n" << plot(a) << "\n\\end{document}\n";
+    if (all_finite(a.taylor)) accuracy_table(out, a);
+    out << "\n" << plot(a) << "\n\\end{document}\n";
     return out.str();
 }
 
 std::filesystem::path write_article(const std::filesystem::path& folder, const std::string& text, std::string& error) {
-    std::error_code code;
-    if (!folder.empty()) {
-        std::filesystem::create_directories(folder, code);
-        if (code) {
-            error = "cannot create " + folder.string() + ": " + code.message();
-            return {};
-        }
-    }
+    if (!make_folder(folder, error)) return {};
     const std::filesystem::path path = folder.empty() ? std::filesystem::path("main.tex") : folder / "main.tex";
-    std::ofstream file(path, std::ios::binary);
-    file << text;
-    file.close();
-    if (!file) {
-        error = "cannot write " + path.string();
-        return {};
-    }
+    if (!write_file(path, text, error)) return {};
     return path;
 }
 

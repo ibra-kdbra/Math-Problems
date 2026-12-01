@@ -28,7 +28,7 @@ struct ParseError {
 struct ParseResult {
     Expr expression;          // null when there is an error
     std::optional<ParseError> error;
-    bool ok() const { return expression != nullptr; }
+    bool ok() const { return static_cast<bool>(expression); }
 };
 
 ParseResult parse(std::string_view text);

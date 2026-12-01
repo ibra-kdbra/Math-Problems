@@ -1,31 +1,71 @@
 #include "input.hpp"
 
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
 #include <cerrno>
 #include <cstring>
-#include <fstream>
 #include <sstream>
 
 namespace calc {
 
-std::optional<std::string> read_file(const std::filesystem::path& path, std::string& error) {
-    std::error_code code;
-    if (std::filesystem::is_directory(path, code)) {
-        error = "cannot read " + path.string() + ": it is a directory";
+namespace {
+
+// Reads `fd` to its end; false with `error` set when it fails or holds more than `max_bytes`.
+bool read_all(int fd, const std::string& name, std::size_t max_bytes, std::string& content, std::string& error) {
+    char buffer[65536];
+    for (;;) {
+        const ssize_t n = ::read(fd, buffer, sizeof buffer);
+        if (n < 0) {
+            if (errno == EINTR) continue;
+            error = "cannot read " + name + ": " + std::strerror(errno);
+            return false;
+        }
+        if (n == 0) return true;
+        content.append(buffer, static_cast<std::size_t>(n));
+        if (content.size() > max_bytes) {
+            error = name + " is larger than " + std::to_string(max_bytes) + " bytes";
+            return false;
+        }
+    }
+}
+
+}  // namespace
+
+std::optional<std::string> read_file(const std::filesystem::path& path, std::string& error, std::size_t max_bytes) {
+    std::string content;
+    if (path == "-") {
+        if (!read_all(STDIN_FILENO, "standard input", max_bytes, content, error)) return std::nullopt;
+        return content;
+    }
+    const std::string name = path.string();
+    // O_NONBLOCK: opening a named pipe must not wait for a writer; it is refused below anyway.
+    const int fd = ::open(name.c_str(), O_RDONLY | O_CLOEXEC | O_NONBLOCK);
+    if (fd < 0) {
+        error = "cannot open " + name + ": " + std::strerror(errno);
         return std::nullopt;
     }
-    errno = 0;
-    std::ifstream file(path, std::ios::binary);
-    if (!file) {
-        error = "cannot open " + path.string() + ": " + (errno ? std::strerror(errno) : "unknown error");
+    struct stat info {};
+    if (fstat(fd, &info) != 0) {
+        error = "cannot read " + name + ": " + std::strerror(errno);
+        close(fd);
         return std::nullopt;
     }
-    std::ostringstream content;
-    content << file.rdbuf();
-    if (file.bad()) {
-        error = "cannot read " + path.string();
+    if (S_ISDIR(info.st_mode)) {
+        error = "cannot read " + name + ": it is a directory";
+        close(fd);
         return std::nullopt;
     }
-    return content.str();
+    if (!S_ISREG(info.st_mode)) {
+        error = "cannot read " + name + ": it is not a regular file";
+        close(fd);
+        return std::nullopt;
+    }
+    const bool ok = read_all(fd, name, max_bytes, content, error);
+    close(fd);
+    if (!ok) return std::nullopt;
+    return content;
 }
 
 std::optional<std::string> first_expression(const std::string& content) {

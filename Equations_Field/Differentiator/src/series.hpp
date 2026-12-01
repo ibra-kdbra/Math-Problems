@@ -8,6 +8,7 @@
 
 #pragma once
 
+#include <functional>
 #include <vector>
 
 #include "expression.hpp"
@@ -16,9 +17,14 @@ namespace calc {
 
 inline constexpr int kMaxSeriesOrder = 20;
 
+// Called with each sub-expression and the coefficients of its series, innermost first.
+using SeriesObserver = std::function<void(const Expr&, const std::vector<double>&)>;
+
 // Coefficients c_0 .. c_order of the Taylor polynomial of `f` at `a` (f(x) ~ sum c_k (x - a)^k).
 // A coefficient is NaN or infinite when the function has no expansion of that order at `a`.
-std::vector<double> taylor_coefficients(const Expr& f, double a, int order, const Bindings& bindings = {});
+// Equal sub-expressions are expanded once.
+std::vector<double> taylor_coefficients(const Expr& f, double a, int order, const Bindings& bindings = {},
+                                        const SeriesObserver& observer = nullptr);
 
 bool all_finite(const std::vector<double>& values);
 

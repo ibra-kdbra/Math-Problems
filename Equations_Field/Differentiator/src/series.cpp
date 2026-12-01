@@ -3,6 +3,7 @@
 #include <cmath>
 #include <limits>
 #include <numbers>
+#include <unordered_map>
 
 namespace calc {
 
@@ -165,7 +166,20 @@ Series arc_factor(const Series& u, bool tangent) {
     return tangent ? quotient(constant_series(1.0, size), inner) : power_constant(inner, -0.5);
 }
 
-Series jet(const Expr& e, double a, std::size_t size, const Bindings& bindings) {
+struct Context {
+    double a;
+    std::size_t size;
+    const Bindings& bindings;
+    const SeriesObserver& observer;
+    std::unordered_map<Expr, Series> memo;
+};
+
+Series expand(const Expr& e, Context& c);
+
+Series expand_node(const Expr& e, Context& context) {
+    const double a = context.a;
+    const std::size_t size = context.size;
+    const Bindings& bindings = context.bindings;
     switch (e->kind) {
         case Kind::Number: return constant_series(e->number.value(), size);
         case Kind::Constant: return constant_series(e->constant == Constant::Pi ? std::numbers::pi : std::numbers::e, size);
@@ -176,14 +190,14 @@ Series jet(const Expr& e, double a, std::size_t size, const Bindings& bindings) 
             return s;
         }
         case Kind::Negate: {
-            Series s = jet(e->left, a, size, bindings);
+            Series s = expand(e->left, context);
             for (double& c : s) c = -c;
             return s;
         }
         case Kind::Function: break;
         default: {
-            const Series u = jet(e->left, a, size, bindings);
-            const Series v = jet(e->right, a, size, bindings);
+            const Series u = expand(e->left, context);
+            const Series v = expand(e->right, context);
             switch (e->kind) {
                 case Kind::Add:
                 case Kind::Subtract: {
@@ -200,7 +214,7 @@ Series jet(const Expr& e, double a, std::size_t size, const Bindings& bindings) 
             }
         }
     }
-    const Series u = jet(e->left, a, size, bindings);
+    const Series u = expand(e->left, context);
     Series s, c;
     switch (e->function) {
         case Function::Sin: trig_pair(u, -1, s, c); return s;
@@ -226,11 +240,22 @@ Series jet(const Expr& e, double a, std::size_t size, const Bindings& bindings) 
     return undefined(size);
 }
 
+Series expand(const Expr& e, Context& c) {
+    const auto cached = c.memo.find(e);
+    if (cached != c.memo.end()) return cached->second;
+    Series s = expand_node(e, c);
+    if (c.observer) c.observer(e, s);
+    c.memo.emplace(e, s);
+    return s;
+}
+
 }  // namespace
 
-std::vector<double> taylor_coefficients(const Expr& f, double a, int order, const Bindings& bindings) {
+std::vector<double> taylor_coefficients(const Expr& f, double a, int order, const Bindings& bindings,
+                                        const SeriesObserver& observer) {
     if (order < 0) order = 0;
-    return jet(f, a, static_cast<std::size_t>(order) + 1, bindings);
+    Context context{a, static_cast<std::size_t>(order) + 1, bindings, observer, {}};
+    return expand(f, context);
 }
 
 bool all_finite(const std::vector<double>& values) {

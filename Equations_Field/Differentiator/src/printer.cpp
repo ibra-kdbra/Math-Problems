@@ -6,56 +6,29 @@
 #include <cstdlib>
 #include <functional>
 
+#include "precedence.hpp"
+
 namespace calc {
+
+namespace detail {
+
+bool uses_exponent(double v) {
+    char buffer[64];
+    std::snprintf(buffer, sizeof buffer, "%.15g", v);
+    return std::string(buffer).find('e') != std::string::npos;
+}
+
+}  // namespace detail
 
 namespace {
 
-// Binding strength of what an expression prints as: 1 sum, 2 leading minus, 3 product,
-// 4 power, 5 atom. A child printed where a stronger binding is needed gets brackets.
-enum Level { kSum = 1, kSign = 2, kProduct = 3, kPower = 4, kAtom = 5 };
+using namespace detail;
 
 std::string plain_decimal(double v, int digits) {
     char buffer[64];
     std::snprintf(buffer, sizeof buffer, "%.*g", digits, v);
     return buffer;
 }
-
-bool uses_exponent(double v) { return plain_decimal(v, 15).find('e') != std::string::npos; }
-
-int number_level(const Number& n, bool tex) {
-    if (n.is_negative()) return kSign;
-    if (tex && !n.exact() && std::isfinite(n.value()) && n.value() != std::round(n.value()) && uses_exponent(n.value()))
-        return kProduct;                                  // m\cdot10^{k}
-    return kAtom;
-}
-
-int level(const Expr& e, bool tex) {
-    switch (e->kind) {
-        case Kind::Number: return number_level(e->number, tex);
-        case Kind::Constant:
-        case Kind::Variable: return kAtom;
-        case Kind::Negate: return kSign;
-        case Kind::Add:
-        case Kind::Subtract: return kSum;
-        case Kind::Multiply: return kProduct;
-        case Kind::Divide: return tex ? kAtom : kProduct;
-        case Kind::Power: return kPower;
-        case Kind::Function: return tex && e->function == Function::Exp ? kPower : kAtom;
-    }
-    return kAtom;
-}
-
-bool starts_with_minus(const Expr& e) {
-    switch (e->kind) {
-        case Kind::Negate: return true;
-        case Kind::Number: return e->number.is_negative();
-        case Kind::Add:
-        case Kind::Subtract: return starts_with_minus(e->left);
-        default: return false;
-    }
-}
-
-bool is_negative_number(const Expr& e) { return e->kind == Kind::Number && e->number.is_negative(); }
 
 std::string_view tex_function(Function f) {
     switch (f) {
@@ -178,29 +151,44 @@ std::string number_text(const Number& n) {
     return plain_decimal(n.value(), 17);
 }
 
+std::string derivative_tex(int order) {
+    if (order == 1) return "f'(x)";
+    if (order == 2) return "f''(x)";
+    if (order == 3) return "f'''(x)";
+    return "f^{(" + std::to_string(order) + ")}(x)";
+}
+
 std::string to_tex(const Expr& e) { return Printer(true).print(e, 0); }
 
 std::string to_text(const Expr& e) { return Printer(false).print(e, 0); }
 
 std::string to_dot(const Expr& e) {
-    std::string out = "digraph expression {\n  node [shape=box, fontname=\"Helvetica\"];\n";
+    std::string out =
+        "digraph expression {\n"
+        "  graph [ordering=out, nodesep=0.25, ranksep=0.35];\n"
+        "  node [shape=box, style=\"rounded,filled\", fillcolor=\"#e9ecef\", color=\"#495057\", fontname=\"Helvetica\"];\n"
+        "  edge [color=\"#868e96\", arrowsize=0.6];\n";
     int next = 0;
     std::function<int(const Expr&)> visit = [&](const Expr& node) -> int {
         const int id = next++;
         std::string label;
+        const char* style = "";
         switch (node->kind) {
-            case Kind::Number: label = number_text(node->number); break;
-            case Kind::Constant: label = node->constant == Constant::Pi ? "pi" : "e"; break;
-            case Kind::Variable: label = std::string(1, node->name); break;
+            case Kind::Number: label = number_text(node->number); style = "shape=ellipse, fillcolor=\"#f1f3f5\""; break;
+            case Kind::Constant:
+                label = node->constant == Constant::Pi ? "pi" : "e";
+                style = "shape=ellipse, fillcolor=\"#fff3bf\"";
+                break;
+            case Kind::Variable: label = std::string(1, node->name); style = "shape=ellipse, fillcolor=\"#d0ebff\""; break;
             case Kind::Negate: label = "neg"; break;
             case Kind::Add: label = "+"; break;
             case Kind::Subtract: label = "-"; break;
             case Kind::Multiply: label = "*"; break;
             case Kind::Divide: label = "/"; break;
             case Kind::Power: label = "^"; break;
-            case Kind::Function: label = std::string(function_name(node->function)); break;
+            case Kind::Function: label = std::string(function_name(node->function)); style = "fillcolor=\"#d3f9d8\""; break;
         }
-        out += "  n" + std::to_string(id) + " [label=\"" + label + "\"];\n";
+        out += "  n" + std::to_string(id) + " [label=\"" + label + "\"" + (*style != '\0' ? ", " : "") + style + "];\n";
         for (const Expr* child : {&node->left, &node->right}) {
             if (!*child) continue;
             const int child_id = visit(*child);

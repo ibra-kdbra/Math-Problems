@@ -3,17 +3,19 @@
 schema: 1
 id: differentiator
 name: Differentiator
-summary: Parses a formula into an expression tree, differentiates and simplifies it symbolically, computes Taylor
-  coefficients with power-series arithmetic and writes a LaTeX article with the derivatives, the expansion, the
-  tangent line and a graph.
+summary: Parses a formula into an interned expression tree, differentiates and simplifies it symbolically, computes
+  Taylor coefficients with power-series arithmetic and writes a LaTeX article with the derivatives, the expansion,
+  the tangent line and a graph, plus an HTML log of every rule applied with typeset formulas and tree pictures.
 domain: calculus
 languages: [C++]
 build:
   system: make
   commands: [make]
   requires:
+    apt: [graphviz]
     other: ['Python 3 with venv and network access to PyPI for the SymPy comparison in make test (SKIP_SYMPY=1 skips it)',
-      'optional: texlive-latex-base, texlive-latex-recommended and texlive-pictures to compile the article']
+      'optional: texlive-latex-base, texlive-latex-recommended and texlive-pictures to compile the article',
+      'optional for make fuzz: clang with libFuzzer']
 run: {command: make run ARGS=simple.math, gui: false, headless: make run ARGS="simple.math --no-pdf"}
 test: {command: make test}
 license: MIT

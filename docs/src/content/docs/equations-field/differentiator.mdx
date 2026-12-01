@@ -1,9 +1,25 @@
 ---
 title: Equation differentiator
-description: Differentiates a formula symbolically, expands it in a Taylor series with power-series arithmetic, finds the tangent and writes everything as a LaTeX article.
+description: Differentiates a formula symbolically, expands it in a Taylor series with power-series arithmetic, finds the tangent, writes a LaTeX article and an HTML log that shows every rule applied.
 ---
 
-import { GroupName, TextBlock, Aside, Steps } from '../../../components/components'
+import { GroupName, TextBlock, Aside, Steps, Album, ControlsTable } from '../../../components/components'
+
+export const differentiatorImages = [
+  { src: '/imgs/differentiator/log-top.png', alt: 'The HTML log: the input formula, its expression tree and the first derivative rules with typeset formulas' },
+  { src: '/imgs/differentiator/log-rules.png', alt: 'The log: simplification steps, the simplified derivative and the picture of its expression tree' },
+  { src: '/imgs/differentiator/log-phone.png', alt: 'The same log on a phone-width screen: the rules stay readable and the formulas scroll sideways inside their box' },
+  { src: '/imgs/differentiator/article.png', alt: 'Two pages of the LaTeX article: the function, the derivatives, the Taylor polynomial with its coefficient table, the tangent and the graph' },
+];
+
+export const logLevels = [
+  { key: '-I0  trace', description: 'everything: the trivial rules too (a constant has derivative 0, reordering), the operands of every rule, the trees before simplification, the power series of every sub-expression' },
+  { key: '-I1  rules (default)', description: 'each derivative and simplification rule with its formulas, and the tree pictures' },
+  { key: '-I2  stages', description: 'one block per stage: sizes, times, the coefficient table' },
+  { key: '-I3  info', description: 'the input, the settings and the results: each derivative, the Taylor polynomial, the tangent' },
+  { key: '-I4  warnings', description: 'omitted orders, points outside the domain, no Graphviz' },
+  { key: '-I5  errors', description: 'only failures' },
+];
 
 <div class="space-y-0">
 <GroupName>Equations Field</GroupName>
@@ -11,19 +27,22 @@ import { GroupName, TextBlock, Aside, Steps } from '../../../components/componen
 </div>
 
 <TextBlock size="lg" weight="medium" maxWidth="3xl" isProse invertInDark>
-A C++20 program that reads a formula in $x$, builds its expression tree, differentiates and simplifies it, expands it in a Taylor series around a point and finds the tangent there. The results go into a LaTeX article with a pgfplots graph, compiled to PDF when `pdflatex` is installed.
+A C++20 program that reads a formula in $x$, builds its expression tree, differentiates and simplifies it, expands it in a Taylor series around a point and finds the tangent there. The results go into a LaTeX article with a pgfplots graph, compiled to PDF when `pdflatex` is installed, and an HTML log shows every rule that was applied, with typeset formulas and pictures of the expression trees.
 </TextBlock>
+
+<Album title="The HTML log and the LaTeX article" images={differentiatorImages} columns={2} />
 
 ## Requirements
 
 - A C++20 compiler and GNU `make` (tested with GCC 13 and Clang 18).
-- Optional: TeX Live with pgfplots for the PDF (`sudo apt install texlive-latex-base texlive-latex-recommended texlive-pictures`). Without `pdflatex` the program writes `main.tex` and says how to compile it.
+- Optional: Graphviz (`sudo apt install graphviz`) for the pictures of the expression trees in the log. Without it the log shows the trees as nested lists and says so.
+- Optional: TeX Live with pgfplots for the PDF (`sudo apt install texlive-latex-base texlive-latex-recommended texlive-pictures`). Without `pdflatex` the program writes `main.tex` and says how to compile it. `make install-deps` installs Graphviz and these packages.
 - For `make test`: Python 3 with `venv` and network access, because the SymPy comparison installs SymPy into `build/venv` (`SKIP_SYMPY=1` leaves it out).
 
 ## Usage
 
 <Steps>
-1. Build the program (release, `-O2`) and run the tests (sanitized unit tests, the SymPy comparison and one article compilation):
+1. Build the program (release, `-O2`) and run the tests (sanitized unit tests, a command-line check, the SymPy comparison and one article compilation):
 
     ```bash
     cd Equations_Field/Differentiator
@@ -31,21 +50,22 @@ A C++20 program that reads a formula in $x$, builds its expression tree, differe
     make test
     ```
 
-2. Differentiate one of the examples. `make run` copies `assets/*.math` into `build/` and runs the program there, so it writes `build/main.tex` and, with TeX Live, `build/main.pdf`:
+2. Differentiate one of the examples. `make run` copies `assets/*.math` into `build/` and runs the program there, so it writes `build/main.tex`, with TeX Live `build/main.pdf`, and `build/program_log.html`:
 
     ```bash
     make run ARGS="simple.math"
     make run ARGS="trig.math -D3 -S4 -P1"
     ```
 
-3. Or call it directly, with an expression on the command line:
+3. Or call it directly, with an expression on the command line or on standard input:
 
     ```bash
     ./build/release/differentiator -e "x^x" -P1 -o article
     ./build/release/differentiator -e "atan(x)" -S7 --print
+    echo "exp(-x^2)" | ./build/release/differentiator -
     ```
 
-4. Remove the build folder:
+4. Open `program_log.html` in a browser to follow the derivation, and remove the build folder when you are done:
 
     ```bash
     make clean
@@ -62,25 +82,31 @@ Taylor polynomial at 0: 63-51*x+14*x^2-x^3
 Tangent at 0: y = -51*x+63
 Wrote main.tex
 Wrote main.pdf
+Wrote program_log.html
 ```
 
 ## Options
 
-The expression is the first line of the input file (default `simple.math`) that is neither blank nor a `#` comment. A value may follow its flag directly (`-D3`) or as the next argument (`-D 3`).
+The expression is the first line of the input file (default `simple.math`) that is neither blank nor a `#` comment; the file name `-` reads standard input. A value may follow its flag directly (`-D3`) or as the next argument (`-D 3`).
 
 | Option | Meaning | Default |
 | --- | --- | --- |
 | `-D<n>` | highest order of the derivatives written (0 to 20) | `2` |
 | `-S<n>` | order of the Taylor expansion (0 to 20) | `5` |
 | `-P<x>` | point of the Taylor expansion and of the tangent | `0` |
+| `-I<n>` | log threshold, 0 to 5: 0 logs everything, 5 only errors | `1` |
+| `-O`, `--owl` | print ten owls | |
 | `-e EXPR` | use `EXPR` instead of reading a file | |
-| `-o DIR` | write `main.tex` (and `main.pdf`) into `DIR`, created if needed | current folder |
+| `-o DIR` | write all files into `DIR`, created if needed | current folder |
 | `--no-pdf` | do not run `pdflatex` | |
-| `--print` | print the function, its derivatives, the Taylor coefficients and the tangent as plain text instead of writing the article | |
+| `--print` | print the function, its derivatives, the Taylor coefficients and the tangent as plain text instead of writing the article and the log | |
 | `--dot FILE` | also write the expression tree in Graphviz format | |
-| `-h`, `--help` | list the options | |
+| `--log FILE` | write the HTML log to `FILE` | `DIR/program_log.html` |
+| `--no-log` | do not write the log | |
+| `--trees FMT` | pictures of the trees in the log: `png`, `svg` or `none` | `png` |
+| `-h`, `--help` | list the options, with examples | |
 
-The exit status is 0 on success, 1 for an unreadable file, a syntax error or a failed `pdflatex` run, and 2 for a wrong option.
+The exit status is 0 on success, 1 for an unreadable file, a syntax error, a failed `pdflatex` run or a file that cannot be written, and 2 for a wrong option.
 
 ## Input syntax
 
@@ -98,11 +124,26 @@ There is no implicit multiplication (`2*x`, not `2x`). Errors are printed with t
 
 ## The article
 
-`main.tex` shows the function (and its simplified form), the derivatives up to order `-D`, the Taylor polynomial of order `-S` at the point $a$, the tangent at $a$, and a graph of $f$, the Taylor polynomial and the tangent on $[a-3, a+3]$. Coefficients that are fractions with small denominators are shown exactly, others with six significant digits. Derivatives with more than 4000 nodes are left out with a note: their size roughly doubles with every product or quotient rule.
+`main.tex` shows the function (and its simplified form), the differentiation rules it needs, the derivatives up to order `-D`, the Taylor polynomial of order `-S` at the point $a$ with a table of the coefficients, the tangent at $a$, a table that compares $f$, the polynomial and the tangent near $a$, and a graph of $f$, the Taylor polynomial and the tangent on $[a-3, a+3]$. Coefficients that are fractions with small denominators are shown exactly, others with six significant digits. Derivatives with more than 4000 nodes are left out with a note: their size roughly doubles with every product or quotient rule.
 
 <Aside>
 Points outside the domain are not errors. For `ln(x)` at 0 the article says that $f$ is not defined there, so there is no expansion and no tangent; for `x^(1/3)` at 0 the tangent is the vertical line $x = 0$; for `x^x` at 0 the function is defined ($0^0 = 1$) but the derivative is not.
 </Aside>
+
+## The HTML log
+
+`program_log.html` is one self-contained page: the formulas are MathML, which current browsers render natively, the style sheet is inline, the pictures are embedded, and there are no scripts and no network requests. It follows the light or dark theme of the system and fits a phone screen. It lists
+
+- the input as typed, as typeset and as an expression tree;
+- for the simplification of the input and for each derivative order, every rule that was applied. A differentiation step names the rule, shows its general form and `d/dx(sub-expression) = result`; a simplification step shows `before → after` and the rules it used. Steps are indented by their depth in the tree;
+- the simplified derivative with its tree and its size before and after simplification;
+- the Taylor coefficients, the tangent, and at the top a list of notes (omitted orders, points outside the domain, a missing Graphviz).
+
+`-I<n>` chooses how much is logged:
+
+<ControlsTable controls={logLevels} />
+
+The tree pictures are drawn by `dot` (from Graphviz) into `log_assets/tree_001.png`, ... next to the log, together with the `.dot` sources, and embedded in the page. Trees above 80 nodes (PNG) or 300 nodes (SVG) are not drawn.
 
 ## Mathematics
 
@@ -140,6 +181,29 @@ with $h = w$ for $\exp$, $h = \cos u$ for $\sin$, $h = 1 + \tan^2 u$ for $\tan$,
 
 With $f(a)$ from the expression and $f'(a)$ from the simplified derivative: no tangent when $f(a)$ is not finite, the line $y = f'(a)(x-a) + f(a)$ when $f'(a)$ is finite, the vertical line $x = a$ when $f'(a)$ is infinite, and no tangent when $f'(a)$ is NaN.
 
+## Design and limits
+
+Expression nodes are interned: building the same node twice returns the same object, so equal trees are equal pointers, a derivative shares everything it can with its source, and the derivative, the simplified form and the power series of a node are each computed once. A graph of 82 nodes that stands for a tree with $2^{40}$ leaves is differentiated and simplified in microseconds.
+
+Input is checked before it is used: an expression may have 100 000 characters and a tree depth of 1000, an input file 1 MiB (regular files only), a number must fit a double, and one derivative order may create 1 500 000 nodes before it is left out with a note. `pdflatex` and `dot` are started without a shell, with timeouts, and every file is written to a temporary file and renamed, so a symbolic link in the way is replaced and never followed. All text from the input is HTML-escaped in the log, and the log forbids scripts and network requests.
+
+## Performance
+
+Derivatives and simplification of large expressions (`--print -D3 -S5`, release build, best wall time of several runs):
+
+| Expression | Characters | Time |
+| --- | --- | --- |
+| `1/(1+1/(1+...x))`, 160 levels | 961 | 0.084 s |
+| `1/(1+1/(1+...x))`, 80 levels | 481 | 0.024 s |
+| `sin(sin(...x))`, 400 levels | 2001 | 0.40 s |
+| `sin(sin(...x))`, 200 levels | 1001 | 0.076 s |
+| `(x+1)(x+2)...(x+200)` | 1491 | 0.24 s |
+| `1*x + 2*x^2 + ... + 900*x^900` | 10581 | 0.015 s |
+| `1*x + 2*x^2 + ... + 400*x^400` | 4581 | 0.012 s |
+| a nest of 10 quotients | 14323 | 0.013 s |
+
+Nodes are interned and every result is cached by node, so shared sub-expressions are differentiated and simplified once, and a chain of sums is flattened in one pass. Higher orders of the large expressions are left out by the 4000-node cap on printed derivatives, so the times are those of computing up to that cap.
+
 ## Tests
 
-`make test` builds five test programs with AddressSanitizer and UBSan: the parser (precedence, associativity, error columns, 20000 random inputs), derivatives against central differences and simplification on thousands of random trees, a TeX round trip that reads the printed TeX of 4000 random trees back with an independent evaluator, Taylor coefficients against known series and against the symbolic derivatives, and input files. It then compares the program with SymPy (derivatives symbolically for a fixed list, derivatives and Taylor coefficients numerically for 200 random expressions) and, when `pdflatex` is installed, compiles one article.
+`make test` builds test programs with AddressSanitizer and UBSan: the parser (precedence, error columns, the limits, 20000 random inputs), the expression pool and its budget, derivatives against central differences and simplification on thousands of random trees, the trace of every rule (each reported step is checked), a TeX round trip that reads the printed TeX of 4000 random trees back with an independent evaluator, well-formed MathML, Taylor coefficients against known series and against the symbolic derivatives, the contents of the log at every level, the command line, input and output files, and a fuzzer that sends 3000 mutated and random inputs through the whole pipeline. It then runs the program end to end (`test/cli_check.sh`), compares it with SymPy (derivatives symbolically for a fixed list, derivatives and Taylor coefficients numerically for 200 random expressions) and, when `pdflatex` is installed, compiles one article. `make fuzz` runs libFuzzer on the same pipeline.

@@ -1,8 +1,11 @@
 #include "parser.hpp"
 
 #include <cctype>
+#include <cmath>
 #include <cstdlib>
 #include <vector>
+
+#include "limits.hpp"
 
 namespace calc {
 
@@ -54,6 +57,7 @@ std::vector<Token> tokenize(std::string_view text) {
             token.type = TokenType::Number;
             token.text = std::string(text.substr(i, end - i));
             token.value = std::strtod(token.text.c_str(), nullptr);
+            if (!std::isfinite(token.value)) throw Failure{{token.column, "the number '" + token.text + "' is too large"}};
             i = end;
         } else if (is_letter(c)) {
             std::size_t end = i;
@@ -115,13 +119,21 @@ private:
         Depth& operator=(const Depth&) = delete;
         Parser& parser_;
     };
-    static constexpr int kMaxDepth = 500;
+    static constexpr int kMaxDepth = limits::kMaxNesting;
+
+    // An expression built from `at` on; refused when the tree gets deeper than the limit (a long
+    // chain of "1+1+1+..." is deep without any nesting).
+    Expr bounded(const Expr& e, const Token& at) const {
+        if (e->depth > static_cast<std::uint32_t>(limits::kMaxTreeDepth)) fail(at, "expression nested too deeply");
+        return e;
+    }
 
     Expr expression() {
         Expr e = term();
         for (;;) {
-            if (accept("+")) e = add(e, term());
-            else if (accept("-")) e = subtract(e, term());
+            const Token& at = peek();
+            if (accept("+")) e = bounded(add(e, term()), at);
+            else if (accept("-")) e = bounded(subtract(e, term()), at);
             else return e;
         }
     }
@@ -129,21 +141,24 @@ private:
     Expr term() {
         Expr e = unary();
         for (;;) {
-            if (accept("*")) e = multiply(e, unary());
-            else if (accept("/")) e = divide(e, unary());
+            const Token& at = peek();
+            if (accept("*")) e = bounded(multiply(e, unary()), at);
+            else if (accept("/")) e = bounded(divide(e, unary()), at);
             else return e;
         }
     }
 
     Expr unary() {
         const Depth depth(*this);
-        if (accept("-")) return negate(unary());
+        const Token& at = peek();
+        if (accept("-")) return bounded(negate(unary()), at);
         return power_level();
     }
 
     Expr power_level() {
         Expr base = primary();
-        if (accept("^")) return power(base, unary());
+        const Token& at = peek();
+        if (accept("^")) return bounded(power(base, unary()), at);
         return base;
     }
 
@@ -161,7 +176,7 @@ private:
                     if (!accept("(")) fail_here("expected '(' after " + token.text);
                     Expr argument = expression();
                     if (!accept(")")) fail_here("expected ')'");
-                    return call(*f, argument);
+                    return bounded(call(*f, argument), token);
                 }
                 if (token.text.size() == 1 && token.text[0] >= 'a' && token.text[0] <= 'z') return variable(token.text[0]);
                 fail(token, "unknown name '" + token.text + "'");
@@ -189,6 +204,11 @@ private:
 
 ParseResult parse(std::string_view text) {
     ParseResult result;
+    if (text.size() > limits::kMaxInputChars) {
+        result.error = ParseError{limits::kMaxInputChars + 1,
+                                  "the expression is longer than " + std::to_string(limits::kMaxInputChars) + " characters"};
+        return result;
+    }
     try {
         Parser parser(tokenize(text));
         result.expression = parser.parse_all();

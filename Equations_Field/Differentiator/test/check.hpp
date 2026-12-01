@@ -10,6 +10,9 @@ namespace check {
 
 inline int failures = 0;
 
+// Lines reach the log even when a check crashes the program.
+inline const int line_buffered = std::setvbuf(stdout, nullptr, _IOLBF, 0);
+
 inline int finish() {
     std::printf("%d failure(s)\n", failures);
     return failures == 0 ? 0 : 1;
