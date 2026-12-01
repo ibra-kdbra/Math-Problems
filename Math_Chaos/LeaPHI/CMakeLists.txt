@@ -18,7 +18,25 @@ if(NOT GLM_INCLUDE_DIR)
     message(FATAL_ERROR "GLM not found (install libglm-dev or set GLM_INCLUDE_DIR)")
 endif()
 
-add_subdirectory(lib/ImGui)
+# Dear ImGui is fetched at configure time (pinned release) instead of being kept in the tree.
+include(FetchContent)
+FetchContent_Declare(imgui
+    GIT_REPOSITORY https://github.com/ocornut/imgui.git
+    GIT_TAG v1.92.9b
+    GIT_SHALLOW TRUE)
+FetchContent_MakeAvailable(imgui)
+add_library(ImGui STATIC
+    ${imgui_SOURCE_DIR}/imgui.cpp
+    ${imgui_SOURCE_DIR}/imgui_demo.cpp
+    ${imgui_SOURCE_DIR}/imgui_draw.cpp
+    ${imgui_SOURCE_DIR}/imgui_tables.cpp
+    ${imgui_SOURCE_DIR}/imgui_widgets.cpp
+    ${imgui_SOURCE_DIR}/backends/imgui_impl_glfw.cpp
+    ${imgui_SOURCE_DIR}/backends/imgui_impl_opengl3.cpp
+)
+target_include_directories(ImGui SYSTEM PUBLIC ${imgui_SOURCE_DIR} ${imgui_SOURCE_DIR}/backends)
+target_compile_features(ImGui PUBLIC cxx_std_11)
+target_link_libraries(ImGui PUBLIC glfw PRIVATE ${CMAKE_DL_LIBS})
 
 if(MSVC)
     set(LEAPHI_WARNINGS /W4)

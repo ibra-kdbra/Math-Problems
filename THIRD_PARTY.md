@@ -43,7 +43,6 @@ Conditions to be aware of when reusing these directories:
 | --- | --- | --- |
 | [`Mandelbrot/Mandelbrot-Coloring/data/font.ttf`](Mandelbrot/Mandelbrot-Coloring/data/font.ttf) | Roboto Mono | Apache 2.0 |
 | [`Math_Chaos/Chaos-Equations/Roboto-Regular.ttf`](Math_Chaos/Chaos-Equations/Roboto-Regular.ttf) | Roboto | Apache 2.0 |
-| [`Math_Chaos/LeaPHI/lib/ImGui`](Math_Chaos/LeaPHI/lib/ImGui) | [Dear ImGui 1.92.9b](https://github.com/ocornut/imgui) | MIT |
 | [`Math_Chaos/Lenia/JavaScript/libs/MersenneTwister19937.js`](Math_Chaos/Lenia/JavaScript/libs/MersenneTwister19937.js) | Mersenne Twister MT19937 (JavaScript port) | BSD-3-Clause |
 | [`Math_Chaos/Lenia/JavaScript/libs/jsgif`](Math_Chaos/Lenia/JavaScript/libs/jsgif) | [jsgif (GIFEncoder, LZWEncoder, NeuQuant)](https://github.com/antimatter15/jsgif) | unresolved |
 

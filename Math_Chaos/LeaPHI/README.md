@@ -38,7 +38,7 @@ Because every step of the generation is rooted in a parametric model, the result
 
 - CMake 3.16 or newer and a C++17 compiler
 - OpenGL 3.3, [GLEW](https://glew.sourceforge.net/), [GLM](https://github.com/g-truc/glm) and [GLFW 3.3+](https://www.glfw.org/)
-- [Dear ImGui](https://github.com/ocornut/imgui) v1.92.9b, bundled in `lib/ImGui` (MIT, see `lib/ImGui/LICENSE.txt`)
+- [Dear ImGui](https://github.com/ocornut/imgui) v1.92.9b, fetched by CMake on the first configure (needs network access to github.com)
 
 On Ubuntu/Debian: `sudo apt install cmake g++ libglfw3-dev libglew-dev libglm-dev`.
 
