@@ -21,7 +21,7 @@ SETTINGS = dict(flowers=25, gamma=0.1, lamb=1.5, p=0.8)
 
 
 def best_values(func, bounds, iterations, seeds=range(5), **overrides):
-    lo, hi = zip(*bounds)
+    lo, hi = zip(*bounds, strict=False)
     params = {**SETTINGS, **overrides}
     return np.array([
         flower_pollination_algorithm(func, min_values=lo, max_values=hi,

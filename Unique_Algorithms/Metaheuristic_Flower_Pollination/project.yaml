@@ -4,16 +4,17 @@ schema: 1
 id: flower-pollination
 name: Flower Pollination Algorithm
 summary: 'The Flower Pollination Algorithm: global pollination by symmetric Levy-flight steps (Mantegna) toward
-  the best flower and local pollination between random flowers, demonstrated on standard test functions.'
+  the best flower and local pollination between random flowers; vectorised objectives, eight test functions,
+  convergence plots, a GIF of the swarm and a command line.'
 domain: optimisation
 languages: [Python]
 build:
   system: python
   commands: [python3 -m venv .venv, .venv/bin/pip install -r requirements.txt]
   requires:
-    pip: [numpy, pytest]
+    pip: [numpy, matplotlib, pytest]
 run: {command: .venv/bin/python MH_flower_pollination_algorithm.py --seed 1, gui: false, headless: .venv/bin/python
-    MH_flower_pollination_algorithm.py --seed 1}
+    MH_flower_pollination_algorithm.py --seed 1 --iterations 200}
 test: {command: .venv/bin/python -m pytest}
 license: MIT
 upstream: null
