@@ -13,6 +13,10 @@
 namespace equaplot {
 
 using RealFunction = std::function<double(double)>;
+// Evaluates the function at xs[0..count) into ys[0..count). Optional: when
+// given, the sampler uses it for the initial uniform grid, where all the
+// points are known in advance and a blockwise evaluator is fastest.
+using BatchFunction = std::function<void(const double* xs, double* ys, std::size_t count)>;
 
 // The part of the plane that is visible, and how many pixels it covers.
 struct Viewport {
@@ -70,7 +74,9 @@ struct SampledCurve {
 //   h = y_max - y_min: parts of the curve further away are clipped exactly
 //   (the visible geometry is unchanged) so that renderers never receive huge
 //   coordinates.
-SampledCurve sample_function(const RealFunction& f, const Viewport& view, const SamplingOptions& options = {});
+//   `batch`, if not empty, must give the same values as `f`.
+SampledCurve sample_function(const RealFunction& f, const Viewport& view, const SamplingOptions& options = {},
+                             const BatchFunction& batch = {});
 
 // Numerical derivative f'(x) by the central difference (f(x+h) - f(x-h)) / 2h
 // with h = kDifferenceStep * max(1, |x|). This step balances the truncation

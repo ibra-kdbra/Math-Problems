@@ -71,8 +71,8 @@ double midpoint(double a, double b) { return a + (b - a) * 0.5; }
 
 class Sampler {
 public:
-    Sampler(const RealFunction& f, const Viewport& view, const SamplingOptions& options)
-        : f_(f), view_(view), options_(options) {
+    Sampler(const RealFunction& f, const BatchFunction& batch, const Viewport& view, const SamplingOptions& options)
+        : f_(f), batch_(batch), view_(view), options_(options) {
         px_per_x_ = view_.width_px / (view_.x_max - view_.x_min);
         px_per_y_ = view_.height_px / (view_.y_max - view_.y_min);
         y_tolerance_ = options_.tolerance_px / px_per_y_;
@@ -90,9 +90,13 @@ public:
         std::vector<double> xs(n);
         std::vector<double> ys(n);
         const double span = view_.x_max - view_.x_min;
-        for (std::size_t i = 0; i < n; ++i) {
+        for (std::size_t i = 0; i < n; ++i)
             xs[i] = i + 1 == n ? view_.x_max : view_.x_min + span * (static_cast<double>(i) / (grid - 1.0));
-            ys[i] = eval(xs[i]);
+        if (batch_) {
+            batch_(xs.data(), ys.data(), n);
+            evaluations_ += n;
+        } else {
+            for (std::size_t i = 0; i < n; ++i) ys[i] = eval(xs[i]);
         }
 
         if (is_finite(ys[0])) start_piece(xs[0], ys[0]);
@@ -362,6 +366,7 @@ private:
     }
 
     const RealFunction& f_;
+    const BatchFunction& batch_;
     Viewport view_;
     SamplingOptions options_;
     double px_per_x_ = 1.0;
@@ -381,9 +386,10 @@ bool usable(const Viewport& v) {
 
 }  // namespace
 
-SampledCurve sample_function(const RealFunction& f, const Viewport& view, const SamplingOptions& options) {
+SampledCurve sample_function(const RealFunction& f, const Viewport& view, const SamplingOptions& options,
+                             const BatchFunction& batch) {
     if (!f || !usable(view) || !(options.samples_per_pixel > 0.0) || !(options.tolerance_px > 0.0)) return {};
-    return Sampler(f, view, options).run();
+    return Sampler(f, batch, view, options).run();
 }
 
 double central_difference(const RealFunction& f, double x) {

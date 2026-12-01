@@ -3,9 +3,9 @@
 schema: 1
 id: equa-plot
 name: Equa Plot
-summary: A Dear ImGui and ImPlot plotter that compiles typed formulas with its own recursive-descent parser and
-  resamples them for every view, splitting curves at poles, jumps and domain edges; several functions and an
-  optional derivative overlay.
+summary: A Dear ImGui and ImPlot plotter with its own formula language (comparisons, logic, conditionals, variables,
+  loops, parameters) compiled to register bytecode; it resamples every formula for each view, splitting curves at
+  poles, jumps and domain edges, with derivative overlays, PNG and CSV export and a command line.
 domain: calculus
 languages: [C++]
 build:

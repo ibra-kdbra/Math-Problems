@@ -408,3 +408,28 @@ TEST_CASE(sampling, derivative_of_abs_jumps_at_zero) {
     for (const Polyline& p : c.pieces)
         for (std::size_t i = 0; i < p.x.size(); ++i) CHECK_NEAR(p.y[i], std::cos(p.x[i]), 1e-9);
 }
+
+TEST_CASE(sampling, blockwise_grid_evaluation_gives_identical_curves) {
+    // The application evaluates the initial grid with Expression::evaluate_many.
+    // The curves must not depend on how the grid values were computed.
+    const char* formulas[] = {"sin(x)/x", "tan(x)", "1/x", "floor(x)", "sqrt(1 - x^2)", "x < 0 ? -x : x^2",
+                              "abs(x)^0.5 * sin(30*x)"};
+    for (const char* text : formulas) {
+        const auto e = equaplot::compile(text);
+        CHECK_MSG(e.has_value(), text);
+        if (!e) continue;
+        const RealFunction f = *e;
+        const equaplot::BatchFunction batch = [&e](const double* xs, double* ys, std::size_t n) { e->evaluate_many(xs, ys, n); };
+        for (const Viewport& v : {view(-5, 5, -4, 4), view(-0.3, 0.2, -2, 2, 640, 480), view(10, 3000, -50, 50, 333)}) {
+            const SampledCurve plain = sample_function(f, v);
+            const SampledCurve fast = sample_function(f, v, {}, batch);
+            CHECK_MSG(plain.pieces.size() == fast.pieces.size(), text);
+            CHECK_MSG(plain.evaluations == fast.evaluations, text);
+            CHECK_MSG(plain.grid_points == fast.grid_points, text);
+            for (std::size_t k = 0; k < std::min(plain.pieces.size(), fast.pieces.size()); ++k) {
+                CHECK_MSG(plain.pieces[k].x == fast.pieces[k].x, text);
+                CHECK_MSG(plain.pieces[k].y == fast.pieces[k].y, text);
+            }
+        }
+    }
+}

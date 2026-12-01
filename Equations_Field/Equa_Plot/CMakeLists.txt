@@ -34,17 +34,24 @@ else()
 endif()
 
 # --- GL-free core: formula compiler and sampler ------------------------------
-add_library(equaplot_core STATIC src/expression.cpp src/sampling.cpp)
+add_library(equaplot_core STATIC src/expression.cpp src/sampling.cpp src/png.cpp src/export.cpp src/cli.cpp src/view.cpp)
 target_include_directories(equaplot_core PUBLIC src)
 target_link_libraries(equaplot_core PRIVATE equaplot_warnings)
 
 # --- unit tests ----------------------------------------------------------------
 if(EQUAPLOT_BUILD_TESTS)
   enable_testing()
-  add_executable(equaplot_tests tests/test_main.cpp tests/test_expression.cpp tests/test_sampling.cpp)
+  add_executable(equaplot_tests tests/test_main.cpp tests/test_expression.cpp tests/test_language.cpp
+                                tests/test_sampling.cpp tests/test_tools.cpp)
   target_link_libraries(equaplot_tests PRIVATE equaplot_core equaplot_warnings)
   add_test(NAME expression COMMAND equaplot_tests expression)
+  add_test(NAME language COMMAND equaplot_tests language)
   add_test(NAME sampling COMMAND equaplot_tests sampling)
+  add_test(NAME tools COMMAND equaplot_tests tools)
+
+  # Throughput of the evaluator and the sampler: ./build/equaplot_bench [seconds]
+  add_executable(equaplot_bench tests/bench.cpp)
+  target_link_libraries(equaplot_bench PRIVATE equaplot_core equaplot_warnings)
 endif()
 
 # --- the application ---------------------------------------------------------------
@@ -86,6 +93,7 @@ if(EQUAPLOT_BUILD_APP)
     ${imgui_SOURCE_DIR}/imgui_draw.cpp
     ${imgui_SOURCE_DIR}/imgui_tables.cpp
     ${imgui_SOURCE_DIR}/imgui_widgets.cpp
+    ${imgui_SOURCE_DIR}/misc/cpp/imgui_stdlib.cpp
     ${imgui_SOURCE_DIR}/backends/imgui_impl_glfw.cpp
     ${imgui_SOURCE_DIR}/backends/imgui_impl_opengl3.cpp)
   target_include_directories(imgui SYSTEM PUBLIC ${imgui_SOURCE_DIR} ${imgui_SOURCE_DIR}/backends)

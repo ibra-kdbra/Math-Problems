@@ -130,7 +130,7 @@ explains the task runner and the manifests.
 | Project | What it is | Stack | Docs |
 | --- | --- | --- | --- |
 | **Differentiator**<br>[`Equations_Field/Differentiator`](Equations_Field/Differentiator) | Parses a formula into an expression tree, differentiates and simplifies it symbolically, computes Taylor coefficients with power-series arithmetic and writes a LaTeX article with the derivatives, the expansion, the tangent line and a graph. | C++ · Make | [page](https://docs-math.vercel.app/equations-field/differentiator/) |
-| **Equa Plot**<br>[`Equations_Field/Equa_Plot`](Equations_Field/Equa_Plot) | A Dear ImGui and ImPlot plotter that compiles typed formulas with its own recursive-descent parser and resamples them for every view, splitting curves at poles, jumps and domain edges; several functions and an optional derivative overlay. | C++ · CMake | [page](https://docs-math.vercel.app/equations-field/equa-plot/) |
+| **Equa Plot**<br>[`Equations_Field/Equa_Plot`](Equations_Field/Equa_Plot) | A Dear ImGui and ImPlot plotter with its own formula language (comparisons, logic, conditionals, variables, loops, parameters) compiled to register bytecode; it resamples every formula for each view, splitting curves at poles, jumps and domain edges, with derivative overlays, PNG and CSV export and a command line. | C++ · CMake | [page](https://docs-math.vercel.app/equations-field/equa-plot/) |
 
 ### Geometry and computer graphics
 

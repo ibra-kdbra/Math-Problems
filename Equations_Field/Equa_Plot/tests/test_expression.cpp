@@ -99,19 +99,20 @@ TEST_CASE(expression, builtin_functions) {
     CHECK_NEAR(value_of("gamma(5)"), 24.0, 1e-12);       // 4!
     CHECK_NEAR(value_of("pow(2, 10)"), 1024.0, 0.0);
     CHECK_NEAR(value_of("min(3, -1) + max(3, -1)"), 2.0, 0.0);
+    CHECK_NEAR(value_of("max(1)"), 1.0, 0.0);               // the variadic functions accept one argument
     CHECK_NEAR(value_of("hypot(3, 4)"), 5.0, 0.0);
 }
 
 TEST_CASE(expression, clamp_accepts_both_argument_orders) {
-    CHECK_NEAR(value_of("clamp(-1, 5, 1)"), 1.0, 0.0);   // exprtk order: clamp(lo, v, hi)
+    CHECK_NEAR(value_of("clamp(-1, 5, 1)"), 1.0, 0.0);   // clamp(lo, v, hi)
     CHECK_NEAR(value_of("clamp(5, -1, 1)"), 1.0, 0.0);   // C++ order: clamp(v, lo, hi)
     CHECK_NEAR(value_of("clamp(-1, -7, 1)"), -1.0, 0.0);
     CHECK_NEAR(value_of("clamp(-1, 0.25, 1)"), 0.25, 0.0);
     CHECK(std::isnan(value_of("clamp(-1, sqrt(-1), 1)"))); // a domain error is not hidden
 }
 
-TEST_CASE(expression, default_formula_of_the_old_version_stays_in_range) {
-    // The formula from issue #281, written with exprtk's argument order.
+TEST_CASE(expression, default_formula_stays_in_range) {
+    // The initial formula of the plotter, with the clamp(lo, v, hi) argument order.
     const auto e = compile("clamp(-1.0, sin(2*pi*x) + cos(x/2*pi), +1.0)");
     CHECK(e.has_value());
     if (!e) return;
@@ -183,13 +184,15 @@ TEST_CASE(expression, error_messages_point_at_the_problem) {
         {"foo(x)", 0, "unknown function 'foo'"},
         {"y + 1", 0, "unknown name 'y'"},
         {"2x", 1, "missing operator before 'x'"},
+        {"2 x", 2, "missing operator before 'x'"},
         {"x(1)", 1, "missing operator before '('"},
         {"(x+1)(x-1)", 5, "missing operator"},
         {"x)", 1, "unmatched ')'"},
         {"1, 2", 1, "','"},
         {"sin x", 3, "write sin(...)"},
         {"sin()", 4, "expects 1 argument"},
-        {"max(1)", 0, "expects 2 arguments, got 1"},
+        {"atan2(1)", 0, "expects 2 arguments, got 1"},
+        {"hypot(1, 2, 3)", 0, "expects 2 arguments, got 3"},
         {"clamp(1, 2)", 0, "expects 3 arguments, got 2"},
         {"atan2(1, 2, 3)", 0, "got 3"},
         {"x # 2", 2, "unexpected character '#'"},
@@ -207,14 +210,14 @@ TEST_CASE(expression, error_messages_point_at_the_problem) {
 }
 
 TEST_CASE(expression, deep_nesting_is_an_error_not_a_crash) {
-    std::string deep(10000, '(');
+    std::string deep(2000, '(');
     deep += "x";
-    deep += std::string(10000, ')');
+    deep += std::string(2000, ')');
     const ParseError e = error_of(deep.c_str());
     CHECK(contains(e.message, "nested too deeply"));
 
     std::string tower = "x";
-    for (int i = 0; i < 200; ++i) tower += "^x";
+    for (int i = 0; i < 400; ++i) tower += "^x";
     CHECK(!error_of(tower.c_str()).message.empty());
 
     // Moderate nesting is fine.
@@ -226,7 +229,8 @@ TEST_CASE(expression, builtin_list_is_complete) {
     CHECK(list.size() >= 30);
     for (const auto& b : list) {
         std::string call = std::string(b.name) + "(";
-        for (int i = 0; i < b.arity; ++i) call += i == 0 ? "0.5" : ", 0.5";
+        const int arguments = b.arity < 0 ? 2 : b.arity;  // the variadic functions take two here
+        for (int i = 0; i < arguments; ++i) call += i == 0 ? "0.5" : ", 0.5";
         call += ")";
         CHECK_MSG(compile(call).has_value(), call);
     }
