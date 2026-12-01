@@ -3,8 +3,8 @@
 schema: 1
 id: cryptographic-clang
 name: Cryptography in C
-summary: Educational C implementations of AES (CBC and CMAC), SHA-256, HMAC-SHA256 and RSA (PKCS#1 v1.5 signatures)
-  on a small big-integer library, with demo programs and known-answer tests.
+summary: Readable C11 implementations of AES (CBC with PKCS#7, CMAC), SHA-256, HMAC-SHA-256, big integers with Montgomery
+  exponentiation and RSA (key generation, PKCS#1 v1.5 signatures, PEM export), checked against the standards, Python and OpenSSL.
 domain: cryptography
 languages: [C]
 build:
@@ -13,7 +13,7 @@ build:
 run: {command: ./aes_client, gui: false, headless: ./aes_client && ./signature_client}
 test: {command: make test}
 license: MIT
-upstream: {url: 'https://github.com/louk78/crypto_project', author: jimzhong}
+upstream: null
 concepts: [block-ciphers, finite-fields, hash-functions, message-authentication, rsa, modular-exponentiation, primality-testing,
   big-integer-arithmetic, euclidean-algorithm]
 related: [cryptography-analysis, solvatore]

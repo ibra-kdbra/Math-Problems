@@ -1,12 +1,4 @@
 # Build outputs
-*.o
-*.d
-aes_client
-signature_client
-test_aes
-test_aes_cbc
-test_mac
-test_sha256
-test_bignum
-bignum_test
-test_rsa
+/build/
+/aes_client
+/signature_client
