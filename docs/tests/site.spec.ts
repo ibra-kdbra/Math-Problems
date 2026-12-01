@@ -116,5 +116,5 @@ test('the sorting page stays light', async ({ page }) => {
   });
   await page.goto('/sorting-algorithms/sorting-visualization/', { waitUntil: 'networkidle' });
   expect(bytes, 'bytes transferred on first load').toBeLessThan(1_500_000);
-  await expect(page.locator('video')).toHaveCount(6);
+  await expect(page.locator('video')).toHaveCount(10);
 });
