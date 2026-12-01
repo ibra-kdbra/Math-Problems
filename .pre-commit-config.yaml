@@ -20,6 +20,11 @@ repos:
         args: [--fix=no]
       - id: detect-private-key
 
+  - repo: https://github.com/shellcheck-py/shellcheck-py
+    rev: v0.11.0.1
+    hooks:
+      - id: shellcheck
+
   - repo: local
     hooks:
       - id: validate-manifests
@@ -51,4 +56,8 @@ repos:
       - id: no-binaries
         name: no compiled executables or object files
         entry: python3 scripts/check_binaries.py
+        language: system
+      - id: path-names
+        name: no spaces, parentheses or case-only clashes in paths
+        entry: python3 scripts/check_paths.py
         language: system
