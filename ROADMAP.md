@@ -53,10 +53,17 @@ Priorities mean:
 | --- | --- |
 | 0 · Groundwork | ✅ Done |
 | 1 · Audit & backlog | ✅ Done: 395 issues (#11–#407) and 8 epics (#408–#415) |
-| 2 · Foundation & hygiene | 🟡 Mostly done (details below) |
-| 3 · Build & correctness | 🟡 In progress: all P0 issues fixed and verified; P1 fixes under way |
-| 5 · CI/CD | 🟡 Started: a repository-checks workflow validates the manifests and `THIRD_PARTY.md` |
-| 4, 6–9 | ⏳ Not started |
+| 2 · Foundation & hygiene | ✅ Done, except shrinking the git history ([#50](https://github.com/ibra-kdbra/Math-Problems/issues/50): the tree went from 143 MB to 42 MB; the history is unchanged by decision) |
+| 3 · Build & correctness | ✅ Done: every project builds from a clean checkout and passes its smoke run in CI |
+| 4 · Testing & validation | ✅ Done: every project has automated tests (unit, reference vectors, sanitizers, fuzzing, browser) |
+| 5 · CI/CD | ✅ Done: Projects matrix from the manifests, Docs (build + 285 e2e tests), static analysis (CodeQL, cppcheck, sanitizers), lint, pre-commit, Dependabot. Release automation ([#306](https://github.com/ibra-kdbra/Math-Problems/issues/306)) is open |
+| 6 · Docs content | 🟡 Every project page rewritten from its code; one shared page template ([#307](https://github.com/ibra-kdbra/Math-Problems/issues/307)) and a frontmatter pass ([#317](https://github.com/ibra-kdbra/Math-Problems/issues/317)) remain |
+| 7 · Docs platform | ✅ Done: in-house Astro site replaces Starlight (design tokens, layout, academic components, Mermaid, charts, search, SEO, accessibility). Open: snippet imports ([#375](https://github.com/ibra-kdbra/Math-Problems/issues/375)), a second locale ([#384](https://github.com/ibra-kdbra/Math-Problems/issues/384)), images still copied into docs ([#368](https://github.com/ibra-kdbra/Math-Problems/issues/368)) |
+| 8 · Knowledge graph | ✅ Done: graph.json, the interactive graph page, concept and domain pages with backlinks and local graphs |
+| 9 · New features | ⏳ Not started: the feature issues [#389](https://github.com/ibra-kdbra/Math-Problems/issues/389)–[#407](https://github.com/ibra-kdbra/Math-Problems/issues/407) |
+
+At the time of writing, 369 of the 395 audit issues are fixed on `dev`; they close on GitHub when `dev` is merged
+into `main`.
 
 Phase 2, done:
 
@@ -73,8 +80,9 @@ Phase 2, done:
 - Ignore rules, line endings, `.editorconfig`, security policy, issue forms and `CODEOWNERS` added.
 - `project.yaml` manifests for all 33 projects, plus the concept vocabulary and a validator.
 
-Phase 2, remaining: directory layout and renames ([#40](https://github.com/ibra-kdbra/Math-Problems/issues/40), [#48](https://github.com/ibra-kdbra/Math-Problems/issues/48), [#55](https://github.com/ibra-kdbra/Math-Problems/issues/55)), repository weight
-([#50](https://github.com/ibra-kdbra/Math-Problems/issues/50)) and a code of conduct ([#51](https://github.com/ibra-kdbra/Math-Problems/issues/51)).
+Phase 2, also done: names without spaces or parentheses, enforced in CI ([#40](https://github.com/ibra-kdbra/Math-Problems/issues/40), [#48](https://github.com/ibra-kdbra/Math-Problems/issues/48), [#55](https://github.com/ibra-kdbra/Math-Problems/issues/55)),
+the full code of conduct ([#51](https://github.com/ibra-kdbra/Math-Problems/issues/51)), and 100 MB of unused media removed from the tree ([#50](https://github.com/ibra-kdbra/Math-Problems/issues/50), still open
+for the history).
 
 Phase 3: every fix is verified against its original reproduction. That covered compile and link
 failures, ASan/UBSan crashes, fuzzing, a cross-site scripting payload in a browser, published test
