@@ -13,7 +13,7 @@ build:
   system: python
   commands: [python3 -m venv .venv, .venv/bin/pip install -r python/requirements.txt]
   requires:
-    apt: [octave, xvfb]
+    apt: [octave, xvfb, libgl1-mesa-dri]
     pip: [numpy, matplotlib, pillow, pytest, scipy, nbformat, nbclient, ipykernel, ipywidgets]
     other: [a web browser for web/index.html; Node.js 22 for the JavaScript tests; Playwright with Chromium for the
         browser test (skipped without it)]
