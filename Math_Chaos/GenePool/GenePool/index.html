@@ -3,147 +3,215 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="dark">
+    <meta name="description" content="GenePool: an artificial-life pool in which creatures with genetically encoded bodies swim, collide, eat and choose mates.">
     <title>GenePool</title>
     <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
+<a class="skip" href="#panel">Skip to the controls</a>
 <main class="app">
-    <section class="stage" id="stage">
-        <canvas id="pool" aria-label="The pool of swimming creatures"></canvas>
-        <div class="hud" id="hud" aria-live="off"></div>
+    <section class="stage" id="stage" aria-label="The pool">
+        <canvas id="pool" tabindex="0" role="img"
+                aria-label="The pool of swimming creatures. Click a creature to select it; press the question mark key for keyboard help."></canvas>
+        <div class="hud" id="hud" aria-hidden="true"></div>
+        <p class="sr-only" id="hud-live" role="status" aria-live="polite"></p>
+
         <div class="nav" role="toolbar" aria-label="Camera">
-            <button id="nav-up" title="Pan up (arrow key)">&#9650;</button>
-            <button id="nav-left" title="Pan left (arrow key)">&#9664;</button>
-            <button id="nav-fit" title="Whole pool (F)">&#9635;</button>
-            <button id="nav-right" title="Pan right (arrow key)">&#9654;</button>
-            <button id="nav-down" title="Pan down (arrow key)">&#9660;</button>
-            <button id="nav-in" title="Zoom in (+ or wheel)">+</button>
-            <button id="nav-out" title="Zoom out (- or wheel)">&minus;</button>
+            <button id="nav-up" title="Pan up (arrow key)" aria-label="Pan up">&#9650;</button>
+            <button id="nav-left" title="Pan left (arrow key)" aria-label="Pan left">&#9664;</button>
+            <button id="nav-fit" title="Show the whole pool (F)" aria-label="Show the whole pool">&#9635;</button>
+            <button id="nav-right" title="Pan right (arrow key)" aria-label="Pan right">&#9654;</button>
+            <button id="nav-down" title="Pan down (arrow key)" aria-label="Pan down">&#9660;</button>
+            <button id="nav-in" title="Zoom in (+ or wheel)" aria-label="Zoom in">+</button>
+            <button id="nav-out" title="Zoom out (- or wheel)" aria-label="Zoom out">&minus;</button>
+        </div>
+
+        <div class="dock">
+            <div class="group" role="toolbar" aria-label="Run">
+                <button id="pause" title="Pause or resume (space)">Pause</button>
+                <button id="step" title="One step while paused (.)">Step</button>
+                <button id="slower" title="Slower ([)" aria-label="Slower">&minus;</button>
+                <output id="speed-out" class="speed" aria-live="off" title="Steps per frame"></output>
+                <button id="faster" title="Faster (])" aria-label="Faster">+</button>
+                <button id="fastest" title="Run as many steps as fit in 12 ms per frame" aria-pressed="false">Fastest</button>
+                <button id="norender" title="Stop drawing and spend all the time on the simulation (R)" aria-pressed="false">Render off</button>
+            </div>
+            <div class="group" role="radiogroup" aria-label="Mouse tool">
+                <button id="tool-select" data-tool="select" role="radio" aria-checked="true" title="Select creatures (1)">Select</button>
+                <button id="tool-creature" data-tool="creature" role="radio" aria-checked="false" title="Add a random creature (2)">Creature</button>
+                <button id="tool-food" data-tool="food" role="radio" aria-checked="false" title="Scatter food (3)">Food</button>
+                <button id="tool-wall" data-tool="wall" role="radio" aria-checked="false" title="Draw a wall (4)">Wall</button>
+                <button id="tool-erase" data-tool="erase" role="radio" aria-checked="false" title="Erase a wall (5)">Erase</button>
+                <button id="help-open" title="Keyboard and mouse help (?)" aria-haspopup="dialog">?</button>
+            </div>
         </div>
     </section>
 
-    <aside class="panel">
+    <aside class="panel" id="panel" aria-label="Controls">
         <header>
             <h1>GenePool</h1>
-            <p>Swimming creatures whose bodies are written in their genes. They eat, choose mates and pass on their
-                genes; the ones that swim well leave more offspring.</p>
+            <p>Swimming creatures whose bodies are written in their genes. They collide, eat, choose mates and pass on their genes;
+                the ones that swim well leave more offspring.</p>
         </header>
 
-        <details open>
-            <summary>Run</summary>
-            <div class="row">
-                <button id="pause" title="Pause or resume (space)">Pause</button>
-                <button id="step" title="One step while paused (.)">Step</button>
-            </div>
-            <label class="slider">Speed <output id="speed-out"></output>
-                <input type="range" id="speed" min="0" max="6" step="1" value="1" title="Steps per frame ([ and ])">
-            </label>
-        </details>
+        <div class="tabs" role="tablist" aria-label="Panels">
+            <button role="tab" id="tab-btn-pool" aria-controls="tab-pool" aria-selected="true">Pool</button>
+            <button role="tab" id="tab-btn-swimbot" aria-controls="tab-swimbot" aria-selected="false" tabindex="-1">Swimbot</button>
+            <button role="tab" id="tab-btn-tweak" aria-controls="tab-tweak" aria-selected="false" tabindex="-1">Tweak</button>
+            <button role="tab" id="tab-btn-graph" aria-controls="tab-graph" aria-selected="false" tabindex="-1">Graph</button>
+            <button role="tab" id="tab-btn-info" aria-controls="tab-info" aria-selected="false" tabindex="-1">Info</button>
+        </div>
 
-        <details open>
-            <summary>Pool</summary>
-            <label>Preset
-                <select id="preset"></select>
-            </label>
+        <section class="tabpanel" id="tab-pool" role="tabpanel" aria-labelledby="tab-btn-pool">
+            <h2>New pool</h2>
+            <label for="preset">Preset</label>
+            <select id="preset"></select>
             <p class="hint" id="preset-about"></p>
-            <label>Seed
-                <input type="text" id="seed" spellcheck="false" autocomplete="off">
-            </label>
+            <label for="seed">Seed</label>
+            <input type="text" id="seed" spellcheck="false" autocomplete="off" maxlength="200">
             <div class="row">
                 <button id="new-pool" title="Start the preset again with this seed">New pool</button>
                 <button id="save-pool" title="Download the whole pool as a JSON file">Save pool</button>
                 <button id="load-pool" title="Continue a saved pool">Load pool</button>
             </div>
-            <input type="file" id="pool-file" accept=".json,application/json" hidden>
+            <input type="file" id="pool-file" accept=".json,application/json" hidden aria-label="Pool file">
             <p class="status" id="status" role="status"></p>
-        </details>
 
-        <details>
-            <summary>Ecosystem</summary>
-            <label class="slider">Food rate <output id="foodRate-out"></output>
-                <input type="range" id="foodRate" min="0" max="1" step="0.01">
-            </label>
-            <label class="slider">Food energy <output id="foodEnergy-out"></output>
-                <input type="range" id="foodEnergy" min="5" max="100" step="1">
-            </label>
-            <label class="slider">Most food <output id="maxFood-out"></output>
-                <input type="range" id="maxFood" min="50" max="2000" step="50">
-            </label>
-            <label class="slider">Mutation rate <output id="mutationRate-out"></output>
-                <input type="range" id="mutationRate" min="0" max="0.2" step="0.005">
-            </label>
-            <label class="slider">Most creatures <output id="maxPopulation-out"></output>
-                <input type="range" id="maxPopulation" min="20" max="800" step="10">
-            </label>
-            <div class="row"><button id="defaults">Defaults</button></div>
-        </details>
-
-        <details open>
-            <summary>View</summary>
-            <label>Camera
-                <select id="tracking">
-                    <option value="free">free (drag, wheel, arrows)</option>
-                    <option value="selected">follow the selected creature</option>
-                    <option value="fastest">follow the fastest swimmer</option>
-                    <option value="parent">follow the most prolific parent</option>
-                    <option value="glutton">follow the biggest eater</option>
-                    <option value="oldest">follow the oldest</option>
-                </select>
-            </label>
-            <label class="check"><input type="checkbox" id="show-mouths"> show mouths</label>
+            <h2>View</h2>
+            <label for="tracking">Camera</label>
+            <select id="tracking"></select>
+            <p class="hint" id="tracking-about"></p>
+            <label class="check"><input type="checkbox" id="show-marks"> show mouth (yellow) and genital (pink)</label>
             <label class="check"><input type="checkbox" id="show-goals" checked> show the selected creature's goal</label>
-        </details>
+            <label class="check"><input type="checkbox" id="show-flashes" checked> flash collisions</label>
+            <label for="trails">Trails</label>
+            <select id="trails">
+                <option value="selected">selected creature</option>
+                <option value="all">all creatures</option>
+                <option value="off">off</option>
+            </select>
 
-        <details open>
-            <summary>Creature</summary>
+            <h2>Family tree</h2>
+            <p class="hint" id="family-hint">Select a creature to see its ancestors and descendants.</p>
+            <canvas id="family" class="family" aria-label="Family tree of the selected creature"></canvas>
+        </section>
+
+        <section class="tabpanel" id="tab-swimbot" role="tabpanel" aria-labelledby="tab-btn-swimbot" hidden>
+            <h2>Selected creature</h2>
+            <canvas id="preview" class="preview" aria-label="The selected creature, enlarged"></canvas>
             <div id="creature-info" class="info"><p class="hint">Click a creature to select it.</p></div>
             <div class="row">
-                <button id="mutate" title="Replace its genome by a mutated copy">Mutate</button>
+                <button id="mutate" title="Change 10 % of its genes">Mutate</button>
+                <button id="randomize" title="Give it a completely random genome">Randomize</button>
                 <button id="clone" title="Put a copy next to it">Clone</button>
                 <button id="kill" title="Remove it from the pool">Kill</button>
                 <button id="save-genome" title="Download its genome">Save genome</button>
             </div>
+
+            <h2>Add creatures</h2>
             <div class="row">
-                <button id="add-random" title="Add a random creature in the middle of the view (or double-click the pool)">Add random</button>
-                <button id="load-genome" title="Add a creature from a saved genome">Load genome</button>
+                <button id="add-random" title="Add a random creature in the middle of the view">Add random</button>
+                <button id="load-genome" title="Add a creature from a saved genome file">Load genome</button>
             </div>
-            <input type="file" id="genome-file" accept=".json,application/json" hidden>
-        </details>
+            <input type="file" id="genome-file" accept=".json,application/json" hidden aria-label="Genome file">
+            <label for="named">Named swimbot</label>
+            <div class="row nowrap">
+                <select id="named"></select>
+                <button id="add-named">Add</button>
+            </div>
+            <p class="hint" id="named-about"></p>
 
-        <details open>
-            <summary>Statistics</summary>
-            <label>Chart
-                <select id="chart-kind"></select>
-            </label>
-            <canvas id="chart" class="chart" aria-label="Statistics chart"></canvas>
+            <h2>Genes</h2>
+            <p class="hint">Move a slider to change the living creature at once. Dimmed genes belong to unused segment blocks.</p>
+            <label for="genome-hex">Genome (184 hexadecimal digits)</label>
+            <textarea id="genome-hex" rows="3" spellcheck="false" autocomplete="off" maxlength="400"></textarea>
+            <div class="row"><button id="apply-hex" title="Give the selected creature this genome">Apply</button></div>
+            <div id="gene-table" class="genes"></div>
+        </section>
+
+        <section class="tabpanel" id="tab-tweak" role="tabpanel" aria-labelledby="tab-btn-tweak" hidden>
+            <h2>Ecosystem</h2>
+            <p class="hint">Changes apply at once and carry over to the next new pool.</p>
+            <div id="tweak-list"></div>
+            <div class="row"><button id="defaults">Defaults</button></div>
+        </section>
+
+        <section class="tabpanel" id="tab-graph" role="tabpanel" aria-labelledby="tab-btn-graph" hidden>
+            <h2>Statistics</h2>
+            <label for="chart-kind">Chart</label>
+            <select id="chart-kind"></select>
+            <canvas id="chart" class="chart" role="img" aria-label="Statistics chart"></canvas>
+            <p class="hint" id="chart-text"></p>
             <p class="counts" id="counts"></p>
-        </details>
+            <div class="row"><button id="download-csv" title="Save all statistics as a CSV file">Download CSV</button></div>
+        </section>
 
-        <details>
-            <summary>Keys</summary>
+        <section class="tabpanel" id="tab-info" role="tabpanel" aria-labelledby="tab-btn-info" hidden>
+            <h2>Information</h2>
+            <div class="row nowrap">
+                <button id="info-prev" aria-label="Previous page">&larr;</button>
+                <select id="info-page" aria-label="Information page"></select>
+                <button id="info-next" aria-label="Next page">&rarr;</button>
+            </div>
+            <article id="info-body" class="article" tabindex="-1"></article>
+        </section>
+    </aside>
+</main>
+
+<dialog id="help" aria-labelledby="help-title">
+    <form method="dialog">
+        <h2 id="help-title">Keyboard and mouse</h2>
+        <div class="help-grid">
             <dl class="keys">
                 <dt>space</dt><dd>pause / resume</dd>
                 <dt>.</dt><dd>one step (paused)</dd>
                 <dt>[ ]</dt><dd>slower / faster</dd>
+                <dt>R</dt><dd>rendering on / off</dd>
                 <dt>arrows</dt><dd>pan</dd>
                 <dt>+ &minus;</dt><dd>zoom</dd>
-                <dt>F</dt><dd>whole pool</dd>
-                <dt>Esc</dt><dd>deselect</dd>
+                <dt>F</dt><dd>show the whole pool</dd>
+                <dt>1 to 5</dt><dd>tool: select, creature, food, wall, erase</dd>
+                <dt>M K C</dt><dd>mutate, kill, clone the selected creature</dd>
+                <dt>Tab</dt><dd>next control</dd>
+                <dt>Esc</dt><dd>deselect, close this window</dd>
+                <dt>?</dt><dd>this help</dd>
             </dl>
-            <p class="hint">Drag to pan, wheel to zoom, click to select, double-click to add a random creature.
-                Add <code>?seed=text</code> (and <code>&amp;preset=froggies</code>) to the address to repeat a run.</p>
-        </details>
-    </aside>
-</main>
+            <dl class="keys">
+                <dt>drag</dt><dd>pan (select tool)</dd>
+                <dt>wheel</dt><dd>zoom at the pointer</dd>
+                <dt>pinch</dt><dd>zoom (touch)</dd>
+                <dt>click</dt><dd>select a creature, or use the tool</dd>
+                <dt>double-click</dt><dd>add a random creature (select tool)</dd>
+                <dt>shift + drag</dt><dd>wall: snap to 15 degrees</dd>
+                <dt>middle button</dt><dd>pan with any tool</dd>
+            </dl>
+        </div>
+        <p class="hint">Add <code>?seed=text</code>, <code>&amp;preset=froggies</code> and <code>&amp;paused=1</code> to the address to repeat a run.</p>
+        <div class="row"><button value="close" autofocus>Close</button></div>
+    </form>
+</dialog>
 
 <script src="js/random.js"></script>
 <script src="js/genome.js"></script>
+<script src="js/params.js"></script>
 <script src="js/body.js"></script>
+<script src="js/grid.js"></script>
+<script src="js/collision.js"></script>
+<script src="js/validate.js"></script>
+<script src="js/lineage.js"></script>
+<script src="js/tracking.js"></script>
 <script src="js/creature.js"></script>
 <script src="js/world.js"></script>
+<script src="js/swimbots.js"></script>
 <script src="js/scenarios.js"></script>
+<script src="js/genedoc.js"></script>
+<script src="js/info.js"></script>
 <script src="js/render.js"></script>
 <script src="js/chart.js"></script>
+<script src="js/familytree.js"></script>
+<script src="js/files.js"></script>
+<script src="js/inspector.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

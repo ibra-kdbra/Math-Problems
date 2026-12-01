@@ -3,8 +3,8 @@
 schema: 1
 id: genepool
 name: GenePool
-summary: An artificial-life simulation in which creatures with genetically encoded bodies swim by fluid drag, eat and
-  choose mates, so that natural and sexual selection evolve better swimmers over time.
+summary: An artificial-life simulation in which creatures with genetically encoded bodies swim by fluid drag, collide, eat
+  and choose mates, so that natural and sexual selection evolve better swimmers over time.
 domain: complex-systems
 languages: [JavaScript, HTML, CSS]
 build: {system: static}

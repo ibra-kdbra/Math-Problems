@@ -175,7 +175,7 @@ test('drag on a single rod: k_t lengthwise, k_n sideways, exactly as resistive-f
         segments: 1, from: Int16Array.of(0), ref: Int16Array.of(-1), length: Float64Array.of(L), width: Float64Array.of(w),
         mass: Float64Array.of(L * w), rodInertia: Float64Array.of(L * w * L * L / 12), rest: Float64Array.of(0),
         amp: Float64Array.of(0), phase: Float64Array.of(0), turn: Float64Array.of(0), side: Float64Array.of(1),
-        colour: Uint8Array.of(0), totalMass: L * w, size: L, period: 40, omega: 2 * Math.PI / 40, skew: 0,
+        colour: Uint8Array.of(0), nodeRadius: Float64Array.of(w / 2, w / 2), totalMass: L * w, size: L, period: 40, omega: 2 * Math.PI / 40, skew: 0,
     };
     const M = plan.totalMass;
     for (const [angle, along] of [[0, true], [Math.PI / 2, false]]) {

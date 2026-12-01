@@ -5,18 +5,20 @@
 //      most its share of maxFood;
 //   2. every creature decides now and then what it wants (a mate when it is mature, rested and has more
 //      energy than its libido gene asks for, otherwise food, otherwise it wanders), steers towards it
-//      (run and tumble plus a genetic homing gain), swims one step (body.js), pays for it and eats food
-//      that is at its mouth;
-//   3. a creature that touches the mate it is courting (their bounding circles overlap) mates if the mate is
-//      also ready and finds it attractive enough (each creature rates others by its own preference gene and
-//      accepts only ratings at or above its choosiness gene); the child's genome is a crossover of the
-//      parents' genomes with mutation, and its energy comes from the parents;
-//   4. creatures with no energy left or older than maxAge die.
+//      (run and tumble plus a genetic homing gain), swims one step (body.js) and pays for it;
+//   3. collisions (collision.js): bodies bounce off each other and off the walls, rod against rod;
+//   4. every creature eats the food at its mouth that it can digest, and a creature that touches the mate it is
+//      courting (the gap between their bodies is at most mateReach) mates if the mate is also ready and finds it
+//      attractive enough (each creature rates others by its own preference gene and accepts only ratings at or
+//      above its choosiness gene); the child's genome is a crossover of the parents' genomes with mutation, its
+//      energy comes from the parents and it is born at the suitor's genital (the root of its body);
+//   5. creatures with no energy left or older than maxAge die.
 //
 // Energy is conserved by bookkeeping: whatever leaves a creature is booked as metabolised (swimming and
 // living) or lost at death, so at every step
-//     sum(creature energy) + sum(food energy) + metabolised + lostAtDeath = injected + grown,
-// where injected is the energy of creatures put into the pool from outside and grown that of all food.
+//     sum(creature energy) + sum(food energy) + metabolised + lostAtDeath + wasted = injected + grown,
+// where injected is the energy of creatures put into the pool from outside, grown that of all food and wasted
+// the part of a meal that the eater cannot digest.
 (function (root, factory) {
     'use strict';
     if (typeof module === 'object' && module.exports) {
@@ -28,36 +30,17 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (load) {
     'use strict';
     const { Random } = load('./random.js');
-    const { randomGenome, crossover, mutate } = load('./genome.js');
+    const { randomGenome, crossover, mutate, distance, PREFERENCES } = load('./genome.js');
     const { Creature } = load('./creature.js');
+    const { Grid, segmentsCross } = load('./grid.js');
+    const { Collider, bodyGap } = load('./collision.js');
+    const { Lineage } = load('./lineage.js');
+    const { DEFAULT_PARAMS, LIVE_PARAMS } = load('./params.js');
+    const { validatePool, POOL_FORMAT, POOL_VERSION } = load('./validate.js');
+    const { leader } = load('./tracking.js');
 
-    const FORMAT = 'genepool-pool';
-    const FORMAT_VERSION = 1;
-
-    const DEFAULT_PARAMS = Object.freeze({
-        width: 1600,           // pool size in world units
-        height: 1600,
-        foodRate: 0.2,         // food bits per step, on average
-        foodEnergy: 40,        // energy in one food bit
-        maxFood: 800,
-        mutationRate: 0.02,    // chance that a gene mutates at birth
-        maxPopulation: 400,
-        startEnergy: 100,      // energy of a creature put into the pool
-        birthEnergy: 60,       // energy of a newborn, half from each parent
-        fullEnergy: 150,       // a creature with this much energy no longer eats
-        maxAge: 24000,         // steps
-        matureAge: 1000,
-        mateCooldown: 1000,
-        sightRadius: 320,
-        mouthRadius: 16,
-        basalCost: 0.01,       // energy per step per 1000 units of mass
-        swimCost: 0.0002,      // energy per unit of work done against the water
-        normalDrag: 0.25,      // k_n: sideways drag per unit length
-        tangentDrag: 0.025,    // k_t: lengthwise drag per unit length
-    });
-
-    // The parameters the user interface may change while a pool runs.
-    const LIVE_PARAMS = ['foodRate', 'foodEnergy', 'maxFood', 'mutationRate', 'maxPopulation'];
+    const FORMAT = POOL_FORMAT;
+    const FORMAT_VERSION = POOL_VERSION;
 
     const THINK_EVERY = 8;          // steps between decisions
     const STEER_SMOOTHING = 0.08;   // fraction of the gap to the wanted turning command closed per step
@@ -65,6 +48,8 @@
     const CRUISE_STEPS = 150;       // time constant of the averaged velocity
     const SNUB_STEPS = 600;         // how long a refused suitor leaves that mate alone
     const HISTORY_LIMIT = 800;      // statistics samples kept (older ones are thinned out)
+    const MIN_DIGEST = 0.2;         // food that a creature digests less well than this is left alone
+    const DIVERSITY_SAMPLE = 40;    // creatures compared pairwise for the diversity statistic
 
     function wrapAngle(a) {
         a = (a + Math.PI) % (2 * Math.PI);
@@ -72,61 +57,12 @@
         return a - Math.PI;
     }
 
-    // Uniform buckets for neighbour queries, rebuilt every step.
-    class Grid {
-        constructor(width, height, cell) {
-            this.cell = cell;
-            this.cols = Math.ceil(width / cell) + 1;
-            this.rows = Math.ceil(height / cell) + 1;
-            this.cells = Array.from({ length: this.cols * this.rows }, () => []);
-        }
+    const HISTORY_KEYS = ['step', 'population', 'food', 'energy', 'speed', 'generation', 'segments', 'age', 'diversity'];
 
-        clear() {
-            for (const c of this.cells) c.length = 0;
-        }
-
-        column(x) {
-            return Math.min(this.cols - 1, Math.max(0, Math.floor(x / this.cell)));
-        }
-
-        row(y) {
-            return Math.min(this.rows - 1, Math.max(0, Math.floor(y / this.cell)));
-        }
-
-        insert(item, x, y) {
-            this.cells[this.row(y) * this.cols + this.column(x)].push(item);
-        }
-
-        forEachNear(x, y, r, visit) {
-            const c0 = this.column(x - r);
-            const c1 = this.column(x + r);
-            const r0 = this.row(y - r);
-            const r1 = this.row(y + r);
-            for (let row = r0; row <= r1; row++) {
-                for (let col = c0; col <= c1; col++) {
-                    for (const item of this.cells[row * this.cols + col]) visit(item);
-                }
-            }
-        }
-    }
-
-    // Do the segments p0-p1 and q0-q1 cross?
-    function segmentsCross(p0x, p0y, p1x, p1y, q0x, q0y, q1x, q1y) {
-        const d1x = p1x - p0x;
-        const d1y = p1y - p0y;
-        const d2x = q1x - q0x;
-        const d2y = q1y - q0y;
-        const den = d1x * d2y - d1y * d2x;
-        if (den === 0) return false;
-        const ex = q0x - p0x;
-        const ey = q0y - p0y;
-        const s = (ex * d2y - ey * d2x) / den;
-        const t = (ex * d1y - ey * d1x) / den;
-        return s >= 0 && s <= 1 && t >= 0 && t <= 1;
-    }
-
-    function emptyHistory() {
-        return { every: 50, step: [], population: [], food: [], energy: [], speed: [], generation: [], segments: [] };
+    function emptyHistory(preferenceCount) {
+        const h = { every: 50, preferences: Array.from({ length: preferenceCount }, () => []) };
+        for (const key of HISTORY_KEYS) h[key] = [];
+        return h;
     }
 
     class World {
@@ -139,14 +75,18 @@
             this.creatures = [];
             this.food = [];
             this.walls = [];                         // { x1, y1, x2, y2 }
-            this.foodRegions = [];                   // { x0, y0, x1, y1, weight }
+            this.foodRegions = [];                   // { x0, y0, x1, y1, weight, kind? }
             this.nextId = 1;
             this.nextFoodId = 1;
             this.foodDue = 0;                        // fractional food bits owed by the food rate
-            this.ledger = { injected: 0, grown: 0, metabolised: 0, lostAtDeath: 0 };
-            this.counts = { births: 0, deaths: 0, refusals: 0 };
-            this.history = emptyHistory();
+            this.ledger = { injected: 0, grown: 0, metabolised: 0, lostAtDeath: 0, wasted: 0 };
+            this.counts = { births: 0, deaths: 0, refusals: 0, collisions: 0 };
+            this.history = emptyHistory(PREFERENCES.length);
             this.events = [];                        // births and deaths of the last step, for the user interface
+            this.lineage = new Lineage();
+            this.collider = new Collider();
+            this.eatenThisStep = false;
+            this.bodies = [];                        // the creatures' bodies in creature order (collision input)
             this.setupIndexes();
         }
 
@@ -164,6 +104,7 @@
             const c = new Creature(this.nextId++, genes, x, y, angle, energy, { born: this.time, ...options });
             this.creatures.push(c);
             this.creatureById.set(c.id, c);
+            this.lineage.add(c, this.time);
             if (!options.parents) this.ledger.injected += energy;
             return c;
         }
@@ -172,12 +113,18 @@
             const genes = options.genes || randomGenome(this.rng);
             const angle = this.rng.angle();
             const age = options.age !== undefined ? options.age : 0;
-            return this.addCreature(genes, x, y, angle, this.params.startEnergy, { age });
+            return this.addCreature(genes, x, y, angle, this.params.startEnergy, { age, generation: options.generation || 0 });
         }
 
         // region: index into the food regions whose share of maxFood the bit counts against, or -1.
-        addFood(x, y, region = -1, energy = this.params.foodEnergy) {
-            const f = { id: this.nextFoodId++, x, y, energy, region, eaten: false };
+        // kind: the kind of food (0 .. foodKinds - 1); by default a random one, or the region's own.
+        addFood(x, y, region = -1, energy = this.params.foodEnergy, kind = null) {
+            const kinds = Math.max(1, Math.round(this.params.foodKinds));
+            if (kind === null) {
+                const own = region >= 0 && this.foodRegions[region] ? this.foodRegions[region].kind : undefined;
+                kind = own !== undefined ? Math.min(own, kinds - 1) : kinds > 1 ? this.rng.int(kinds) : 0;
+            }
+            const f = { id: this.nextFoodId++, x, y, energy, region, kind, eaten: false };
             this.food.push(f);
             this.foodById.set(f.id, f);
             this.ledger.grown += energy;
@@ -223,33 +170,44 @@
             }
         }
 
-        // ----- user actions on one creature -----
+        // ----- user actions on creatures and walls -----
 
         removeCreature(id) {
             const c = this.creatureById.get(id);
             if (!c) return false;
             this.ledger.lostAtDeath += c.energy;
             c.energy = 0;
+            c.dead = true;
             this.creatures = this.creatures.filter((o) => o !== c);
             this.creatureById.delete(id);
+            this.lineage.died(id, this.time);
             this.counts.deaths++;
             return true;
         }
 
-        // Replace a creature's genome by a mutated copy (rate 0.1 per gene), keeping its place and energy.
+        // Give a creature other genes, keeping its place, motion, energy and history.
+        setGenes(id, genes) {
+            const c = this.creatureById.get(id);
+            if (!c) return null;
+            const replacement = Creature.withGenes(c, genes);
+            this.creatures[this.creatures.indexOf(c)] = replacement;
+            this.creatureById.set(id, replacement);
+            this.lineage.refresh(replacement);
+            return replacement;
+        }
+
+        // Replace a creature's genome by a mutated copy (rate 0.1 per gene by default).
         mutateCreature(id, rate = 0.1) {
             const c = this.creatureById.get(id);
             if (!c) return null;
             const genes = c.genes.slice();
             mutate(genes, rate, this.rng);
-            const replacement = new Creature(c.id, genes, c.body.x, c.body.y, c.body.angle, c.energy,
-                { age: c.age, generation: c.generation, parents: c.parents, born: c.born });
-            for (const key of ['children', 'cooldown', 'goal', 'tumble', 'snub', 'vx', 'vy', 'cruise', 'eaten', 'spent']) {
-                replacement[key] = c[key];
-            }
-            this.creatures[this.creatures.indexOf(c)] = replacement;
-            this.creatureById.set(id, replacement);
-            return replacement;
+            return this.setGenes(id, genes);
+        }
+
+        // Replace a creature's genome by a random one.
+        randomizeCreature(id) {
+            return this.creatureById.has(id) ? this.setGenes(id, randomGenome(this.rng)) : null;
         }
 
         // Put a copy of a creature (same genes, fresh start energy) next to it.
@@ -261,6 +219,34 @@
             return this.addCreature(c.genes.slice(), this.clampX(c.body.x + r * Math.cos(a)),
                 this.clampY(c.body.y + r * Math.sin(a)), this.rng.angle(), this.params.startEnergy,
                 { generation: c.generation });
+        }
+
+        // A wall segment drawn by the user (at most 500 walls).
+        addWall(x1, y1, x2, y2) {
+            if (this.walls.length >= 500 || Math.hypot(x2 - x1, y2 - y1) < 4) return null;
+            const w = { x1, y1, x2, y2 };
+            this.walls.push(w);
+            return w;
+        }
+
+        // Remove the wall nearest to (x, y) if it is within `reach`; returns whether one was removed.
+        removeWallNear(x, y, reach) {
+            let best = -1;
+            let bestD = reach;
+            this.walls.forEach((w, i) => {
+                const dx = w.x2 - w.x1;
+                const dy = w.y2 - w.y1;
+                const len2 = dx * dx + dy * dy;
+                const t = len2 > 0 ? Math.max(0, Math.min(1, ((x - w.x1) * dx + (y - w.y1) * dy) / len2)) : 0;
+                const d = Math.hypot(x - (w.x1 + t * dx), y - (w.y1 + t * dy));
+                if (d < bestD) {
+                    bestD = d;
+                    best = i;
+                }
+            });
+            if (best < 0) return false;
+            this.walls.splice(best, 1);
+            return true;
         }
 
         clampX(x) {
@@ -288,16 +274,31 @@
             this.creatureGrid.clear();
             for (const c of this.creatures) this.creatureGrid.insert(c, c.body.x, c.body.y);
 
-            const born = [];
-            for (const c of this.creatures) {
+            const creatures = this.creatures;
+            const bodies = this.bodies;
+            bodies.length = 0;
+            for (const c of creatures) {
                 if ((this.time + c.id) % THINK_EVERY === 0) this.think(c);
                 this.swim(c);
+                c.body.updateWorld();
+                bodies.push(c.body);
+            }
+
+            if (p.collisions) {
+                const k = this.collider;
+                k.restitution = p.restitution;
+                k.friction = p.friction;
+                this.counts.collisions += k.solve(bodies, p.width, p.height, this.walls, true).impacts;
+            }
+
+            const born = [];
+            for (const c of creatures) {
                 this.eat(c);
                 if (c.goal && c.goal.kind === 'mate') this.court(c, born);
             }
 
             let dead = false;
-            for (const c of this.creatures) {
+            for (const c of creatures) {
                 if (c.energy <= 0 || c.age >= p.maxAge) {
                     this.ledger.lostAtDeath += c.energy;
                     c.energy = 0;
@@ -305,17 +306,22 @@
                     dead = true;
                     this.counts.deaths++;
                     this.creatureById.delete(c.id);
+                    this.lineage.died(c.id, this.time);
                     this.events.push({ kind: 'death', id: c.id });
                 }
             }
-            if (dead) this.creatures = this.creatures.filter((c) => !c.dead);
+            if (dead) this.creatures = creatures.filter((c) => !c.dead);
             for (const c of born) {
                 this.creatures.push(c);
                 this.creatureById.set(c.id, c);
             }
-            if (this.food.some((f) => f.eaten)) this.food = this.food.filter((f) => !f.eaten);
+            if (this.eatenThisStep) {
+                this.food = this.food.filter((f) => !f.eaten);
+                this.eatenThisStep = false;
+            }
 
             if (this.time % this.history.every === 0) this.sample();
+            if (this.time % 500 === 0) this.lineage.prune();
         }
 
         ready(c) {
@@ -329,6 +335,14 @@
                 if (segmentsCross(c.body.x, c.body.y, x, y, w.x1, w.y1, w.x2, w.y2)) return false;
             }
             return true;
+        }
+
+        // How much of a food kind this creature digests, in [0, 1]. With one kind of food everything is digested.
+        digestion(c, kind) {
+            const kinds = this.params.foodKinds;
+            if (kinds <= 1) return 1;
+            const d = Math.abs(c.plan.diet - kind / (kinds - 1)) * (kinds - 1);
+            return d >= 1 ? 0 : 1 - d;
         }
 
         // Choose what to go after.
@@ -360,13 +374,14 @@
                 }
             }
             if (!c.goal && c.energy < p.fullEnergy) {
-                const mouth = b.node(1);
+                const mx = b.wx[1];
+                const my = b.wy[1];
                 let best = null;
                 let bestD2 = p.sightRadius * p.sightRadius;
-                this.foodGrid.forEachNear(mouth.x, mouth.y, p.sightRadius, (f) => {
+                this.foodGrid.forEachNear(mx, my, p.sightRadius, (f) => {
                     if (f.eaten) return;
-                    const d2 = (f.x - mouth.x) ** 2 + (f.y - mouth.y) ** 2;
-                    if (d2 < bestD2 && this.canSee(c, f.x, f.y)) {
+                    const d2 = (f.x - mx) ** 2 + (f.y - my) ** 2;
+                    if (d2 < bestD2 && this.digestion(c, f.kind) >= MIN_DIGEST && this.canSee(c, f.x, f.y)) {
                         best = f;
                         bestD2 = d2;
                     }
@@ -424,7 +439,8 @@
             if (c.cooldown > 0) c.cooldown--;
         }
 
-        // Keep the centre of mass inside the pool and on its side of every wall (elastic bounces).
+        // Keep the centre of mass inside the pool and on its side of every wall (elastic bounces). With
+        // collisions on this is only a safety net: the rods meet the walls first.
         confine(b, x0, y0) {
             const p = this.params;
             const m = 5;
@@ -445,22 +461,37 @@
         eat(c) {
             const p = this.params;
             if (c.energy >= p.fullEnergy) return;
-            const mouth = c.body.node(1);
+            const mx = c.body.wx[1];
+            const my = c.body.wy[1];
             const r2 = p.mouthRadius * p.mouthRadius;
             let meal = null;
-            this.foodGrid.forEachNear(mouth.x, mouth.y, p.mouthRadius, (f) => {
-                if (!meal && !f.eaten && (f.x - mouth.x) ** 2 + (f.y - mouth.y) ** 2 <= r2
-                    && (this.walls.length === 0 || this.canSee(c, f.x, f.y))) meal = f;
+            let share = 0;
+            this.foodGrid.forEachNear(mx, my, p.mouthRadius, (f) => {
+                if (meal || f.eaten || (f.x - mx) ** 2 + (f.y - my) ** 2 > r2) return;
+                const d = this.digestion(c, f.kind);
+                if (d >= MIN_DIGEST && (this.walls.length === 0 || this.canSee(c, f.x, f.y))) {
+                    meal = f;
+                    share = d;
+                }
             });
             if (!meal) return;
             meal.eaten = true;
+            this.eatenThisStep = true;
             this.foodById.delete(meal.id);
-            c.energy += meal.energy;
+            const gained = meal.energy * share;
+            c.energy += gained;
+            c.gained += gained;
+            this.ledger.wasted += meal.energy - gained;
             c.eaten++;
             if (c.goal && c.goal.kind === 'food' && c.goal.id === meal.id) c.goal = null;
         }
 
-        // Mating happens when the suitor touches its chosen mate (their bounding circles overlap).
+        // Do two creatures touch (the gap between their bodies is at most mateReach)?
+        touches(a, b) {
+            return bodyGap(a.body, b.body, this.params.mateReach) <= this.params.mateReach;
+        }
+
+        // Mating happens when the suitor touches its chosen mate.
         court(c, born) {
             const p = this.params;
             const mate = this.creatureById.get(c.goal.id);
@@ -468,8 +499,7 @@
                 c.goal = null;
                 return;
             }
-            const reach = c.body.radius + mate.body.radius;
-            if ((c.body.x - mate.body.x) ** 2 + (c.body.y - mate.body.y) ** 2 > reach * reach) return;
+            if (!this.touches(c, mate)) return;
             if (!this.ready(c)) {
                 c.goal = null;
                 return;
@@ -487,13 +517,14 @@
             const share = p.birthEnergy / 2;
             c.energy -= share;
             mate.energy -= share;
-            const child = new Creature(this.nextId++, genes, 0.5 * (c.body.x + mate.body.x),
-                0.5 * (c.body.y + mate.body.y), this.rng.angle(), p.birthEnergy, {
-                    generation: Math.max(c.generation, mate.generation) + 1,
-                    parents: [c.id, mate.id],
-                    born: this.time,
-                });
+            const genital = c.body;
+            const child = new Creature(this.nextId++, genes, genital.wx[0], genital.wy[0], this.rng.angle(), p.birthEnergy, {
+                generation: Math.max(c.generation, mate.generation) + 1,
+                parents: [c.id, mate.id],
+                born: this.time,
+            });
             born.push(child);
+            this.lineage.add(child, this.time);
             for (const parent of [c, mate]) {
                 parent.children++;
                 parent.cooldown = p.mateCooldown;
@@ -512,11 +543,15 @@
             let speed = 0;
             let generation = 0;
             let segments = 0;
+            let age = 0;
+            const shares = new Array(PREFERENCES.length).fill(0);
             for (const c of this.creatures) {
                 energy += c.energy;
                 speed += c.cruise;
                 generation += c.generation;
                 segments += c.plan.segments;
+                age += c.age;
+                shares[PREFERENCES.indexOf(c.plan.preference)]++;
             }
             const mean = (x) => (n ? x / n : 0);
             h.step.push(this.time);
@@ -526,12 +561,33 @@
             h.speed.push(mean(speed));
             h.generation.push(mean(generation));
             h.segments.push(mean(segments));
+            h.age.push(mean(age));
+            h.diversity.push(this.diversity());
+            shares.forEach((count, k) => h.preferences[k].push(count));
             if (h.step.length > HISTORY_LIMIT) {
-                for (const key of Object.keys(h)) {
-                    if (Array.isArray(h[key])) h[key] = h[key].filter((_, i) => i % 2 === 1);
-                }
+                const thin = (a) => a.filter((_, i) => i % 2 === 1);
+                for (const key of HISTORY_KEYS) h[key] = thin(h[key]);
+                h.preferences = h.preferences.map(thin);
                 h.every *= 2;
             }
+        }
+
+        // Mean genome distance (0..1) between a fixed-stride sample of the creatures.
+        diversity() {
+            const n = this.creatures.length;
+            if (n < 2) return 0;
+            const stride = Math.max(1, Math.floor(n / DIVERSITY_SAMPLE));
+            const picked = [];
+            for (let i = 0; i < n && picked.length < DIVERSITY_SAMPLE; i += stride) picked.push(this.creatures[i]);
+            let sum = 0;
+            let pairs = 0;
+            for (let i = 0; i < picked.length; i++) {
+                for (let j = i + 1; j < picked.length; j++) {
+                    sum += distance(picked[i].genes, picked[j].genes);
+                    pairs++;
+                }
+            }
+            return pairs ? sum / pairs : 0;
         }
 
         // Energy stored, used and supplied; `error` is zero up to rounding.
@@ -542,23 +598,13 @@
             for (const f of this.food) food += f.energy;
             const l = this.ledger;
             const supplied = l.injected + l.grown;
-            const accounted = creatures + food + l.metabolised + l.lostAtDeath;
+            const accounted = creatures + food + l.metabolised + l.lostAtDeath + l.wasted;
             return { creatures, food, ...l, supplied, accounted, error: accounted - supplied };
         }
 
         // The creature that best fits a label, for the camera's tracking modes.
         leader(kind) {
-            let best = null;
-            let bestValue = -Infinity;
-            for (const c of this.creatures) {
-                const value = kind === 'fastest' ? c.cruise : kind === 'oldest' ? c.age
-                    : kind === 'parent' ? c.children : kind === 'glutton' ? c.eaten : -c.id;
-                if (value > bestValue) {
-                    best = c;
-                    bestValue = value;
-                }
-            }
-            return best;
+            return leader(this, kind);
         }
 
         // ----- saving and loading -----
@@ -570,23 +616,30 @@
                 params: this.params, walls: this.walls, foodRegions: this.foodRegions,
                 nextId: this.nextId, nextFoodId: this.nextFoodId, foodDue: this.foodDue,
                 ledger: this.ledger, counts: this.counts, history: this.history,
-                food: this.food.map((f) => [f.id, f.x, f.y, f.energy, f.region]),
+                food: this.food.map((f) => [f.id, f.x, f.y, f.energy, f.region, f.kind]),
                 creatures: this.creatures.map((c) => c.toJSON()),
+                lineage: this.lineage.toJSON(this.creatures.map((c) => c.id)),
             };
         }
 
-        static fromJSON(data) {
-            if (!data || data.format !== FORMAT) throw new Error('not a GenePool pool file');
-            if (data.version !== FORMAT_VERSION) throw new Error(`unsupported pool file version ${data.version}`);
+        // Rebuild a pool from parsed JSON. The data is validated first (validate.js) and only the validated
+        // copy is used, so a damaged or hostile file raises an Error and never reaches the simulation.
+        static fromJSON(raw) {
+            const data = validatePool(raw);
             const w = new World(data.seed, data.params);
             w.rng.setState(data.rng);
             Object.assign(w, {
                 scenario: data.scenario, time: data.time, walls: data.walls, foodRegions: data.foodRegions,
                 nextId: data.nextId, nextFoodId: data.nextFoodId, foodDue: data.foodDue,
-                ledger: { ...data.ledger }, counts: { ...data.counts }, history: data.history,
+                ledger: data.ledger, counts: data.counts, history: data.history,
             });
-            w.food = data.food.map(([id, x, y, energy, region]) => ({ id, x, y, energy, region, eaten: false }));
+            if (!w.history.preferences) w.history.preferences = Array.from({ length: PREFERENCES.length }, () => []);
+            const length = w.history.step.length;
+            w.history.preferences = w.history.preferences.map((s) => (s.length === length ? s : new Array(length).fill(0)));
+            w.food = data.food.map(([id, x, y, energy, region, kind]) => ({ id, x, y, energy, region, kind, eaten: false }));
             w.creatures = data.creatures.map((d) => Creature.fromJSON(d));
+            w.lineage = Lineage.fromRows(data.lineage);
+            for (const c of w.creatures) if (!w.lineage.get(c.id)) w.lineage.add(c, c.born);
             w.setupIndexes();
             return w;
         }

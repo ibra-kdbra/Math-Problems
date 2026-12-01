@@ -50,6 +50,10 @@
     // Positions inside a segment block.
     const SEG = Object.freeze({ ATTACH: 0, LENGTH: 1, WIDTH: 2, REST: 3, AMP: 4, PHASE: 5, TURN: 6, FLAGS: 7 });
 
+    // Segment 0 (the head) has no joint, so its ATTACH, REST, AMP, PHASE and TURN genes do not shape the body.
+    // The first of them holds the diet: the kind of food the creature digests best.
+    const DIET_GENE = GLOBAL_GENES + SEG.ATTACH;
+
     // What a creature may look for in a mate (gene PREFERENCE selects one).
     const PREFERENCES = Object.freeze(['anyone', 'colour', 'long', 'short', 'lively', 'alike', 'fast']);
 
@@ -180,6 +184,8 @@
             mass: new Float64Array(n), rodInertia: new Float64Array(n),
             rest: new Float64Array(n), amp: new Float64Array(n), phase: new Float64Array(n),
             turn: new Float64Array(n), side: new Float64Array(n), colour: new Uint8Array(n),
+            geneOf: new Uint8Array(n),                       // the gene segment each rod comes from (twins share it)
+            geneSegments,                                    // gene segment blocks in use
             totalMass: 0,
             size: 0,                                         // total length of all segments
             period: lerp(16, 80, genes[GENE.PERIOD]),
@@ -194,6 +200,8 @@
             steerGain: lerp(-2, 2, genes[GENE.STEER_GAIN]),   // negative suits creatures that swim tail first
             libido: lerp(0.3, 0.9, genes[GENE.LIBIDO]),
             liveliness: 0,                                   // mean joint amplitude x stroke frequency
+            diet: genes[DIET_GENE] / 255,                    // taste in [0, 1]: which food kind is digested best
+            nodeRadius: new Float64Array(n + 1),             // collision radius of each node (half the widest rod there)
         };
         plan.omega = 2 * Math.PI / plan.period;
         let ampSum = 0;
@@ -210,6 +218,9 @@
             plan.turn[i] = s.turn;
             plan.side[i] = s.side;
             plan.colour[i] = s.colour;
+            plan.geneOf[i] = s.gene;
+            plan.nodeRadius[s.from] = Math.max(plan.nodeRadius[s.from], 0.5 * s.width);
+            plan.nodeRadius[i + 1] = Math.max(plan.nodeRadius[i + 1], 0.5 * s.width);
             plan.totalMass += plan.mass[i];
             plan.size += s.length;
             ampSum += s.amp;
@@ -219,7 +230,7 @@
     }
 
     return {
-        GENOME_LENGTH, GLOBAL_GENES, SEGMENT_GENES, MAX_GENE_SEGMENTS, MAX_SEGMENTS, GENE, SEG, PREFERENCES, DENSITY,
+        GENOME_LENGTH, GLOBAL_GENES, SEGMENT_GENES, MAX_GENE_SEGMENTS, MAX_SEGMENTS, GENE, SEG, DIET_GENE, PREFERENCES, DENSITY, lerp,
         randomGenome, crossover, mutate, distance, toHex, fromHex, develop,
     };
 });

@@ -3,17 +3,27 @@ title: GenePool
 description: Swimming creatures whose bodies are encoded in a genome evolve by natural and sexual selection in a browser simulation with fluid-drag physics.
 ---
 
-import { GroupName, TextBlock, Aside, Steps, Card, CardGrid, ControlsTable, Definition, Proposition, Proof, Algorithm } from '../../../components/components'
+import { GroupName, TextBlock, Aside, Steps, Card, CardGrid, ControlsTable, Definition, Proposition, Proof, Algorithm, Album } from '../../../components/components'
+
+export const poolImages = [
+  { src: '/imgs/genepool/pool.png', alt: 'A pool of coloured swimming creatures on food bits, with the control panel on the right', caption: 'A random pool with the Pool panel.' },
+  { src: '/imgs/genepool/swimbot.png', alt: 'A zoomed view of a selected creature with its enlarged picture and facts in the Swimbot panel', caption: 'A selected creature: enlarged picture, facts, genome editor below.' },
+  { src: '/imgs/genepool/graph.png', alt: 'The Graph panel with a chart of creatures and food over time', caption: 'The Graph panel.' },
+  { src: '/imgs/genepool/phone.png', alt: 'The page at phone width: the pool above, the panel below', caption: 'At phone width the panel moves below the picture.' }
+];
 
 export const poolControls = [
   { key: 'Drag / arrow keys', description: 'Pan the camera (the arrow buttons in the corner do the same)' },
-  { key: 'Wheel / + / -', description: 'Zoom; the wheel zooms about the pointer' },
+  { key: 'Wheel / pinch / + / -', description: 'Zoom; the wheel and a pinch zoom about the pointer' },
   { key: 'F', description: 'Show the whole pool' },
   { key: 'Click', description: 'Select a creature (click empty water or press Esc to deselect)' },
   { key: 'Double-click', description: 'Add a random creature at that point' },
-  { key: 'Space', description: 'Pause or resume' },
-  { key: '.', description: 'One step while paused' },
-  { key: '[ / ]', description: 'Slower / faster: 0.5 to 16 steps per frame, or as many as fit in 12 ms' },
+  { key: '1 to 5', description: 'Mouse tool: select, creature, food, wall (drag, Shift snaps to 15 degrees), erase a wall' },
+  { key: 'Space / .', description: 'Pause or resume / one step while paused' },
+  { key: '[ / ]', description: 'Slower / faster: 0.25 to 16 steps per frame; the Fastest button runs as many steps as fit in 12 ms' },
+  { key: 'R', description: 'Rendering on or off' },
+  { key: 'M / K / C', description: 'Mutate, kill or clone the selected creature' },
+  { key: '? or H', description: 'Keyboard and mouse help' },
 ];
 
 <div class="space-y-0">
@@ -22,7 +32,7 @@ export const poolControls = [
 </div>
 
 <TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
-A pool of swimming creatures lives on food that grows in the water. Each creature's body (a tree of jointed rods), its rhythmic stroke, its colours and its taste in mates are written in a genome of 92 bytes. Nothing tells a creature how to swim: it moves only by pushing against the water, eats what its mouth reaches and mates with creatures it finds attractive. Bodies and strokes that get somewhere leave more children, so natural selection (finding food) and sexual selection (being chosen) breed better swimmers. Plain HTML, CSS and JavaScript, no libraries.
+A pool of swimming creatures lives on food that grows in the water. Each creature's body (a tree of jointed rods), its rhythmic stroke, its colours, its diet and its taste in mates are written in a genome of 92 bytes. Nothing tells a creature how to swim: it moves only by pushing against the water, bumps into other bodies and walls, eats what its mouth reaches and mates with creatures it finds attractive. Bodies and strokes that get somewhere leave more children, so natural selection (finding food) and sexual selection (being chosen) breed better swimmers. Plain HTML, CSS and JavaScript, no libraries.
 </TextBlock>
 
 <CardGrid>
@@ -32,13 +42,23 @@ A pool of swimming creatures lives on food that grows in the water. Each creatur
   <Card title="Fluid-drag physics" icon="rocket">
     Prescribed shapes, conserved momentum and resistive-force drag: a body can only move by pushing water, and the water only ever takes energy.
   </Card>
+
+  <Card title="Solid bodies" icon="setting">
+    Every rod is a capsule; whole bodies collide with each other, the walls and walls you draw, through a grid broad phase and a momentum-conserving impulse solver.
+  </Card>
   <Card title="Mate choice" icon="heart">
     Seven heritable preferences (colour, size, liveliness, likeness, speed...) and a choosiness threshold drive sexual selection.
   </Card>
   <Card title="Repeatable runs" icon="seti:javascript">
     A seeded generator (`?seed=`) repeats a run step for step, and a saved pool file resumes it exactly.
   </Card>
+
+  <Card title="Genome editor and guide" icon="open-book">
+    Edit all 92 genes of a living creature, add named swimbots, draw walls, follow families, and read 29 short information pages inside the program.
+  </Card>
 </CardGrid>
+
+<Album title="The program" images={poolImages} columns={2} />
 
 ## The genome
 
@@ -85,19 +105,43 @@ is never negative.
 Without drag the only changes to $\mathbf P$ and $S$ are the force and torque of the water, which vanish. The velocity of rod $i$ is $\mathbf V + \Omega \times \mathbf r_i + \dot{\mathbf r}_i$; since $\sum m_i \mathbf r_i = 0$ and $\sum m_i \dot{\mathbf r}_i = 0$, the total momentum is $M\mathbf V = \mathbf P$, and by the choice of $\Omega$ the total angular momentum is $I\Omega + S_{\text{shape}} = S$. The expression for $D$ follows from $\mathbf v = v_t \mathbf t + v_n \mathbf n$ and is a sum of squares with positive weights.
 </Proof>
 
-A body may still turn out of water, by changing its shape, as a falling cat does. A time-reversible back-and-forth stroke (one flapping hinge) gets almost nowhere; travelling waves and strokes with a lag between joints do. Because the rods keep their mass, a body coasts for some tens of steps after a stroke, so the motion sits between the viscous and the inertial regime. Only the centre of mass is kept inside the 1600 x 1600 pool and on its side of a wall; creatures pass through each other.
+A body may still turn out of water, by changing its shape, as a falling cat does. A time-reversible back-and-forth stroke (one flapping hinge) gets almost nowhere; travelling waves and strokes with a lag between joints do. Because the rods keep their mass, a body coasts for some tens of steps after a stroke, so the motion sits between the viscous and the inertial regime.
+
+## Collisions
+
+The pool is a 1600 x 1600 square. Every rod is a *capsule*, its segment thickened by half its width, and two capsules touch when the distance between their segments is smaller than the sum of their radii. The same test applies between a rod and the edge of the pool or a wall (radius 3), so whole bodies, limbs included, collide. A grid of 128-unit cells holds the bounding box of every body; two bodies whose boxes overlap are examined once, in the cell that holds the lower-left corner of the overlap, so the cost grows with the number of bodies and touching boxes rather than with the square of the number of bodies, and the order of the pairs follows the order of the creatures, so a run is repeatable.
+
+A body whose shape is prescribed answers an impulse $\mathbf J$ at a point $\mathbf r$ from its centre of mass only through its two momenta,
+
+$$
+\mathbf P \mathrel{+}= \mathbf J, \qquad S \mathrel{+}= \mathbf r \times \mathbf J ,
+$$
+
+so along a contact normal $\mathbf n$ its effective inverse mass is $1/M + (\mathbf r \times \mathbf n)^2/I$. The solver applies sequential impulses with accumulated, clamped sums: an approach speed $v_n < 0$ becomes $-e\, v_n$ (restitution $e = 0.4$), and slip along the contact is removed up to $\mu$ times the normal impulse ($\mu = 0.15$). The contact velocity is that of the body as one rigid piece, $\mathbf P/M + (S/I)\,\hat z \times \mathbf r$; the sweep of a limb, driven by muscles, is not counted as an approach speed.
+
+<Proposition name="Collisions conserve momentum and book their losses" id="prop-collision">
+The impulses on the two bodies of a contact are equal and opposite, so the total linear momentum and the total angular momentum of a colliding pair are exactly conserved. The mechanical energy taken out by an impulse $j$ whose relative speed along the contact direction is $v_-$ before and $v_+$ after is $-j\,(v_- + v_+)/2$; it is never negative for $e \le 1$ and is zero for $e = 1$.
+</Proposition>
+
+<Proof>
+An impulse $\mathbf J$ on one body and $-\mathbf J$ on the other applied at the same point changes the momenta by opposite amounts and the angular momenta by $\mathbf r \times \mathbf J$ and $-\mathbf r \times \mathbf J$ about the same point, so the sums are unchanged. Along the contact direction the relative speed changes by $j\,k$ with $k > 0$ the effective inverse mass; the work of the impulse on the pair is $j$ times the mean relative speed during the impulse, $j\,(v_- + v_+)/2$, and the solver only applies $j \ge 0$ that raises $v_n$ from a negative value towards $-e\,v_n \le \lvert v_n \rvert$.
+</Proof>
+
+Overlap that the strokes cause (and newborns, which appear between their parents) is removed by moving the bodies apart, a third of the depth per step and at most 1.5 units, which leaves the momentum untouched. A limb can sweep several units in a step, more than a wall is thick, so a rod end that crossed a wall since the last step counts as a contact too. Collisions can be switched off in the Tweak panel.
 
 ## Behaviour, mating and energy
 
 <Algorithm caption="One step of the pool" output="the pool one step later">
 1. grow food at the food rate inside the food regions, each holding at most its share of the most food allowed
 2. **for** each creature **do**
-   1. every 8 steps: choose a goal: a ready mate within sight (rated at least its choosiness, best rating$/(1 + d/100)$), else the nearest food bit if not full, else wander; run and tumble: draw a new turning bias $b \sim U(-1, 1)$ with probability 0.05 when the averaged velocity does not point to the goal
+   1. every 8 steps: choose a goal: a ready mate within sight (rated at least its choosiness, best rating$/(1 + d/100)$), else the nearest digestible food bit if not full, else wander; run and tumble: draw a new turning bias $b \sim U(-1, 1)$ with probability 0.05 when the averaged velocity does not point to the goal
    2. steer: $u \gets u + 0.08\,\bigl(\operatorname{clamp}(b + k_s \Delta, -1, 1) - u\bigr)$, where $\Delta$ is the angle from the head direction to the goal
    3. swim one step and pay $c_b M/1000 + c_s D$ with $c_b = 0.01$, $c_s = 0.0002$
-   4. eat a food bit within 16 units of the mouth (40 energy), unless full
-   5. **if** it touches the mate it courts, both are ready and the mate rates it at least its own choosiness **then** a child is born
-3. creatures with no energy left or older than 24000 steps die
+3. resolve the collisions of all bodies with each other and with the walls
+4. **for** each creature **do**
+   1. eat a food bit it digests within 16 units of the mouth (40 energy, scaled by the diet), unless full
+   2. **if** it touches the mate it courts (gap at most 12 units), both are ready and the mate rates it at least its own choosiness **then** a child is born at its genital
+5. creatures with no energy left or older than 24000 steps die
 </Algorithm>
 
 A creature is ready to mate when it is at least 1000 steps old, has rested 1000 steps since it last mated, and has more energy than both its libido threshold and half the birth energy plus 10. Mate ratings lie in $[0, 1]$: *anyone* rates everyone 1, *colour* rates $1 - \Delta h/180$ by the circular hue distance to the preferred hue, *long* and *short* rate total length (over 200), *lively* rates mean amplitude times $\omega$, *alike* rates $1 - d(g, g')/0.4$ with the genome distance $d(g, g') = \frac{1}{255 \cdot 92}\sum_k \abs{g_k - g'_k}$, and *fast* rates the averaged speed (over 0.3).
@@ -105,8 +149,10 @@ A creature is ready to mate when it is at least 1000 steps old, has rested 1000 
 The child's genome is a crossover of its parents': it starts with a random parent and switches to the other with probability $1/12$ before each gene, then each gene mutates with the mutation rate (half the time a step of 1 to 16, half the time a fresh byte). Each parent gives half of the birth energy (60). Energy is never created or lost unaccounted:
 
 $$
-\sum_{\text{creatures}} E + \sum_{\text{food}} E + \text{metabolised} + \text{lost at death} = \text{injected} + \text{grown} .
+\sum_{\text{creatures}} E + \sum_{\text{food}} E + \text{metabolised} + \text{lost at death} + \text{wasted} = \text{injected} + \text{grown} ,
 $$
+
+where "wasted" is the part of a meal that the eater cannot digest. With $K > 1$ food kinds (Tweak panel, preset *Two menus*) a bit of kind $k$ sits at position $k/(K-1)$ and a creature of diet $d$ (the attachment gene of the head block, $d = g/255$) digests it with efficiency $\max\bigl(0,\, 1 - (K-1)\,\abs{d - k/(K-1)}\bigr)$; food digested worse than 20 % is ignored.
 
 ## Presets and controls
 
@@ -117,14 +163,15 @@ $$
 | Froggies | 150 variants of a hand-made frog: head, trunk and a mirrored pair of two-part kicking legs |
 | Speciation | two founder populations that prefer look-alikes, on two food patches with no food between |
 | Food race | creatures start on the left quarter among food spread once over the pool; new food grows mostly on the right half |
-| Big bang | 200 random creatures packed in the middle |
+| Big bang | 200 random creatures packed in the middle; they push each other apart |
 | Genetic barrier | a wall splits the pool; neither creatures nor sight nor genes cross it |
+| Two menus | two food kinds, one in each half of the pool, and creatures with the two extreme diets |
 | Empty | food only; add creatures yourself |
 
 <ControlsTable title="Pool view" controls={poolControls} />
 
 <TextBlock size="sm" maxWidth="3xl" isProse invertInDark>
-The side panel has a run section (pause, step, speed), the pool section (preset, seed, new pool, save and load), ecosystem sliders (food rate, food energy, most food, mutation rate, most creatures), camera modes (free, or follow the selected creature, the fastest swimmer, the most prolific parent, the biggest eater or the oldest), the selected creature's data and genome with mutate, clone, kill and save-genome buttons, and a chart of the population, food, mean speed, mean energy, mean generation or mean number of segments over time. Founders start with random ages so that they do not die all at once; the harsh presets (food race, big bang) can die out, and another seed may fare better. Simplifications: creatures do not collide, only the centre of mass meets walls, and there is one kind of food.
+The side panel has five tabs. **Pool**: preset, seed, new pool, save and load; the camera (free, or follow the busiest group, the selected creature, a pair courting each other, the most prolific parent, the most efficient creature, the oldest virgin, the glutton, the fastest swimmer or the oldest), markers for the mouth and the genital, goal lines, collision flashes, trails, and the family tree of the selected creature. **Swimbot**: the selected creature enlarged with its data, mutate, randomize, clone, kill and save-genome buttons, adding random creatures, creatures from a file or one of the eight named swimbots (Darwin, Wallace, Mendel, Turing, Margulis, Wilson, Dawkins, Dennett), and a table of all 92 genes with sliders that change the living creature. **Tweak**: 22 ecosystem settings (food, life and birth, senses, costs, drag, collisions). **Graph**: eight charts with a read-out under the pointer and a CSV download. **Info**: 29 short pages on the program, the genome and the physics. The buttons under the picture run, pause, step and speed up the pool, switch rendering off and choose the mouse tool. Founders start with random ages so that they do not die all at once; the harsh presets (food race, big bang) can die out, and another seed may fare better. The layout, the keyboard use and the focus handling work from desktop down to a 375 px phone.
 </TextBlock>
 
 ## Running and testing
@@ -134,13 +181,13 @@ The side panel has a run section (pause, step, speed), the pool section (preset,
    Run `python3 -m http.server -d GenePool 8000` in `Math_Chaos/GenePool` and open http://localhost:8000/, or open `GenePool/index.html` directly. A random pool starts at once.
 
 2. **Repeat a run**
-   Add `?seed=42` (any text) and optionally `&preset=froggies` (`random`, `neighbourhoods`, `froggies`, `speciation`, `race`, `bigbang`, `barrier`, `empty`) and `&paused=1` to the address. All randomness goes through one seeded `xoshiro128**` generator, so the same seed, preset, settings and interventions give the same pool at every step.
+   Add `?seed=42` (any text) and optionally `&preset=froggies` (`random`, `neighbourhoods`, `froggies`, `speciation`, `race`, `bigbang`, `barrier`, `diets`, `empty`; names such as `food race` and `genetic barrier` work too) and `&paused=1` to the address. All randomness goes through one seeded `xoshiro128**` generator, so the same seed, preset, settings and interventions give the same pool at every step.
 
 3. **Save and load**
-   *Save pool* downloads the whole state, generator included, as JSON (`"format": "genepool-pool"`); *Load pool* continues it exactly. *Save genome* and *Load genome* move one creature's genes (`"format": "genepool-genome"`, 184 hex digits).
+   *Save pool* downloads the whole state, generator included, as JSON (`"format": "genepool-pool"`); *Load pool* continues it exactly. *Save genome* and *Load genome* move one creature's genes (`"format": "genepool-genome"`, 184 hex digits). Files are untrusted input: size, format, types and ranges of every field are checked before use, and a bad file produces an error message and changes nothing.
 
 4. **Run the tests**
-   `node --test` in `Math_Chaos/GenePool` runs unit tests of the genome (crossover, mutation, development), the physics (momentum without water, the drag law, non-negative dissipation, rotation and mirror symmetry, swimming), the pool (energy ledger, mating, food, walls, presets) and determinism (seeded runs, save and resume), and a headless-Chromium check of the page when Playwright is installed.
+   `node --test` in `Math_Chaos/GenePool` runs unit tests of the genome (crossover, mutation, development), the physics (momentum without water, the drag law, non-negative dissipation, rotation and mirror symmetry, swimming), the collisions (broad phase against brute force, exact momentum conservation, energy books, walls), the pool (energy ledger, mating, food, diets, presets), the features (named swimbots, lineage, tracking, file validation) and determinism (seeded runs, save and resume), and a headless-Chromium check of the page when Playwright is installed.
 </Steps>
 
 <Aside type="tip">

@@ -10,7 +10,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (load) {
     'use strict';
     const { World } = load('./world.js');
-    const { GENOME_LENGTH, GLOBAL_GENES, SEGMENT_GENES, GENE, SEG, PREFERENCES, randomGenome, mutate } = load('./genome.js');
+    const { GENOME_LENGTH, GLOBAL_GENES, SEGMENT_GENES, GENE, SEG, DIET_GENE, PREFERENCES, randomGenome, mutate } = load('./genome.js');
 
     // A hand-made body: a head, a short trunk and a mirrored pair of two-part legs. Hip and knee swing with
     // the same period but the knee leads by a quarter period, so each leg's stroke is not a time-reversible
@@ -72,6 +72,13 @@
     function variant(world, founder, rate) {
         const genes = founder.slice();
         mutate(genes, rate, world.rng);
+        return genes;
+    }
+
+    // A random genome whose diet gene is `kind` (0 or 1: the two menus).
+    function dietOf(world, kind) {
+        const genes = randomGenome(world.rng);
+        genes[DIET_GENE] = kind === 0 ? 0 : 255;
         return genes;
     }
 
@@ -154,6 +161,20 @@
                 scatter(w, 80, inBox(w, p.width / 2 + 50, 50, p.width - 50, p.height - 50));
             },
         },
+        diets: {
+            label: 'Two menus',
+            about: 'Two kinds of food grow in two halves of the pool; each creature digests the kind its diet gene suits.',
+            setup(w) {
+                const p = w.params;
+                w.params.foodKinds = 2;
+                w.foodRegions = [
+                    { x0: 0, y0: 0, x1: p.width / 2, y1: p.height, weight: 1, kind: 0 },
+                    { x0: p.width / 2, y0: 0, x1: p.width, y1: p.height, weight: 1, kind: 1 },
+                ];
+                scatter(w, 100, inBox(w, 50, 50, p.width / 2 - 50, p.height - 50), () => dietOf(w, 0));
+                scatter(w, 100, inBox(w, p.width / 2 + 50, 50, p.width - 50, p.height - 50), () => dietOf(w, 1));
+            },
+        },
         empty: {
             label: 'Empty',
             about: 'Only food; add creatures yourself (button or double-click in the pool).',
@@ -161,16 +182,27 @@
         },
     };
 
+    // The canonical preset name for a name typed or linked by a person: case, spaces, hyphens and the American
+    // spelling do not matter ("Food race", "food-race" and "race" are the same preset).
+    const ALIASES = { neighborhoods: 'neighbourhoods', foodrace: 'race', geneticbarrier: 'barrier', twomenus: 'diets', menus: 'diets' };
+    function resolvePreset(name) {
+        if (typeof name !== 'string') return null;
+        if (Object.prototype.hasOwnProperty.call(SCENARIOS, name)) return name;
+        const key = name.toLowerCase().replace(/[^a-z]/g, '');
+        if (Object.prototype.hasOwnProperty.call(SCENARIOS, key)) return key;
+        return Object.prototype.hasOwnProperty.call(ALIASES, key) ? ALIASES[key] : null;
+    }
+
     // A new pool from a scenario name, a seed and parameter overrides.
     function createWorld(name, seed, params = {}) {
-        const scenario = SCENARIOS[name];
-        if (!scenario) throw new Error(`unknown scenario "${name}" (one of: ${Object.keys(SCENARIOS).join(', ')})`);
+        const key = resolvePreset(name);
+        if (!key) throw new Error(`unknown scenario "${String(name).slice(0, 40)}" (one of: ${Object.keys(SCENARIOS).join(', ')})`);
         const w = new World(seed, params);
-        w.scenario = name;
-        scenario.setup(w);
+        w.scenario = key;
+        SCENARIOS[key].setup(w);
         if (w.food.length === 0) w.growFood(Math.floor(0.6 * w.params.maxFood));
         return w;
     }
 
-    return { SCENARIOS, createWorld, frogGenome };
+    return { SCENARIOS, createWorld, resolvePreset, frogGenome };
 });

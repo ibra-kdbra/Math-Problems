@@ -50,6 +50,7 @@
             this.vy = 0;
             this.cruise = 0;                          // its length: how fast the creature gets anywhere
             this.eaten = 0;                           // food bits eaten
+            this.gained = 0;                          // energy gained from food so far
             this.spent = 0;                           // energy used so far
             this.dead = false;
         }
@@ -84,7 +85,7 @@
                 id: this.id, genes: toHex(this.genes), energy: this.energy, generation: this.generation,
                 parents: this.parents, children: this.children, born: this.born, cooldown: this.cooldown,
                 goal: this.goal, tumble: this.tumble, snub: this.snub, vx: this.vx, vy: this.vy, cruise: this.cruise,
-                eaten: this.eaten, spent: this.spent,
+                eaten: this.eaten, spent: this.spent, gained: this.gained,
                 body: { x: b.x, y: b.y, angle: b.angle, px: b.px, py: b.py, spin: b.spin, time: b.time, steer: b.steer, omega: b.omega },
             };
         }
@@ -99,9 +100,22 @@
             Object.assign(c.body, { px: s.px, py: s.py, spin: s.spin, omega: s.omega });
             Object.assign(c, {
                 children: data.children, cooldown: data.cooldown, goal: data.goal, tumble: data.tumble, snub: data.snub,
-                vx: data.vx, vy: data.vy, cruise: data.cruise, eaten: data.eaten, spent: data.spent,
+                vx: data.vx, vy: data.vy, cruise: data.cruise, eaten: data.eaten, spent: data.spent, gained: data.gained || 0,
             });
             return c;
+        }
+
+        // A creature like `c` (same place, motion, energy and history) with other genes.
+        static withGenes(c, genes) {
+            const b = c.body;
+            const r = new Creature(c.id, genes, b.x, b.y, b.angle, c.energy,
+                { age: c.age, generation: c.generation, parents: c.parents, born: c.born });
+            r.body = new Body(r.plan, b.x, b.y, b.angle, b.time, b.steer);
+            Object.assign(r.body, { px: b.px, py: b.py, spin: b.spin, omega: b.omega });
+            for (const key of ['children', 'cooldown', 'goal', 'tumble', 'snub', 'vx', 'vy', 'cruise', 'eaten', 'gained', 'spent']) {
+                r[key] = c[key];
+            }
+            return r;
         }
     }
 
