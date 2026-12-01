@@ -1,100 +1,122 @@
 #!/usr/bin/env python3
-"""Write the dnslib fuzz seed corpus and regression inputs to fuzz/corpus/.
+"""Regenerate the fuzzing corpus in fuzz/corpus/ (needs dnspython: pip install -r tests/requirements.txt).
 
-Seeds are well-formed messages encoded with dnspython (pip install dnspython), one per record type
-dnslib understands. Files named regress-*.bin are hand-made malformed messages that crashed or were
-mis-decoded by earlier versions; fuzz_replay (CTest test "fuzz_corpus") runs all of them.
+seed-*.bin     well-formed messages encoded by dnspython, one per record type dnslib interprets,
+               plus a few with unusual but legal features (EDNS, update-style empty RDATA).
+regress-*.bin  hand-made hostile or borderline messages: compression loops, pointers to the root,
+               names one byte over the limit, RDATA too short for its type, every header bit set.
 
+CTest replays every file with corpus_replay ("fuzz_corpus" test); libFuzzer uses them as seeds.
 usage: python3 fuzz/make_corpus.py
 """
 
 import pathlib
 import struct
 
-import dns.flags
 import dns.message
 import dns.rcode
 import dns.rrset
 
-OUT = pathlib.Path(__file__).resolve().parent / "corpus"
+CORPUS = pathlib.Path(__file__).resolve().parent / "corpus"
 
 
-def response(qname, qtype, answers, rcode=None, msg_id=0x1234):
+def answer(qname, qtype, records, rcode=None, ident=0x1234):
+    """A response to `qname qtype` with (owner, type, rdata-text) records in the answer section."""
     query = dns.message.make_query(qname, qtype)
-    query.id = msg_id
-    msg = dns.message.make_response(query)
-    for owner, rtype, rdata in answers:
-        msg.answer.append(dns.rrset.from_text(owner, 300, "IN", rtype, rdata))
+    query.id = ident
+    response = dns.message.make_response(query)
+    for owner, rtype, text in records:
+        response.answer.append(dns.rrset.from_text(owner, 300, "IN", rtype, text))
     if rcode is not None:
-        msg.set_rcode(rcode)
-    return msg.to_wire()
+        response.set_rcode(rcode)
+    return response.to_wire()
 
 
-def header(qd=0, an=0, ns=0, ar=0, flags=0x8180, msg_id=0x1234):
-    return struct.pack(">HHHHHH", msg_id, flags, qd, an, ns, ar)
+def header(flags=0x8180, qd=0, an=0, ns=0, ar=0, ident=0x1234):
+    return struct.pack("!6H", ident, flags, qd, an, ns, ar)
 
 
-def name(text):
-    wire = b""
-    for label in text.split("."):
-        wire += bytes([len(label)]) + label.encode()
-    return wire + b"\x00"
+def wire_name(text):
+    """Uncompressed wire form of a dotted name ("" is the root)."""
+    out = b"".join(bytes([len(label)]) + label.encode() for label in text.split(".") if label)
+    return out + b"\0"
 
 
-def rr(owner_wire, rtype, rdata):
-    return owner_wire + struct.pack(">HHIH", rtype, 1, 300, len(rdata)) + rdata
+def record(owner, rtype, rdata, rclass=1, ttl=300):
+    return owner + struct.pack("!HHIH", rtype, rclass, ttl, len(rdata)) + rdata
 
 
-SEEDS = {
-    "seed-a.bin": response("www.example.com.", "A", [("www.example.com.", "A", "192.0.2.1")]),
-    "seed-aaaa.bin": response("www.example.com.", "AAAA", [("www.example.com.", "AAAA", "2001:db8::1")]),
-    "seed-cname-trailing-pointer.bin": response("www.example.com.", "CNAME",
-                                                [("www.example.com.", "CNAME", "example.com.")]),
-    "seed-mx.bin": response("example.com.", "MX", [("example.com.", "MX", "10 mail.example.com.")]),
-    "seed-ns.bin": response("example.com.", "NS", [("example.com.", "NS", "ns1.example.com.")]),
-    "seed-ptr.bin": response("1.2.0.192.in-addr.arpa.", "PTR",
-                             [("1.2.0.192.in-addr.arpa.", "PTR", "host.example.com.")]),
-    "seed-soa.bin": response("example.com.", "SOA", [
-        ("example.com.", "SOA", "ns.example.com. admin.example.com. 2024010101 7200 3600 1209600 300")]),
-    "seed-txt.bin": response("example.com.", "TXT", [("example.com.", "TXT", '"v=spf1 -all" "second"')]),
-    "seed-hinfo.bin": response("host.example.", "HINFO", [("host.example.", "HINFO", '"x86_64" "Linux"')]),
-    # dnspython has no text form for MINFO, so its RDATA is given in the generic RFC 3597 form
-    "seed-minfo.bin": response("list.example.", "MINFO", [("list.example.", "MINFO", r"\# {} {}".format(
-        len(name("owner.example") + name("errors.example")),
-        (name("owner.example") + name("errors.example")).hex()))]),
-    "seed-srv.bin": response("_xmpp-server._tcp.example.com.", "SRV",
-                             [("_xmpp-server._tcp.example.com.", "SRV", "20 0 5269 xmpp.example.com.")]),
-    "seed-naptr.bin": response("example.com.", "NAPTR",
-                               [("example.com.", "NAPTR", '100 10 "s" "SIP+D2U" "" _sip._udp.example.com.')]),
-    "seed-wks.bin": response("host.example.", "WKS", [("host.example.", "WKS", "1.2.3.4 6 21 22 25 80")]),
-    "seed-unknown-type.bin": response("example.com.", "TYPE65280", [("example.com.", "TYPE65280", r"\# 3 abcdef")]),
-    "seed-nxdomain.bin": response("nope.example.", "A", [], rcode=dns.rcode.NXDOMAIN),
-    # WKS RDATA of 1 byte: decoded as A before, and a size - 5 underflow once mapped to WKS
-    "regress-wks-short-rdata.bin": header(an=1) + rr(name("a"), 11, b"\x01"),
-    # SRV RDATA of 6 bytes (no target): crashed in RDataSRV::decode
-    "regress-srv-short-rdata.bin": header(an=1) + rr(name("a"), 33, b"\x00\x01\x00\x02\x13\xc4"),
-    # 255-character name (257 wire bytes): wrote past a 256-byte stack buffer when re-encoded
-    "regress-name-255.bin": header(qd=1) + name(".".join(["a" * 63] * 4)) + b"\x00\x01\x00\x01",
-    # message whose last two bytes are a compression pointer: rejected before
-    "regress-trailing-pointer.bin": header(qd=1, an=1) + name("www.example.com")
-                                    + b"\x00\x05\x00\x01" + b"\xc0\x0c\x00\x05\x00\x01\x00\x00\x0e\x10\x00\x02\xc0\x10",
-    # compression pointer to itself
-    "regress-pointer-loop.bin": header(qd=1) + b"\xc0\x0c\x00\x01\x00\x01",
-    # NS answer whose name is "ns0" plus a pointer to a zero byte (the root): decoded as "ns0." before
-    "regress-pointer-to-root.bin": header(qd=1, an=1) + name("example.com") + b"\x00\x02\x00\x01"
-                                   + b"\xc0\x0c\x00\x02\x00\x01\x00\x00\x01\x2c\x00\x06\x03ns0\xc0\x18",
-    # label "co." contains a dot byte, which the text form cannot express
-    "regress-dot-in-label.bin": header(qd=1) + b"\x03www\x07example\x03co.\x00\x00\x05\x00\x01",
-    # NXDOMAIN with every header bit set (RCODE and Z were not decoded)
-    "regress-header-bits.bin": header(flags=0xFFF3),
-}
+def generic(rdata):
+    """RFC 3597 text for RDATA dnspython has no presentation format for."""
+    return r"\# %d %s" % (len(rdata), rdata.hex())
+
+
+def build():
+    files = {
+        "seed-a.bin": answer("www.example.com.", "A", [("www.example.com.", "A", "192.0.2.1")]),
+        "seed-aaaa.bin": answer("www.example.com.", "AAAA", [("www.example.com.", "AAAA", "2001:db8::1")]),
+        # the CNAME's RDATA is nothing but a compression pointer, the last two bytes of the message
+        "seed-cname-trailing-pointer.bin": answer("www.example.com.", "CNAME",
+                                                  [("www.example.com.", "CNAME", "example.com.")]),
+        "seed-mx.bin": answer("example.com.", "MX", [("example.com.", "MX", "10 mail.example.com.")]),
+        "seed-ns.bin": answer("example.com.", "NS", [("example.com.", "NS", "ns1.example.com.")]),
+        "seed-ptr.bin": answer("1.2.0.192.in-addr.arpa.", "PTR",
+                               [("1.2.0.192.in-addr.arpa.", "PTR", "host.example.com.")]),
+        "seed-soa.bin": answer("example.com.", "SOA", [
+            ("example.com.", "SOA", "ns.example.com. admin.example.com. 2024010101 7200 3600 1209600 300")]),
+        "seed-txt.bin": answer("example.com.", "TXT", [("example.com.", "TXT", '"v=spf1 -all" "second"')]),
+        "seed-hinfo.bin": answer("host.example.", "HINFO", [("host.example.", "HINFO", '"x86_64" "Linux"')]),
+        "seed-minfo.bin": answer("list.example.", "MINFO", [
+            ("list.example.", "MINFO", generic(wire_name("owner.example") + wire_name("errors.example")))]),
+        "seed-srv.bin": answer("_xmpp-server._tcp.example.com.", "SRV",
+                               [("_xmpp-server._tcp.example.com.", "SRV", "20 0 5269 xmpp.example.com.")]),
+        "seed-naptr.bin": answer("example.com.", "NAPTR",
+                                 [("example.com.", "NAPTR", '100 10 "s" "SIP+D2U" "" _sip._udp.example.com.')]),
+        "seed-wks.bin": answer("host.example.", "WKS", [("host.example.", "WKS", "1.2.3.4 6 21 22 25 80")]),
+        "seed-unknown-type.bin": answer("example.com.", "TYPE65280",
+                                        [("example.com.", "TYPE65280", r"\# 3 abcdef")]),
+        "seed-nxdomain.bin": answer("nope.example.", "A", [], rcode=dns.rcode.NXDOMAIN),
+        "seed-edns-query.bin": dns.message.make_query("example.com.", "AAAA", use_edns=0, payload=1232,
+                                                      id=0x4242).to_wire(),
+        # RFC 2136 "delete an RRset": class ANY and empty RDATA, here for an NS record
+        "seed-update-empty-rdata.bin": header(flags=0x2800, an=1)
+                                       + record(wire_name("example.com"), 2, b"", rclass=255, ttl=0),
+
+        # WKS needs at least an address and a protocol byte; this RDATA has one byte
+        "regress-wks-short-rdata.bin": header(an=1) + record(wire_name("a"), 11, b"\x01"),
+        # SRV with priority, weight and port but no target name
+        "regress-srv-short-rdata.bin": header(an=1) + record(wire_name("a"), 33, b"\x00\x01\x00\x02\x13\xc4"),
+        # four 63-byte labels: 257 bytes on the wire, two more than RFC 1035 allows
+        "regress-name-255.bin": header(qd=1) + wire_name(".".join(["a" * 63] * 4)) + b"\x00\x01\x00\x01",
+        # the message ends with the compression pointer of a CNAME target
+        "regress-trailing-pointer.bin": header(qd=1, an=1) + wire_name("www.example.com") + b"\x00\x05\x00\x01"
+                                        + b"\xc0\x0c" + struct.pack("!HHIH", 5, 1, 3600, 2) + b"\xc0\x10",
+        # a question name that is a pointer to itself
+        "regress-pointer-loop.bin": header(qd=1) + b"\xc0\x0c\x00\x01\x00\x01",
+        # an NS target "ns0" followed by a pointer to the zero byte that ends "example.com"
+        "regress-pointer-to-root.bin": header(qd=1, an=1) + wire_name("example.com") + b"\x00\x02\x00\x01"
+                                       + b"\xc0\x0c" + struct.pack("!HHIH", 2, 1, 300, 6) + b"\x03ns0\xc0\x18",
+        # the label "co." contains a dot, which the text form writes as "co\."
+        "regress-dot-in-label.bin": header(qd=1) + b"\x03www\x07example\x03co.\x00\x00\x05\x00\x01",
+        # QR, opcode 15, AA, TC, RD, RA, Z, AD, CD and RCODE 3 all at once
+        "regress-header-bits.bin": header(flags=0xFFF3),
+        # a pointer that jumps forward, to a name later in the message
+        "regress-forward-pointer.bin": header(qd=2) + b"\xc0\x12\x00\x01\x00\x01" + wire_name("example")
+                                       + b"\x00\x01\x00\x01",
+        # label length bytes 0x40 and 0x80 are the retired extended label types
+        "regress-reserved-label-type.bin": header(qd=1) + b"\x41a\x00\x00\x01\x00\x01",
+        # one byte after the last record
+        "regress-trailing-byte.bin": header(qd=1) + wire_name("example") + b"\x00\x01\x00\x01\x00",
+    }
+    return files
 
 
 def main():
-    OUT.mkdir(exist_ok=True)
-    for filename, wire in SEEDS.items():
-        (OUT / filename).write_bytes(wire)
-    print(f"wrote {len(SEEDS)} files to {OUT}")
+    CORPUS.mkdir(exist_ok=True)
+    files = build()
+    for name, data in files.items():
+        (CORPUS / name).write_bytes(data)
+    print(f"wrote {len(files)} files to {CORPUS}")
 
 
 if __name__ == "__main__":
