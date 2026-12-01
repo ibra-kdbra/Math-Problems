@@ -1,5 +1,7 @@
-# Static analysis: CodeQL for every language in the repository and cppcheck for C/C++.
-# Findings appear under Security → Code scanning; they do not fail the workflow.
+# Static analysis: CodeQL for every language in the repository, cppcheck for C/C++, and
+# AddressSanitizer/UndefinedBehaviorSanitizer runs of the native test suites.
+# CodeQL and cppcheck findings appear under Security → Code scanning and do not fail the run;
+# a sanitizer error fails it.
 name: Static analysis
 
 on:
@@ -87,3 +89,36 @@ jobs:
         with:
           sarif_file: cppcheck.sarif
           category: cppcheck
+
+  sanitizers:
+    name: Sanitizers (${{ matrix.name }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: dnslib
+            dir: Encoder_Decoder/dnslib
+            run: |
+              cmake -S src -B build-asan -DCMAKE_BUILD_TYPE=Debug -DDNSLIB_SANITIZERS=ON
+              cmake --build build-asan -j "$(nproc)"
+              ctest --test-dir build-asan --output-on-failure
+          - name: Equa Plot core
+            dir: Equations_Field/Equa_Plot
+            run: |
+              cmake -S . -B build-asan -DCMAKE_BUILD_TYPE=Debug -DEQUAPLOT_BUILD_APP=OFF \
+                -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-sanitize-recover=all"
+              cmake --build build-asan -j "$(nproc)"
+              ctest --test-dir build-asan --output-on-failure
+          - name: Cryptographic_Clang
+            dir: Security_Algorithms/Cryptographic_Clang
+            run: make test
+    env:
+      ASAN_OPTIONS: detect_leaks=1:abort_on_error=1
+      UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build and test with ASan and UBSan
+        working-directory: ${{ matrix.dir }}
+        run: ${{ matrix.run }}
