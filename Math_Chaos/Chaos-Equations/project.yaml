@@ -4,8 +4,8 @@ schema: 1
 id: chaos-equations
 name: Chaos Equations
 summary: Iterates random two-dimensional quadratic maps whose coefficients are -1, 0 or 1 while sweeping a time
-  parameter with an adaptive step, drawing each iterate as a coloured point with fading trails; equations are shared
-  as six-letter codes.
+  parameter with an adaptive step, drawing each iterate as a coloured anti-aliased dot with fading trails and optional
+  glow; equations are shared as six-letter codes; text works with or without a system font.
 domain: dynamical-systems
 languages: [C++]
 build:

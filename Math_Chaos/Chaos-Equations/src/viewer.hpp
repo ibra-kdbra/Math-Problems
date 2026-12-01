@@ -1,9 +1,11 @@
-// The SFML window: iterates the current map for a range of t every frame and draws the iterates
-// into a persistent canvas that fades according to the trail setting.
+// The SFML window: runs the simulation every frame, draws the iterates into a persistent canvas
+// that fades according to the trail setting, and shows the overlay and the help panel.
 #pragma once
 
+#include "options.hpp"
 #include "palette.hpp"
 #include "quadratic_map.hpp"
+#include "simulation.hpp"
 #include "time_sweep.hpp"
 
 #include <SFML/Graphics.hpp>
@@ -16,17 +18,9 @@
 
 namespace chaos {
 
-struct ViewerOptions {
-    std::optional<QuadraticMap> start;  // shown in repeat mode; random maps in automatic mode otherwise
-    std::optional<double> startTime;    // initial t (default: the start of the sweep)
-    std::uint32_t seed = 0;             // for the random maps and colours
-    unsigned width = 1280;
-    unsigned height = 720;
-};
-
 class Viewer {
 public:
-    explicit Viewer(const ViewerOptions& options);
+    explicit Viewer(const Options& options);
     void run();  // returns when the window is closed
 
 private:
@@ -36,50 +30,58 @@ private:
     void onKey(sf::Keyboard::Key key);
     void onCodeEntryKey(sf::Keyboard::Key key);
     void showMap(const QuadraticMap& map, double startTime = TimeSweep::kStart);
+    void presentMap(const QuadraticMap& map);  // colours, view, title and console line of a new map
     void resetView();
     void centerOnPoints();
+    void viewChanged();
     void resizeCanvas(unsigned width, unsigned height);
-    void forgetPositions();
-    void iterateFrame();
+    void openWindow(bool fullscreen);
     void fadeCanvas();
     void drawPoints();
     void drawOverlay();
+    void drawLines(const std::vector<std::string>& lines, sf::Vector2f origin);
     void say(const std::string& message);
-    sf::Vector2f toScreen(Point p) const;
+    void saveScreenshot();
+    std::vector<std::string> statusLines() const;
 
+    Options options_;
     sf::RenderWindow window_;
     sf::RenderTexture canvas_;
     sf::Font font_;
     bool hasFont_ = false;
 
     std::mt19937 rng_;
-    QuadraticMap map_;
-    TimeSweep sweep_;
-    std::vector<sf::Color> colours_;  // one per iterate index
-
-    // previous screen position of every iterate, for measuring how fast the picture moves
-    std::vector<sf::Vector2f> previous_;
-    std::vector<char> previousValid_;
-    std::vector<sf::Vertex> points_;  // this frame's visible iterates
-    std::vector<Point> sample_;       // a sample of this frame's iterates (visible or not), for C
-
-    Point center_{0.0, 0.0};  // world point at the middle of the window
-    double scale_ = 1.0;      // pixels per unit
+    Simulation simulation_;
+    FrameInput input_;
+    FrameOutput frame_;
+    std::vector<sf::Color> colours_;   // one per iterate index
+    std::vector<sf::Vertex> vertices_; // this frame's visible iterates
+    float outputScale_ = 1.f;          // options_.scale
 
     bool automatic_ = true;
     bool paused_ = false;
-    bool hideTransient_ = false;
     bool reverseHeld_ = false;
     bool slowHeld_ = false;
     bool fastHeld_ = false;
     bool showHelp_ = false;
+    bool smoothDots_ = true;
+    bool glow_ = false;
+    bool fullscreen_ = false;
     int dotSizeIndex_ = 0;
     Trail trail_ = Trail::Long;
+
+    bool dragging_ = false;
+    sf::Vector2i lastMouse_;
 
     bool enteringCode_ = false;
     std::string entry_;
     std::string message_;
     sf::Clock messageClock_;
+
+    // timing shown in the overlay (smoothed)
+    double fps_ = 0;
+    double simulateMs_ = 0;
+    double drawMs_ = 0;
 };
 
 }  // namespace chaos
