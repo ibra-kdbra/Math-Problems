@@ -1,35 +1,55 @@
 ---
 /**
- * Landing page: what the repository is, entry points by mathematical domain with counts, a preview
- * of the knowledge graph, featured projects, a chart computed at build time and a quick start.
+ * Home page: a live hero (a Lorenz particle flow in WebGL2 over a static poster), the gallery of
+ * every project with domain filters and search, three featured equations, the domains with their
+ * counts, the knowledge graph teaser and a quick start.
  */
-import Chart from '../components/chart/Chart.astro';
 import CodeBlock from '../components/CodeBlock.astro';
 import Icon from '../components/Icon.astro';
 import GraphPreview from '../components/landing/GraphPreview.astro';
 import LorenzArt from '../components/landing/LorenzArt.astro';
-import CardList from '../components/project/CardList.astro';
-import ProjectCard from '../components/project/ProjectCard.astro';
+import Tex from '../components/Math.astro';
 import SiteFooter from '../components/shell/SiteFooter.astro';
 import SiteHeader from '../components/shell/SiteHeader.astro';
 import { REPO_URL, SITE_DESCRIPTION, SITE_NAME, SITE_URL } from '../config';
 import { t } from '../i18n/ui';
-import { lorenzTrajectory } from '../lib/dynamics';
-import { getKnowledge } from '../lib/knowledge';
+import HeroAttractor from '../islands/home/HeroAttractor';
+import ProjectGallery from '../islands/home/ProjectGallery';
 import BaseLayout from '../layouts/BaseLayout.astro';
+import { galleryData } from '../lib/gallery';
+import { getKnowledge } from '../lib/knowledge';
 
 const k = await getKnowledge();
-const featuredIds = ['lorenz-attractor', 'mandelbrot-explorer', 'lenia', 'number-theory', 'quine-mccluskey', 'path-planning'];
-const featured = featuredIds.map((id) => k.projectById.get(id)).filter((p) => p !== undefined);
+const gallery = await galleryData();
+const runnable = gallery.projects.filter((p) => p.demo || p.explorer).length;
 
-// Two Lorenz trajectories 1e-6 apart: x(t) for t in [0, 30].
-const h = 0.01;
-const a = lorenzTrajectory([1, 1, 1], 3000, h);
-const b = lorenzTrajectory([1 + 1e-6, 1, 1], 3000, h);
-const sensitivity = [
-  { name: 'x(0) = 1', points: a.map((s, i) => [i * h, s[0]] as [number, number]) },
-  { name: 'x(0) = 1 + 10⁻⁶', points: b.map((s, i) => [i * h, s[0]] as [number, number]) },
-];
+const featured = [
+  {
+    id: 'lorenz-attractor',
+    href: '/math-chaos/lorenz-attractor/',
+    title: 'The Lorenz system',
+    note: 'Three coupled equations whose solutions never repeat and never settle: tiny differences in the start grow until the paths have nothing in common.',
+    tex: String.raw`\begin{aligned}\dot x &= \sigma\,(y - x)\\ \dot y &= x\,(\rho - z) - y\\ \dot z &= x y - \beta z\end{aligned}`,
+  },
+  {
+    id: 'mandelbrot-explorer',
+    href: '/mandelbrot/mandelbrot-explorer/',
+    title: 'The Mandelbrot set',
+    note: 'Iterate one line from zero. The values of c for which the orbit stays bounded draw the most intricate boundary in mathematics.',
+    tex: String.raw`z_{n+1} = z_n^{2} + c, \qquad z_0 = 0`,
+  },
+  {
+    id: 'lenia',
+    href: '/math-chaos/lenia/',
+    title: 'Continuous life: Lenia',
+    note: 'Cellular automata with continuous states, space and time. A kernel measures the neighbourhood, a growth map decides who thrives.',
+    tex: String.raw`A \leftarrow \operatorname{clip}\!\big(A + \Delta t\, G(K * A),\ 0,\ 1\big)`,
+  },
+].map((f) => {
+  const p = k.projectById.get(f.id)!;
+  const d = k.domainById.get(p.domain)!;
+  return { ...f, domain: d.name, hue: d.hue };
+});
 
 const jsonLd = [
   {
@@ -58,40 +78,87 @@ const quickstart = [
   'python3 scripts/mp.py ci lorenz-attractor     # build, test and smoke-run it',
   'python3 scripts/mp.py run lorenz-attractor    # open it',
 ].join('\n');
+
+const maxProjects = Math.max(...gallery.domains.map((d) => d.projects));
 ---
 
 <BaseLayout title={`${SITE_NAME} · ${t('site.tagline')}`} bareTitle description={SITE_DESCRIPTION} ogType="website" jsonLd={jsonLd} bodyClass="landing">
   <SiteHeader />
   <main id="main" tabindex="-1" data-pagefind-ignore="all">
-    <section class="hero">
+    <section class="hero" aria-labelledby="hero-title" data-hero>
+      <LorenzArt class="hero__poster" />
       <div class="hero__inner">
         <div class="hero__text">
           <p class="eyebrow">{t('landing.eyebrow')}</p>
-          <h1 class="hero__title">{t('landing.title')}</h1>
-          <p class="hero__lead">{t('landing.lead', { projects: k.projects.length, concepts: k.concepts.length })}</p>
+          <h1 id="hero-title" class="hero__title">Mathematics you can <em>run</em></h1>
+          <p class="hero__lead">
+            {k.projects.length} programs that turn academic mathematics into something you can watch, poke and break: strange attractors, fractals,
+            artificial life, ciphers and solvers, each documented with its equations beside the code.
+          </p>
           <div class="hero__actions">
-            <a class="button button--primary hero__button" href="/getting-started/introduction/">
-              {t('landing.ctaStart')}
-              <Icon name="arrow-right" />
+            <a class="button button--primary hero__button" href="#projects">
+              Browse the projects
+              <Icon name="chevron-down" />
             </a>
             <a class="button hero__button" href="/graph/">
               <Icon name="graph" />
-              {t('landing.ctaGraph')}
+              Knowledge graph
             </a>
+            <a class="button button--ghost hero__button" href="/getting-started/introduction/">Start here</a>
           </div>
           <dl class="hero__stats">
             <div><dt>{t('landing.stats.projects')}</dt><dd>{k.projects.length}</dd></div>
+            <div><dt>run in your browser</dt><dd>{runnable}</dd></div>
             <div><dt>{t('landing.stats.concepts')}</dt><dd>{k.concepts.length}</dd></div>
             <div><dt>{t('landing.stats.domains')}</dt><dd>{k.domains.length}</dd></div>
             <div><dt>{t('landing.stats.languages')}</dt><dd>{k.languages.length}</dd></div>
           </dl>
         </div>
-        <figure class="hero__art">
-          <LorenzArt />
-          <figcaption>
-            {t('landing.heroCaption')}
-          </figcaption>
-        </figure>
+      </div>
+      <HeroAttractor client:idle />
+    </section>
+
+    <section id="projects" class="band" aria-labelledby="projects-title">
+      <div class="band__inner">
+        <header class="band__head">
+          <h2 id="projects-title">Every project, one gallery</h2>
+          <p>
+            Filter by area of mathematics, search by topic or language, and look for the <strong>Live demo</strong> and <strong>Interactive</strong> badges:
+            those run right in your browser.
+          </p>
+        </header>
+        <ProjectGallery client:visible projects={gallery.projects} domains={gallery.domains} keywords={gallery.keywords} />
+      </div>
+    </section>
+
+    <section class="band band--alt" aria-labelledby="math-title">
+      <div class="band__inner">
+        <header class="band__head">
+          <h2 id="math-title">Featured mathematics</h2>
+          <p>Three equations from the collection, and the pages where you can watch them work.</p>
+        </header>
+        <ul class="formulas" role="list">
+          {
+            featured.map((f) => (
+              <li>
+                <a class="formula" href={f.href} style={`--hue: var(--domain-${f.hue})`}>
+                  <span class="formula__domain">
+                    <span class="dot" style="--dot-color: var(--hue)" aria-hidden="true" />
+                    {f.domain}
+                  </span>
+                  <span class="formula__tex" aria-label={f.tex}>
+                    <Tex formula={f.tex} displayMode />
+                  </span>
+                  <span class="formula__title">{f.title}</span>
+                  <span class="formula__note">{f.note}</span>
+                  <span class="formula__more">
+                    Read the page <Icon name="arrow-right" />
+                  </span>
+                </a>
+              </li>
+            ))
+          }
+        </ul>
       </div>
     </section>
 
@@ -106,14 +173,16 @@ const quickstart = [
             k.domains.map((d) => (
               <li>
                 <a class="domain-card" href={d.url} style={`--hue: var(--domain-${d.hue})`}>
+                  <span class="domain-card__top">
+                    <span class="domain-card__count">{d.projects.length}</span>
+                    <span class="domain-card__unit">{d.projects.length === 1 ? t('landing.project') : t('landing.projects')}</span>
+                  </span>
                   <span class="domain-card__name">{d.name}</span>
-                  <span class="domain-card__counts">
-                    <span>
-                      <strong>{d.projects.length}</strong> {d.projects.length === 1 ? t('landing.project') : t('landing.projects')}
-                    </span>
-                    <span>
-                      <strong>{d.concepts.length}</strong> {t('landing.stats.concepts')}
-                    </span>
+                  <span class="domain-card__bar" aria-hidden="true">
+                    <span style={`inline-size: ${(d.projects.length / maxProjects) * 100}%`} />
+                  </span>
+                  <span class="domain-card__meta">
+                    {d.concepts.length} {t('landing.stats.concepts')}
                   </span>
                   <span class="domain-card__projects">
                     {d.projects
@@ -133,52 +202,25 @@ const quickstart = [
     <section class="band band--alt" aria-labelledby="graph-title">
       <div class="band__inner band__inner--split">
         <header class="band__head">
-          <h2 id="graph-title">{t('landing.graph')}</h2>
+          <h2 id="graph-title">How it fits together</h2>
           <p>{t('landing.graphLead')}</p>
+          <ol class="chain" aria-label="How the pieces connect">
+            <li><strong>{k.projects.length}</strong> programs</li>
+            <li class="chain__arrow" aria-hidden="true">→</li>
+            <li><strong>{k.concepts.length}</strong> concepts</li>
+            <li class="chain__arrow" aria-hidden="true">→</li>
+            <li><strong>{k.domains.length}</strong> domains</li>
+          </ol>
           <ul class="graph-facts">
             <li><strong>{k.graph.edges.filter((e) => e.type === 'uses').length}</strong> {t('landing.factUses')}</li>
             <li><strong>{k.graph.edges.filter((e) => e.type === 'related').length}</strong> {t('landing.factRelated')}</li>
             <li><strong>{k.concepts.filter((c) => c.usedBy.length > 1).length}</strong> {t('landing.factShared')}</li>
           </ul>
-          <a class="button" href="/concepts/"><Icon name="sigma" />{t('nav.concepts')}</a>
+          <div class="band__actions">
+            <a class="button" href="/concepts/"><Icon name="sigma" />{t('nav.concepts')}</a>
+          </div>
         </header>
         <GraphPreview />
-      </div>
-    </section>
-
-    <section class="band" aria-labelledby="featured-title">
-      <div class="band__inner">
-        <header class="band__head">
-          <h2 id="featured-title">{t('landing.featured')}</h2>
-        </header>
-        <CardList>
-          {
-            featured.map((p) => (
-              <li>
-                <ProjectCard project={p} />
-              </li>
-            ))
-          }
-        </CardList>
-      </div>
-    </section>
-
-    <section class="band band--alt" aria-labelledby="chaos-title">
-      <div class="band__inner band__inner--split band__inner--chart">
-        <header class="band__head">
-          <h2 id="chaos-title">{t('landing.chaos')}</h2>
-          <p>{t('landing.chaosLead')}</p>
-          <a class="button" href="/math-chaos/lorenz-attractor/">{t('landing.readMore')} <Icon name="arrow-right" /></a>
-        </header>
-        <Chart
-          type="line"
-          title="x(t) for two nearby starting points"
-          series={sensitivity}
-          xLabel="time t"
-          yLabel="x"
-          aspect={1.7}
-          maxPoints={900}
-        />
       </div>
     </section>
 
@@ -203,44 +245,105 @@ const quickstart = [
     outline: none;
   }
 
+  /* ---- Hero ------------------------------------------------------------------------------ */
   .hero {
     position: relative;
-    overflow: hidden;
+    isolation: isolate;
+    display: flex;
+    align-items: center;
+    min-block-size: clamp(34rem, calc(100svh - var(--header-height)), 52rem);
     border-block-end: 1px solid var(--color-border);
     background:
-      radial-gradient(60rem 30rem at 85% 30%, color-mix(in srgb, var(--color-accent) 9%, transparent), transparent 70%),
+      radial-gradient(70rem 36rem at 80% 40%, color-mix(in srgb, var(--domain-7) 9%, transparent), transparent 70%),
+      radial-gradient(40rem 26rem at 5% 100%, color-mix(in srgb, var(--domain-1) 7%, transparent), transparent 70%),
       var(--color-bg);
+    overflow: hidden;
   }
 
-  .hero__inner {
-    display: grid;
-    gap: var(--space-8);
-    align-items: center;
-    max-inline-size: var(--page-max);
-    margin-inline: auto;
-    padding: var(--space-12) var(--gutter) var(--space-12);
+  /* A veil under the text keeps it readable wherever the attractor wanders. */
+  .hero::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    background: linear-gradient(180deg, var(--color-bg) calc(100% - 24rem), transparent calc(100% - 17rem));
+    pointer-events: none;
   }
 
-  @media (min-width: 64rem) {
-    .hero__inner {
-      grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
-      gap: var(--space-12);
-      padding-block: var(--space-20) var(--space-16);
+  @media (min-width: 56rem) {
+    .hero::after {
+      background: linear-gradient(90deg, var(--color-bg) 0%, color-mix(in srgb, var(--color-bg) 82%, transparent) 30%, transparent 62%);
     }
   }
 
+  .hero :global(.hero__poster) {
+    position: absolute;
+    z-index: 0;
+    inset-inline: 0;
+    inset-block-end: 0;
+    inline-size: 100%;
+    max-block-size: 20rem;
+    opacity: 0.8;
+    transition: opacity 900ms var(--ease-out);
+  }
+
+  @media (min-width: 56rem) {
+    .hero :global(.hero__poster) {
+      inset-inline: auto 3%;
+      inset-block: 8% 8%;
+      inline-size: 54%;
+      max-block-size: none;
+    }
+  }
+
+  /* The live picture replaces the poster once it is drawing (or showing its finished frame). */
+  .hero:has([data-hero-state='live']) :global(.hero__poster),
+  .hero:has([data-hero-state='still']) :global(.hero__poster) {
+    opacity: 0;
+  }
+
+  .hero__inner {
+    position: relative;
+    z-index: 2;
+    inline-size: 100%;
+    max-inline-size: var(--page-max);
+    margin-inline: auto;
+    padding: var(--space-8) var(--gutter) 21rem;
+  }
+
+  @media (min-width: 56rem) {
+    .hero__inner {
+      padding-block: var(--space-12) var(--space-16);
+    }
+  }
+
+  .hero__text {
+    max-inline-size: 38rem;
+  }
+
   .hero__title {
-    margin-block: var(--space-3) var(--space-5);
+    margin-block: var(--space-4) var(--space-5);
     color: var(--color-heading);
     font-family: var(--font-serif);
-    font-size: var(--text-5xl);
+    font-size: clamp(2.75rem, 1.2rem + 6.2vw, 5.75rem);
     font-weight: 650;
-    line-height: 1.02;
-    letter-spacing: -0.025em;
+    line-height: 0.98;
+    letter-spacing: -0.03em;
+    text-wrap: balance;
+  }
+
+  .hero__title em {
+    padding-inline-end: 0.06em;
+    background: linear-gradient(100deg, var(--domain-1), var(--domain-7) 55%, var(--domain-2));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    font-style: italic;
   }
 
   .hero__lead {
-    max-inline-size: 36rem;
+    max-inline-size: 34rem;
+    margin: 0;
     color: var(--color-fg-muted);
     font-family: var(--font-serif);
     font-size: var(--text-xl);
@@ -255,18 +358,17 @@ const quickstart = [
   }
 
   .hero__button {
-    min-block-size: 2.75rem;
+    min-block-size: 2.875rem;
     padding-inline: var(--space-5);
     font-size: var(--text-base);
   }
 
   .hero__stats {
-    display: grid;
-    grid-template-columns: repeat(4, auto);
-    justify-content: start;
-    gap: var(--space-2) var(--space-8);
-    margin-block-start: var(--space-10);
-    padding-block-start: var(--space-6);
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-4) var(--space-8);
+    margin: var(--space-10) 0 0;
+    padding-block-start: var(--space-5);
     border-block-start: 1px solid var(--color-border);
   }
 
@@ -277,7 +379,7 @@ const quickstart = [
 
   .hero__stats dt {
     color: var(--color-fg-muted);
-    font-size: var(--text-sm);
+    font-size: var(--text-xs);
   }
 
   .hero__stats dd {
@@ -290,28 +392,16 @@ const quickstart = [
     font-variant-numeric: lining-nums;
   }
 
-  @media (max-width: 30rem) {
+  @media (max-width: 39.99rem) {
     .hero__stats {
-      grid-template-columns: repeat(2, auto);
+      display: none;
     }
   }
 
-  .hero__art {
-    margin: 0;
-    max-inline-size: min(30rem, 100%);
-    justify-self: center;
-    inline-size: 100%;
-  }
-
-  .hero__art figcaption {
-    margin-block-start: var(--space-2);
-    color: var(--color-fg-muted);
-    font-size: var(--text-xs);
-    text-align: center;
-  }
-
+  /* ---- Bands ----------------------------------------------------------------------------- */
   .band {
     border-block-end: 1px solid var(--color-border);
+    scroll-margin-block-start: var(--header-height);
   }
 
   .band--alt {
@@ -325,15 +415,15 @@ const quickstart = [
   }
 
   @media (min-width: 64rem) {
+    .band__inner {
+      padding-block: var(--space-20);
+    }
+
     .band__inner--split {
       display: grid;
       grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
       gap: var(--space-12);
       align-items: center;
-    }
-
-    .band__inner--chart {
-      grid-template-columns: minmax(0, 0.7fr) minmax(0, 1.3fr);
     }
   }
 
@@ -346,16 +436,18 @@ const quickstart = [
   }
 
   .band__head h2 {
+    margin: 0;
     color: var(--color-heading);
     font-family: var(--font-serif);
-    font-size: var(--text-3xl);
+    font-size: var(--text-4xl);
     font-weight: 620;
-    line-height: 1.15;
+    line-height: 1.1;
     letter-spacing: var(--tracking-tight);
+    text-wrap: balance;
   }
 
   .band__head p {
-    max-inline-size: 40rem;
+    max-inline-size: 42rem;
     margin-block: var(--space-3) var(--space-5);
     color: var(--color-fg-muted);
     font-family: var(--font-serif);
@@ -363,10 +455,127 @@ const quickstart = [
     line-height: 1.6;
   }
 
+  .band__head p strong {
+    color: var(--color-fg);
+    font-weight: 650;
+  }
+
+  .band__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+  }
+
+  /* ---- Featured mathematics --------------------------------------------------------------- */
+  .formulas {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+    gap: var(--space-5);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .formula {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    block-size: 100%;
+    padding: var(--space-6);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-xl);
+    background:
+      radial-gradient(24rem 14rem at 100% 0%, color-mix(in srgb, var(--hue) 10%, transparent), transparent 70%),
+      var(--color-surface);
+    color: var(--color-fg);
+    text-decoration: none;
+    overflow: hidden;
+    transition:
+      border-color var(--duration) var(--ease-out),
+      box-shadow var(--duration-slow) var(--ease-out),
+      transform var(--duration-slow) var(--ease-out);
+  }
+
+  .formula::before {
+    content: '';
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline: 0;
+    block-size: 3px;
+    background: var(--hue);
+  }
+
+  .formula:hover {
+    border-color: color-mix(in srgb, var(--hue) 55%, var(--color-border));
+    box-shadow: var(--shadow-md);
+    color: var(--color-fg);
+    transform: translateY(-3px);
+  }
+
+  .formula__domain {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1-5);
+    color: var(--color-fg-muted);
+    font-size: var(--text-xs);
+    font-weight: 600;
+  }
+
+  .formula__tex {
+    display: grid;
+    align-items: center;
+    min-block-size: 8.5rem;
+    padding: var(--space-3) 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    font-size: 1.2rem;
+  }
+
+  .formula__tex :global(.math-display),
+  .formula__tex :global(.katex-display) {
+    margin: 0;
+  }
+
+  .formula__title {
+    color: var(--color-heading);
+    font-family: var(--font-serif);
+    font-size: var(--text-xl);
+    font-weight: 640;
+    line-height: var(--leading-snug);
+  }
+
+  .formula__note {
+    flex: 1;
+    color: var(--color-fg-muted);
+    font-size: var(--text-sm);
+    line-height: var(--leading-normal);
+  }
+
+  .formula__more {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--color-accent);
+    font-size: var(--text-sm);
+    font-weight: 650;
+  }
+
+  .formula__more :global(svg) {
+    inline-size: 1em;
+    block-size: 1em;
+    transition: transform var(--duration) var(--ease-out);
+  }
+
+  .formula:hover .formula__more :global(svg) {
+    transform: translateX(4px);
+  }
+
+  /* ---- Domains --------------------------------------------------------------------------- */
   .domain-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
-    gap: var(--space-3);
+    gap: var(--space-4);
     margin: 0;
     padding: 0;
     list-style: none;
@@ -376,9 +585,9 @@ const quickstart = [
     position: relative;
     display: flex;
     flex-direction: column;
-    gap: var(--space-2);
+    gap: var(--space-1-5);
     block-size: 100%;
-    padding: var(--space-5) var(--space-5) var(--space-4);
+    padding: var(--space-5);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-lg);
     background: var(--color-surface);
@@ -407,6 +616,26 @@ const quickstart = [
     transform: translateY(-2px);
   }
 
+  .domain-card__top {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-2);
+  }
+
+  .domain-card__count {
+    color: var(--color-heading);
+    font-family: var(--font-serif);
+    font-size: var(--text-4xl);
+    font-weight: 600;
+    line-height: 1;
+    font-variant-numeric: lining-nums;
+  }
+
+  .domain-card__unit {
+    color: var(--color-fg-muted);
+    font-size: var(--text-sm);
+  }
+
   .domain-card__name {
     color: var(--color-heading);
     font-family: var(--font-serif);
@@ -415,16 +644,25 @@ const quickstart = [
     line-height: var(--leading-snug);
   }
 
-  .domain-card__counts {
-    display: flex;
-    gap: var(--space-4);
-    color: var(--color-fg-muted);
-    font-size: var(--text-sm);
+  .domain-card__bar {
+    display: block;
+    block-size: 4px;
+    margin-block: var(--space-1);
+    border-radius: var(--radius-full);
+    background: var(--color-surface-3);
+    overflow: hidden;
   }
 
-  .domain-card__counts strong {
-    color: var(--color-fg);
-    font-weight: 700;
+  .domain-card__bar span {
+    display: block;
+    block-size: 100%;
+    border-radius: inherit;
+    background: var(--hue);
+  }
+
+  .domain-card__meta {
+    color: var(--color-fg-muted);
+    font-size: var(--text-sm);
   }
 
   .domain-card__projects {
@@ -433,6 +671,38 @@ const quickstart = [
     color: var(--color-fg-muted);
     font-size: var(--text-xs);
     line-height: var(--leading-snug);
+  }
+
+  /* ---- Graph teaser ---------------------------------------------------------------------- */
+  .chain {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+    margin: 0 0 var(--space-6);
+    padding: 0;
+    color: var(--color-fg-muted);
+    font-size: var(--text-sm);
+    list-style: none;
+  }
+
+  .chain li {
+    padding: var(--space-1-5) var(--space-3);
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-full);
+    background: var(--color-surface);
+  }
+
+  .chain .chain__arrow {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--color-fg-subtle);
+  }
+
+  .chain strong {
+    color: var(--color-heading);
+    font-variant-numeric: tabular-nums;
   }
 
   .graph-facts {

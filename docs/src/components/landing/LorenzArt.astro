@@ -1,14 +1,18 @@
 ---
 /**
- * Hero artwork: a Lorenz attractor trajectory computed at build time (RK4) and drawn as one SVG
- * path, slightly rotated so both lobes show. Decorative; the caption describes it.
+ * Hero poster: a Lorenz attractor trajectory computed at build time (RK4) and drawn as one SVG path.
+ * It is what the hero shows without JavaScript, with reduced motion before the live picture has
+ * loaded, and where WebGL2 is missing; the live island fades in over it. Decorative.
  */
 import { downsample } from '../../lib/charts';
 import { lorenzTrajectory } from '../../lib/dynamics';
 
-const raw = lorenzTrajectory([0.1, 0, 0], 9000, 0.007).slice(800);
-const theta = 0;
-const pts = downsample(raw, 3200).map(([x, y, z]) => [x * Math.cos(theta) - y * Math.sin(theta), -z] as const);
+interface Props {
+  class?: string;
+}
+
+const raw = lorenzTrajectory([0.1, 0, 0], 11000, 0.006).slice(900);
+const pts = downsample(raw, 3600).map(([x, , z]) => [x, -z] as const);
 const xs = pts.map((p) => p[0]);
 const ys = pts.map((p) => p[1]);
 const minX = Math.min(...xs);
@@ -23,7 +27,7 @@ const vw = Math.round(w * scale + 40);
 const vh = Math.round(h * scale + 40);
 ---
 
-<svg class="lorenz-art" viewBox={`0 0 ${vw} ${vh}`} aria-hidden="true" focusable="false">
+<svg class:list={['lorenz-art', Astro.props.class]} viewBox={`0 0 ${vw} ${vh}`} aria-hidden="true" focusable="false">
   <defs>
     <linearGradient id="lorenz-gradient" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0%" stop-color="var(--domain-1)"></stop>
@@ -31,7 +35,7 @@ const vh = Math.round(h * scale + 40);
       <stop offset="100%" stop-color="var(--domain-2)"></stop>
     </linearGradient>
   </defs>
-  <path d={d} pathLength="1" class="lorenz-art__path"></path>
+  <path d={d} class="lorenz-art__path"></path>
 </svg>
 
 <style>
@@ -44,22 +48,8 @@ const vh = Math.round(h * scale + 40);
   .lorenz-art__path {
     fill: none;
     stroke: url(#lorenz-gradient);
-    stroke-width: 1;
+    stroke-width: 0.9;
     stroke-linejoin: round;
-    opacity: 0.9;
-  }
-
-  @media (prefers-reduced-motion: no-preference) {
-    .lorenz-art__path {
-      stroke-dasharray: 1;
-      stroke-dashoffset: 1;
-      animation: lorenz-draw 6s var(--ease-in-out) 0.2s forwards;
-    }
-  }
-
-  @keyframes lorenz-draw {
-    to {
-      stroke-dashoffset: 0;
-    }
+    opacity: 0.75;
   }
 </style>
