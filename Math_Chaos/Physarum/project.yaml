@@ -3,8 +3,8 @@
 schema: 1
 id: physarum
 name: Physarum Transport Networks
-summary: Millions of agents sense a trail map, turn toward higher concentration, move and deposit trail, while the
-  map diffuses and decays, forming slime-mould-like transport networks for several species.
+summary: Millions of agents of several species sense a trail map, turn toward stronger trail, move and deposit, while
+  the maps diffuse and decay, forming slime-mould-like transport networks; a PNG renderer and a live OpenGL viewer.
 domain: complex-systems
 languages: [Go]
 build:
@@ -12,10 +12,10 @@ build:
   commands: [go build ./...]
   requires:
     apt: [libgl1-mesa-dev, xorg-dev, libgl1-mesa-dri]
-run: {command: go run ./cmd/physarum, gui: false, headless: timeout 20 xvfb-run -a go run ./cmd/viewer -preset dunes}
+run: {command: go run ./cmd/physarum, gui: false, headless: timeout 120 xvfb-run -a go run ./cmd/viewer -preset network -frames 120}
 test: {command: go vet ./... && go test -race ./...}
 license: MIT
-upstream: {url: 'https://github.com/fogleman/physarum', author: Michael Fogleman, ref: 704dda7}
+upstream: null
 concepts: [agent-based-models, diffusion, self-organisation]
 related: [particle-life, primordial-particle-system, lenia]
 docs: math-chaos/physarum

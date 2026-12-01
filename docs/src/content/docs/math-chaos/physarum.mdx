@@ -1,9 +1,9 @@
 ---
 title: Physarum
-description: Particle-based simulation inspired by Physarum polycephalum slime mold.
+description: Multi-species agent-based simulation of Physarum slime-mould transport networks in Go, with a PNG renderer and a live OpenGL viewer.
 ---
 
-import { GroupName, TextBlock, Aside, Steps, Badge, Card, CardGrid } from '../../../components/components'
+import { GroupName, TextBlock, Aside, Steps, Card, CardGrid } from '../../../components/components'
 
 <div class="space-y-0">
 <GroupName>Math Chaos</GroupName>
@@ -11,40 +11,50 @@ import { GroupName, TextBlock, Aside, Steps, Badge, Card, CardGrid } from '../..
 </div>
 
 <TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
-Physarum is a particle-based simulation that mimics the foraging behavior and transport network formation of the *Physarum polycephalum* slime mold. It demonstrates how complex, efficient networks can emerge from a collection of simple agents.
+An agent-based model of the slime mould *Physarum polycephalum*: millions of simple agents follow, reinforce and abandon chemical trails, and branching transport networks emerge without any agent knowing about them. In this Go implementation several species share the world, each attracted to its own trail and attracted to or repelled by the others, which produces interleaved networks, labyrinths, rings and swirls.
 </TextBlock>
 
-## Emergent Complexity
+## The Model
 
-The simulation relies on agents (particles) of several species that follow a few basic rules:
-1. **Sensing**: Each agent reads the trail density at three points ahead of it: straight ahead and at a sensor angle to its left and right.
-2. **Rotation**: It keeps its heading when the centre reading is the strongest, turns toward the stronger side otherwise, and turns randomly when the centre is the weakest.
-3. **Movement**: Agents step forward on a wrap-around (toroidal) grid and deposit trail onto their own species' map.
-4. **Diffusion & Decay**: Every trail map is blurred and multiplied by a decay factor after each step.
+<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
+The world is a $W \times H$ grid with wrap-around edges. Every species $s$ has its own trail map $T_s$ and parameters: sensor angle $\alpha$, sensor distance $\delta$, turn angle $\theta$, step length $v$ and decay factor $\lambda$. Every agent has a position $\mathbf p$ and a unit heading $\mathbf d$. One time step:
 
-These simple interactions result in the formation of intricate, branching networks that resemble biological transport systems.
+1. **Sense**: species $i$ reads the weighted sum $S_i = \sum_j A_{ij}\, T_j / m_j$ of all trails at three points, $F$ at $\mathbf p + \delta \mathbf d$ and $L$, $R$ at $\mathbf p + \delta R(\pm\alpha)\mathbf d$.
+2. **Steer**: keep the heading if $F$ is strictly the largest, turn by $\pm\theta$ at random if it is strictly the smallest, otherwise turn by $\theta$ towards the larger side.
+3. **Move**: $\mathbf p \leftarrow \mathbf p + v\mathbf d$ on the torus.
+4. **Deposit**: add 1 to the species' trail at the agent's cell.
+5. **Diffuse and decay**: $T_s \leftarrow \lambda_s B(T_s)$ with $B$ a box filter (the mean over a $3 \times 3$ square by default).
 
-### Several species
+$A$ is the attraction table: $A_{ii} = 1$, and a negative $A_{ij}$ repels species $i$ from species $j$'s trail. Because the box filter preserves the total, the total trail of $n$ agents obeys $\Sigma' = \lambda(\Sigma + n)$ and settles at $\lambda n / (1 - \lambda)$; dividing by the corresponding mean per cell, $m_j = \lambda_j n_j / ((1 - \lambda_j) W H)$, makes the weights independent of agent counts and decay rates.
 
-What makes this implementation distinctive is that each model has 2 to 5 species, each with its own trail map and its own randomly drawn sensor angle, sensor distance, rotation angle and step size. The map a species senses is a weighted sum of all trail maps, with weights from an attraction table (`RandomAttractionTable` in `pkg/physarum/config.go`): diagonal entries (a species' own trail) are drawn from a normal distribution with mean 1 and standard deviation 0.25, off-diagonal entries from one with mean -1 and standard deviation 0.25. Each species is attracted to its own trail and repelled by the others, so the networks of different species interleave instead of merging. The final image gives each species a colour from a random palette.
+The feedback loop is the whole mechanism: agents turn towards trail, trail attracts more agents, which deposit more trail, and decay erases paths that are no longer used. The single-species rules follow Jones (2010); the normalised multi-species coupling is this implementation's own.
+</TextBlock>
 
-## Key Features
+### Random models and presets
+
+<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
+A random model has 2 to 5 species. For a 1024-cell grid each draws a sensor angle and a turn angle in 10° to 80°, a sensor distance in 4 to 32 cells, a step in 0.5 to 2.5 cells and a decay in 0.80 to 0.97 (distances scale with the grid). Off-diagonal attraction weights are uniform in $[-1, 0.25]$, so most species repel each other.
+
+Eight presets show typical regimes: `network`, `veins`, `maze` and `spots` (one species), `whirlpools` and `bloom` (two), `weave` (three in a cycle) and `tangle` (four).
+</TextBlock>
+
+## Features
 
 <CardGrid>
-  <Card title="Agent-Based Modeling" icon="random">
-    Millions of independent agents: 4,194,304 in the headless renderer and 1,048,576 in the interactive viewer.
+  <Card title="Millions of agents" icon="random">
+    4,194,304 agents on a 1024x1024 grid in the renderer, 1,048,576 on 512x512 in the viewer, updated in parallel.
   </Card>
 
-  <Card title="Generative Networks" icon="star">
-    Creates complex, organic-looking branching structures from minimal rules.
+  <Card title="Several species" icon="star">
+    Up to eight species with their own trails, coupled through an attraction table.
   </Card>
 
-  <Card title="Go Implementation" icon="seti:go">
-    High-performance simulation logic implemented in Go.
+  <Card title="Reproducible" icon="check-circle">
+    Every image comes with a JSON configuration that renders it again byte for byte, on any number of cores.
   </Card>
 
-  <Card title="Visual Output" icon="eye">
-    Writes 1024x1024 PNG renders, or shows the model live in an OpenGL window.
+  <Card title="Live viewer" icon="eye">
+    An OpenGL window (GLFW) that draws every step, with keys for new models and palettes.
   </Card>
 </CardGrid>
 
@@ -52,61 +62,70 @@ What makes this implementation distinctive is that each model has 2 to 5 species
 
 ### Prerequisites
 - [Go](https://go.dev/) 1.22 or newer.
-- For the interactive viewer, and for `go build ./...` and `go test ./...`, which compile it: cgo with a C compiler and the OpenGL and X11 headers. On Debian or Ubuntu:
+- For the viewer, and for `go build ./...` and `go test ./...`, which compile it: cgo with a C compiler and the OpenGL and X11 headers. On Debian or Ubuntu:
   ```bash
   sudo apt-get install gcc libgl1-mesa-dev xorg-dev
   ```
 
-### Running the Simulation
-
 <Steps>
-1. **Navigate to the directory**
+1. **Go to the directory**
    ```bash
    cd Math_Chaos/Physarum
    ```
 
-2. **Render images (headless)**
+2. **Render images**
    ```bash
-   go run ./cmd/physarum
+   go run ./cmd/physarum                          # one random model
+   go run ./cmd/physarum -preset weave -seed 3    # a preset
+   go run ./cmd/physarum -count 0                 # random models until Ctrl-C
+   go run ./cmd/physarum -config physarum-3.json  # render a saved configuration again
    ```
-   This renders random models one after another until you press Ctrl-C. Each model has 4,194,304 particles on a 1024x1024 grid and runs for 400 iterations, which takes about two to three minutes on four cores; the result is written to `out<timestamp>.png` in the current directory. The configuration of each model is printed first, so a good one can be reproduced. If the directory is not writable, or an image cannot be saved, the program reports the error and exits with status 1.
+   Each image `physarum-SEED.png` is written with `physarum-SEED.json`, its complete configuration. A default image (1024x1024, 4,194,304 agents, 400 steps) takes about 30 seconds on four cores. Flags: `-width`, `-height`, `-agents`, `-iters`, `-species`, `-preset`, `-config`, `-seed`, `-count`, `-out`, `-frames` (save every n-th step for animations), `-autolevel` and `-q`.
 
 3. **Or watch it live**
    ```bash
    go run ./cmd/viewer
-   go run ./cmd/viewer -preset dunes
+   go run ./cmd/viewer -preset whirlpools
+   go run ./cmd/viewer -h        # flags, presets and keys
    ```
-   The viewer opens a 512x512 window with 1,048,576 particles. `-preset` starts from one of the named parameter sets in `cmd/viewer/presets.go` (`cool`, `cyclones`, `dot-grid`, `dunes`, `untitled`) instead of random species.
+   The viewer opens a 512x512 window with 1,048,576 agents and prints each model's configuration in the terminal.
 </Steps>
 
 ### Viewer keys
 
 | Key   | Action |
 | ----- | ------ |
-| Space | New model (new random species, or the same preset again) and a new palette |
-| R     | Restart the current model from random positions |
+| Space | New model (new random species, or the same preset with a new seed) and a new palette |
+| R     | Restart the current model from new random positions |
 | P     | New random palette |
 | O     | Shuffle the palette colours between the species |
-| A     | Auto-level the brightness of each species |
+| A     | Auto-level on/off: per-species percentile brightness or fixed levels |
+| S     | Save the current frame as a PNG |
+| Esc, Q | Quit |
 
 ### Tests
 
 ```bash
-go test ./...
+go vet ./... && go test -race ./...    # needs the cgo prerequisites
+go test ./sim ./cmd/physarum           # without cgo
 ```
+
+<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
+The tests check the steering rule, wrap-around at the edges, the box filters against a naive implementation, conservation of the trail total, straight-line motion when turning is impossible, that self-attraction concentrates the trail, identical results for different numbers of goroutines, configuration validation, every preset, and that a saved JSON configuration reproduces its image byte for byte.
+</TextBlock>
 
 ## Architecture
 
-- **`pkg/physarum/`**: The simulation: particles and the step rules (`model.go`), trail grids and the box blur (`grid.go`, `blur.go`), random parameter ranges and the attraction table (`config.go`), palettes and image output, and the headless render loop (`run.go`).
-- **`cmd/physarum/`**: Headless renderer that writes PNG files.
-- **`cmd/viewer/`**: Interactive OpenGL viewer (GLFW) with named presets.
-- **`images/`**: An example render and a gallery of sample outputs.
+- **`sim/`**: the simulation: configuration, random models and presets (`config.go`, `presets.go`), trail maps and box filters (`field.go`), agents and the step (`world.go`), palettes, levels and PNG output (`render.go`).
+- **`cmd/physarum/`**: headless renderer writing PNG and JSON files.
+- **`cmd/viewer/`**: interactive OpenGL viewer.
+- **`images/`**: a sample render and a gallery of the presets.
 
 <Aside type="tip">
-The sensor angle, sensor distance, rotation angle and step size of each species are drawn at random from the ranges at the top of `pkg/physarum/config.go`; there is no command-line option for them. Narrow those ranges to explore how they change the "branchiness" of the network, or try the viewer presets. Small changes can lead to completely different patterns.
+Headings are stored as unit vectors and turned with precomputed rotation matrices, so a step needs no trigonometric functions; each chunk of 16,384 agents has its own random number generator, which makes a run depend only on its seed.
 </Aside>
 
 <Aside type="note">
-Code by Michael Fogleman ([fogleman/physarum](https://github.com/fogleman/physarum), MIT licence), following Sage Jenson's [Physarum write-up](https://sagejenson.com/physarum) and Jones (2010).
+Model: J. Jones, *Characteristics of pattern formation and evolution in approximations of Physarum transport networks*, Artificial Life 16(2), 2010.
 Explore the source at [Math_Chaos/Physarum](https://github.com/ibra-kdbra/Math-Problems/tree/main/Math_Chaos/Physarum).
 </Aside>

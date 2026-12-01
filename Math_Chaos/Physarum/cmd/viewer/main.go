@@ -1,284 +1,254 @@
+// Command viewer shows a Physarum simulation live in an OpenGL window, one frame per step.
+//
+//	go run ./cmd/viewer                    random species
+//	go run ./cmd/viewer -preset network    a named preset (-h lists them)
+//
+// Keys: Space new model, R restart from new random positions, P new palette, O shuffle
+// colours, A auto-level on/off, S save a PNG, Esc or Q quit.
 package main
 
 import (
+	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
-	"log"
-	"math"
-	"math/rand"
+	"image"
+	"io"
+	"math/rand/v2"
+	"os"
 	"runtime"
-	"sort"
-	"strings"
+	"time"
 
 	"github.com/go-gl/gl/v2.1/gl"
 	"github.com/go-gl/glfw/v3.3/glfw"
-	"github.com/ibra-kdbra/Math-Problems/Math_Chaos/Physarum/pkg/physarum"
-	"gonum.org/v1/gonum/stat"
-)
 
-const (
-	width      = 512
-	height     = 512
-	particles  = 1 << 20
-	blurRadius = 1
-	blurPasses = 2
-	zoomFactor = 1
-	scale      = 1
-	gamma      = 1 / 2.2
-	title      = "physarum"
+	"github.com/ibra-kdbra/Math-Problems/Math_Chaos/Physarum/sim"
 )
 
 func init() {
+	// GLFW and OpenGL calls must come from the main thread.
 	runtime.LockOSThread()
 }
 
-type Texture struct {
-	w   int
-	h   int
-	id  uint32
-	buf []uint8
-	acc []float32
-	r   [][]float32
-	g   [][]float32
-	b   [][]float32
-	min []float32
-	max []float32
+type options struct {
+	size     int
+	agents   int
+	preset   string
+	species  int
+	seed     uint64
+	steps    int
+	frames   int
+	describe bool
 }
 
-func NewTexture() *Texture {
-	var id uint32
-	gl.GenTextures(1, &id)
-	gl.BindTexture(gl.TEXTURE_2D, id)
-	gl.TexParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
-	gl.TexParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
-	gl.TexParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT)
-	gl.TexParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT)
-	gl.BindTexture(gl.TEXTURE_2D, 0)
-	return &Texture{id: id}
-}
-
-func (t *Texture) Init(width, height, count int) {
-	const N = 65536
-	t.w = width
-	t.h = height
-	t.buf = make([]uint8, width*height*3)
-	t.acc = make([]float32, width*height*3)
-	t.r = make([][]float32, count)
-	t.g = make([][]float32, count)
-	t.b = make([][]float32, count)
-	for i := 0; i < count; i++ {
-		t.r[i] = make([]float32, N)
-		t.g[i] = make([]float32, N)
-		t.b[i] = make([]float32, N)
+func parseOptions(args []string, stderr io.Writer) (options, error) {
+	var o options
+	fs := flag.NewFlagSet("viewer", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	fs.IntVar(&o.size, "size", 512, "grid size in cells (the window starts at this size)")
+	fs.IntVar(&o.agents, "agents", 1<<20, "number of agents")
+	fs.StringVar(&o.preset, "preset", "", "named preset instead of random species (see the list below)")
+	fs.IntVar(&o.species, "species", 0, "number of random species, 1 to 8 (0: random 2 to 5)")
+	fs.Uint64Var(&o.seed, "seed", 0, "random seed of the first model (0: from the clock)")
+	fs.IntVar(&o.steps, "steps", 1, "simulation steps per displayed frame")
+	fs.IntVar(&o.frames, "frames", 0, "quit after this many frames (0: run until the window is closed)")
+	fs.Usage = func() {
+		fmt.Fprintf(stderr, "usage: viewer [options]\n\noptions:\n")
+		fs.PrintDefaults()
+		fmt.Fprintf(stderr, "\npresets:\n")
+		for _, name := range sim.LibraryNames() {
+			fmt.Fprintf(stderr, "  %-11s %s\n", name, sim.Library[name].Description)
+		}
+		fmt.Fprintf(stderr, "\nkeys: Space new model, R restart from new positions, P new palette, O shuffle colours,\n"+
+			"      A auto-level on/off, S save a PNG, Esc or Q quit\n")
 	}
-	max := particles / float32(width*height) * 10
-	t.min = make([]float32, count)
-	t.max = make([]float32, count)
-	for i := range t.min {
-		t.min[i] = 0
-		t.max[i] = max
+	if err := fs.Parse(args); err != nil {
+		return o, err
 	}
-}
-
-func (t *Texture) SetPalette(palette physarum.Palette, gamma float32) {
-	count := len(t.r)
-	N := len(t.r[0])
-	for i := 0; i < count; i++ {
-		c := palette[i]
-		for j := 0; j < N; j++ {
-			p := float32(j) / float32(N-1)
-			p = float32(math.Pow(float64(p), float64(gamma)))
-			t.r[i][j] = float32(c.R) * p
-			t.g[i][j] = float32(c.G) * p
-			t.b[i][j] = float32(c.B) * p
+	if fs.NArg() > 0 {
+		return o, fmt.Errorf("unexpected argument %q", fs.Arg(0))
+	}
+	if o.steps < 1 || o.frames < 0 {
+		return o, errors.New("-steps must be at least 1 and -frames not negative")
+	}
+	if o.preset != "" {
+		if _, ok := sim.Library[o.preset]; !ok {
+			return o, fmt.Errorf("unknown preset %q (see -h)", o.preset)
 		}
 	}
-	palette.Print()
+	if o.seed == 0 {
+		o.seed = uint64(time.Now().UnixNano()) & (1<<53 - 1)
+	}
+	return o, nil
 }
 
-func (t *Texture) ShufflePalette() {
-	rand.Shuffle(len(t.r), func(i, j int) {
-		t.r[i], t.r[j] = t.r[j], t.r[i]
-		t.g[i], t.g[j] = t.g[j], t.g[i]
-		t.b[i], t.b[j] = t.b[j], t.b[i]
-	})
+// app is the state behind the window: the simulation and how it is drawn.
+type app struct {
+	opts      options
+	seed      uint64
+	world     *sim.World
+	palette   sim.Palette
+	rng       *rand.Rand
+	autoLevel bool
+	img       *image.NRGBA
+	saved     int
 }
 
-func (t *Texture) AutoLevel(data [][]float32, minPercentile, maxPercentile float64) {
-	for i, grid := range data {
-		temp := make([]float64, len(grid))
-		for j, v := range grid {
-			temp[j] = float64(v)
+// newModel builds the model for the current seed: the preset or new random species, and a
+// new palette.
+func (a *app) newModel() error {
+	cfg, err := sim.NewConfig(a.opts.preset, a.seed, a.opts.size, a.opts.size, a.opts.agents, a.opts.species)
+	if err != nil {
+		return err
+	}
+	world, err := sim.New(cfg)
+	if err != nil {
+		return err
+	}
+	a.world = world
+	a.palette = sim.RandomPalette(a.rng, len(cfg.Species))
+	data, _ := json.MarshalIndent(cfg, "", "  ")
+	name := a.opts.preset
+	if name == "" {
+		name = "random"
+	}
+	fmt.Printf("model %s, seed %d:\n%s\n", name, cfg.Seed, data)
+	return nil
+}
+
+func (a *app) key(w *glfw.Window, key glfw.Key, _ int, action glfw.Action, _ glfw.ModifierKey) {
+	if action != glfw.Press {
+		return
+	}
+	switch key {
+	case glfw.KeyEscape, glfw.KeyQ:
+		w.SetShouldClose(true)
+	case glfw.KeySpace:
+		a.seed++
+		if err := a.newModel(); err != nil {
+			fmt.Fprintln(os.Stderr, "viewer:", err)
 		}
-		sort.Float64s(temp)
-		t.min[i] = float32(stat.Quantile(minPercentile, stat.Empirical, temp, nil))
-		t.max[i] = float32(stat.Quantile(maxPercentile, stat.Empirical, temp, nil))
+	case glfw.KeyR:
+		seed := a.rng.Uint64() & (1<<53 - 1)
+		a.world.Reseed(seed)
+		fmt.Printf("restarted with agents placed from seed %d\n", seed)
+	case glfw.KeyP:
+		a.palette = sim.RandomPalette(a.rng, a.world.Species())
+	case glfw.KeyO:
+		a.palette.ShuffleColors(a.rng)
+	case glfw.KeyA:
+		a.autoLevel = !a.autoLevel
+		fmt.Println("auto-level:", a.autoLevel)
+	case glfw.KeyS:
+		a.saved++
+		path := fmt.Sprintf("viewer-%d-%03d.png", a.seed, a.saved)
+		if err := sim.SavePNG(path, a.img); err != nil {
+			fmt.Fprintln(os.Stderr, "viewer:", err)
+		} else {
+			fmt.Println("saved", path)
+		}
 	}
 }
 
-func (t *Texture) update(data [][]float32) {
-	for i := range t.acc {
-		t.acc[i] = 0
+func (a *app) levels() []sim.Levels {
+	if a.autoLevel {
+		return a.world.AutoLevels()
 	}
-	f := float32(len(t.r[0]) - 1)
-	for i, grid := range data {
-		min, max := t.min[i], t.max[i]
-		m := 1 / float32(max-min)
-		for j, value := range grid {
-			p := (value - min) * m
-			if p < 0 {
-				p = 0
-			}
-			if p > 1 {
-				p = 1
-			}
-			index := int(p * f)
-			t.acc[j*3+0] += t.r[i][index]
-			t.acc[j*3+1] += t.g[i][index]
-			t.acc[j*3+2] += t.b[i][index]
-		}
-	}
-	for i, value := range t.acc {
-		if value > 255 {
-			value = 255
-		}
-		t.buf[i] = uint8(value)
-	}
+	return a.world.FixedLevels()
 }
 
-func (t *Texture) draw(window *glfw.Window) {
-	const padding = 0
-	w, h := window.GetFramebufferSize()
-	s1 := float32(w) / float32(t.w)
-	s2 := float32(h) / float32(t.h)
-	f := float32(1 - padding)
-	var x, y float32
-	if s1 >= s2 {
-		x = f * s2 / s1
-		y = f
-	} else {
-		x = f
-		y = f * s1 / s2
-	}
+// draw uploads the rendered trails as a texture and stretches it over the largest centred square
+// of the framebuffer.
+func (a *app) draw(fbWidth, fbHeight int) {
+	a.img = a.world.Render(a.palette, a.levels(), a.img)
+	b := a.img.Rect
+	gl.TexImage2D(gl.TEXTURE_2D, 0, gl.RGBA, int32(b.Dx()), int32(b.Dy()), 0, gl.RGBA, gl.UNSIGNED_BYTE,
+		gl.Ptr(a.img.Pix))
+
+	side := min(fbWidth, fbHeight)
+	gl.Viewport(0, 0, int32(fbWidth), int32(fbHeight))
+	gl.ClearColor(0, 0, 0, 1)
+	gl.Clear(gl.COLOR_BUFFER_BIT)
+	gl.Viewport(int32((fbWidth-side)/2), int32((fbHeight-side)/2), int32(side), int32(side))
+	gl.Enable(gl.TEXTURE_2D)
 	gl.Begin(gl.QUADS)
+	// Image row 0 is the top row; texture coordinate t = 0 is the first uploaded row.
 	gl.TexCoord2f(0, 1)
-	gl.Vertex2f(-x, -y)
+	gl.Vertex2f(-1, -1)
 	gl.TexCoord2f(1, 1)
-	gl.Vertex2f(x, -y)
+	gl.Vertex2f(1, -1)
 	gl.TexCoord2f(1, 0)
-	gl.Vertex2f(x, y)
+	gl.Vertex2f(1, 1)
 	gl.TexCoord2f(0, 0)
-	gl.Vertex2f(-x, y)
+	gl.Vertex2f(-1, 1)
 	gl.End()
 }
 
-func (t *Texture) Draw(window *glfw.Window, data [][]float32) {
-	t.update(data)
-	gl.BindTexture(gl.TEXTURE_2D, t.id)
-	gl.TexImage2D(
-		gl.TEXTURE_2D, 0, gl.RGB, int32(t.w), int32(t.h),
-		0, gl.RGB, gl.UNSIGNED_BYTE, gl.Ptr(t.buf))
-	t.draw(window)
-	gl.BindTexture(gl.TEXTURE_2D, 0)
-}
-
-// makeModel builds a model from the given preset, or from 2-5 random species
-// with a random attraction table when preset is nil.
-func makeModel(preset *Preset) *physarum.Model {
-	var configs []physarum.Config
-	var table [][]float32
-	if preset != nil {
-		configs = preset.Configs
-		table = preset.AttractionTable
-	} else {
-		configs = physarum.RandomConfigs(2 + rand.Intn(4))
-		table = physarum.RandomAttractionTable(len(configs))
+func run() error {
+	opts, err := parseOptions(os.Args[1:], os.Stderr)
+	if errors.Is(err, flag.ErrHelp) {
+		return nil
 	}
-	model := physarum.NewModel(
-		width, height, particles, blurRadius, blurPasses, zoomFactor,
-		configs, table)
-	physarum.PrintConfigs(model.Configs, model.AttractionTable)
-	physarum.SummarizeConfigs(model.Configs)
-	fmt.Println()
-	return model
+	if err != nil {
+		return err
+	}
+	a := &app{opts: opts, seed: opts.seed, rng: rand.New(rand.NewPCG(opts.seed, 0x7a11e77e)), autoLevel: true}
+	if err := a.newModel(); err != nil {
+		return err
+	}
+
+	if err := glfw.Init(); err != nil {
+		return fmt.Errorf("initialising GLFW: %w", err)
+	}
+	defer glfw.Terminate()
+	glfw.WindowHint(glfw.ContextVersionMajor, 2)
+	glfw.WindowHint(glfw.ContextVersionMinor, 1)
+	window, err := glfw.CreateWindow(opts.size, opts.size, "Physarum", nil, nil)
+	if err != nil {
+		return fmt.Errorf("opening a window: %w", err)
+	}
+	window.MakeContextCurrent()
+	glfw.SwapInterval(1)
+	if err := gl.Init(); err != nil {
+		return fmt.Errorf("initialising OpenGL: %w", err)
+	}
+	window.SetKeyCallback(a.key)
+
+	var texture uint32
+	gl.GenTextures(1, &texture)
+	gl.BindTexture(gl.TEXTURE_2D, texture)
+	gl.TexParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
+	gl.TexParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
+	gl.PixelStorei(gl.UNPACK_ALIGNMENT, 1)
+
+	total, frames, last := 0, 0, time.Now()
+	for !window.ShouldClose() {
+		for range opts.steps {
+			a.world.Advance()
+		}
+		fbWidth, fbHeight := window.GetFramebufferSize()
+		a.draw(fbWidth, fbHeight)
+		window.SwapBuffers()
+		glfw.PollEvents()
+
+		total++
+		if opts.frames > 0 && total >= opts.frames {
+			fmt.Printf("%d frames shown, step %d\n", total, a.world.Steps)
+			break
+		}
+		frames++
+		if time.Since(last) >= time.Second {
+			window.SetTitle(fmt.Sprintf("Physarum - seed %d - step %d - %.0f fps", a.seed, a.world.Steps,
+				float64(frames)/time.Since(last).Seconds()))
+			frames, last = 0, time.Now()
+		}
+	}
+	return nil
 }
 
 func main() {
-	presetName := flag.String("preset", "",
-		"start from a named preset instead of random species ("+
-			strings.Join(PresetNames(), ", ")+")")
-	flag.Parse()
-
-	// The global math/rand source is seeded randomly at startup (Go 1.20+).
-	var preset *Preset
-	if *presetName != "" {
-		p, ok := Presets[*presetName]
-		if !ok {
-			log.Fatalf("unknown preset %q (available: %s)",
-				*presetName, strings.Join(PresetNames(), ", "))
-		}
-		preset = &p
-	}
-
-	// initialize glfw
-	if err := glfw.Init(); err != nil {
-		log.Fatal(err)
-	}
-	defer glfw.Terminate()
-
-	// create window
-	glfw.WindowHint(glfw.ContextVersionMajor, 2)
-	glfw.WindowHint(glfw.ContextVersionMinor, 1)
-	window, err := glfw.CreateWindow(
-		width*scale, height*scale, title, nil, nil)
-	if err != nil {
-		log.Fatalln(err)
-	}
-	window.MakeContextCurrent()
-
-	// initialize gl
-	if err := gl.Init(); err != nil {
-		log.Fatalln(err)
-	}
-	gl.Enable(gl.TEXTURE_2D)
-
-	var model *physarum.Model
-	texture := NewTexture()
-
-	reset := func() {
-		model = makeModel(preset)
-		texture.Init(model.W, model.H, len(model.Configs))
-		texture.SetPalette(physarum.RandomPalette(), gamma)
-	}
-
-	reset()
-
-	window.SetKeyCallback(func(window *glfw.Window, key glfw.Key, code int, action glfw.Action, mods glfw.ModifierKey) {
-		if action == glfw.Press {
-			if key == glfw.KeySpace {
-				reset()
-			}
-			if key == glfw.KeyR {
-				model.StartOver()
-			}
-			if key == glfw.KeyP {
-				texture.SetPalette(physarum.RandomPalette(), gamma)
-			}
-			if key == glfw.KeyO {
-				texture.ShufflePalette()
-			}
-			if key == glfw.KeyA {
-				texture.AutoLevel(model.Data(), 0.001, 0.999)
-			}
-		}
-	})
-
-	// main loop
-	for !window.ShouldClose() {
-		gl.Clear(gl.COLOR_BUFFER_BIT)
-		model.Step()
-		texture.Draw(window, model.Data())
-		window.SwapBuffers()
-		glfw.PollEvents()
+	if err := run(); err != nil {
+		fmt.Fprintln(os.Stderr, "viewer:", err)
+		os.Exit(1)
 	}
 }
