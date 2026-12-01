@@ -1,0 +1,37 @@
+// Colour maps: 256-entry RGB tables built by linear interpolation between a few colour stops.
+(function (root, factory) {
+    const api = factory();
+    if (typeof module === 'object' && module.exports) module.exports = api;
+    else root.LeniaColours = api;
+})(typeof self !== 'undefined' ? self : this, function () {
+    'use strict';
+
+    const STOPS = {
+        ember: ['#05040c', '#251048', '#64176e', '#a8274f', '#e0582f', '#f9a649', '#fff2c4'],
+        lagoon: ['#020611', '#0a2546', '#0c5172', '#138685', '#41b88c', '#a9e39b', '#f6fbe0'],
+        ink: ['#fbfaf6', '#d9d6cc', '#9f9a8c', '#5d584d', '#25221d', '#000000'],
+        grey: ['#000000', '#ffffff'],
+        // Diverging map for signed fields such as the growth rate: blue < 0 < red.
+        signed: ['#1f4fbf', '#3d86e0', '#9cc7f0', '#101218', '#f3b18f', '#e3603a', '#b3261e'],
+    };
+
+    function hexToRgb(hex) {
+        const v = parseInt(hex.slice(1), 16);
+        return [(v >> 16) & 255, (v >> 8) & 255, v & 255];
+    }
+
+    // 768 bytes: index i holds the colour for value i / 255.
+    function table(name) {
+        const stops = (STOPS[name] || STOPS.ember).map(hexToRgb);
+        const out = new Uint8Array(768);
+        for (let i = 0; i < 256; i++) {
+            const x = (i / 255) * (stops.length - 1);
+            const k = Math.min(Math.floor(x), stops.length - 2);
+            const f = x - k;
+            for (let c = 0; c < 3; c++) out[3 * i + c] = Math.round(stops[k][c] * (1 - f) + stops[k + 1][c] * f);
+        }
+        return out;
+    }
+
+    return { names: Object.keys(STOPS).filter((n) => n !== 'signed'), table };
+});

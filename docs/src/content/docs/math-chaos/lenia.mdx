@@ -1,9 +1,9 @@
 ---
 title: Lenia
-description: A 2D cellular automata with continuous space, time, and states.
+description: A cellular automaton with continuous states, space and time, in the browser, in NumPy and in Octave, with a catalogue of self-organising creatures found by its own search.
 ---
 
-import { GroupName, TextBlock, Aside, Steps, Badge, Card, CardGrid } from '../../../components/components'
+import { GroupName, TextBlock, ControlsTable, Aside, Steps, Card, CardGrid } from '../../../components/components'
 
 <div class="space-y-0">
 <GroupName>Math Chaos</GroupName>
@@ -11,88 +11,163 @@ import { GroupName, TextBlock, Aside, Steps, Badge, Card, CardGrid } from '../..
 </div>
 
 <TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
-Lenia, created by Bert Wang-Chak Chan, is a family of **cellular automata** with continuous states, a smooth neighbourhood and small time steps. It produces a remarkably large variety of complex and lifelike structures, often referred to as "digital life forms."
+Lenia is a cellular automaton in which every cell holds a real number between 0 and 1, every cell looks at a smooth ring-shaped neighbourhood many cells wide, and the world changes by small increments. Under the right rules the field organises itself into creatures: compact patterns that keep their shape and mass while they glide, rotate or pulse. The project computes the same model three ways, in an interactive browser page, in a NumPy package with a command line and a notebook, and in a short Octave script, and ships a catalogue of creatures that its own search found in random soups.
 </TextBlock>
 
-## Core Concept
+<Aside type="note">
+The source, with tests, is in [Math_Chaos/Lenia](https://github.com/ibra-kdbra/Math-Problems/tree/main/Math_Chaos/Lenia).
+</Aside>
 
-Unlike traditional cellular automata (such as Conway's Game of Life), whose cells are binary and look only at their 8 neighbours, Lenia generalizes these rules towards continuous domains. This allows for smooth motion and the emergence of stable, mobile patterns with surprising biological resemblances.
+## The Mathematics
 
-### Key Characteristics
-- **Continuous States**: Cell values range smoothly from 0.0 to 1.0 on a grid that wraps around at the edges.
-- **Near-Continuous Space**: Each cell sees a smooth ring-shaped neighbourhood (the kernel) of radius R cells; space approaches a continuum as R grows.
-- **Near-Continuous Time**: Each step adds only a fraction dt of the growth; time approaches a continuum as dt shrinks.
-
-### The Update Rule
-
-Each step convolves the world A with the normalised kernel K (computed with FFTs) and applies the growth function G, which is +1 when the neighbourhood density is near μ and −1 far from it:
+<TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
+The world is a grid $A$ of values in $[0, 1]$ that wraps round at its edges. One time step convolves the world with a kernel $K$ and applies a growth map $G$:
 
 $$
-A \leftarrow \mathrm{clip}\big(A + \Delta t \cdot G(K * A),\ 0,\ 1\big), \qquad G(u) = 2\max\Big(0,\ 1 - \frac{(u-\mu)^2}{9\sigma^2}\Big)^4 - 1
+U = K * A, \qquad A \leftarrow \operatorname{clip}\big(A + \Delta t\, G(U),\ 0,\ 1\big)
 $$
 
-For example, the glider *Orbium* uses R = 13, μ = 0.15, σ = 0.014 and Δt = 0.1.
+This is an explicit Euler step of $\partial A / \partial t = G(K * A)$. The kernel radius $R$ sets the spatial resolution and $1/\Delta t$ the temporal one: a creature enlarged $k$ times (every cell becomes a $k \times k$ block) behaves the same under radius $kR$.
+</TextBlock>
+
+### The Kernel
+
+<TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
+With $r = |d| / R$ the distance of an offset $d$ in units of $R$, the interval $[0, 1)$ is cut into $B$ equal rings with heights $\beta_1, \dots, \beta_B$ (the "peaks"), and ring $i$ holds a copy of a core function $c$:
+
+$$
+K_s(r) = \beta_i\, c\big(Br - (i - 1)\big) \quad \text{for } \tfrac{i-1}{B} \le r < \tfrac{i}{B}, \qquad K(d) = \frac{K_s(|d|/R)}{\sum_{d'} K_s(|d'|/R)}
+$$
+
+The cores vanish at $r = 0$ and $r = 1$ and equal 1 at $r = 1/2$: polynomial $(4r(1-r))^4$, exponential $\exp\big(4 - 1/(r(1-r))\big)$, or rectangle (1 on $[1/4, 3/4]$). Because $K$ sums to 1, the potential $U(x)$ is a weighted average of the neighbourhood of $x$, and a uniform world has $U = A$.
+</TextBlock>
+
+### The Growth Map
+
+<TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
+$G$ is $+1$ when the neighbourhood density $U$ is close to $\mu$ and $-1$ when it is far from it; $\sigma$ sets the width of the band:
+
+$$
+G_{\text{poly}}(u) = 2\max\Big(0,\ 1 - \frac{(u-\mu)^2}{9\sigma^2}\Big)^4 - 1, \qquad G_{\text{gauss}}(u) = 2e^{-(u-\mu)^2/2\sigma^2} - 1
+$$
+
+and the rectangle map is $+1$ for $|u - \mu| \le \sigma$, $-1$ otherwise. The polynomial map is exactly $-1$ beyond $3\sigma$ from $\mu$.
+</TextBlock>
+
+### Convolution by FFT
+
+<TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
+On a torus the convolution is circular, so $K * A = \mathcal{F}^{-1}(\mathcal{F}K \cdot \mathcal{F}A)$. With the kernel centred on cell $(0, 0)$ and $K(d) = K(-d)$, its transform is real and computed once per rule; a step costs one forward and one inverse transform, $O(N \log N)$ for $N$ cells instead of $O(NR^2)$. The browser page has its own radix-2 FFT in which two real rows share one complex transform and the data is transposed between the row and column passes.
+</TextBlock>
+
+### Measurements
+
+<TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
+The mass is $m = \sum A$; the kernel sums to 1, so the potential has the same total as the world. The centre of mass on the torus is a circular mean: row $y$ of $H$ becomes the angle $2\pi y / H$ and the centre row is $\frac{H}{2\pi}\arg \sum_y \big(\sum_x A_{yx}\big) e^{2\pi i y / H}$, likewise for columns. Speed, heading and the radius of gyration $\sqrt{\sum A\,|x - c|^2 / m}$ follow from it.
+</TextBlock>
+
+## Creatures
+
+<TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
+`creatures.json` (format `lenia-creatures/1`) stores each creature with its rule, its size and its cells as base64 bytes (value = byte / 255), its kind and speed, and the search run that found it. The search, `python -m lenia discover`, fills a disc with random values under a fixed rule, runs it for 1500 steps, splits what is left into connected patterns, and runs each pattern alone for 2000 steps. A pattern is kept when its mass varies by less than 15 % over the last 400 steps, it stays in one piece and its radius of gyration stays below $1.6R$; the catalogue stores it as it looks after those 2000 steps, and every entry can be found again from its recorded seed.
+
+Kinds come from nine snapshots 50 steps apart. A glider's centre of mass travels faster than $0.01R$ per unit time, mostly in one direction; an orbiter travels as fast but circles round a point. A rotator stays in place and turns steadily: the argument of its angular moment $Z_m = \sum A\, r\, e^{im\theta} / \sum A$ advances by $m\alpha$ when it turns by $\alpha$. A stationary pattern keeps its power spectrum $|\mathcal{F}A|^2$ (which ignores position) to within 1.5 %; an oscillator keeps changing shape in place.
+</TextBlock>
+
+<TextBlock size="base" maxWidth="3xl" isProse={true} invertInDark={true}>
+All have $\Delta t = 0.1$; speeds are in cells per unit time.
+</TextBlock>
+
+| Creature | Kind | $R$ | Peaks | $\mu$ | $\sigma$ | Kernel, growth | Speed | Notes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Comet (`comet`) | glider | 13 | 1 | 0.16 | 0.016 | polynomial, polynomial | 6.03 | A bright core with a thin arc trailing behind it, under a single polynomial ring. |
+| Spark (`spark`) | glider | 13 | 1 | 0.12 | 0.012 | polynomial, polynomial | 6.59 | A smaller, faster cousin of the comet under a lower growth centre. |
+| Tandem (`tandem`) | glider | 13 | 1 | 0.12 | 0.012 | polynomial, polynomial | 6.45 | Two sparks locked in a diagonal pair that travel as one. |
+| Sail (`sail`) | glider | 13 | 1 | 0.15 | 0.016 | exponential, gaussian | 6.14 | A single-ring glider under the smooth exponential kernel and gaussian growth. |
+| Catamaran (`catamaran`) | glider | 13 | 1 | 0.15 | 0.016 | exponential, gaussian | 6.20 | Two sails side by side, moving sideways to their axis. |
+| Snail (`snail`) | orbiter | 13 | 1 | 0.15 | 0.02 | polynomial, polynomial | 1.41 along its path | Travels round and round a small circle, turning as it goes; a wider growth band than the comet. |
+| Dart (`dart`) | glider | 13 | 1 | 0.15 | 0.02 | polynomial, rectangle | 8.78 | The fastest creature here, under the all-or-nothing rectangle growth map. |
+| Hook (`hook`) | orbiter | 13 | 1 | 0.25 | 0.045 | polynomial, rectangle | 1.10 along its path | A curled crescent that circles under the all-or-nothing rectangle growth map. |
+| Lantern (`lantern`) | glider | 13 | 1 | 0.15 | 0.015 | rectangle, polynomial | 6.08 | A glider under the sharp-edged rectangle kernel; its core is split by a dark bar. |
+| Seed (`seed`) | glider | 13 | 1, 0.75, 0.5 | 0.26 | 0.035 | polynomial, polynomial | 0.59 | A dense creature under a three-ring kernel that drifts slowly in a straight line. |
+| Target (`target`) | glider | 18 | 1, 0.5 | 0.28 | 0.042 | polynomial, polynomial | 0.61 | Concentric rings that drift slowly under a two-ring kernel of radius 18. |
+| Halo (`halo`) | stationary | 13 | 1 | 0.15 | 0.02 | polynomial, polynomial | – | A thin, still ring under the same rule as the snail. |
+| Cog (`cog`) | stationary | 18 | 0.5, 1 | 0.24 | 0.042 | polynomial, polynomial | – | A still, toothed wheel; the inner ring of its kernel is half as strong as the outer. |
+| Trefoil (`trefoil`) | rotator | 18 | 1, 0.5 | 0.28 | 0.03 | polynomial, polynomial | – | A disc pierced by three holes that turns steadily. |
+| Carousel (`carousel`) | rotator | 18 | 1, 0.5 | 0.32 | 0.042 | polynomial, polynomial | – | Another three-holed disc, turning the other way under a higher growth centre than the trefoil. |
+| Star (`star`) | oscillator | 13 | 0.5, 1, 0.5 | 0.2 | 0.025 | polynomial, polynomial | – | A spiky disc whose points come and go; three-ring kernel with a strong middle ring. |
+| Flicker (`flicker`) | oscillator | 13 | 1 | 0.16 | 0.021 | polynomial, polynomial | – | A single ring that pulses gently in place. |
 
 ## Platform Support
 
 <CardGrid>
-  <Card title="JavaScript" icon="seti:javascript">
-    The original implementation, feature-rich and interactive within the browser: parameter controls, a catalogue of creatures, statistics, 3D plots and GIF export.
+  <Card title="Browser" icon="seti:javascript">
+    Parameter controls, three kernel cores and three growth maps, the catalogue, play, pause and step, drawing, statistics with live plots, PNG, GIF and pattern export. Plain JavaScript with no libraries; works offline from file://.
   </Card>
-
-  <Card title="Matlab" icon="setting">
-    Interactive, with tools for statistical analysis and pattern categorization (needs MATLAB).
+  <Card title="Python" icon="seti:python">
+    The `lenia` package (NumPy): model, measurements, catalogue, creature search, a command line and a notebook.
   </Card>
-
-  <Card title="Jupyter" icon="document">
-    A short NumPy notebook for demonstration: kernel and growth plots, an animation of Orbium and a creature picker.
+  <Card title="Octave" icon="setting">
+    `lenia_run.m` runs a creature from the catalogue in GNU Octave 7+ or MATLAB.
   </Card>
 </CardGrid>
 
-The upstream project also has Python (with GPU support) and R versions; they are not included in this repository.
+## Browser Controls
 
+<ControlsTable
+  controls={[
+    { key: "Space", description: "Play or pause" },
+    { key: "N", description: "One step (also the Right arrow)" },
+    { key: "R", description: "Put the selected creature back" },
+    { key: "S", description: "Random soup from a new seed" },
+    { key: "C", description: "Clear the world" },
+    { key: "[ ]", description: "Previous or next creature" },
+    { key: "T", description: "Rotate the creature a quarter turn" },
+    { key: "M", description: "Mirror the creature" },
+    { key: "V", description: "Next view: cells, potential, growth, kernel" },
+    { key: "F", description: "Follow the centre of mass" },
+    { key: "+ -", description: "More or fewer steps per frame" },
+    { key: "P", description: "Save the view as PNG" },
+    { key: "G", description: "Start or stop an animated GIF recording" },
+  ]}
+/>
 
-## Simulation Variants
-
-Depending on the version used, Lenia provides different tools for exploring these complex systems:
-
-1. **Interactive Mode**: Real-time manipulation of parameters and kernel functions to discover new life forms.
-2. **Statistical Analysis**: Tools for tracking the population dynamics and stability of generated patterns.
-3. **3D Rendering**: The JavaScript version draws 3D surface plots of the field, growth, potential and kernel, and 3D line plots of statistics, with Plotly.js (loaded from a CDN on first use).
+<TextBlock size="base" maxWidth="3xl" isProse={true} invertInDark={true}>
+The rule panel sets $R$, the ring peaks (a comma-separated list), $\mu$, $\sigma$, $\Delta t$, the kernel core, the growth map and the world size (64, 128 or 256 cells) and plots the kernel profile and the growth map. The mouse places the creature, paints or erases. The statistics panel shows the step, time, mass and its rate of change, area, centre of mass, speed, heading, radius of gyration and peak value, with a plot of any of them over time. The pattern panel exports the main pattern as a catalogue entry and loads one back.
+</TextBlock>
 
 ## Getting Started
 
-### JavaScript Version
+### Browser
 
 <Steps>
-1. **Open the Page**
-   Open `Math_Chaos/Lenia/JavaScript/Lenia.html` in a browser (it works from `file://`), or serve it with `python3 -m http.server -d JavaScript 8000` from `Math_Chaos/Lenia` and open http://localhost:8000/Lenia.html.
+1. **Open the page**
+   Open `Math_Chaos/Lenia/web/index.html` in a browser, or serve it with `python3 -m http.server -d web 8000` from `Math_Chaos/Lenia` and open http://localhost:8000/.
 
 2. **Explore**
-   Pick a creature from the catalogue, change μ, σ, R and T, and use the tabs for statistics and 3D plots. The formulas and 3D plots need network access to cdn.jsdelivr.net; the simulation itself runs offline.
+   Pick a creature, scale, rotate or mirror it, change $\mu$, $\sigma$ and $R$ and watch what survives.
 </Steps>
 
-### Jupyter Version
+### Python
 
 <Steps>
 1. **Install**
-   From `Math_Chaos/Lenia`: `python3 -m venv .venv` and `.venv/bin/pip install -r Jupyter/requirements.txt jupyterlab`.
+   From `Math_Chaos/Lenia`: `python3 -m venv .venv` and `.venv/bin/pip install -r python/requirements.txt`.
 
 2. **Run**
-   `.venv/bin/jupyter lab Jupyter/Lenia.ipynb`. The model code is in `Jupyter/lenia.py`.
+   From `python/`: `../.venv/bin/python -m lenia list`, `../.venv/bin/python -m lenia run comet --steps 500 --gif comet.gif`, or search for creatures with `../.venv/bin/python -m lenia discover --mu 0.14 --sigma 0.014 --seeds 32 --density 0.35 --out found.json`. The notebook `python/tour.ipynb` needs `pip install jupyterlab`.
 
 3. **Test**
-   `.venv/bin/python -m pytest Jupyter` checks the kernel and growth functions and runs the notebook headless.
+   `.venv/bin/python -m pytest python` checks the shapes, the FFT convolution against the direct sum and SciPy, conservation of mass by the convolution, symmetries of a step, the catalogue (every creature survives alone, gliders keep their mass and move), the command line, the notebook, and that the JavaScript and Octave versions give the same numbers. `node --test 'web/test/*.test.js'` tests the browser modules and the page in headless Chromium.
 </Steps>
 
-### MATLAB Version
-In MATLAB, `cd Math_Chaos/Lenia/Matlab` and run `Lenia`.
+### Octave
+
+```bash
+cd Math_Chaos/Lenia/octave
+octave-cli --eval "lenia_run('comet', 300, 128);"
+```
 
 <Aside type="tip">
-Try loading different "species" presets to see how subtle changes in the kernel function leads to drastically different behaviors, from static clusters to oscillating "pulsars" and mobile "gliders."
-</Aside>
-
-<Aside type="note">
-Lenia was created by Bert Wang-Chak Chan ([Chakazul/Lenia](https://github.com/Chakazul/Lenia), MIT licence). See *Lenia: Biology of Artificial Life*, Complex Systems 28(3), 2019 ([arXiv:1812.05433](https://arxiv.org/abs/1812.05433)).
-Explore the source at [Math_Chaos/Lenia](https://github.com/ibra-kdbra/Math-Problems/tree/main/Math_Chaos/Lenia).
+Gliders live in narrow bands of $\mu$ and $\sigma$. Load one, then move $\sigma$ a little: a slightly wider band and it grows and splits, a slightly narrower one and it shrinks and dies.
 </Aside>

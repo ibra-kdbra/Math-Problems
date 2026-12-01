@@ -1,0 +1,10 @@
+# The model and the command line
+numpy==2.5.5
+matplotlib==3.11.2
+pillow==13.0.0
+# Tests: SciPy as a reference convolution, and a headless run of the notebook
+pytest==9.2.0
+scipy==1.18.1
+nbformat==5.11.1
+nbclient==0.11.0
+ipykernel==7.4.0

@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lenia</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="masthead">
+  <h1>Lenia</h1>
+  <p>A cellular automaton with continuous states, space and time: <span class="formula">A &larr; clip(A + &Delta;t&middot;G(K&lowast;A), 0, 1)</span></p>
+</header>
+
+<main class="layout">
+  <section class="stage" aria-label="Simulation">
+    <div class="viewport">
+      <canvas id="world" width="512" height="512" aria-label="The world" tabindex="0"></canvas>
+    </div>
+    <div class="toolbar" role="toolbar" aria-label="Playback">
+      <button id="play" title="Play or pause (Space)">Pause</button>
+      <button id="step" title="Advance one step (N)">Step</button>
+      <button id="reset" title="Put the selected creature back (R)">Reset</button>
+      <button id="soup" title="Random soup from a new seed (S)">Soup</button>
+      <button id="clear" title="Empty the world (C)">Clear</button>
+      <label title="Steps computed per animation frame (+ / -)">Speed
+        <select id="speed"><option>1</option><option selected>2</option><option>4</option><option>8</option></select>
+      </label>
+    </div>
+    <div class="toolbar" role="toolbar" aria-label="View">
+      <label title="Field shown (V)">View
+        <select id="view">
+          <option value="cells">cells A</option>
+          <option value="potential">potential U = K&lowast;A</option>
+          <option value="growth">growth G(U)</option>
+          <option value="kernel">kernel K</option>
+        </select>
+      </label>
+      <label>Colours <select id="palette"></select></label>
+      <label title="Keep the centre of mass in the middle of the view (F)"><input type="checkbox" id="follow"> Follow</label>
+      <button id="png" title="Save the view as PNG (P)">PNG</button>
+      <button id="gif" title="Record an animated GIF (G)">Record GIF</button>
+      <span id="gif-status" class="muted" aria-live="polite"></span>
+    </div>
+    <p class="status" id="status" aria-live="off"></p>
+  </section>
+
+  <aside class="panels">
+    <details open>
+      <summary>Creature</summary>
+      <div class="row">
+        <select id="creature" aria-label="Creature"></select>
+      </div>
+      <p id="creature-notes" class="muted"></p>
+      <div class="row">
+        <label>Scale <select id="scale"><option>1</option><option selected>2</option><option>3</option></select></label>
+        <button id="rotate" title="Quarter turn (T)">Rotate</button>
+        <button id="mirror" title="Mirror image (M)">Mirror</button>
+      </div>
+      <div class="row">
+        <label>Mouse
+          <select id="tool">
+            <option value="place">places the creature</option>
+            <option value="paint">paints</option>
+            <option value="erase">erases</option>
+          </select>
+        </label>
+        <label>Brush <input id="brush" type="number" min="1" max="40" value="6"></label>
+      </div>
+    </details>
+
+    <details open>
+      <summary>Rule</summary>
+      <div class="grid2">
+        <label for="radius">Radius R</label><span><input id="radius" type="range" min="4" max="60" step="1"><output for="radius"></output></span>
+        <label for="peaks">Ring peaks</label><span><input id="peaks" type="text" spellcheck="false" title="Heights of the kernel's rings, innermost first, e.g. 1 or 0.5, 1"></span>
+        <label for="mu">Growth centre &mu;</label><span><input id="mu" type="range" min="0.01" max="0.6" step="0.001"><output for="mu"></output></span>
+        <label for="sigma">Growth width &sigma;</label><span><input id="sigma" type="range" min="0.001" max="0.15" step="0.0005"><output for="sigma"></output></span>
+        <label for="dt">Time step &Delta;t</label><span><input id="dt" type="range" min="0.01" max="1" step="0.01"><output for="dt"></output></span>
+        <label for="kernel">Kernel core</label>
+        <select id="kernel"><option value="polynomial">polynomial (4r(1&minus;r))&#8308;</option><option value="exponential">exponential exp(4 &minus; 1/(r(1&minus;r)))</option><option value="rectangle">rectangle 1 on [&frac14;, &frac34;]</option></select>
+        <label for="growth">Growth map</label>
+        <select id="growth"><option value="polynomial">polynomial</option><option value="gaussian">gaussian</option><option value="rectangle">rectangle</option></select>
+        <label for="size">World</label>
+        <select id="size"><option value="64">64 &times; 64</option><option value="128">128 &times; 128</option><option value="256">256 &times; 256</option></select>
+      </div>
+      <p class="muted" id="rule-error" role="alert"></p>
+      <h3>Kernel profile K(r)</h3>
+      <canvas class="plot" id="kernel-plot" aria-label="Kernel profile"></canvas>
+      <h3>Growth map G(u)</h3>
+      <canvas class="plot" id="growth-plot" aria-label="Growth map"></canvas>
+    </details>
+
+    <details open>
+      <summary>Statistics</summary>
+      <table class="stats" id="stats"><tbody></tbody></table>
+      <div class="row">
+        <label>Plot
+          <select id="series">
+            <option value="mass">mass</option>
+            <option value="growth">mass change rate</option>
+            <option value="speed">speed</option>
+            <option value="gyration">radius of gyration</option>
+            <option value="area">area</option>
+          </select>
+        </label>
+      </div>
+      <canvas class="plot" id="series-plot" aria-label="Statistic over time"></canvas>
+    </details>
+
+    <details>
+      <summary>Pattern file</summary>
+      <p class="muted">The world's main pattern as a catalogue entry (the format of creatures.json). Paste an entry and press Load to place it.</p>
+      <textarea id="pattern-text" rows="6" spellcheck="false" aria-label="Pattern JSON"></textarea>
+      <div class="row">
+        <button id="pattern-export">Export</button>
+        <button id="pattern-load">Load</button>
+      </div>
+    </details>
+
+    <details>
+      <summary>Keys and notes</summary>
+      <dl class="keys">
+        <dt>Space</dt><dd>play / pause</dd>
+        <dt>N</dt><dd>one step</dd>
+        <dt>R / S / C</dt><dd>reset creature / random soup / clear</dd>
+        <dt>[ ]</dt><dd>previous / next creature</dd>
+        <dt>T / M</dt><dd>rotate / mirror the creature</dd>
+        <dt>V</dt><dd>next view</dd>
+        <dt>F</dt><dd>follow the centre of mass</dd>
+        <dt>+ / &minus;</dt><dd>speed</dd>
+        <dt>P / G</dt><dd>PNG snapshot / GIF recording</dd>
+      </dl>
+      <p class="muted">Each step convolves the world with the ring kernel K (normalised to sum 1) using a
+        two-dimensional FFT, maps the potential through the growth map G, and moves every cell by &Delta;t&middot;G,
+        clipped to [0, 1]. The world wraps round at its edges. Statistics: mass &sum;A, its rate of change,
+        the centre of mass (a circular mean on the torus), speed and heading of the centre, radius of gyration,
+        and the area of cells above 0.1.</p>
+    </details>
+  </aside>
+</main>
+
+<script src="js/fft.js"></script>
+<script src="js/rng.js"></script>
+<script src="js/model.js"></script>
+<script src="js/colormaps.js"></script>
+<script src="js/plots.js"></script>
+<script src="js/gif.js"></script>
+<script src="js/creatures.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
