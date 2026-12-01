@@ -149,7 +149,12 @@ def test_octave_gui_runs_and_draws(tmp_path):
     command = f"addpath('{PROJECT / 'octave'}'); lenia_gui('comet', struct('frames', 30, 'screenshot', '{shot}'));"
     done = subprocess.run(["xvfb-run", "-a", "octave", "--no-gui", "--quiet", "--no-init-file", "--eval", command],
                           capture_output=True, text=True, timeout=240)
-    assert done.returncode == 0, done.stderr
+    if done.returncode != 0:
+        probe = subprocess.run(["xvfb-run", "-a", "octave", "--no-gui", "--quiet", "--no-init-file", "--eval",
+                                "disp(available_graphics_toolkits()); disp(graphics_toolkit()); f = figure(); disp(ishghandle(f))"],
+                               capture_output=True, text=True, timeout=120)
+        pytest.fail(f"octave exited with {done.returncode}\nstdout:\n{done.stdout}\nstderr:\n{done.stderr}\n"
+                    f"toolkit probe:\n{probe.stdout}\n{probe.stderr}", pytrace=False)
     assert shot.exists() and shot.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
 
 
