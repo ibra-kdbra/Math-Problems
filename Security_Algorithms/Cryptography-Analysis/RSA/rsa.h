@@ -1,15 +1,16 @@
-#ifndef DISSERTATION_PROJECT_RSA_H
-#define DISSERTATION_PROJECT_RSA_H
+#ifndef CRYPTOGRAPHY_ANALYSIS_RSA_H
+#define CRYPTOGRAPHY_ANALYSIS_RSA_H
 
-#include <openssl/rsa.h>
-#include <openssl/pem.h>
-#include <openssl/bn.h>
+#include <stddef.h>
 
-RSA* generate_RSA_key_pair(int bits, unsigned long e);
-int save_RSA_key_pair(RSA *rsa, const char *private_path, const char *public_path);
-RSA* load_RSA_key(const char *path, int is_private);
-int encrypt_data(const char *data, RSA *rsa_public, unsigned char *encrypted);
-int decrypt_data(int encrypted_length, unsigned char *encrypted, RSA *rsa_private, unsigned char *decrypted);
-int run_RSA_performance_analysis(int key_size, const char *data_to_encrypt);
+/*
+ * RSA benchmark with the OpenSSL 3 EVP API: keygen (EVP_PKEY_Q_keygen, e = 65537), then RSA-OAEP
+ * (SHA-256, MGF1-SHA-256) encryption and decryption of each message that fits (at most k - 66 bytes for
+ * a k-byte modulus). Keys stay in memory. Each repetition checks that decryption returns the message and
+ * that a modified ciphertext is rejected.
+ * Returns the exit status for main(): 0, 1 if a check failed, 2 on a usage or output error.
+ */
+int rsa_benchmark_main(int argc, char **argv, const char *default_output, const unsigned int *key_bits,
+                       size_t key_count);
 
-#endif //DISSERTATION_PROJECT_RSA_H
+#endif

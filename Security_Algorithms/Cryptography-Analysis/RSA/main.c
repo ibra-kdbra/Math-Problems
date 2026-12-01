@@ -1,24 +1,10 @@
-#include "../utils.h"
+/* RSA-OAEP with 2048-, 3072- and 4096-bit keys (3072 bits is about as strong as AES-128 and the NIST
+   category 1 post-quantum schemes). Larger keys are a one-line change here, but an 8192-bit key takes
+   around 15 seconds to generate. */
 #include "rsa.h"
 
-int main() {
-    // different key sizes
-    int key_sizes[] = {2048, 4096, 8192};
+static const unsigned int key_bits[] = {2048, 3072, 4096};
 
-    // different messages to encrypt of different sizes
-    const char *short_msg = short_message;
-    const char *medium_msg = medium_message;
-    const char *long_msg = long_message;
-
-    // Call the function to run the performance analysis for RSA with different key sizes and different messages of different sizes
-    for(int i = 0; i < 3; i++) {
-        puts("Short message");
-        run_RSA_performance_analysis(key_sizes[i], short_msg);
-        //puts("Medium message");
-        //run_RSA_performance_analysis(key_sizes[i], medium_msg);
-        //puts("Long message");
-        //run_RSA_performance_analysis(key_sizes[i], long_msg);
-    }
-
-    return 0;
+int main(int argc, char **argv) {
+    return rsa_benchmark_main(argc, argv, "RSA.csv", key_bits, sizeof key_bits / sizeof key_bits[0]);
 }

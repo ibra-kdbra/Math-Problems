@@ -1,33 +1,21 @@
+/* ML-DSA (FIPS 204), standardised from CRYSTALS-Dilithium. Current liboqs (0.16.0) no longer has the
+   round-3 Dilithium parameter sets; they are benchmarked too when an older liboqs still provides them. */
 #include <oqs/oqs.h>
+
 #include "signature.h"
-#include "../utils.h"
 
-#define DILITHIUM_SIGNATURE_VARIANTS_NUMBER 3
-
-int main() {
-    // Run performance analysis for different signature algorithms
-    // Newer liboqs releases replaced the round-3 Dilithium parameter sets with the
-    // standardised ML-DSA (FIPS 204), which descends from them.
-    const char *signature_algs[DILITHIUM_SIGNATURE_VARIANTS_NUMBER] = {
+static const char *const algorithms[] = {
+    OQS_SIG_alg_ml_dsa_44,      /* NIST security category 2 */
+    OQS_SIG_alg_ml_dsa_65,      /* category 3 */
+    OQS_SIG_alg_ml_dsa_87,      /* category 5 */
 #if defined(OQS_SIG_alg_dilithium_2)
-            OQS_SIG_alg_dilithium_2,
-            OQS_SIG_alg_dilithium_3,
-            OQS_SIG_alg_dilithium_5,
-#else
-            OQS_SIG_alg_ml_dsa_44,
-            OQS_SIG_alg_ml_dsa_65,
-            OQS_SIG_alg_ml_dsa_87,
+    OQS_SIG_alg_dilithium_2,
+    OQS_SIG_alg_dilithium_3,
+    OQS_SIG_alg_dilithium_5,
 #endif
-    };
+};
 
-    // Test algorithms with every message of different sizes
-    for (size_t i = 0; i < DILITHIUM_SIGNATURE_VARIANTS_NUMBER; i++) {
-        puts("Short message");
-        run_signature_scheme_performance_analysis(signature_algs[i], short_message);
-        puts("Medium message");
-        run_signature_scheme_performance_analysis(signature_algs[i], medium_message);
-        puts("Long message");
-        run_signature_scheme_performance_analysis(signature_algs[i], long_message);
-    }
+int main(int argc, char **argv) {
+    return signature_benchmark_main(argc, argv, "CRYSTALS_Dilithium.csv", algorithms,
+                                    sizeof algorithms / sizeof algorithms[0]);
 }
-

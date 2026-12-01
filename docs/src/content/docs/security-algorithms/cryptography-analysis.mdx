@@ -1,6 +1,6 @@
 ---
 title: Cryptography Analysis
-description: Performance and memory analysis of cryptographic primitives like ECC, KEM, and RSA.
+description: Benchmarks of RSA and ECDSA against post-quantum KEMs and signature schemes, with correctness checks.
 ---
 
 import { Aside, Steps, Badge, Card, CardGrid } from '@astrojs/starlight/components'
@@ -12,68 +12,70 @@ import { GroupName, TextBlock } from '../../../components/components'
 </div>
 
 <TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
-A framework for measuring and comparing the computational performance and memory footprint of various cryptographic schemes, including Elliptic Curve Cryptography (ECC), Key Encapsulation Mechanisms (KEM), and RSA.
+Benchmarks that compare classical public-key cryptography (RSA and ECDSA from OpenSSL 3) with post-quantum key encapsulation mechanisms and signature schemes from liboqs, using one measurement protocol for every algorithm and checking every result.
 </TextBlock>
 
 ## Scope of Analysis
 
-The project provides tools to benchmark several categories of cryptographic algorithms:
-
 <CardGrid>
   <Card title="ECC" icon="random">
-    Elliptic Curve Cryptography performance metrics across different curves (e.g., `secp224r1`).
+    ECDSA on P-224, P-256, P-384 and P-521, each with the hash that matches the curve (SHA-224 to SHA-512).
   </Card>
 
   <Card title="KEM" icon="key">
-    Key Encapsulation Mechanisms evaluation for secure key exchange.
+    ML-KEM (FIPS 203) and round-3 Kyber, sntrup761 (Streamlined NTRU Prime), FrodoKEM and BIKE, each followed by HKDF-SHA256 and AES-256-GCM encryption of the messages.
   </Card>
 
   <Card title="RSA" icon="shield">
-    Comparison of classic RSA performance with modern alternatives.
+    RSA-OAEP (SHA-256) encryption with 2048-, 3072- and 4096-bit keys as the classical baseline.
   </Card>
 
   <Card title="Signatures" icon="pen">
-    Efficiency analysis of digital signature schemes.
+    Falcon-512/1024 and ML-DSA-44/65/87 (FIPS 204, the standardised CRYSTALS-Dilithium).
   </Card>
 </CardGrid>
 
 ## Measured Metrics
 
-For each algorithm, the framework tracks two primary categories of data:
+### 1. Execution Time
+- Every program runs 5 warm-up repetitions and then 100 measured repetitions of the whole sequence of operations (key generation, encapsulation and decapsulation or encryption and decryption, signing and verification) for every variant.
+- Each operation is timed on its own with the monotonic wall clock; the CSV reports the median, 95th percentile, mean and minimum in microseconds.
+- Messages of 32, 230 and 766 bytes are encrypted or signed in full.
 
-### 1. Memory Usage
-- **Virtual Memory (VmSize)**: Total virtual memory allocated by the process.
-- **Resident Set Size (RSS)**: Actual physical memory occupied by the process.
-- Measurements are taken at key stages: initialization, key generation, operation (encryption/signing), and verification.
+### 2. Sizes
+- Public key, secret key and ciphertext or signature sizes in bytes for every variant.
+- Process memory (RSS, VmSize) is no longer reported: it only grows during a run and mostly measures the program, not the algorithm.
 
-### 2. Execution Time
-- Precise timing of core cryptographic operations.
-- Multiple runs are conducted to ensure statistical significance and identify outliers.
-
-## Technical Details
-
-### Implementation
-- **C-based Tooling**: The core measurement logic is implemented in C for low-level access to system metrics.
-- **System Calls**: Uses Linux-specific process information to extract memory statistics accurately.
-
-### Components
-- `measure_performance.c`: Core logic for tracking time and memory.
-- `utils.c`: Helper functions for cryptographic setup and data management.
+### 3. Correctness
+- Every repetition checks that shared secrets agree, decryption returns the whole message and signatures verify, and that a modified ciphertext, message or signature is rejected. Any failure makes the program exit with status 1.
 
 ## Usage
 
-<Steps>
-1. **Build the analyzer**
-   ```bash
-   cmake .
-   make
-   ```
+Requires CMake 3.16+, OpenSSL 3 development headers and, for the post-quantum programs, liboqs (the results were measured with liboqs 0.16.0). The project README shows how to build liboqs.
 
-2. **Run Benchmarks**
-   Execute the generated benchmark tools for specific algorithms to generate performance reports.
+<Steps>
+1. **Build the benchmarks** (out of source, from the project directory)
+   ```bash
+   cmake -S . -B build -DCMAKE_PREFIX_PATH=<liboqs install prefix>
+   cmake --build build
+   ```
+   Without liboqs only `RSA_analysis` and `ECC_analysis` are built.
+
+2. **Run a benchmark**
+   ```bash
+   ./build/Kyber_analysis              # writes Kyber.csv to the current directory
+   ./build/ECC_analysis -n 20 -o /tmp/ecc.csv
+   ```
+   `-n` sets the measured repetitions (default 100), `-w` the warm-up repetitions (default 5) and `-o` the CSV file.
+
+3. **Run the tests**
+   ```bash
+   ctest --test-dir build
+   ```
+   Each program runs twice with a tiny repetition count, once with `-o`, and once with `--inject-fault`, which must fail.
 </Steps>
 
 <Aside type="note">
-Detailed performance logs and comparisons can be found in the project's `PerformanceAnalysis.md`.
+The `results/` directory holds the CSV files of the last full run and the environment it ran on; `PerformanceAnalysis.md` summarises them in tables.
 Explore the source at [Security_Algorithms/Cryptography-Analysis](https://github.com/ibra-kdbra/Math-Problems/tree/main/Security_Algorithms/Cryptography-Analysis).
 </Aside>

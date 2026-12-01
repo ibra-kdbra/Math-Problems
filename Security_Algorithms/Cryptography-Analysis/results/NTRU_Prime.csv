@@ -1,0 +1,10 @@
+family,algorithm,operation,message_bytes,iterations,median_us,p95_us,mean_us,min_us,public_key_bytes,secret_key_bytes,ciphertext_or_signature_bytes,library
+KEM,sntrup761,keygen,0,100,5437.188,10001.496,6294.034,4111.028,1158,1763,1039,liboqs 0.16.0
+KEM,sntrup761,encaps,0,100,104.483,174.146,115.813,78.880,1158,1763,1039,liboqs 0.16.0
+KEM,sntrup761,decaps,0,100,190.955,322.075,295.148,143.397,1158,1763,1039,liboqs 0.16.0
+KEM,sntrup761,dem_encrypt,32,100,26.208,40.166,24.845,7.546,1158,1763,1039,liboqs 0.16.0
+KEM,sntrup761,dem_decrypt,32,100,4.730,7.331,5.198,3.025,1158,1763,1039,liboqs 0.16.0
+KEM,sntrup761,dem_encrypt,230,100,4.506,6.230,4.750,3.178,1158,1763,1039,liboqs 0.16.0
+KEM,sntrup761,dem_decrypt,230,100,3.521,5.005,3.723,2.519,1158,1763,1039,liboqs 0.16.0
+KEM,sntrup761,dem_encrypt,766,100,4.733,7.136,5.167,3.258,1158,1763,1039,liboqs 0.16.0
+KEM,sntrup761,dem_decrypt,766,100,3.927,6.036,5.102,2.616,1158,1763,1039,liboqs 0.16.0

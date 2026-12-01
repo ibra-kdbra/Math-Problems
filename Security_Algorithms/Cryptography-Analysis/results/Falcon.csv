@@ -1,0 +1,15 @@
+family,algorithm,operation,message_bytes,iterations,median_us,p95_us,mean_us,min_us,public_key_bytes,secret_key_bytes,ciphertext_or_signature_bytes,library
+Signature,Falcon-512,keygen,0,100,5742.211,13633.526,7225.356,3669.905,897,1281,752,liboqs 0.16.0
+Signature,Falcon-512,sign,32,100,208.594,286.428,317.210,159.077,897,1281,752,liboqs 0.16.0
+Signature,Falcon-512,verify,32,100,41.010,54.689,42.093,31.353,897,1281,752,liboqs 0.16.0
+Signature,Falcon-512,sign,230,100,201.502,244.590,202.815,155.810,897,1281,752,liboqs 0.16.0
+Signature,Falcon-512,verify,230,100,40.840,46.029,40.899,31.106,897,1281,752,liboqs 0.16.0
+Signature,Falcon-512,sign,766,100,204.835,286.882,276.586,157.083,897,1281,752,liboqs 0.16.0
+Signature,Falcon-512,verify,766,100,41.860,49.376,42.860,31.863,897,1281,752,liboqs 0.16.0
+Signature,Falcon-1024,keygen,0,100,17485.896,33046.294,19237.763,11865.777,1793,2305,1462,liboqs 0.16.0
+Signature,Falcon-1024,sign,32,100,398.272,459.045,433.744,312.437,1793,2305,1462,liboqs 0.16.0
+Signature,Falcon-1024,verify,32,100,73.092,87.192,79.421,61.591,1793,2305,1462,liboqs 0.16.0
+Signature,Falcon-1024,sign,230,100,384.590,545.904,462.144,309.951,1793,2305,1462,liboqs 0.16.0
+Signature,Falcon-1024,verify,230,100,75.537,91.573,73.295,61.850,1793,2305,1462,liboqs 0.16.0
+Signature,Falcon-1024,sign,766,100,393.795,444.144,442.306,309.824,1793,2305,1462,liboqs 0.16.0
+Signature,Falcon-1024,verify,766,100,78.392,95.709,75.774,62.478,1793,2305,1462,liboqs 0.16.0
