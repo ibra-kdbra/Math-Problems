@@ -133,7 +133,7 @@ def test_documented_keyword_call_and_legacy_method_name():
         max_iterations=1000,
         objective_function=quadratic,
     )
-    best_x, best_f, history = FA.doRun()
+    _best_x, best_f, _history = FA.doRun()
     assert best_f == pytest.approx(-19 / 3, abs=1e-3)
 
 

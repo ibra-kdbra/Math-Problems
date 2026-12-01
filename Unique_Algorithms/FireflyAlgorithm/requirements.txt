@@ -1,4 +1,6 @@
 # Runtime
 numpy==2.5.5
+# Plots and animations (--plot, --animate)
+matplotlib==3.11.2
 # Tests
 pytest==9.2.0

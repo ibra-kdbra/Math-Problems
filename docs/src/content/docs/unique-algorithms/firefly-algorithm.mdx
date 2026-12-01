@@ -3,7 +3,13 @@ title: Firefly Algorithm
 description: Nature-inspired metaheuristic optimization algorithm based on the flashing behavior of fireflies.
 ---
 
-import { GroupName, TextBlock } from '../../../components/components'
+import { GroupName, TextBlock, Album, ControlsTable } from '../../../components/components'
+
+export const fireflyImages = [
+  { src: '/imgs/firefly_algorithm/rastrigin.png', alt: 'Convergence curve and search map of the Firefly Algorithm on the 2-D Rastrigin function', caption: 'Rastrigin: best and mean value per generation (log scale) and the swarm on the landscape.' },
+  { src: '/imgs/firefly_algorithm/himmelblau.png', alt: 'Convergence curve and search map of the Firefly Algorithm on Himmelblau function', caption: 'Himmelblau: the swarm settles in one of the four equal minima.' },
+  { src: '/imgs/firefly_algorithm/himmelblau.gif', alt: 'Animation of the fireflies moving over the Himmelblau landscape', caption: 'The swarm over the landscape, one frame per few generations.' }
+];
 
 <div class="space-y-0">
 <GroupName>Unique Algorithms</GroupName>
@@ -63,31 +69,46 @@ The algorithm operates on a population of fireflies, each representing a potenti
   only if it improves its value; positions are clipped to the search box after every generation.
 </TextBlock>
 
+<Album title="Convergence and search maps" images={fireflyImages} columns={3} />
+
 ## Implementation Details
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-The Firefly Algorithm implementation minimises any function `f(x) -> float` of a 1-D NumPy array `x`:
+The Firefly Algorithm implementation minimises a function written as `f(x)` (a 1-D NumPy array), as `f(X, D)` (position and dimension, detected from the signature), or, with `vectorized=True`, as `f(X)` over the whole swarm of shape `(n, D)`:
 </TextBlock>
 
 ### Test Functions
 ```python
 import numpy as np
 
-def test_function(x):            # minimum -19/3 at (-8/3, -10/3)
-    x1, x2 = x[0], x[1]
+def test_function(X, D):         # minimum -19/3 at (-8/3, -10/3)
+    x1 = X[0]
+    x2 = X[1]
     return x1**2 - x1*x2 + x2**2 + 2*x1 + 4*x2 + 3
 
-def RastriginFunc(x):            # minimum 0 at the origin
-    return 10*len(x) + np.sum(x**2 - 10*np.cos(2*np.pi*x))
+def RastriginFunc(X, D):         # minimum 0 at the origin
+    funsum = 0
+    for i in range(D):
+        x = X[i]
+        funsum += x**2 - 10*np.cos(2*np.pi*x)
+    funsum += 10*D
+    return funsum
 
-def StyblinskiTangFunc(x):       # minimum -39.16617*D at x_i = -2.903534
-    return 0.5*np.sum(x**4 - 16*x**2 + 5*x)
+def StyblinskiTangFunc(X, D):    # minimum -39.16617*D at x_i = -2.903534
+    funsum = 0
+    for i in range(D):
+        x = X[i]
+        funsum += (x**4) - 16*(x**2) + 5*x
+    funsum *= 0.5
+    return funsum
 ```
+`benchmarks.py` ships these (as `test`, `RastriginFunc`, `StyblinskiTangFunc`) together with sphere, Rosenbrock, six-hump camel back, Ackley, Griewank and Himmelblau; every function accepts one point or a batch.
 
 ### Algorithm Configuration
 ```python
 from FireflyAlgorithm import FireflyAlgorithm
 
+# FireflyAlgorithm(D, Lb, Ub, n, alpha, beta0, gamma, theta, iter_max, func)
 FA = FireflyAlgorithm(
     dimensions=2,      # D: Number of dimensions
     lower_bound=-5,     # Lb: Lower boundary
@@ -97,14 +118,13 @@ FA = FireflyAlgorithm(
     beta0=1.0,         # Attractiveness at r=0
     gamma=0.01,         # Light absorption coefficient
     theta=0.97,        # Parameter reduction factor
-    max_iterations=1000, # Maximum iterations
-    objective_function=test_function,
+    max_iterations=1000, # iter_max: Maximum iterations
+    objective_function=test_function,   # func
     seed=1,             # optional: reproducible runs
     verbose=False,      # optional: one progress line per generation
 )
 ```
-The ten parameters may also be passed positionally in the order shown. Defaults: `population=25`, `alpha=0.5`,
-`beta0=1.0`, `gamma=0.01`, `theta=0.97`, `max_iterations=500`.
+The ten parameters may be passed positionally in the order shown, and each may be given by keyword under either name (`dimensions` or `D`, `lower_bound` or `Lb`, `upper_bound` or `Ub`, `population` or `n`, `max_iterations` or `iter_max`, `objective_function` or `func`). Defaults: `population=25`, `alpha=0.5`, `beta0=1.0`, `gamma=0.01`, `theta=0.97`, `max_iterations=500`.
 
 ## Parameter Analysis
 
@@ -168,16 +188,48 @@ The algorithm exhibits favorable computational characteristics:
 ```python
 # Initialize and run the algorithm
 FA = FireflyAlgorithm(2, -5, 5, 5, 1.0, 1.0, 0.01, 0.97, 1000, test_function, seed=1)
-best_x, best_f, history = FA.run()
-print("Optimal solution:", best_x, best_f)   # about [-2.6667 -3.3333] -6.3333
+ans = FA.doRun()
+print("Minimal", ans)                        # Minimal -6.33333...
+best_x, best_f, history = ans                # the point, its value, the best value per generation
 ```
-`run()` returns the best point, its value and the best value after each generation; nothing is printed unless
-`verbose=True`. `doRun()` is an alias of `run()`.
+`run()` (also named `doRun()`) returns a `FireflyResult`: a `float` equal to the best value, so it prints, compares and calculates like a number, that unpacks and indexes like the tuple `(x, fun, history)` and carries `x`, `fun`, `history`, `mean_history`, `nfev` and `snapshots`. Nothing is printed unless `verbose=True`.
 </TextBlock>
+
+## Command Line
+
+`python3 FireflyAlgorithm.py --help` lists every option; the main ones:
+
+<ControlsTable
+  title="Options"
+  controls={[
+    { key: '-f NAME', description: 'Test function (--list shows them); without it all are run.' },
+    { key: '-d D, -n N, -i N', description: 'Number of variables, fireflies (default 25) and generations (default 500).' },
+    { key: '--alpha, --beta0, --gamma, --theta', description: 'The algorithm parameters; gamma defaults to 1 / (box width)^2.' },
+    { key: '--seed N, --runs N', description: 'Random seed; number of independent runs, printed as min / median / max.' },
+    { key: '--plot PATH', description: 'Convergence curve and, for D = 2, the search map (png, svg or pdf).' },
+    { key: '--animate PATH', description: 'GIF of the fireflies over the 2-D landscape.' },
+  ]}
+/>
+
+## Measured Results
+
+Median (worst) distance of the best value to the known minimum over seeds 0 to 4, $\alpha_0 = 1$, $\beta_0 = 1$, $\gamma = 0.01$, $\theta = 0.97$:
+
+| Function | D | n | Generations | Result |
+| --- | --- | --- | --- | --- |
+| quadratic | 2 | 5 | 1000 | below 1e-14, every seed |
+| sphere | 10 | 5 | 1000 | 2.7e-25 (5.5e-25) |
+| sphere | 10 | 20 | 200 | 1.9e-4 (2.5e-4) |
+| Rastrigin | 2 | 20 | 200 | 2.5e-5 (1.5e-4) |
+| Rastrigin | 10 | 20 | 200 | 19 (42) |
+| Styblinski-Tang | 2 | 20 | 200 | 9.2e-6 (2.3e-5) |
+
+The move of a generation works on contiguous slices of the swarm sorted by brightness, and a vectorised objective removes the per-firefly Python call: 500 generations of 25 fireflies in 10-D Rastrigin take 0.33 s before, 0.28 s with the sliced move and 0.20 s with a vectorised objective as well (100 fireflies: 0.61 s, 0.46 s, 0.35 s).
+
 ## Implementation Notes
 
 <TextBlock size="sm" maxWidth="lg" isProse invertInDark>
-The Python implementation needs only NumPy (`pip install -r requirements.txt`), uses one seedable random generator,
-vectorises the moves with NumPy, and ships a pytest suite (`python3 -m pytest`) that checks the README quadratic,
-sphere, Rastrigin and Styblinski-Tang results, the search-box constraint and reproducibility.
+The Python implementation needs NumPy (and Matplotlib for plots; `pip install -r requirements.txt`), uses one seedable random generator,
+vectorises the moves with NumPy, and ships a pytest suite (`python3 -m pytest`) that checks the quadratic,
+sphere, Rastrigin and Styblinski-Tang results, the call conventions, the search-box constraint, plots and reproducibility.
 </TextBlock>
