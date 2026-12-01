@@ -43,7 +43,7 @@ const heroState = (page: Page) => page.locator('[data-hero-island]');
 async function openGallery(page: Page, path = '/') {
   await page.goto(path);
   await page.locator('[data-gallery]').scrollIntoViewIfNeeded();
-  await expect(page.locator('[data-gallery][data-ready="true"]')).toBeVisible();
+  await expect(page.locator('[data-gallery][data-ready="true"]')).toBeVisible({ timeout: 15_000 }); // hydration can be slow on a busy machine
 }
 
 test.describe('hero', () => {

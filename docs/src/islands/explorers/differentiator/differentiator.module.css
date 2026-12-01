@@ -1,0 +1,285 @@
+.canvas {
+  cursor: grab;
+  outline-offset: -3px;
+  touch-action: none;
+}
+
+.canvas:active {
+  cursor: grabbing;
+}
+
+.results {
+  display: grid;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+
+.resultRow {
+  display: grid;
+  grid-template-columns: minmax(5.5rem, auto) minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+
+.resultName {
+  color: var(--color-fg-muted);
+  font-size: var(--text-xs);
+  font-weight: 650;
+}
+
+.resultBody {
+  min-inline-size: 0;
+  position: relative;
+  overflow-x: auto;
+  padding-block: var(--space-1);
+  color: var(--color-fg);
+  font-size: var(--text-md);
+}
+
+@media (max-width: 30rem) {
+  .resultRow {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-0-5);
+  }
+}
+
+.muted {
+  color: var(--color-fg-muted);
+  font-size: var(--text-sm);
+}
+
+.note {
+  margin: 0;
+  color: var(--color-fg-subtle);
+  font-size: var(--text-xs);
+  line-height: var(--leading-snug);
+}
+
+.panel {
+  display: grid;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+
+.panelHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+}
+
+/* ---- expression tree ------------------------------------------------------------------- */
+.treeScroll {
+  overflow: auto;
+  max-inline-size: 100%;
+  max-block-size: 28rem;
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--stage-bg);
+  color: var(--stage-ink);
+}
+
+.tree {
+  display: block;
+  margin-inline: auto;
+  max-inline-size: none;
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.edge {
+  stroke: var(--stage-ink-muted);
+  stroke-opacity: 0.55;
+  stroke-width: 1.25;
+  stroke-dasharray: 80;
+  stroke-dashoffset: 80;
+  animation: draw 420ms var(--ease-out) forwards;
+}
+
+.edge[data-on] {
+  stroke: var(--color-accent);
+  stroke-opacity: 1;
+  stroke-width: 2;
+}
+
+.treeNode {
+  opacity: 0;
+  animation: pop 360ms var(--ease-out) forwards;
+}
+
+.treeNode rect {
+  fill: var(--color-surface);
+  stroke: var(--stage-ink-muted);
+  stroke-width: 1.25;
+}
+
+.treeNode text {
+  fill: var(--stage-ink);
+}
+
+.treeNode[data-kind='operator'] rect {
+  fill: var(--color-accent-soft);
+  stroke: var(--color-accent-border);
+}
+
+.treeNode[data-kind='function'] rect {
+  fill: color-mix(in srgb, var(--domain-3) 18%, var(--color-surface));
+  stroke: var(--domain-3);
+}
+
+.treeNode[data-kind='variable'] rect {
+  fill: color-mix(in srgb, var(--domain-1) 16%, var(--color-surface));
+  stroke: var(--domain-1);
+}
+
+.treeNode[data-kind='constant'] rect {
+  fill: color-mix(in srgb, var(--domain-4) 20%, var(--color-surface));
+  stroke: var(--domain-4);
+}
+
+.treeNode[data-on] rect {
+  stroke: var(--color-accent);
+  stroke-width: 2.5;
+}
+
+.tree[data-dimmed] .treeNode:not([data-on]) {
+  opacity: 0.4;
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.85);
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .edge,
+  .treeNode {
+    animation: none;
+    opacity: 1;
+    stroke-dashoffset: 0;
+  }
+  .tree[data-dimmed] .treeNode:not([data-on]) {
+    opacity: 0.4;
+  }
+}
+
+/* ---- derivation steps ------------------------------------------------------------------ */
+.steps {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  display: grid;
+  gap: var(--space-1);
+  min-inline-size: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-inline-start: 3px solid var(--color-accent-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  cursor: default;
+}
+
+.step:hover,
+.step:focus-within,
+.step[data-active] {
+  border-color: var(--color-accent-border);
+  border-inline-start-color: var(--color-accent);
+  background: var(--color-accent-soft);
+}
+
+.stepHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+}
+
+.stepTitle {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 650;
+  color: var(--color-heading);
+}
+
+.stepRule {
+  color: var(--color-fg-muted);
+  font-size: var(--text-xs);
+}
+
+.stepMath {
+  min-inline-size: 0;
+  overflow-x: visible;
+  padding-block: var(--space-0-5);
+  font-size: var(--text-sm);
+}
+
+.stepButton {
+  all: unset;
+  display: block;
+  box-sizing: border-box;
+  min-inline-size: 0;
+  inline-size: 100%;
+  cursor: pointer;
+}
+
+.stepButton:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+/* ---- Taylor table ---------------------------------------------------------------------- */
+.table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.table th,
+.table td {
+  padding: var(--space-1-5) var(--space-3);
+  border-block-end: 1px solid var(--color-border);
+  text-align: start;
+  white-space: nowrap;
+}
+
+.table th {
+  color: var(--color-fg-muted);
+  font-size: var(--text-xs);
+  font-weight: 650;
+}
+
+.table td.num {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+
+.tableScroll {
+  overflow-x: auto;
+  max-inline-size: 100%;
+}
+
+.fallbackSvg {
+  inline-size: 100%;
+  block-size: 100%;
+}

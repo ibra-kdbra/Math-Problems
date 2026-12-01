@@ -1,0 +1,311 @@
+.svg {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  font-family: var(--font-sans);
+}
+
+.title {
+  fill: var(--stage-ink);
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.note {
+  fill: var(--stage-ink-muted);
+  font-size: 9px;
+}
+
+.noteMono {
+  fill: var(--stage-ink-muted);
+  font-size: 9px;
+  font-family: var(--font-mono);
+}
+
+.node {
+  fill: var(--stage-bg);
+  stroke: var(--stage-ink-muted);
+  stroke-width: 1.2;
+}
+
+.node[data-on] {
+  fill: var(--color-accent);
+  stroke: var(--color-accent-strong);
+}
+
+.node[data-target] {
+  stroke: var(--domain-2);
+  stroke-width: 2.5;
+}
+
+.cellBox {
+  fill: none;
+  stroke: var(--stage-ink-muted);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+  rx: 6;
+}
+
+.sbox {
+  fill: color-mix(in srgb, var(--domain-3) 14%, transparent);
+  stroke: var(--domain-3);
+  stroke-width: 1;
+  rx: 6;
+}
+
+.edge {
+  fill: none;
+  stroke: var(--stage-ink-muted);
+  stroke-opacity: 0.22;
+  stroke-width: 1;
+}
+
+.route {
+  fill: none;
+  stroke: var(--color-accent);
+  stroke-width: 2;
+}
+
+.link {
+  fill: none;
+  stroke: var(--color-accent);
+  stroke-opacity: 0.65;
+  stroke-width: 1.6;
+}
+
+.outGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-1-5);
+  max-inline-size: 22rem;
+}
+
+.out {
+  display: grid;
+  gap: 1px;
+  place-items: center;
+  min-block-size: 2.75rem;
+  padding: var(--space-1);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-fg);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.out[data-balanced='true'] {
+  border-color: var(--color-success);
+  background: color-mix(in srgb, var(--color-success) 14%, var(--color-surface));
+}
+
+.out[data-balanced='false'] {
+  border-color: var(--color-danger);
+  background: color-mix(in srgb, var(--color-danger) 10%, var(--color-surface));
+}
+
+.out[aria-pressed='true'] {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}
+
+.out small {
+  color: var(--color-fg-muted);
+  font-size: 0.65rem;
+}
+
+.bitGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-1-5);
+}
+
+.bitButton {
+  display: grid;
+  min-block-size: 2.5rem;
+  place-items: center;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-fg);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.bitButton[aria-pressed='true'] {
+  border-color: var(--domain-2);
+  background: color-mix(in srgb, var(--domain-2) 22%, var(--color-surface));
+  color: var(--color-fg);
+  font-weight: 700;
+}
+
+.card {
+  display: grid;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+
+.table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.table th,
+.table td {
+  padding: var(--space-1) var(--space-2);
+  border-block-end: 1px solid var(--color-border);
+  text-align: start;
+  white-space: nowrap;
+}
+
+.table th {
+  color: var(--color-fg-muted);
+  font-weight: 650;
+}
+
+.table td.mono,
+.mono {
+  font-family: var(--font-mono);
+}
+
+.table tr[data-active] td {
+  background: var(--color-accent-soft);
+}
+
+.heat {
+  inline-size: 100%;
+  border-collapse: separate;
+  border-spacing: 2px;
+  table-layout: fixed;
+  font-size: 0.68rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.heat th {
+  color: var(--color-fg-muted);
+  font-weight: 600;
+  text-align: center;
+}
+
+.heat td {
+  padding: 0;
+  text-align: center;
+}
+
+.heat button {
+  all: unset;
+  display: block;
+  box-sizing: border-box;
+  inline-size: 100%;
+  padding-block: var(--space-1);
+  border-radius: 3px;
+  background: var(--heat, var(--color-surface-2));
+  color: var(--color-fg);
+  cursor: pointer;
+  text-align: center;
+}
+
+.heat button:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 1px;
+}
+
+.scroll {
+  overflow: auto;
+  max-inline-size: 100%;
+  max-block-size: 20rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.good {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-inline-start: 4px solid var(--color-success);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  font-size: var(--text-sm);
+}
+
+.caution {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-inline-start: 4px solid var(--color-caution);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  font-size: var(--text-sm);
+}
+
+.small {
+  margin: 0;
+  color: var(--color-fg-muted);
+  font-size: var(--text-xs);
+  line-height: var(--leading-snug);
+}
+
+.chart {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+  font-family: var(--font-sans);
+}
+
+.chart text {
+  fill: var(--color-fg-muted);
+  font-size: 9px;
+}
+
+.chartBar {
+  fill: var(--domain-3);
+}
+
+.chartBar[data-current] {
+  fill: var(--color-accent);
+}
+
+.rules {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.ruleRow {
+  display: grid;
+  grid-template-columns: minmax(6rem, auto) minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--space-3);
+  min-inline-size: 0;
+  position: relative;
+  overflow-x: auto;
+}
+
+.ruleName {
+  color: var(--color-heading);
+  font-size: var(--text-sm);
+  font-weight: 650;
+}
+
+.fallbackSvg {
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.formulaStack {
+  display: grid;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  position: relative;
+  overflow-x: auto;
+}

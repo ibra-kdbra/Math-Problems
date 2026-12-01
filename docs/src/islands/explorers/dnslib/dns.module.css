@@ -1,0 +1,262 @@
+.hex {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  outline-offset: -3px;
+  font-family: var(--font-mono);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.hex text {
+  pointer-events: none;
+}
+
+.cell rect {
+  fill: var(--cell-fill, var(--color-surface-2));
+  stroke: var(--cell-stroke, transparent);
+  stroke-width: 1;
+  rx: 3;
+  transition: fill-opacity var(--duration-fast) var(--ease-out);
+}
+
+.cell[data-dim] {
+  opacity: 0.45;
+}
+
+.cell[data-active] rect {
+  stroke: var(--color-accent);
+  stroke-width: 2;
+}
+
+.cell[data-cursor] rect {
+  stroke: var(--stage-ink);
+  stroke-width: 2;
+}
+
+.cell[data-error] rect {
+  fill: color-mix(in srgb, var(--color-danger) 55%, var(--color-surface));
+  stroke: var(--color-danger);
+  stroke-width: 2.5;
+}
+
+.cell[data-unparsed] rect {
+  fill: var(--color-surface-3);
+  stroke-dasharray: 3 2;
+  stroke: var(--stage-ink-muted);
+}
+
+.cell text {
+  fill: var(--stage-ink);
+  font-size: 12px;
+}
+
+.ascii {
+  fill: var(--stage-ink-muted);
+  font-size: 11px;
+}
+
+.asciiOn {
+  fill: var(--stage-ink);
+  font-weight: 700;
+}
+
+.gutter {
+  fill: var(--stage-ink-muted);
+  font-size: 10px;
+}
+
+.arrow {
+  fill: none;
+  stroke: var(--domain-4);
+  stroke-width: 1.6;
+  opacity: 0.8;
+}
+
+.arrow[data-on] {
+  stroke: var(--color-accent);
+  stroke-width: 2.4;
+  opacity: 1;
+}
+
+.arrowHead {
+  fill: var(--domain-4);
+}
+
+.kindId { --cell-fill: color-mix(in srgb, var(--domain-1) 38%, var(--color-surface)); }
+.kindFlags { --cell-fill: color-mix(in srgb, var(--domain-2) 38%, var(--color-surface)); }
+.kindCount { --cell-fill: color-mix(in srgb, var(--domain-3) 38%, var(--color-surface)); }
+.kindLabel { --cell-fill: color-mix(in srgb, var(--domain-5) 34%, var(--color-surface)); }
+.kindRoot { --cell-fill: color-mix(in srgb, var(--domain-5) 18%, var(--color-surface)); }
+.kindPointer { --cell-fill: color-mix(in srgb, var(--domain-4) 48%, var(--color-surface)); --cell-stroke: var(--domain-4); }
+.kindType { --cell-fill: color-mix(in srgb, var(--domain-7) 36%, var(--color-surface)); }
+.kindClass { --cell-fill: color-mix(in srgb, var(--domain-9) 36%, var(--color-surface)); }
+.kindTtl { --cell-fill: color-mix(in srgb, var(--domain-6) 36%, var(--color-surface)); }
+.kindRdlength { --cell-fill: color-mix(in srgb, var(--domain-8) 34%, var(--color-surface)); }
+.kindRdata { --cell-fill: color-mix(in srgb, var(--domain-10) 40%, var(--color-surface)); }
+.kindOption { --cell-fill: color-mix(in srgb, var(--domain-11) 42%, var(--color-surface)); }
+
+.swatch {
+  display: inline-block;
+  inline-size: 0.8rem;
+  block-size: 0.8rem;
+  margin-inline-end: var(--space-1-5);
+  border: 1px solid var(--color-border-strong);
+  border-radius: 3px;
+  vertical-align: -0.1em;
+}
+
+.key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--color-fg-muted);
+  font-size: var(--text-xs);
+}
+
+.detail {
+  display: grid;
+  gap: var(--space-1);
+  min-block-size: 5.5rem;
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  font-size: var(--text-sm);
+}
+
+.detailTitle {
+  margin: 0;
+  color: var(--color-heading);
+  font-weight: 650;
+}
+
+.detailLine {
+  margin: 0;
+  color: var(--color-fg-muted);
+  font-size: var(--text-xs);
+  overflow-wrap: anywhere;
+}
+
+.mono {
+  font-family: var(--font-mono);
+}
+
+.error {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-danger);
+  border-radius: var(--radius-md);
+  background: var(--color-danger-bg);
+  color: var(--color-danger);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.ok {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-inline-start: 3px solid var(--color-success);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-fg-muted);
+  font-size: var(--text-xs);
+}
+
+.fields {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-xs);
+}
+
+.fields th,
+.fields td {
+  padding: var(--space-1) var(--space-2);
+  border-block-end: 1px solid var(--color-border);
+  text-align: start;
+  vertical-align: top;
+}
+
+.fields th {
+  position: sticky;
+  inset-block-start: 0;
+  background: var(--color-surface);
+  color: var(--color-fg-muted);
+  font-weight: 650;
+}
+
+.fields tr[data-active] td {
+  background: var(--color-accent-soft);
+}
+
+.fields td.mono {
+  font-family: var(--font-mono);
+  white-space: nowrap;
+}
+
+.fields tbody tr {
+  cursor: default;
+}
+
+.scroll {
+  overflow: auto;
+  max-inline-size: 100%;
+  max-block-size: 22rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.pre {
+  margin: 0;
+  padding: var(--space-3);
+  overflow: auto;
+  max-block-size: 20rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-code-bg);
+  color: var(--color-code-fg);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+  tab-size: 8;
+}
+
+.recordCard {
+  display: grid;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.row2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2) var(--space-3);
+}
+
+.flags {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-1) var(--space-3);
+}
+
+.fallbackSvg {
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.formulaStack {
+  display: grid;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  position: relative;
+  overflow-x: auto;
+}

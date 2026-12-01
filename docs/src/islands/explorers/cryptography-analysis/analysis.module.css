@@ -1,0 +1,207 @@
+.chart {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  font-family: var(--font-sans);
+}
+
+.stageBody {
+  inline-size: 100%;
+  block-size: 100%;
+  overflow: hidden;
+  outline-offset: -3px;
+}
+
+.gridLine {
+  stroke: var(--stage-grid);
+  stroke-width: 1;
+}
+
+.tick {
+  fill: var(--stage-ink-muted);
+  font-size: 9.5px;
+}
+
+.axisTitle {
+  fill: var(--stage-ink-muted);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.rowLabel {
+  fill: var(--stage-ink);
+  font-size: 11px;
+}
+
+.rowLabelActive {
+  font-weight: 700;
+}
+
+.rowBackground {
+  fill: var(--color-accent-soft);
+  opacity: 0.55;
+}
+
+.valueLabel {
+  fill: var(--stage-ink);
+  font-size: 9.5px;
+  font-family: var(--font-mono);
+}
+
+.whisker line {
+  stroke: var(--stage-ink);
+  stroke-width: 1.4;
+  stroke-opacity: 0.8;
+}
+
+.pointText {
+  fill: #fff;
+  font-size: 8px;
+  font-weight: 700;
+  pointer-events: none;
+}
+
+.pointLabel {
+  fill: var(--stage-ink);
+  font-size: 11px;
+  font-weight: 650;
+  paint-order: stroke;
+  stroke: var(--stage-bg);
+  stroke-width: 3px;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1-5);
+}
+
+.swatch {
+  display: inline-block;
+  inline-size: 0.65rem;
+  block-size: 0.65rem;
+  margin-inline-end: var(--space-1-5);
+  border-radius: 50%;
+  vertical-align: -0.05em;
+}
+
+.swatchSquare {
+  border-radius: 2px;
+}
+
+.detail {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  font-size: var(--text-sm);
+  min-block-size: 6.5rem;
+}
+
+.detailTitle {
+  margin: 0;
+  color: var(--color-heading);
+  font-weight: 650;
+}
+
+.detailLine {
+  margin: 0;
+  color: var(--color-fg-muted);
+  font-size: var(--text-xs);
+}
+
+.table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.table th,
+.table td {
+  padding: var(--space-1) var(--space-2);
+  border-block-end: 1px solid var(--color-border);
+  text-align: start;
+  white-space: nowrap;
+}
+
+.table th {
+  position: sticky;
+  inset-block-start: 0;
+  background: var(--color-surface);
+}
+
+.table th button {
+  all: unset;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-fg-muted);
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.table th button:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.table tr[data-active] td {
+  background: var(--color-accent-soft);
+}
+
+.table td.num {
+  text-align: end;
+  font-family: var(--font-mono);
+}
+
+.scroll {
+  overflow: auto;
+  max-inline-size: 100%;
+  max-block-size: 22rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.note {
+  margin: 0;
+  color: var(--color-fg-muted);
+  font-size: var(--text-xs);
+  line-height: var(--leading-snug);
+}
+
+.env {
+  margin: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-code-bg);
+  color: var(--color-code-fg);
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  line-height: 1.5;
+  overflow: auto;
+  white-space: pre-wrap;
+}
+
+.fallbackSvg {
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.formulaStack {
+  display: grid;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  position: relative;
+  overflow-x: auto;
+}
+
+.stack {
+  display: grid;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
