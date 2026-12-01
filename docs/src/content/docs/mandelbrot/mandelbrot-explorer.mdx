@@ -1,19 +1,19 @@
 ---
 title: Mandelbrot Set Explorer
-description: A Tkinter Mandelbrot set explorer in Python that renders with NumPy across worker processes and colours escape times with random sinusoidal palettes.
+description: A Tkinter Mandelbrot set explorer in Python that computes escape counts with NumPy across worker processes and paints them with random cyclic cosine palettes.
 ---
 
 import { GroupName, TextBlock, Album, ControlsTable } from '../../../components/components'
 
 export const mandelbrotExplorerImages = [
-  { src: '/imgs/mandelbrot_explorer/image.jpg', alt: 'A region near the main cardioid rendered by the explorer' }
+  { src: '/imgs/mandelbrot_explorer/image.jpg', alt: 'Spirals in the seahorse valley rendered by the explorer' }
 ];
 
 export const explorerControls = [
   { key: 'Left click', description: 'Zoom in 10x, centred on the clicked point' },
   { key: 'Right click', description: 'Zoom out 10x, centred on the clicked point' },
   { key: 'Ctrl + left click', description: 'Move the centre of the view to the clicked point' },
-  { key: 'Ctrl + right click / P', description: 'Draw the image again with a new random palette' },
+  { key: 'Ctrl + right click / P', description: 'Repaint with a new random palette (escape counts are kept)' },
   { key: 'Middle click / S', description: 'Save the image as output/<date>_<time>.png' },
 ];
 
@@ -23,61 +23,59 @@ export const explorerControls = [
 </div>
 
 <TextBlock size="lg" maxWidth="3xl" weight="medium" isProse invertInDark>
-A clickable Mandelbrot set explorer written in Python with Tkinter, Pillow and NumPy. Each view is computed with a vectorised escape-time loop, split into bands that a pool of worker processes renders in parallel, and coloured with a randomly generated palette.
+A Tkinter window onto the Mandelbrot set, written in Python with NumPy and Pillow. Click to dive in, right-click to back out, and repaint the picture with a new random palette whenever you like. Each view is split into bands that a pool of worker processes computes in parallel.
 </TextBlock>
 
 <Album title="Sample render" images={mandelbrotExplorerImages} columns={1} />
 
-## Mathematical Foundation
-
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-The Mandelbrot set is the set of complex numbers $c$ for which the iteration
-
-$$
-z_{n+1} = z_n^2 + c, \qquad z_0 = 0
-$$
-
-stays bounded. Once $|z_n| > 2$ the sequence is certain to diverge, so the program records the escape time: the first $n$ with $|z_n| > 2$, tested as $x^2 + y^2 > 4$ with $z_n = x + iy$. A point that has not escaped after the maximum number of iterations (200 by default) is treated as inside the set and drawn black.
+<TextBlock size="sm" maxWidth="3xl" isProse invertInDark>
+The image above: `python3 framework.py -x -0.74329 -y 0.13125 -r 0.001 -i 1500 -wi 900 -he 600 --seed 1`.
 </TextBlock>
 
-The escape-time loop for one point, from `mandelbrot.py`:
-
-```python
-def escape_time(re, im, iterations):
-    x = y = 0.0
-    for n in range(1, iterations + 1):
-        x, y = x * x - y * y + re, 2 * x * y + im
-        if x * x + y * y > BAILOUT:   # BAILOUT = 4.0
-            return n
-    return INSIDE                     # INSIDE = -1
-```
+## Escape Counts
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-The renderer `escape_times()` runs the same arithmetic on NumPy arrays holding every pixel of the view and drops points from the arrays as they escape; a test checks that it gives exactly the same escape times as the loop above.
+A complex number $c$ is in the Mandelbrot set when the orbit
+
+$$
+z_0 = 0, \qquad z_{n+1} = z_n^2 + c
+$$
+
+stays bounded. Once $|z_n| > 2$ the orbit is certain to diverge: for $|c| \le 2$ we get $|z_{n+1}| \ge |z_n|^2 - |c| > |z_n|(|z_n| - 1) > |z_n|$, and a point with $|c| > 2$ already has $|z_1| > 2$. The escape count is the first $n$ with $|z_n| > 2$; a point without one up to the iteration limit (200 by default) is treated as inside and drawn black. With $z = x + iy$ one step is
+
+$$
+x' = x^2 - y^2 + \operatorname{Re} c, \qquad y' = 2xy + \operatorname{Im} c
+$$
+
+and the bailout test $x'^2 + y'^2 > 4$ reuses the two squares in the next step, so no square root is taken.
+</TextBlock>
+
+<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
+Points of the main cardioid and the period-2 disc never escape and fill much of most views, so they are recognised directly and skipped. With $q = (x - \tfrac14)^2 + y^2$ the cardioid (the image of $|w| \le 1$ under $w \mapsto w/2 - w^2/4$) is $q\,(q + x - \tfrac14) \le \tfrac14 y^2$, and the disc is $(x + 1)^2 + y^2 \le \tfrac{1}{16}$.
 </TextBlock>
 
 ## The View
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-A view is a centre $x + iy$ (default $-0.75 + 0i$) and a radius $r$ (default 1.5): half the shorter side of the rectangle of the complex plane on screen, so a smaller radius means a deeper zoom. Pixel $(p_x, p_y)$ of a $w \times h$ image is the point
+A view is a centre $x_0 + iy_0$ (default $-0.75 + 0i$) and a radius $r$ (default 1.5): half the shorter side of the visible rectangle, so a smaller radius is a deeper zoom. For a $w \times h$ image the pixel spacing is $s = 2r / \min(w, h)$, and window position $(p_x, p_y)$ is the point
 
 $$
-c = x_{min} + \frac{p_x}{w}(x_{max} - x_{min}) + i\left(y_{max} - \frac{p_y}{h}(y_{max} - y_{min})\right)
+c = x_0 + \left(p_x - \tfrac{w}{2}\right) s + i\left(y_0 - \left(p_y - \tfrac{h}{2}\right) s\right)
 $$
 
-so the top of the image has the largest imaginary part. Zooming multiplies or divides the radius by 10 around the clicked point. Every redraw prints the time it took and the view as `x, y, radius`, which can be passed back on the command line.
+so the imaginary axis points up; pixels are sampled at their centres. A zoom moves the centre to the clicked point and divides or multiplies $r$ by 10. Every redraw prints the time it took and the view as options, e.g. `-x -0.75 -y 0.0 -r 1.5 -i 200`, ready to pass back on the command line.
 </TextBlock>
 
-## Colouring
+## Palettes
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-The palette has 257 entries. Entry 0 is black and is used only for points inside the set. Entries 1 to 256 are three sinusoids, one per RGB channel, each with a random period $P$ of 128 to 256 steps and a random phase $\varphi$:
+A palette has 257 colours. Colour 0 is black and is used only for points inside the set. Colours $1, \dots, 256$ form a closed loop: channel $k$ (red, green or blue) of colour $1 + j$ is
 
 $$
-\text{channel}(i) = \min\left(255, \left\lfloor 256\left(\tfrac{1}{2}\sin\left(\tfrac{2\pi}{P}\,i + \varphi\right) + \tfrac{1}{2}\right)\right\rfloor\right), \qquad i = 0, \dots, 255
+v_k(j) = 1 + \operatorname{round}\left(127\left(1 + \cos\left(\frac{2\pi m_k j}{256} + \varphi_k\right)\right)\right), \qquad j = 0, \dots, 255
 $$
 
-An escape time $n$ is drawn with entry $1 + (n - 1) \bmod 256$, so the colours cycle every 256 iterations and an escaping point never gets the inside colour (an entry that comes out pure black is replaced by (1, 1, 1)). Control + right click or the P key draws the same escape times with a new palette without recomputing them.
+with a random whole number of periods $m_k \in \{1, 2, 3\}$ and a random phase $\varphi_k$. Whole periods make colour 256 run smoothly back into colour 1, and every channel stays in $1, \dots, 255$, so an escaping point is never black. An escape count $n$ is painted with colour $1 + (n - 1) \bmod 256$, so the bands repeat every 256 iterations without a seam. Ctrl + right click or P paints the same escape counts with a new palette without recomputing them; `--seed` makes the sequence of palettes repeatable.
 </TextBlock>
 
 ## Controls
@@ -85,45 +83,49 @@ An escape time $n$ is drawn with entry $1 + (n - 1) \bmod 256$, so the colours c
 <ControlsTable controls={explorerControls} />
 
 <TextBlock size="sm" maxWidth="3xl" isProse invertInDark>
-On macOS with Tk 8.6 the right mouse button is reported as button 2 and the middle button as button 3; the program detects this, so the table above holds on every platform.
+Tk 8 on macOS numbers the right mouse button 2 and the middle one 3. The program asks Tk which windowing system it runs on and binds the buttons accordingly, so the table holds on every platform.
 </TextBlock>
 
 ## Command Line
 
 ```bash
+cd Mandelbrot/Mandelbrot-set-explorer
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
-.venv/bin/python framework.py                                   # the whole set
-.venv/bin/python framework.py -x -0.7436 -y 0.1318 -r 3E-4 -i 1000   # a spiral near the seahorse valley
+.venv/bin/python framework.py                                         # the whole set
+.venv/bin/python framework.py -x -0.74329 -y 0.13125 -r 0.001 -i 1500   # a seahorse-valley spiral
 ```
 
 | Option | Meaning | Default |
 | --- | --- | --- |
-| `-i`, `--iterations` | Maximum iterations per pixel | 200 |
+| `-i`, `--iterations` | Iteration limit per pixel | 200 |
 | `-x` | Real part of the centre | -0.75 |
 | `-y` | Imaginary part of the centre | 0 |
-| `-r`, `--radius` (old name `-m`, `--magnification`) | Half of the shorter side of the view; smaller zooms in | 1.5 |
-| `-wi`, `--width` / `-he`, `--height` | Image size in pixels | 90% of the screen height, square |
+| `-r`, `--radius` (also `-m`, `--magnification`) | Half the shorter side of the view; smaller zooms in | 1.5 |
+| `-wi`, `--width` / `-he`, `--height` | Image size in pixels; give one for a square | a square of 90% of the screen height |
 | `-s`, `--save` | Save every image that is drawn | off |
 | `-o`, `--out` | Folder for saved images | `output` |
 | `-nm`, `--noMulti` | Render in the main process only | off |
+| `--seed` | Seed of the random palettes | random |
 
 <TextBlock size="sm" maxWidth="3xl" isProse invertInDark>
-`-x`, `-y` and `-r` are used only when all three are given. Tkinter comes from the operating system on Linux (`sudo apt install python3-tk`).
+`-x`, `-y` and `-r` can be given separately. Write a negative value in scientific notation with `=` (for example `-x=-7.4e-1`), since argparse would read `-7.4e-1` as an option. Tkinter comes from the operating system on Linux (`sudo apt install python3-tk`).
 </TextBlock>
 
 ## Implementation
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-- **`mandelbrot.py`** (no GUI code): the `Mandelbrot` view class (zoom, pan, pixel-to-plane mapping), `escape_time()`, the NumPy renderer `escape_times()`, the palette and colour mapping.
-- **Parallel rendering**: the image is cut into horizontal bands (four per CPU core, because rows through the set take longer) that a `ProcessPoolExecutor`, created once per session, renders; workers receive only the view parameters.
-- **`framework.py`**: the Tkinter window, mouse and key bindings, Pillow image conversion and saving.
+- **`render.py`** (no GUI code): the `View` (mapping, zooms), the reference escape-count loop, the cardioid and disc test, the NumPy renderer and the `Renderer` with its worker pool.
+- **NumPy renderer**: all pixels of a band are iterated together, and a point leaves the arrays as soon as it escapes, so each step costs only as much as the points still in play. It performs exactly the same floating-point operations as the reference loop, and a test checks that the two agree pixel for pixel.
+- **Parallel rendering**: the image is cut into four bands per CPU core (rows through the set are slower, so small bands balance the load), and a `ProcessPoolExecutor`, created on the first render and kept for the session, computes them; workers receive only the view and their rows.
+- **`palette.py`** (no GUI code): random palettes and the mapping from escape counts to colours.
+- **`framework.py`**: the command line, the Tk window, mouse and key bindings, and saving with Pillow.
 </TextBlock>
 
 ### Performance
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-The work is $O(w \cdot h \cdot i)$ for a $w \times h$ image and at most $i$ iterations per pixel, less in practice because escaped points leave the arrays. Measured on a 4-core machine, the default view at 800 × 800 pixels and 200 iterations renders in about 0.25 s with worker processes and 0.35 s in one process, and redraws take the same time as the first render. Views that are mostly inside the set, or deep zooms that need many iterations, take proportionally longer.
+The work is $O(w \cdot h \cdot i)$ for a $w \times h$ image and at most $i$ iterations per pixel, much less in practice because escaped points leave the arrays and the cardioid and disc are skipped. On a 4-core machine the default view at 800 × 800 pixels and 200 iterations renders in about 0.03 s with worker processes and 0.09 s in one process; the spiral above at 800 × 800 and 1500 iterations takes about 0.2 s and 0.7 s.
 </TextBlock>
 
 ## Tests
@@ -133,9 +135,5 @@ The work is $O(w \cdot h \cdot i)$ for a $w \times h$ image and at most $i$ iter
 ```
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-The tests check known escape times (0, -1, -2, 0.25 and i are inside; 2 escapes at n = 2), the NumPy renderer against the point-by-point loop, the single and multi-process paths, zooming in and out, the palette mapping, and, when Tkinter and a display or `xvfb-run` are available, the window with the `fork`, `spawn` and `forkserver` process start methods.
+The tests check escape counts of known points (0, −1, −2, 1/4, $\pm i$ and −1.75 are inside; 2 escapes at $n = 2$ and 1 at $n = 3$), 300 random points against a loop over Python complex numbers, the cardioid and disc test, the NumPy renderer against the reference loop (exactly equal), the area of the set (about 1.5066) from a pixel count, the view mapping and zooms, the row bands, the single and multi-process renderers, the palettes (range, no black, a smooth closed loop, wrap-around indices), the options and file names, and, when Tkinter and a display or `xvfb-run` are available, a scripted session in the window with the `fork`, `spawn` and `forkserver` process start methods.
 </TextBlock>
-
-## Credits
-
-The explorer is [rosslh/Mandelbrot-set-explorer](https://github.com/rosslh/Mandelbrot-set-explorer) by Ross Hill, modified in this repository, and licensed under GPL-3.0.

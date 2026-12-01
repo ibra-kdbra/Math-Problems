@@ -1,27 +1,28 @@
-"""Drive the Tk explorer without a user: python3 tests/gui_check.py START_METHOD OUT_DIR.
+"""Drive the explorer window without a user: python3 tests/gui_check.py START_METHOD OUT_DIR.
 
-Run under a display (e.g. xvfb-run). Renders with worker processes started by
-START_METHOD, zooms, changes the palette, saves, and prints the saved files.
+Needs a display (e.g. run it under xvfb-run). Renders with worker processes started by
+START_METHOD, zooms in and out, changes the palette, presses S, and prints the saved files.
 """
 
 import multiprocessing
 import os
 import sys
 import tkinter as tk
-from types import SimpleNamespace
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from framework import Framework  # noqa: E402
+from framework import Explorer  # noqa: E402
+from render import View  # noqa: E402
 
 if __name__ == "__main__":
     multiprocessing.set_start_method(sys.argv[1], force=True)
     root = tk.Tk()
-    app = Framework(root, 120, imgWidth=80, imgHeight=60, save=True, outDir=sys.argv[2])
+    app = Explorer(root, View(width=80, height=60, iterations=120), parallel=True, save_all=True,
+                   out_dir=sys.argv[2], seed=1)
     root.update()
-    app.zoomIn(SimpleNamespace(x=60, y=45))
-    app.zoomOut(SimpleNamespace(x=60, y=45))
-    app.changePalette()
+    app.zoom_in(60, 45)
+    app.zoom_out(60, 45)
+    app.new_palette()
     root.focus_force()
     root.update()
     root.event_generate("<Key-s>", when="tail")

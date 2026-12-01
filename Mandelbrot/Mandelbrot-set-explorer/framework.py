@@ -1,204 +1,202 @@
-# Interactive Mandelbrot set explorer
-# Originally by Ross Hill: https://github.com/rosslh/Mandelbrot-set-explorer
-# Licensed under the GNU General Public License v3.0; see LICENSE.
-# Modified in this repository (2026): __main__ guard, NumPy colouring, image
-# saving into output/, macOS button mapping, keyboard shortcuts, CLI help.
+"""Mandelbrot set explorer: a Tkinter window onto the set that you zoom into with the mouse.
+
+Run `python3 framework.py --help` for the options. Importing this module does not open a window,
+so the tests can use its pieces.
+"""
+
+from __future__ import annotations
 
 import argparse
+import contextlib
+import datetime as dt
 import os
+import random
+import signal
+import sys
 import time
 import tkinter as tk
+from dataclasses import replace
 
 from PIL import Image, ImageTk
 
-from mandelbrot import Mandelbrot, colorize, random_palette
+from palette import colorize, random_palette
+from render import Renderer, View
+
+SCREEN_SHARE = 0.9  # default image side, as a share of the screen height
 
 
-def mouse_buttons(windowing_system, tk_version):
-    """
-    (right, middle) mouse button numbers.  Tk 8.6 on macOS (Aqua) reports the
-    right button as 2 and the middle button as 3; X11, Windows and Tk 8.7+
-    on macOS use 3 for right and 2 for middle.
-    """
-    if windowing_system == "aqua" and tk_version < 8.7:
+def mouse_buttons(windowing_system: str, tk_version: float) -> tuple[int, int]:
+    """Tk event numbers of the (right, middle) mouse buttons. Tk 8 on macOS (the "aqua"
+    windowing system) calls the right button 2 and the middle one 3; X11, Windows and Tk 9
+    everywhere use 3 and 2."""
+    if windowing_system == "aqua" and tk_version < 9:
         return 2, 3
     return 3, 2
 
 
-class Framework(tk.Frame):
-    def __init__(
-        self,
-        parent,
-        h,
-        x=-0.75,
-        y=0,
-        m=1.5,
-        iterations=None,
-        imgWidth=None,
-        imgHeight=None,
-        save=False,
-        multi=True,
-        outDir="output",
-    ):
-        tk.Frame.__init__(self, parent)
-        self.parent = parent
-        self.parent.title("Mandelbrot")
-        self.pack(fill=tk.BOTH, expand=1)
-        self.canvas = tk.Canvas(self)
-
-        if None in {imgWidth, imgHeight}:
-            imgWidth, imgHeight = h, h
-        if imgWidth > imgHeight:
-            ratio = imgHeight / imgWidth
-            self.canvasW, self.canvasH = h, round(h * ratio)
-        else:
-            ratio = imgWidth / imgHeight
-            self.canvasW, self.canvasH = round(h * ratio), h
-
-        self.fractal = Mandelbrot(
-            self.canvasW,
-            self.canvasH,
-            x=x,
-            y=y,
-            m=m,
-            iterations=iterations,
-            w=imgWidth,
-            h=imgHeight,
-            multi=multi,
-        )
-        self.setPalette()
-        self.img = None
-        self.save = save
-        self.outDir = outDir
-        self.draw()
-
-        right, middle = mouse_buttons(
-            parent.tk.call("tk", "windowingsystem"), tk.TkVersion
-        )
-        parent.bind("<Button-1>", self.zoomIn)
-        parent.bind(f"<Button-{right}>", self.zoomOut)
-        parent.bind("<Control-Button-1>", self.shiftView)
-        parent.bind(f"<Control-Button-{right}>", self.changePalette)
-        parent.bind(f"<Button-{middle}>", self.saveImage)
-        parent.bind("<Key-s>", self.saveImage)
-        parent.bind("<Key-p>", self.changePalette)
-        parent.protocol("WM_DELETE_WINDOW", self.close)
-
-    def zoomIn(self, event):
-        self.fractal.zoomIn(event)
-        self.draw()
-
-    def zoomOut(self, event):
-        self.fractal.zoomOut(event)
-        self.draw()
-
-    def shiftView(self, event):
-        self.fractal.shiftView(event)
-        self.draw()
-
-    def draw(self):
-        print("-" * 20)
-        start = time.time()
-        self.fractal.getPixels()
-        self.drawPixels()
-        print("Process took {} seconds".format(round(time.time() - start, 2)))
-        print(
-            "Current coordinates (x, y, radius): {}, {}, {}".format(
-                self.fractal.xCenter, self.fractal.yCenter, self.fractal.delta
-            )
-        )
-
-    def setPalette(self):
-        self.palette = random_palette()
-
-    def changePalette(self, event=None):
-        self.setPalette()
-        self.drawPixels()
-
-    def drawPixels(self):
-        self.img = Image.fromarray(colorize(self.fractal.pixels, self.palette))
-        if self.save:
-            self.saveImage(None)
-        photoimg = ImageTk.PhotoImage(self.img.resize((self.canvasW, self.canvasH)))
-        self.background = photoimg
-        self.canvas.create_image(0, 0, image=self.background, anchor=tk.NW)
-        self.canvas.pack(fill=tk.BOTH, expand=1)
-
-    def saveImage(self, event=None):
-        os.makedirs(self.outDir, exist_ok=True)
-        stamp = time.strftime("%Y-%m-%d_%H-%M-%S")
-        path = os.path.join(self.outDir, stamp + ".png")
-        n = 1
-        while os.path.exists(path):
-            n += 1
-            path = os.path.join(self.outDir, "{}_{}.png".format(stamp, n))
-        self.img.save(path, "PNG", optimize=True)
-        print("Saved", path)
-
-    def close(self):
-        self.fractal.close()
-        self.parent.destroy()
+def default_size(width: int | None, height: int | None, screen_height: int) -> tuple[int, int]:
+    """Image size from the options: a missing side copies the other one, and with neither the
+    image is a square of 90% of the screen height."""
+    side = max(1, int(screen_height * SCREEN_SHARE))
+    width = width or height or side
+    height = height or width
+    return width, height
 
 
-def parse_args(argv=None):
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    defaults = View()
     parser = argparse.ArgumentParser(
-        description="Explore the Mandelbrot set. Left-click zooms in, right-click zooms out, "
-        "Control+left-click recentres, Control+right-click or p changes the palette, "
-        "middle-click or s saves the image."
-    )
-    parser.add_argument(
-        "-i",
-        "--iterations",
-        type=int,
-        help="Maximum number of iterations per pixel (default 200). Higher is more accurate but slower.",
-    )
-    parser.add_argument("-x", type=float, help="Real part of the centre of the view (default -0.75).")
-    parser.add_argument("-y", type=float, help="Imaginary part of the centre of the view (default 0).")
-    parser.add_argument(
-        "-r",
-        "--radius",
-        "-m",
-        "--magnification",
-        dest="radius",
-        type=float,
-        help="Half of the shorter side of the view in the complex plane (default 1.5); smaller values zoom in, "
-        "scientific notation such as 3E-4 is accepted. -m/--magnification is the old name.",
-    )
-    parser.add_argument("-wi", "--width", type=int, help="The width of the image in pixels.")
-    parser.add_argument("-he", "--height", type=int, help="The height of the image in pixels.")
-    parser.add_argument(
-        "-s", "--save", action="store_true", help="Save every generated image."
-    )
-    parser.add_argument(
-        "-o", "--out", default="output", help="Folder for saved images (default: output)."
-    )
-    parser.add_argument(
-        "-nm", "--noMulti", action="store_false", help="Don't use multiprocessing."
-    )
-    return parser.parse_args(argv)
+        description="Explore the Mandelbrot set. Left click zooms in, right click zooms out, "
+                    "Ctrl + left click recentres, Ctrl + right click or P changes the palette, "
+                    "middle click or S saves the image.")
+    parser.add_argument("-i", "--iterations", type=int, default=defaults.iterations,
+                        help="iteration limit per pixel (default %(default)s); higher shows more "
+                             "detail near the set but takes longer")
+    parser.add_argument("-x", type=float, default=defaults.x,
+                        help="real part of the centre of the view (default %(default)s)")
+    parser.add_argument("-y", type=float, default=defaults.y,
+                        help="imaginary part of the centre of the view (default %(default)s)")
+    parser.add_argument("-r", "--radius", "-m", "--magnification", dest="radius", type=float,
+                        default=defaults.radius,
+                        help="half the shorter side of the view in the complex plane "
+                             "(default %(default)s); smaller zooms in, e.g. 3E-4")
+    parser.add_argument("-wi", "--width", type=int, help="image width in pixels")
+    parser.add_argument("-he", "--height", type=int,
+                        help="image height in pixels (default: a square of 90%% of the screen height)")
+    parser.add_argument("-s", "--save", action="store_true", help="save every image that is drawn")
+    parser.add_argument("-o", "--out", default="output", help="folder for saved images (default %(default)s)")
+    parser.add_argument("-nm", "--noMulti", action="store_true", help="render in this process only")
+    parser.add_argument("--seed", type=int, help="seed of the random palettes, for repeatable colours")
+    args = parser.parse_args(argv)
+    if args.iterations < 1:
+        parser.error("--iterations must be at least 1")
+    if not args.radius > 0:
+        parser.error("--radius must be positive")
+    for name in ("width", "height"):
+        if getattr(args, name) is not None and getattr(args, name) < 1:
+            parser.error(f"--{name} must be at least 1")
+    return args
 
 
-def main():
-    args = parse_args()
-    master = tk.Tk()
-    height = round(master.winfo_screenheight() * 0.9)
-    options = dict(
-        multi=args.noMulti,
-        iterations=args.iterations,
-        imgWidth=args.width,
-        imgHeight=args.height,
-        save=args.save,
-        outDir=args.out,
-    )
-    if None not in [args.x, args.y, args.radius]:
-        render = Framework(master, height, x=args.x, y=args.y, m=args.radius, **options)
-    else:
-        if not all(arg is None for arg in [args.x, args.y, args.radius]):
-            print("Arguments ignored. Please provide all of x, y & r.")
-        render = Framework(master, height, **options)
-    master.geometry("{}x{}".format(render.canvasW, render.canvasH))
-    master.mainloop()
+def save_path(folder: str, when: dt.datetime | None = None) -> str:
+    """A new file folder/<date>_<time>.png (with _2, _3, ... if that name is taken)."""
+    stem = os.path.join(folder, (when or dt.datetime.now()).strftime("%Y-%m-%d_%H-%M-%S"))
+    path, number = stem + ".png", 1
+    while os.path.exists(path):
+        number += 1
+        path = f"{stem}_{number}.png"
+    return path
+
+
+class Explorer:
+    """The window: shows the current view and turns clicks and keys into new views."""
+
+    def __init__(self, root: tk.Misc, view: View, *, parallel: bool = True, save_all: bool = False,
+                 out_dir: str = "output", seed: int | None = None) -> None:
+        self.root = root
+        self.view = view
+        self.save_all = save_all
+        self.out_dir = out_dir
+        self.rng = random.Random(seed)
+        self.palette = random_palette(self.rng)
+        self.renderer = Renderer(parallel=parallel)
+        self.counts = None
+        self.image: Image.Image | None = None
+        self.photo: ImageTk.PhotoImage | None = None  # Tk shows the image only while it is referenced
+        self.saved: list[str] = []
+
+        self.label = tk.Label(root, borderwidth=0, highlightthickness=0, cursor="crosshair")
+        self.label.pack()
+        right, middle = mouse_buttons(root.tk.call("tk", "windowingsystem"), tk.TkVersion)
+        self.label.bind("<Button-1>", lambda e: self.zoom_in(e.x, e.y))
+        self.label.bind("<Control-Button-1>", lambda e: self.recentre(e.x, e.y))
+        self.label.bind(f"<Button-{right}>", lambda e: self.zoom_out(e.x, e.y))
+        self.label.bind(f"<Control-Button-{right}>", lambda e: self.new_palette())
+        self.label.bind(f"<Button-{middle}>", lambda e: self.save())
+        for key in ("p", "P"):
+            root.bind(f"<Key-{key}>", lambda e: self.new_palette())
+        for key in ("s", "S"):
+            root.bind(f"<Key-{key}>", lambda e: self.save())
+        self.redraw()
+
+    # --- view changes -------------------------------------------------------------------------
+
+    def zoom_in(self, px: float, py: float) -> None:
+        self.show(self.view.zoomed_in(px, py))
+
+    def zoom_out(self, px: float, py: float) -> None:
+        self.show(self.view.zoomed_out(px, py))
+
+    def recentre(self, px: float, py: float) -> None:
+        self.show(self.view.centred_on(px, py))
+
+    def show(self, view: View) -> None:
+        self.view = view
+        self.redraw()
+
+    # --- drawing ------------------------------------------------------------------------------
+
+    def redraw(self) -> None:
+        """Compute the escape counts of the view and draw them."""
+        started = time.perf_counter()
+        self.counts = self.renderer.render(self.view)
+        v = self.view
+        print(f"{v.width}x{v.height} in {time.perf_counter() - started:.2f} s; view: "
+              f"-x {v.x!r} -y {v.y!r} -r {v.radius!r} -i {v.iterations}", flush=True)
+        self.paint()
+
+    def new_palette(self) -> None:
+        """Draw the same escape counts with a new random palette."""
+        self.palette = random_palette(self.rng)
+        self.paint()
+
+    def paint(self) -> None:
+        self.image = Image.fromarray(colorize(self.counts, self.palette), "RGB")
+        self.photo = ImageTk.PhotoImage(self.image, master=self.root)
+        self.label.configure(image=self.photo)
+        v = self.view
+        self.root.title(f"Mandelbrot set explorer: {v.x:.15g} {v.y:+.15g}i, radius {v.radius:.3g}")
+        if self.save_all:
+            self.save()
+
+    def save(self) -> str | None:
+        if self.image is None:
+            return None
+        os.makedirs(self.out_dir, exist_ok=True)
+        path = save_path(self.out_dir)
+        self.image.save(path)
+        self.saved.append(path)
+        print(f"saved {path}", flush=True)
+        return path
+
+    def close(self) -> None:
+        self.renderer.close()
+        with contextlib.suppress(tk.TclError):  # the window may already be gone
+            self.root.destroy()
+
+
+def main(argv: list[str] | None = None) -> None:
+    args = parse_args(argv)
+    root = tk.Tk()
+    root.resizable(False, False)
+    width, height = default_size(args.width, args.height, root.winfo_screenheight())
+    view = replace(View(), x=args.x, y=args.y, radius=args.radius, width=width, height=height,
+                   iterations=args.iterations)
+    app = Explorer(root, view, parallel=not args.noMulti, save_all=args.save, out_dir=args.out,
+                   seed=args.seed)
+    root.protocol("WM_DELETE_WINDOW", app.close)
+    # Python runs signal handlers only between bytecodes, so wake up regularly to let a
+    # Ctrl+C or a SIGTERM (e.g. from `timeout`) close the window and the worker pool.
+    signal.signal(signal.SIGTERM, lambda *_: app.close())
+    signal.signal(signal.SIGINT, lambda *_: app.close())
+
+    def heartbeat() -> None:
+        root.after(200, heartbeat)
+
+    heartbeat()
+    root.mainloop()
+    app.renderer.close()
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
