@@ -11,7 +11,7 @@ build:
   system: cmake
   commands: [cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DSMM_WITH_TESTS=ON, cmake --build build]
   requires:
-    apt: [libtbb-dev]
+    apt: [libtbb-dev, doctest-dev]
 run: {command: ctest --test-dir build, gui: false, headless: ctest --test-dir build}
 test: {command: ctest --test-dir build}
 license: AGPL-3.0-only

@@ -172,7 +172,6 @@ TEST_SUITE("CSRMatrix iterators") {
 		const int numRows = 9;
 		const int numCols = 4;
 		SMM::TripletMatrix<TypeParam> triplet(numRows, numCols);
-		const int denseSize = numRows * numCols;
 		const TypeParam denseRef[numRows][numCols] = {
 			{0.0, 0.0, 0.0, 0.0},
 			{4.5, 0.0, 3.2, 0.0},
@@ -527,7 +526,6 @@ TEST_SUITE("Arithmetic operations") {
 		const int numRows = 6;
 		const int numCols = 10;
 
-		TypeParam denseRef[numRows][numCols] = {};
 		SMM::TripletMatrix<TypeParam> triplet(numRows, numCols);
 		triplet.addEntry(0, 3, TypeParam(-471.11824));
 		triplet.addEntry(1, 7, TypeParam(-237.59453));

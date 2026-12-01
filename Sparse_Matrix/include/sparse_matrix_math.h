@@ -185,6 +185,7 @@ namespace SMM {
 
 	template<typename T>
 	inline Vector<T>::Vector(const int size, const do_not_deduce<T> val) noexcept :
+		data(nullptr),
 		size(size)
 	{
 		initDataWithVal(val);
@@ -192,16 +193,16 @@ namespace SMM {
 
 	template<typename T>
 	inline Vector<T>::Vector(const std::initializer_list<T>& l) noexcept :
-		size(l.size()),
-		data(static_cast<T*>(malloc(l.size() * sizeof(T))))
+		data(static_cast<T*>(malloc(l.size() * sizeof(T)))),
+		size(static_cast<int>(l.size()))
 	{
 		std::copy(l.begin(), l.end(), data);
 	}
 
 	template<typename T>
 	inline Vector<T>::Vector(Vector<T>&& other) noexcept :
-		size(other.size),
-		data(other.data)
+		data(other.data),
+		size(other.size)
 	{
 		other.data = nullptr;
 		other.size = 0;
@@ -309,7 +310,7 @@ namespace SMM {
 		const int dotProductGrainSize = 8192;
 		return tbb::parallel_deterministic_reduce(
 				tbb::blocked_range<int>(0, size, dotProductGrainSize),
-				0.0f,
+				T(0),
 				[&](const tbb::blocked_range<int>& range, T current) {
 					for(int j = range.begin(); j < range.end(); ++j) {
 						current += data[j] * other[j];
@@ -411,7 +412,10 @@ namespace SMM {
 			return it->second;
 		}
 
-		friend void swap(TripletEl& a, TripletEl& b) noexcept;
+		friend void swap(TripletEl& a, TripletEl& b) noexcept {
+			using std::swap;
+			swap(a.it, b.it);
+		}
 	private:
 		TripletEl(typename Container::const_iterator it) : it(it) {
 
@@ -419,12 +423,6 @@ namespace SMM {
 
 		typename Container::const_iterator it;
 	};
-
-	template<typename Container, typename T>
-	inline void swap(TripletEl<Container, T>& a, TripletEl<Container, T>& b) noexcept {
-		using std::swap;
-		swap(a.it, b.it);
-	}
 
 	template<typename Container, typename T>
 	class TripletMatrixConstIterator {
@@ -466,16 +464,13 @@ namespace SMM {
 			return initialState;
 		}
 
-		template<typename> friend void swap(TripletMatrixConstIterator& a, TripletMatrixConstIterator& b) noexcept;
+		friend void swap(TripletMatrixConstIterator& a, TripletMatrixConstIterator& b) noexcept {
+			swap(a.currentEl, b.currentEl);
+		}
 	private:
 		TripletMatrixConstIterator(typename Container::const_iterator it) : currentEl(it) {}
 		TripletEl<Container, T> currentEl;
 	};
-
-	template<typename Container, typename T>
-	inline void swap(TripletMatrixConstIterator<Container, T>& a, TripletMatrixConstIterator<Container, T>& b) noexcept {
-		swap(a.currentEl, b.currentEl);
-	}
 
 	/// @brief Class to hold sparse matrix into triplet (coordinate) format.
 	/// Triplet format represents the matrix entries as list of triplets (row, col, value)
@@ -715,7 +710,12 @@ namespace SMM {
 			int getRow() const noexcept;
 			int getCol() const noexcept;
 			void setValue(el_value_type value) noexcept;
-			friend void swap(CSRElement& a, CSRElement& b) noexcept;
+			friend void swap(CSRElement& a, CSRElement& b) noexcept {
+				using std::swap;
+				swap(a.m, b.m);
+				swap(a.currentStartIndex, b.currentStartIndex);
+				swap(a.currentPositionIndex, b.currentPositionIndex);
+			}
 			CSRElement(
 				MatrixPtrT m,
 				const int currentStartIndex,
@@ -859,17 +859,6 @@ namespace SMM {
 	}
 
 	template<typename MatrixPtrT>
-	inline void swap(
-		typename _CSRIteratorBase<MatrixPtrT>::CSRElement& a,
-		typename _CSRIteratorBase<MatrixPtrT>::CSRElement& b
-	) noexcept {
-		using std::swap;
-		swap(a.m, b.m);
-		swap(a.currentStartIndex, b.currentStartIndex);
-		swap(a.currentPositionIndex, b.currentPositionIndex);
-	}
-
-	template<typename MatrixPtrT>
 	inline bool _CSRIteratorBase<MatrixPtrT>::CSRElement::operator==(const _CSRIteratorBase<MatrixPtrT>::CSRElement& other) const {
 		return m == other.m&&
 			other.currentStartIndex == currentStartIndex &&
@@ -903,7 +892,9 @@ namespace SMM {
 
 		CSRIterator& operator++() noexcept;
 		CSRIterator operator++(int) noexcept;
-		friend void swap(CSRIterator& a, CSRIterator& b) noexcept;
+		friend void swap(CSRIterator& a, CSRIterator& b) noexcept {
+			swap(a.currentElement, b.currentElement);
+		}
 	};
 
 	template<typename MatrixPtrT>
@@ -937,12 +928,6 @@ namespace SMM {
 		return initialState;
 	}
 
-	template<typename MatrixPtrT>
-	inline void swap(CSRIterator<MatrixPtrT>& a, CSRIterator<MatrixPtrT>& b) noexcept {
-		swap(a.currentElement, b.currentElement);
-		std::swap(a.denseRowCount, b.denseRowCount);
-	}
-
 	
 	template<typename MatrixPtrT>
 	class CSRRowIterator : public _CSRIteratorBase<MatrixPtrT> {
@@ -960,7 +945,9 @@ namespace SMM {
 
 		CSRRowIterator& operator++() noexcept;
 		CSRRowIterator operator++(int) noexcept;
-		friend void swap(CSRRowIterator& a, CSRRowIterator& b) noexcept;
+		friend void swap(CSRRowIterator& a, CSRRowIterator& b) noexcept {
+			swap(a.currentElement, b.currentElement);
+		}
 	};
 
 	template<typename MatrixPtrT>
@@ -992,11 +979,6 @@ namespace SMM {
 		CSRRowIterator initialState = *this;
 		++(*this);
 		return initialState;
-	}
-
-	template<typename MatrixPtrT>
-	inline void swap(CSRRowIterator<MatrixPtrT>& a, CSRRowIterator<MatrixPtrT>& b) noexcept {
-		swap(a.currentElement, b.currentElement);
 	}
 
 	enum class SolverPreconditioner {
@@ -1476,11 +1458,7 @@ namespace SMM {
 				const int endRow = denseRowCount;
 			#endif
 			for(int row = startRow; row < endRow; row++) {
-				while(start[row] == start[row + 1]) {
-					out[row] = op(lhs[row], 0);
-					row++;
-					if(row == endRow) return;
-				}
+				// Empty rows leave dot at 0, so out[row] = op(lhs[row], 0)
 				T dot(0);
 				for (int colIdx = start[row]; colIdx < start[row + 1]; ++colIdx) {
 					const int col = positions[colIdx];
@@ -1660,11 +1638,12 @@ namespace SMM {
 		// The symmetric Gaus-Seidel comes in the form M = (D + L)D^-1(D + U)
 		// We want to find x=M^{-1}rhs, note however that (D + L) is lower triangular matrix
 		// D^-1(D + U) is upper trianguar matrix, thus it can be rewritten as Mx=rhs and solved in two
-		// steps (D + L)y = rhs, and then (I - D^{-1}U)x=y. 
+		// steps (D + L)y = rhs, and then (I + D^{-1}U)x=y.
+		// Returns non zero if a row has no diagonal entry or the diagonal entry is exactly zero, in which
+		// case M is singular. Any non zero diagonal is accepted, so the result does not depend on the scale of the matrix.
+		assert(rhs != x);
 
 		// Assumes that the matrix has full structural rank. Thus there are no leading empty rows
-		assert(m.firstActiveStart == 0);
-		assert(rhs != x);
 		if(m.firstActiveStart != 0) {
 			return 1;
 		}
@@ -1673,41 +1652,30 @@ namespace SMM {
 		for(int row = 0; row < m.getDenseRowCount(); ++row) {
 			// The CSR matrix is sorted by increasing column indexes
 			int indexInRow = m.start[row];
-			const int nonZerosInRow = m.start[row + 1] - indexInRow;
-			assert(nonZerosInRow > 0);
-			if(nonZerosInRow == 0) {
-				return 1;
-			}
-			int col = m.positions[indexInRow];
-			T value = m.values[indexInRow];
+			const int rowEnd = m.start[row + 1];
 			T lhs = rhs[row];
-			while(col < row) {
-				lhs = _smm_fma(-value, x[col], lhs);
+			while(indexInRow < rowEnd && m.positions[indexInRow] < row) {
+				lhs = _smm_fma(-m.values[indexInRow], x[m.positions[indexInRow]], lhs);
 				++indexInRow;
-				col = m.positions[indexInRow];
-				value = m.values[indexInRow];
 			}
-			assert(col == row && std::abs(value) > 1e-5);
-			if(col != row || std::abs(value) < 1e-5) {
+			if(indexInRow == rowEnd || m.positions[indexInRow] != row || m.values[indexInRow] == T(0)) {
 				return 1;
 			}
-			x[row] = lhs / value;
+			x[row] = lhs / m.values[indexInRow];
 		}
 
 		// 2. Backsubstitution: (I + D^{-1}U)x=x, x will be computed inplace
 		for(int row = m.getDenseRowCount() - 1; row >= 0; --row) {
+			const int rowStart = m.start[row];
 			int indexInRow = m.start[row + 1] - 1;
-			int col = m.positions[indexInRow];
-			T value = m.values[indexInRow];
 			T lhs(0);
-			while(col > row) {
-				lhs = _smm_fma(value, x[col], lhs);
+			while(indexInRow >= rowStart && m.positions[indexInRow] > row) {
+				lhs = _smm_fma(m.values[indexInRow], x[m.positions[indexInRow]], lhs);
 				--indexInRow;
-				col = m.positions[indexInRow];
-				value = m.values[indexInRow];
 			}
-			assert(col == row);
-			x[row] = x[row] - lhs / value;
+			// The forward pass has already checked that the diagonal exists and is non zero
+			assert(indexInRow >= rowStart && m.positions[indexInRow] == row);
+			x[row] = x[row] - lhs / m.values[indexInRow];
 		}
 		return 0;
 	}
@@ -1863,21 +1831,23 @@ namespace SMM {
 			}
 			// Use separate loop to handle the diagonal element
 			T diagonalElement(0);
+			const int rowEnd = m.start[i + 1];
 			int columnIndex = m.start[i];
-			int column = m.positions[columnIndex];
-			while(column < i) {
+			while(columnIndex < rowEnd && m.positions[columnIndex] < i) {
 				diagonalElement += ic0Val[columnIndex] * ic0Val[columnIndex];
 				columnIndex++;
-				column = m.positions[columnIndex];
 			}
-			if(column != i) {
-				assert(false && "The matrix is not positive definite");
+			// A missing diagonal element means that the matrix is not positive definite
+			if(columnIndex == rowEnd || m.positions[columnIndex] != i) {
 				return 1;
 			}
 			const int diagonalPosition = m.start[i] + nextFreeSlot[i];
-			assert(m.values[columnIndex] - diagonalElement > 0 && "The matrix is not positive definite");
-			diagonalElement = std::sqrt(m.values[columnIndex] - diagonalElement);
-			assert(std::abs(diagonalElement) > 1e-6 && "The diagonal element is 0. The matrix is not possitive definite.");
+			// A pivot which is not positive (or is NaN) means that the matrix is not positive definite
+			const T pivot = m.values[columnIndex] - diagonalElement;
+			if(!(pivot > T(0))) {
+				return 1;
+			}
+			diagonalElement = std::sqrt(pivot);
 			ic0Val[diagonalPosition] = diagonalElement;
 			nextFreeSlot[i]++;
 			const T diagonalIversed = T(1) / diagonalElement;
@@ -2008,15 +1978,24 @@ namespace SMM {
 	}
 
 	enum class SolverStatus {
+		/// The L2 norm of the residual dropped below the requested eps
 		SUCCESS = 0,
+		/// The method broke down (division by zero) or the residual became NaN/Inf
 		DIVERGED,
-		MAX_ITERATIONS_REACHED
+		/// maxIterations iterations were done and the residual is still above eps
+		MAX_ITERATIONS_REACHED,
+		/// The preconditioner could not be applied (e.g. a zero on the main diagonal for SGS)
+		PRECONDITIONER_FAILED
 	};
 
 	/// @brief solve a.x=b using BiConjugate Gradient method, where matrix a is symmetric
 	/// @param[in] a Coefficient matrix for the system of equations
 	/// @param[in] b Right hand side for the system of equations
 	/// @param[in,out] x Initial condition, the result will be written here too 
+	/// @param[in] maxIterations Iterations threshold for the method.
+	/// If convergence was not reached for less than maxIterations the method will exit.
+	/// If maxIterations is -1 (or any negative number) it defaults to the number of rows in the matrix
+	/// @param[in] eps Required size of the L2 norm of the residual
 	/// @return SolverStatus the status the solved system
 	template<typename T>
 	inline SolverStatus BiCGSymmetric(
@@ -2026,25 +2005,30 @@ namespace SMM {
 		int maxIterations,
 		T eps
 	) {
-
-		maxIterations = std::min(maxIterations, a.getDenseRowCount());
-		if (maxIterations == -1) {
-			maxIterations = a.getDenseRowCount();
+		const int rows = a.getDenseRowCount();
+		if (maxIterations < 0) {
+			maxIterations = rows;
 		}
 
-		Vector<T> r(a.getDenseRowCount());
+		Vector<T> r(rows);
 		a.rMultSub(b, x, r);
 
-		Vector<T> p(a.getDenseRowCount());
-		std::copy_n(r.begin(), a.getDenseRowCount(), p.begin());
+		Vector<T> p(rows);
+		std::copy_n(r.begin(), rows, p.begin());
 
-		Vector<T> ap(a.getDenseRowCount());
+		Vector<T> ap(rows);
 
 		T rSquare = r * r;
 		int iterations = 0;
 		const T epsSquared = eps * eps;
-		const int rows = a.getDenseRowCount();
-		do {
+		// Written as !(a <= b) so that a NaN residual does not count as convergence
+		while (!(rSquare <= epsSquared)) {
+			if (!std::isfinite(rSquare)) {
+				return SolverStatus::DIVERGED;
+			}
+			if (iterations == maxIterations) {
+				return SolverStatus::MAX_ITERATIONS_REACHED;
+			}
 			a.rMult(p, ap);
 			const T denom = ap* p;
 			// Numerical instability will cause devision by zero (or something close to). The method must be restarted
@@ -2053,7 +2037,7 @@ namespace SMM {
 			// If a system with positive definite matrix is solved, near the lucky breakdown the residual must be small, so it's length
 			// squared will be small too, so for rSquare and small denom we continue, if the rSquare is large we are most likely dealing
 			// with indefinite matrix and this is serious breakdown so we exit the procedure with error message.
-			if (eps > std::abs(denom) && rSquare > 1) {
+			if (denom == T(0) || (eps > std::abs(denom) && rSquare > 1)) {
 				return SolverStatus::DIVERGED;
 			}
 			const T alpha = rSquare / denom;
@@ -2093,10 +2077,6 @@ namespace SMM {
 #endif
 			rSquare = newRSquare;
 			iterations++;
-		} while (rSquare > epsSquared && iterations < maxIterations);
-
-		if (iterations > maxIterations) {
-			return SolverStatus::MAX_ITERATIONS_REACHED;
 		}
 		return SolverStatus::SUCCESS;
 	}
@@ -2105,15 +2085,18 @@ namespace SMM {
 	/// @param[in] a Coefficient matrix for the system of equations
 	/// @param[in] b Right hand side for the system of equations
 	/// @param[in,out] x Initial condition, the result will be written here too 
+	/// @param[in] maxIterations Iterations threshold for the method.
+	/// If convergence was not reached for less than maxIterations the method will exit.
+	/// If maxIterations is -1 (or any negative number) it defaults to the number of rows in the matrix
+	/// @param[in] eps Required size of the L2 norm of the residual
 	/// @return SolverStatus the status the solved system
 	template<typename T>
 	inline SolverStatus ConjugateGradientSquared(const CSRMatrix<T>& a, T* b, T* x, int maxIterations, T eps) {
-		maxIterations = std::min(maxIterations, a.getDenseRowCount());
-		if (maxIterations == -1) {
-			maxIterations = a.getDenseRowCount();
+		const int rows = a.getDenseRowCount();
+		if (maxIterations < 0) {
+			maxIterations = rows;
 		}
 
-		const int rows = a.getDenseRowCount();
 		Vector<T> r(rows), r0(rows);
 		a.rMultSub(b, x, r);
 		
@@ -2128,11 +2111,25 @@ namespace SMM {
 		T rr0 = r * r0;
 		int iterations = 0;
 		const T epsSquared = eps * eps;
-		T residualSquared = 0;
-		do {
+		T residualSquared = r * r;
+		// Written as !(a <= b) so that a NaN residual does not count as convergence
+		while (!(residualSquared <= epsSquared)) {
+			if (!std::isfinite(residualSquared)) {
+				return SolverStatus::DIVERGED;
+			}
+			if (iterations == maxIterations) {
+				return SolverStatus::MAX_ITERATIONS_REACHED;
+			}
+			// (r, r0) = 0 while the residual is not small is a breakdown of the method: beta cannot be computed
+			if (rr0 == T(0)) {
+				return SolverStatus::DIVERGED;
+			}
 			a.rMult(p, ap);
 			const T denom = ap * r0;
-			// Must investigate if denom < eps is critical breakdown
+			// (A.p, r0) = 0 is a breakdown of the method: alpha cannot be computed
+			if (denom == T(0)) {
+				return SolverStatus::DIVERGED;
+			}
 			const T alpha = rr0 / denom;
 #ifdef SMM_MULTITHREADING
 			tbb::parallel_for(tbb::blocked_range<int>(0, rows), [&](const tbb::blocked_range<int>& range) {
@@ -2151,10 +2148,9 @@ namespace SMM {
 #endif
 			a.rMultSub(r, alphaUQ, r);
 			const T newRR0 = r * r0;
-			// Must investigate if rr0 < eps is critical breakdown
 			const T beta = newRR0 / rr0;
 			
-#if SMM_MULTITHREADING
+#ifdef SMM_MULTITHREADING
 			tbb::parallel_for(tbb::blocked_range<int>(0, rows), [&](const tbb::blocked_range<int>& range) {
 				for (int j = range.begin(); j < range.end(); ++j) {
 					u[j] = _smm_fma(beta, q[j], r[j]);
@@ -2170,10 +2166,6 @@ namespace SMM {
 			rr0 = newRR0;
 			iterations++;
 			residualSquared = r * r;
-		} while (residualSquared > epsSquared && iterations < maxIterations);
-
-		if (iterations > maxIterations) {
-			return SolverStatus::MAX_ITERATIONS_REACHED;
 		}
 		return SolverStatus::SUCCESS;
 	}
@@ -2185,8 +2177,9 @@ namespace SMM {
 	/// @param[in,out] x Initial condition, the result will be written here too 
 	/// @param[in] maxIterations Iterations threshold for the method.
 	/// If convergence was not reached for less than maxIterations the method will exit.
-	/// If maxIterations is -1 the method will do all possible iterations (the same as the number of rows in the matrix)
-	/// @param[in] eps Required size of the L2 norm of the residual
+	/// If maxIterations is -1 (or any negative number) it defaults to the number of rows in the matrix
+	/// @param[in] eps Required size of the L2 norm of the residual. When a preconditioner M is used this is
+	/// the residual of the preconditioned system Inverse(M).(b - a.x)
 	/// @param[in] precond Preconditioner class which will be applied to the current system
 	/// @return SolverStatus the status the solved system
 	template<typename Preconditioner, typename T>
@@ -2198,12 +2191,11 @@ namespace SMM {
 		T eps,
 		const Preconditioner& preconditioner
 	) {
-		maxIterations = std::min(maxIterations, a.getDenseRowCount());
-		if (maxIterations == -1) {
-			maxIterations = a.getDenseRowCount();
+		const int rows = a.getDenseRowCount();
+		if (maxIterations < 0) {
+			maxIterations = rows;
 		}
 
-		const int rows = a.getDenseRowCount();
 		// This vector is allocated only if there is some preconditioner different than the identity
 		// It is used to store intermediate data needed by the preconditioner
 		Vector<T> precondScratchpad;
@@ -2212,11 +2204,13 @@ namespace SMM {
 			precondScratchpad.init(rows);
 		}
 
-		Vector<T> r(rows), r0(rows), p(rows), ap(rows), s(rows), as(rows);
+		Vector<T> r(rows, T(0)), r0(rows), p(rows), ap(rows), s(rows), as(rows);
 		a.rMultSub(b, x, r);
 
 		if constexpr(precondition) {
-			preconditioner.apply(r, precondScratchpad);
+			if (preconditioner.apply(r, precondScratchpad) != 0) {
+				return SolverStatus::PRECONDITIONER_FAILED;
+			}
 		}
 		
 		for(int i = 0; i < rows; ++i) {
@@ -2227,39 +2221,69 @@ namespace SMM {
 			p[i] = r[i];
 		}
 
-		T resL2Norm = T(0);
+		T resL2Norm = r.secondNorm();
 		int iterations = 0;
 		T rr0 = r * r0;
-		do {
+		// Written as !(a <= b) so that a NaN residual does not count as convergence
+		while(!(resL2Norm <= eps)) {
+			if (!std::isfinite(resL2Norm)) {
+				return SolverStatus::DIVERGED;
+			}
+			if (iterations == maxIterations) {
+				return SolverStatus::MAX_ITERATIONS_REACHED;
+			}
+			// (r, r0) = 0 while the residual is not small is a breakdown of the method
+			if (rr0 == T(0)) {
+				return SolverStatus::DIVERGED;
+			}
 			if constexpr(precondition) {
 				a.rMult(p, precondScratchpad);
-				const int err = preconditioner.apply(precondScratchpad, ap);
-				// Assert that the preconditioner has completed successfully.
-				// TODO: Handle the case when it does not
-				assert(err == 0);
+				if (preconditioner.apply(precondScratchpad, ap) != 0) {
+					return SolverStatus::PRECONDITIONER_FAILED;
+				}
 			} else {
 				a.rMult(p, ap);
 			}
 
 			T denom = ap * r0;
+			if (denom == T(0)) {
+				return SolverStatus::DIVERGED;
+			}
 			const T alpha = rr0 / denom;
 			for(int i = 0; i < rows; ++i) {
 				s[i] = _smm_fma(-alpha, ap[i], r[i]);
 			}
+			iterations++;
+
+			// If s is already small enough x + alpha * p is the solution. Stopping here also avoids
+			// computing omega as 0 / 0 when s is exactly zero.
+			const T sL2Norm = s.secondNorm();
+			if (sL2Norm <= eps) {
+				for(int i = 0; i < rows; ++i) {
+					x[i] = _smm_fma(alpha, p[i], x[i]);
+				}
+				resL2Norm = sL2Norm;
+				break;
+			}
 
 			if constexpr(precondition) {
 				a.rMult(s, precondScratchpad);
-				const int err = preconditioner.apply(precondScratchpad, as);
-				// Assert that the preconditioner has completed successfully.
-				// TODO: Handle the case when it does not
-				assert(err == 0);
+				if (preconditioner.apply(precondScratchpad, as) != 0) {
+					return SolverStatus::PRECONDITIONER_FAILED;
+				}
 			} else {
 				a.rMult(s, as);
 			}
 
 			denom = as * as;
-			// TODO: add proper check for division by zero
+			if (denom == T(0)) {
+				return SolverStatus::DIVERGED;
+			}
 			const T omega = (as * s) / denom;
+			// omega = 0 means that the method stagnates and beta below would divide by zero
+			if (omega == T(0)) {
+				return SolverStatus::DIVERGED;
+			}
 			resL2Norm = T(0);
 			for(int i = 0; i < rows; ++i) {
 				x[i] = _smm_fma(alpha, p[i], _smm_fma(omega, s[i], x[i])); 
@@ -2268,17 +2292,11 @@ namespace SMM {
 			}
 			resL2Norm = std::sqrt(resL2Norm);
 			const T newRR0 = r * r0;
-			// TODO: add proper check for division by zero
 			const T beta = (newRR0 * alpha) / (rr0 * omega);
 			for(int i = 0; i < rows; ++i) {
 				p[i] = _smm_fma(beta, (_smm_fma(-omega, ap[i], p[i])), r[i]);
 			}
 			rr0 = newRR0;
-			iterations++;
-		} while(resL2Norm > eps && iterations < maxIterations);
-
-		if (iterations > maxIterations) {
-			return SolverStatus::MAX_ITERATIONS_REACHED;
 		}
 		return SolverStatus::SUCCESS;
 	}
@@ -2289,7 +2307,7 @@ namespace SMM {
 	/// @param[in,out] x Initial condition, the result will be written here too
 	/// @param[in] maxIterations Iterations threshold for the method.
 	/// If convergence was not reached for less than maxIterations the method will exit.
-	/// If maxIterations is -1 the method will do all possible iterations (the same as the number of rows in the matrix)
+	/// If maxIterations is -1 (or any negative number) it defaults to the number of rows in the matrix
 	/// @param[in] eps Required size of the L2 norm of the residual
 	/// @return SolverStatus the status the solved system
 	template<typename T>
@@ -2311,7 +2329,7 @@ namespace SMM {
 	/// @param[out] x Output vector (could be the same as the initial condition)
 	/// @param[in] maxIterations Iterations threshold for the method.
 	/// If convergence was not reached for less than maxIterations the method will exit.
-	/// If maxIterations is -1 the method will do all possible iterations (the same as the number of rows in the matrix)
+	/// If maxIterations is -1 (or any negative number) it defaults to the number of rows in the matrix
 	/// @param[in] eps Required size of the L2 norm of the residual
 	/// @return SolverStatus the status the solved system
 	template<typename T>
@@ -2336,6 +2354,10 @@ namespace SMM {
 		const T epsSuared = eps * eps;
 		Vector<T> r(rows, T(0));
 		a.rMultSub(b, x0, r);
+		// x must hold the answer on every return path, including the ones before the first iteration
+		if(x != x0) {
+			std::copy_n(x0, rows, x);
+		}
 
 		Vector<T> p(rows), Ap(rows, T(0));
 		std::copy(r.begin(), r.end(), p.begin());
@@ -2343,7 +2365,10 @@ namespace SMM {
 		if(epsSuared > residualNormSquared) {
 			return SolverStatus::SUCCESS;
 		}
-		if(maxIterations == -1) {
+		if(!std::isfinite(residualNormSquared)) {
+			return SolverStatus::DIVERGED;
+		}
+		if(maxIterations < 0) {
 			maxIterations = rows;
 		}
 		// We have initial condition different than the output vector on the first iteration when we compute
@@ -2353,8 +2378,11 @@ namespace SMM {
 		for(int i = 0; i < maxIterations; ++i) {
 			a.rMult(p, Ap);
 			const T pAp = Ap * p;
-			// If the denominator is 0 we have a lucky breakdown. The residual at the previous step must be 0.
-			assert(pAp != 0);
+			// For a SPD matrix (Ap, p) = 0 only when p = 0, which would mean that the previous residual was 0 and the loop
+			// would have ended. Otherwise the matrix is not SPD and the method has broken down.
+			if(pAp == T(0)) {
+				return SolverStatus::DIVERGED;
+			}
 			// alpha = (r_i, r_i) / (Ap, p)
 			const T alpha = residualNormSquared / pAp;
 			// x = x + alpha * p
@@ -2377,6 +2405,9 @@ namespace SMM {
 #endif
 			if(epsSuared > newResidualNormSquared) {
 				return SolverStatus::SUCCESS;
+			}
+			if(!std::isfinite(newResidualNormSquared)) {
+				return SolverStatus::DIVERGED;
 			}
 			// beta = (r_{i+1}, r_(i+1)) / (r_i, r_i)
 			const T beta = newResidualNormSquared / residualNormSquared;
@@ -2408,7 +2439,7 @@ namespace SMM {
 	/// @param[out] x Output vector (could be the same as the initial condition)
 	/// @param[in] maxIterations Iterations threshold for the method.
 	/// If convergence was not reached for less than maxIterations the method will exit.
-	/// If maxIterations is -1 the method will do all possible iterations (the same as the number of rows in the matrix)
+	/// If maxIterations is -1 (or any negative number) it defaults to the number of rows in the matrix
 	/// @param[in] eps Required size of the L2 norm of the residual
 	/// @param[in] preconditioner Incomplete Cholesky preconditioner which will be used precondition this system.
 	/// @return SolverStatus the status the solved system
@@ -2439,7 +2470,13 @@ namespace SMM {
 		Vector<T> z(rows, 0);
 		Vector<T> p(rows, 0);
 		a.rMultSub(b, x0, r);
-		M.apply(r, z);
+		// x must hold the answer on every return path, including the ones before the first iteration
+		if(x != x0) {
+			std::copy_n(x0, rows, x);
+		}
+		if(M.apply(r, z) != 0) {
+			return SolverStatus::PRECONDITIONER_FAILED;
+		}
 		T rz = 0;
 		T residualNormSquared = 0;
 		for(int i = 0; i < rows; ++i) {
@@ -2450,7 +2487,10 @@ namespace SMM {
 		if(epsSuared > residualNormSquared) {
 			return SolverStatus::SUCCESS;
 		}
-		if(maxIterations == -1) {
+		if(!std::isfinite(residualNormSquared) || !std::isfinite(rz)) {
+			return SolverStatus::DIVERGED;
+		}
+		if(maxIterations < 0) {
 			maxIterations = rows;
 		}
 		Vector<T> Ap(rows, 0);
@@ -2461,8 +2501,11 @@ namespace SMM {
 		for(int i = 0; i < maxIterations; ++i) {
 			a.rMult(p, Ap);
 			const T pAp = Ap * p;
-			// If the denominator is 0 we have a lucky breakdown. The residual at the previous step must be 0.
-			assert(pAp != 0);
+			// For a SPD matrix (Ap, p) = 0 only when p = 0, which would mean that the previous residual was 0 and the loop
+			// would have ended. Otherwise the matrix is not SPD and the method has broken down.
+			if(pAp == T(0)) {
+				return SolverStatus::DIVERGED;
+			}
 			// alpha_j = (r_j, z_j) / (A.p_j, p_j)
 			const T alpha = rz / pAp;
 			// x_{j+1} = x_j + alpha_j * p_j
@@ -2480,11 +2523,16 @@ namespace SMM {
 				r[j] = _smm_fma(-alpha, Ap[j], r[j]);
 			}
 #endif
-			M.apply(r, z);
+			if(M.apply(r, z) != 0) {
+				return SolverStatus::PRECONDITIONER_FAILED;
+			}
 			T newRZ = r * z;
 			residualNormSquared = r * r;
 			if(epsSuared > residualNormSquared) {
 				return SMM::SolverStatus::SUCCESS;
+			}
+			if(!std::isfinite(residualNormSquared) || !std::isfinite(newRZ)) {
+				return SolverStatus::DIVERGED;
 			}
 			const T beta = newRZ / rz;
 			// p_{j+1} = z_{j+1} + beta_j * p_j

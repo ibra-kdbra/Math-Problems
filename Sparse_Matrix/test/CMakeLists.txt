@@ -9,6 +9,7 @@ set(SRC
     ./cpp/cgsquared.cpp
     ./cpp/bicgstab.cpp
     ./cpp/bicgsymmetric.cpp
+    ./cpp/solver_status.cpp
 )
 
 SET(HEADERS
@@ -29,3 +30,24 @@ if(WIN32)
         COMMAND_EXPAND_LISTS
     )
 endif()
+# Install the library and use it from another project through find_package, with and without TBB
+foreach(multithreading ON OFF)
+    add_test(
+        NAME "Installed package works with find_package (SMM_WITH_MULTITHREADING=${multithreading})"
+        COMMAND ${CMAKE_COMMAND}
+            -DSMM_SOURCE_DIR=${sparse_matrix_math_SOURCE_DIR}
+            -DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/package_test_${multithreading}
+            -DSMM_WITH_MULTITHREADING=${multithreading}
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/package/run_package_test.cmake
+    )
+endforeach()
+
+# Every C++ example in README.md must compile without warnings and run successfully
+add_test(
+    NAME "README examples compile and run"
+    COMMAND ${CMAKE_COMMAND}
+        -DSMM_SOURCE_DIR=${sparse_matrix_math_SOURCE_DIR}
+        -DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/readme_test
+        -DSMM_WITH_MULTITHREADING=${SMM_WITH_MULTITHREADING}
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/readme/run_readme_test.cmake
+)

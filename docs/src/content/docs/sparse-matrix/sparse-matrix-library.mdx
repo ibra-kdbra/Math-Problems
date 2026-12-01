@@ -11,7 +11,7 @@ import { GroupName, TextBlock, Math } from '../../../components/components'
 </div>
 
 <TextBlock size="lg" maxWidth="3xl" weight="medium" isProse invertInDark>
-A comprehensive C++17 header-only library for solving systems of linear equations with sparse matrices using advanced iterative methods. The library provides efficient implementations of Krylov subspace methods with support for preconditioning and parallel execution.
+A C++17 header-only library for solving systems of linear equations with sparse matrices using iterative methods. It provides Krylov subspace methods with optional preconditioning and TBB-based parallel execution. The library is [vasil-pashov/sparse_matrix_math](https://github.com/vasil-pashov/sparse_matrix_math) by Vasil Pashov, licensed under the GNU Affero General Public License v3.0.
 </TextBlock>
 
 ## Mathematical Foundation
@@ -37,19 +37,33 @@ The library implements Krylov subspace methods, derivatives of the BiConjugate G
 ### Conjugate Gradient Method
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-The classic CG method, proven to converge for every symmetric positive definite (SPD) matrix. The theoretical guarantee is that the method finds the exact solution in no more than `m` iterations, where `m` is the matrix size.
+The classic CG method, proven to converge for every symmetric positive definite (SPD) matrix. In exact arithmetic it finds the solution in no more than `n` iterations, where `n` is the matrix size; in floating point it may need more, and `maxIterations` may exceed `n`.
 </TextBlock>
 
 ```cpp
-SMM::CSRMatrix matrix;
-float* rhs = initializeRHS();
-float* initial = initialGuess();
-float* result = new float[matrix.getDenseRowCount()];
+#include "sparse_matrix_math.h"
+#include <cstdio>
 
-SMM::SolverStatus status = SMM::ConjugateGradient(
-    matrix, rhs, initial, result, 100, 1e-6f
-);
+int main() {
+	// 3x3 SPD matrix in triplet (coordinate) form, converted to CSR
+	SMM::TripletMatrix<double> triplet(3, 3);
+	triplet.addEntry(0, 0, 4.0); triplet.addEntry(0, 1, 1.0);
+	triplet.addEntry(1, 0, 1.0); triplet.addEntry(1, 1, 4.0); triplet.addEntry(1, 2, 1.0);
+	triplet.addEntry(2, 1, 1.0); triplet.addEntry(2, 2, 4.0);
+	const SMM::CSRMatrix<double> matrix(triplet);
+
+	double rhs[3] = {5.0, 6.0, 5.0};          // the solution is [1, 1, 1]
+	const double initial[3] = {0.0, 0.0, 0.0};
+	double result[3];
+	// maxIterations = -1 means "as many as the matrix has rows"; eps bounds the L2 norm of the residual
+	const SMM::SolverStatus status = SMM::ConjugateGradient(matrix, rhs, initial, result, -1, 1e-10);
+	std::printf("status %d, x = [%g %g %g]\n", static_cast<int>(status), result[0], result[1], result[2]);
+}
 ```
+
+<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
+Every solver returns an `SMM::SolverStatus`: `SUCCESS` (residual norm at most `eps`), `DIVERGED` (breakdown, or a NaN/infinite residual), `MAX_ITERATIONS_REACHED` or `PRECONDITIONER_FAILED`. Only `SUCCESS` means that the result holds a solution.
+</TextBlock>
 
 ### BiConjugate Gradient Symmetric
 
@@ -57,9 +71,9 @@ SMM::SolverStatus status = SMM::ConjugateGradient(
 A variant optimized for symmetric matrices. For SPD matrices, it yields identical results to the standard CG method, providing an alternative implementation with different numerical properties.
 </TextBlock>
 ```cpp
-SMM::SolverStatus status = SMM::BiCGSymmetric(
-    matrix, rhs, result, 100, 1e-6f
-);
+// x holds the initial guess and receives the result
+double x[3] = {0.0, 0.0, 0.0};
+SMM::SolverStatus status = SMM::BiCGSymmetric(matrix, rhs, x, -1, 1e-10);
 ```
 
 ### Advanced Methods
@@ -72,55 +86,61 @@ SMM::SolverStatus status = SMM::BiCGSymmetric(
 ## Preconditioning
 
 <TextBlock size="lg" maxWidth="3xl" weight="medium" isProse invertInDark>
-Preconditioning dramatically improves convergence rates by transforming the system into an equivalent one with better numerical properties.
+Preconditioning transforms the system into an equivalent one with better numerical properties, which usually reduces the number of iterations. Two preconditioners are implemented: Symmetric Gauss-Seidel for `BiCGStab` and incomplete Cholesky (IC0) for `ConjugateGradient`.
 </TextBlock>
 
 ### Symmetric Gauss-Seidel Preconditioner
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-A static preconditioner with the form <Math formula={`M = (D + L)^{-1}D(D + U)`} />, where <Math formula={`D`} />, <Math formula={`L`} />, and <Math formula={`U`} /> represent the diagonal, lower triangular, and upper triangular portions of the matrix respectively.
+A static preconditioner with the form <Math formula={`M = (D + L)D^{-1}(D + U)`} />, where <Math formula={`D`} />, <Math formula={`L`} />, and <Math formula={`U`} /> are the diagonal, strictly lower triangular and strictly upper triangular parts of the matrix. Applying <Math formula={`M^{-1}`} /> is a forward solve with <Math formula={`D + L`} /> followed by a backward solve with <Math formula={`I + D^{-1}U`} />, so it needs no setup and no extra memory. Every diagonal entry must be non zero. `BiCGStab` applies it from the left, so `eps` then bounds the preconditioned residual <Math formula={`\\lVert M^{-1}(b - Ax) \\rVert_2`} />.
 </TextBlock>
 
 ```cpp
-auto preconditioner = matrix.getPreconditioner(
-    SMM::SolverPreconditioner::SYMMETRIC_GAUSS_SEIDEL
-);
-SMM::SolverStatus status = SMM::BiCGStab(
-    matrix, rhs, result, 100, 1e-6f, preconditioner
-);
+// The preconditioner kind is a template parameter
+const auto preconditioner = matrix.getPreconditioner<SMM::SolverPreconditioner::SYMMETRIC_GAUS_SEIDEL>();
+double x[3] = {0.0, 0.0, 0.0};
+SMM::SolverStatus status = SMM::BiCGStab(matrix, rhs, x, -1, 1e-10, preconditioner);
+```
+
+### Incomplete Cholesky (IC0)
+
+<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
+For SPD matrices only: <Math formula={`M = LL^T`} /> where <Math formula={`L`} /> has the sparsity pattern of the lower triangle of <Math formula={`A`} />. `init()` returns non zero when a pivot is not positive, i.e. the matrix is not positive definite.
+</TextBlock>
+
+```cpp
+SMM::CSRMatrix<double>::IC0Preconditioner ic0(matrix);
+if (ic0.init() == 0) {
+	SMM::SolverStatus status = SMM::ConjugateGradient(matrix, rhs, initial, result, -1, 1e-10, ic0);
+}
 ```
 
 ## Parallel Implementation
 
 <TextBlock size="lg" maxWidth="3xl" weight="medium" isProse invertInDark>
-The library supports parallel execution using Intel Threading Building Blocks (TBB), providing significant performance improvements for large-scale problems.
-</TextBlock>
-
-### Performance Characteristics
-
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-- **Scalability**: Linear performance improvement with core count for appropriately sized problems
-- **Memory Efficiency**: Minimal overhead for parallel execution
-- **Load Balancing**: Automatic work distribution across available threads
+With `SMM_MULTITHREADING` defined (the CMake option `SMM_WITH_MULTITHREADING`, on by default), matrix-vector products, dot products and the vector updates of CG, BiCGSymmetric and CGS run with oneTBB `parallel_for` and `parallel_deterministic_reduce`, so results are the same from run to run. No benchmarks are included; for small matrices the threading overhead can outweigh the gain.
 </TextBlock>
 
 ## Dependencies and Build System
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-The library uses modern CMake with FetchContent for dependency management:
-- **Doctest v2.4.8**: Unit testing framework
-- **TBB v2021.5.0**: Parallel execution support (optional)
+CMake first looks for each dependency with `find_package` and downloads it with FetchContent when it is missing:
+- **doctest 2.4.8 or newer**: unit tests only (`apt install doctest-dev`)
+- **oneTBB 2021.5 or newer**: parallel execution, only with `SMM_WITH_MULTITHREADING=ON` (`apt install libtbb-dev`)
 </TextBlock>
 
 ### Build Configuration
 
 ```bash
-mkdir build
-cmake -B "./build" -DCMAKE_BUILD_TYPE=Release -DSMM_WITH_TESTS=ON
-cd build
-cmake --build . --config Release
-ctest
+cd Sparse_Matrix
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DSMM_WITH_TESTS=ON
+cmake --build build
+ctest --test-dir build
 ```
+
+<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
+To install the header and the CMake package, configure with `-DSMM_WITH_INSTALL=ON` and run `cmake --install build`. Other projects then use `find_package(sparse_matrix_math CONFIG REQUIRED)` and link `sparse_matrix_math::sparse_matrix_math`.
+</TextBlock>
 
 ### CMake Options
 
@@ -133,7 +153,7 @@ ctest
 ## Matrix Market Support
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-Limited support for loading Matrix Market format files, enabling interoperability with scientific computing tools and benchmark datasets.
+`SMM::loadMatrix(path, matrix)` reads `.mtx` Matrix Market files in `coordinate real symmetric` (or `integer symmetric`) form, as used by the SuiteSparse Matrix Collection; other Matrix Market variants are rejected. It also reads the library's own dense `.smmdt` text format.
 </TextBlock>
 
 ## Applications
@@ -145,16 +165,14 @@ This library is particularly useful in computational domains where large sparse 
 ### Use Cases
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-- **Finite Element Analysis**: Structural engineering, fluid dynamics
-- **Graph Algorithms**: Network analysis, PageRank computations
-- **Machine Learning**: Large-scale optimization problems
-- **Scientific Computing**: Differential equation discretizations
+- **Finite element analysis**: structural engineering, fluid dynamics (the test matrices are SuiteSparse structural and reservoir-simulation problems)
+- **Scientific computing**: discretised partial differential equations
 </TextBlock>
 
 ## Implementation Notes
 
 <TextBlock size="sm" maxWidth="lg" isProse invertInDark>
-The header-only design simplifies integration while maintaining high performance through template specialization and compiler optimizations.
+The whole library is the single header `include/sparse_matrix_math.h`. Solvers are templates over the scalar type (`float` or `double`).
 </TextBlock>
 
 ## Credits
