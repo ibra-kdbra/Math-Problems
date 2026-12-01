@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Command-line front end for the artificial potential field planner.
+"""Command-line front end for the artificial potential field planner, in 2-D and 3-D.
 
-Example:  python3 pf.py -g 1.0 -f paraboloid --save out/apf.png
+Examples:  python3 pf.py -g 1.0 -f paraboloid --save out/apf.png
+           python3 pf.py --dim 3 --animate out/apf_3d.gif
 """
 
 from __future__ import annotations
@@ -14,13 +15,14 @@ from pathplan._cli import (
     add_output_arguments,
     add_world_arguments,
     build_world,
+    check_output_arguments,
     non_negative_int,
     output_figure,
     positive_float,
-    pyplot_axes,
+    pyplot_figure,
 )
 from pathplan.apf import MODES, SHAPES, descend_continuous, descend_grid
-from pathplan.plotting import figure_size, plot_apf
+from pathplan.plotting import animate_apf, figure_size, plot_apf
 
 
 def shape_name(text: str) -> str:
@@ -39,7 +41,7 @@ def non_negative_float(text: str) -> float:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Artificial potential field planning on a 2-D world with circular obstacles.",
+        description="Artificial potential field planning in a 2-D world with discs or a 3-D world with spheres.",
         epilog="Exit status: 0 if the goal was reached, 1 if the robot got stuck or hit the move "
                "limit, 2 for invalid arguments.",
     )
@@ -63,6 +65,8 @@ def build_parser() -> argparse.ArgumentParser:
                         help="distance d* where the combined shape turns from quadratic to conical; default=5")
     parser.add_argument("-n", "--max-steps", type=non_negative_int, default=1000,
                         help="stop after this many moves; default=1000")
+    parser.add_argument("--no-profile", action="store_true",
+                        help="omit the plot of the potential along the path")
     add_world_arguments(parser)
     add_output_arguments(parser)
     return parser
@@ -71,7 +75,8 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
-    world, start, goal = build_world(args)
+    check_output_arguments(args, parser)
+    world, start, goal = build_world(args, parser)
     try:
         field = PotentialField(world, goal, args.function, args.attractive, args.repulsive,
                                args.influence, args.switch)
@@ -83,8 +88,11 @@ def main(argv: list[str] | None = None) -> int:
         parser.error(str(err))
 
     print(result.message)
-    fig, ax = pyplot_axes(figure_size(world, 9.0))
-    plot_apf(field, start, result, ax=ax)
+    if args.animate is not None:
+        animate_apf(field, start, result, args.animate, frames=args.frames, view=tuple(args.view))
+        print(f"Animation written to {args.animate}")
+    fig = pyplot_figure(figure_size(world, 9.0 if world.dim == 2 else 8.0, profile=not args.no_profile))
+    plot_apf(field, start, result, fig, profile=not args.no_profile, view=tuple(args.view))
     output_figure(fig, args)
     return 0 if result.success else 1
 

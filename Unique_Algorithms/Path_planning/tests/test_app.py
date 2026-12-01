@@ -3,11 +3,10 @@
 import re
 
 import pytest
-
 from conftest import PROJECT
 
 pytest.importorskip("streamlit")
-from streamlit.testing.v1 import AppTest  # noqa: E402
+from streamlit.testing.v1 import AppTest
 
 APF = "Artificial potential field"
 
@@ -58,3 +57,20 @@ def test_apf_trap_is_reported(app):
     app.selectbox(key="scenario").set_value("cup")
     message, _ = apf_summary(app)
     assert app.warning and "local minimum" in message
+
+
+def test_3d_scenario_in_the_app(app):
+    app.selectbox(key="scenario").set_value("scattered3d").run()
+    assert not app.exception and app.success and "Path found" in app.success[0].value
+    app.text_area(key="obstacles-scattered3d").set_value("1, 2, 3").run()
+    assert app.error and "bad obstacle" in app.error[0].value
+
+
+def test_3d_apf_and_trap_in_the_app(app):
+    app.radio(key="planner").set_value(APF)
+    app.selectbox(key="scenario").set_value("scattered3d").run()
+    assert not app.exception and app.success and "Reached the goal" in app.success[0].value
+    app.selectbox(key="scenario").set_value("cup3d").run()
+    assert app.warning and "local minimum" in app.warning[0].value
+    app.slider(key="azim").set_value(40).run()
+    assert not app.exception

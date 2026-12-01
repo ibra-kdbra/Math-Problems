@@ -6,8 +6,15 @@ description: Bidirectional RRT (RRT-Connect) and artificial potential field plan
 import { GroupName, TextBlock, Album } from '../../../components/components'
 
 export const pathPlanningImages = [
-  { src: '/imgs/path_planning/bi_rrt.png', alt: 'Bi-RRT Path Planning Visualization' },
-  { src: '/imgs/path_planning/apf.png', alt: 'Artificial Potential Field Visualization' }
+  { src: '/imgs/path_planning/bi_rrt.png', alt: 'Bi-RRT in the 2-D scattered scenario: both trees and the smoothed path' },
+  { src: '/imgs/path_planning/apf.png', alt: 'Artificial potential field in 2-D: the path over the potential contours and the potential along the path' },
+  { src: '/imgs/path_planning/apf_trap.png', alt: 'Potential field stuck in a local minimum in front of a cup of discs' }
+];
+
+export const pathPlanning3dImages = [
+  { src: '/imgs/path_planning/bi_rrt_3d.png', alt: 'Bi-RRT threading the window of a wall of spheres, with top and side projections', caption: 'Bi-RRT in the wall3d scenario: 3-D view plus top and side views.' },
+  { src: '/imgs/path_planning/apf_3d.png', alt: 'Artificial potential field in the 3-D scattered scenario with the potential along the path', caption: 'APF in the scattered3d scenario: the path and the potential along it.' },
+  { src: '/imgs/path_planning/apf_3d_trap.png', alt: 'Potential field stuck in a 3-D cup of spheres', caption: 'The cup3d trap: the field stops where attraction and repulsion cancel.' }
 ];
 
 <div class="space-y-0">
@@ -16,7 +23,7 @@ export const pathPlanningImages = [
 </div>
 
 <TextBlock size="lg" maxWidth="3xl" weight="medium" isProse invertInDark>
-Two path planners for a point robot in a rectangular 2-D world with circular obstacles: Bi-Directional Rapidly-exploring Random Trees (Bi-RRT, in the RRT-Connect style) and the Artificial Potential Field (APF) method. Both are available as a small Python library, as command-line tools and as a Streamlit app.
+Two path planners for a point robot in a rectangular 2-D world with discs or a box-shaped 3-D world with spheres: Bi-Directional Rapidly-exploring Random Trees (Bi-RRT, in the RRT-Connect style) and the Artificial Potential Field (APF) method. Both are available as a small Python library, as command-line tools with GIF animations, and as a Streamlit app.
 </TextBlock>
 
 <Album title="Path Planning Visualizations" images={pathPlanningImages} columns={2} />
@@ -24,7 +31,7 @@ Two path planners for a point robot in a rectangular 2-D world with circular obs
 ## Algorithm Overview
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-Path planning determines a collision-free path from a start to a goal position. Here the robot is a point, obstacles are closed discs, and every edge of a path is checked exactly against every disc: the distance from the disc's centre to the nearest point of the segment (the projection parameter clamped to [0, 1]) must exceed the radius.
+Path planning determines a collision-free path from a start to a goal position. Here the robot is a point, obstacles are closed discs (3-D: balls), and every edge of a path is checked exactly against every obstacle: the distance from the centre to the nearest point of the segment (the projection parameter clamped to [0, 1]) must exceed the radius. All of it is written for any dimension, so 2-D and 3-D share one implementation.
 </TextBlock>
 
 ## Bi-Directional RRT
@@ -53,10 +60,10 @@ Each iteration of RRT-Connect (Kuffner and LaValle, 2000):
   q_{rand} \sim U(C)
   $$
 
-  Tree expansion moves from the nearest node towards the sample, with the heading taken from atan2 so that every direction is handled:
+  Tree expansion moves from the nearest node towards the sample along the unit vector between them, which is defined in every direction and in any dimension:
 
   $$
-  \theta = \operatorname{atan2}(y_{rand} - y_{near},\ x_{rand} - x_{near}), \qquad q_{new} = q_{near} + \alpha\,(\cos\theta, \sin\theta)
+  q_{new} = q_{near} + \alpha\,\frac{q_{rand} - q_{near}}{\lVert q_{rand} - q_{near}\rVert}
   $$
 
   Where $\alpha$ is the step size; a sample closer than $\alpha$ is added as it is.
@@ -70,6 +77,9 @@ python3 bi_rrt.py --iter 200 --seed 1 --save bi_rrt.png
 
 # Default configuration (1000 iterations, step 1.0, goal bias 0.05, fresh seed)
 python3 bi_rrt.py
+
+# The same planner in 3-D, with a GIF of the trees growing and the camera turning
+python3 bi_rrt.py --scenario wall3d --seed 2 --animate wall.gif
 ```
 
 ## Artificial Potential Fields
@@ -136,7 +146,7 @@ A physics-inspired approach (Khatib, 1986) that models the environment as a pote
 ### Descent and Stopping
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-- **Grid mode** (default): start and goal are mapped to the nearest nodes of a lattice with spacing `--grid`; the robot moves to whichever of its eight neighbours has the lowest potential, if that is lower than its own and the move is collision-free
+- **Grid mode** (default): start and goal are mapped to the nearest nodes of a lattice with spacing `--grid`; the robot moves to whichever of its neighbours (8 in 2-D, 26 in 3-D) has the lowest potential, if that is lower than its own and the move is collision-free
 - **Continuous mode**: normalised gradient steps of length `--step`, halved until the potential drops
 - **Stopping**: the robot stops on the goal once it is one move away, reports a local minimum when no move lowers the potential (or it stops making progress), and stops after `--max-steps` moves at the latest
 </TextBlock>
@@ -155,7 +165,26 @@ python3 pf.py --mode continuous --scenario cup
 
 # Default settings
 python3 pf.py
+
+# 3-D potential field, and the 3-D trap (reports the local minimum)
+python3 pf.py --dim 3 --save apf_3d.png
+python3 pf.py --scenario cup3d
+
+# GIF of the robot descending the potential, with the potential profile beside it
+python3 pf.py --animate apf.gif
 ```
+
+## Three Dimensions
+
+<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
+Everything above holds in three dimensions with three-component vectors: the world is a box, obstacles are spheres, the attractive and repulsive potentials use the 3-D distances, and the grid descent looks at the 26 neighbours of a node. Select it with `--dim 3` or a 3-D scenario (`scattered3d`, `wall3d`, `cup3d`); `--size W H D`, `--obstacles "x,y,z,r;..."`, `--start X Y Z` and `--goal X Y Z` describe your own world. The plots show the 3-D scene together with a top and a side projection, the camera is set with `--view ELEV AZIM`, and `--animate PATH` writes a GIF in which the camera turns slowly.
+
+The three 3-D scenarios mirror the 2-D ones: `scattered3d` is solved by both planners, in `wall3d` the potential field stops in front of a wall whose only window is off the straight line while Bi-RRT threads it, and `cup3d` is the local-minimum trap.
+
+On the grid the potential is evaluated only at the neighbours of the nodes the robot visits, so the cost grows with the path length and not with the number of lattice nodes: a descent on a 150-obstacle world with 160,000 lattice nodes takes 0.08 s instead of 1.09 s.
+</TextBlock>
+
+<Album title="3-D planning" images={pathPlanning3dImages} columns={3} />
 
 ## Streamlit Visualization
 
@@ -169,7 +198,9 @@ Interactive web-based visualization using Streamlit for algorithm demonstration 
 - **Instant Replanning**: Every change to a control reruns the planner and redraws the result
 - **Parameter Adjustment**: Iterations, step size, goal bias and seed for Bi-RRT; descent mode, grid size or step length, attractive shape, gains, influence radius and move limit for APF
 - **Multiple Algorithms**: Switch between Bi-RRT and APF methods
-- **Environment Customization**: Pick a ready-made scenario, edit its obstacle list (one `x, y, r` per line) and move the start and goal
+- **2-D and 3-D**: Scenarios of both kinds; the obstacle list takes one `x, y, r` (or `x, y, z, r`) per line, and two sliders turn the 3-D camera
+- **Replay**: A slider shows the trees as they were after any iteration, or the first moves of the robot
+- **Environment Customization**: Pick a ready-made scenario, edit its obstacle list and move the start and goal
 - **Path Analysis**: Path length, iterations or moves, tree size and remaining distance, with a clear warning when no path is found or the robot is stuck
 </TextBlock>
 
@@ -235,5 +266,5 @@ Dependencies are pinned versions of NumPy for numerical computations, Matplotlib
 ## Implementation Notes
 
 <TextBlock size="sm" maxWidth="lg" isProse invertInDark>
-The planners work in two dimensions with a point robot and circular obstacles. The command-line tools write a plot only to the path given with `--save`, and the Streamlit app never writes files.
+The planners work in two or three dimensions with a point robot and round obstacles. The command-line tools write a plot or animation only to the path given with `--save` or `--animate`, and the Streamlit app never writes files.
 </TextBlock>

@@ -1,7 +1,7 @@
-# Path planning: Bi-RRT and artificial potential fields
+# Path planning: Bi-RRT and artificial potential fields in 2-D and 3-D
 
-Two classic planners for a point robot in a rectangular 2-D world with circular
-obstacles:
+Two classic planners for a point robot in a rectangular 2-D world with discs, or in a box-shaped
+3-D world with spheres:
 
 - **Bi-RRT**: bidirectional rapidly-exploring random trees in the RRT-Connect style.
   Sampling-based, probabilistically complete, randomised (reproducible with a seed).
@@ -10,19 +10,25 @@ obstacles:
   and fast, but it can get stuck in local minima; the planner detects that and says so.
 
 Both come as a small library (`pathplan/`), a command-line tool each (`bi_rrt.py`,
-`pf.py`) and a Streamlit app (`app.py`).
+`pf.py`) and a Streamlit app (`app.py`). Every planner, scenario and tool works in 2-D and 3-D;
+plots show the 3-D scene with two projections (top and side view), the potential along the path, and
+GIF animations of the trees growing and the robot descending.
 
-![Bi-RRT on the default scenario](./images/bi_rrt.png)
+![Bi-RRT on the default 2-D scenario](./images/bi_rrt.png)
+
+![Bi-RRT through the window of a wall of spheres](./images/bi_rrt_3d.png)
+
+![APF in the 3-D default scenario](./images/apf_3d.png)
 
 ## Files
 
 | Path | Contents |
 | --- | --- |
-| `pathplan/geometry.py` | `World`, `Circle`, exact segment-vs-disc collision tests |
+| `pathplan/geometry.py` | `World`, `World3D`, `Circle`, `Sphere`, exact segment-vs-disc/ball collision tests |
 | `pathplan/birrt.py` | `plan_birrt`: RRT-Connect, path extraction, shortcut smoothing |
 | `pathplan/apf.py` | `PotentialField`, `plan_apf`, grid and continuous descent |
-| `pathplan/scenarios.py` | the ready-made worlds `scattered`, `gap` and `cup` |
-| `pathplan/plotting.py` | Matplotlib figures (no pyplot state, never writes files) |
+| `pathplan/scenarios.py` | the ready-made worlds `scattered`, `gap`, `cup` (2-D) and `scattered3d`, `wall3d`, `cup3d` (3-D) |
+| `pathplan/plotting.py` | Matplotlib figures, 3-D scenes and GIF animations (no pyplot state) |
 | `bi_rrt.py`, `pf.py` | command-line tools |
 | `app.py` | Streamlit front end |
 | `tests/` | pytest suite |
@@ -31,8 +37,10 @@ Both come as a small library (`pathplan/`), a command-line tool each (`bi_rrt.py
 
 ### World and collisions
 
-The world is the closed rectangle $[x_{min}, x_{max}] \times [y_{min}, y_{max}]$; obstacle
-$i$ is the closed disc with centre $c_i$ and radius $r_i$. A path is a polyline, so the
+The world is the closed rectangle $[x_{min}, x_{max}] \times [y_{min}, y_{max}]$ (in 3-D the closed
+box with an added $[z_{min}, z_{max}]$ factor); obstacle $i$ is the closed disc (3-D: ball) with centre
+$c_i$ and radius $r_i$. Everything below holds verbatim in three dimensions: only the vectors have
+three components. A path is a polyline, so the
 basic test is segment against disc. With $s(t) = p + t\,(q - p)$, $t \in [0, 1]$, the point
 of the segment nearest to $c$ has
 
@@ -51,9 +59,9 @@ Two trees grow, $T_a$ rooted at the start and $T_b$ at the goal. Each iteration:
    root of the other tree.
 2. **EXTEND** $T_a$: find the nearest node $q_{near}$, and step towards $q_{rand}$ by at
    most the step size $\alpha$:
-   $\theta = \operatorname{atan2}(y_{rand} - y_{near},\ x_{rand} - x_{near})$,
-   $q_{new} = q_{near} + \alpha\,(\cos\theta, \sin\theta)$ (or $q_{rand}$ itself if it is
-   closer than $\alpha$). The edge is added only if the segment is collision-free.
+   $q_{new} = q_{near} + \alpha\,\dfrac{q_{rand} - q_{near}}{\lVert q_{rand} - q_{near}\rVert}$
+   (or $q_{rand}$ itself if it is closer than $\alpha$); the unit vector is defined in every direction
+   and any dimension. The edge is added only if the segment is collision-free.
 3. If a node was added, **CONNECT** $T_b$ to $q_{new}$: repeat EXTEND towards $q_{new}$
    until blocked or until $q_{new}$ is reached. Reaching it joins the trees through
    collision-free edges.
@@ -91,11 +99,13 @@ The world boundary is a hard limit, not a source of repulsion. Two descent schem
 available:
 
 - **grid** (default): the world is sampled at nodes $x_i = x_{min} + i h$,
-  $y_j = y_{min} + j h$. Start and goal are mapped to their nearest nodes with
-  $i = \operatorname{round}((x - x_{min})/h)$, and back with $x = x_{min} + i h$, so the
+  $y_j = y_{min} + j h$ (and $z_k = z_{min} + k h$ in 3-D). Start and goal are mapped to their nearest
+  nodes with $i = \operatorname{round}((x - x_{min})/h)$, and back with $x = x_{min} + i h$, so the
   path is always reported in world coordinates. From the current node the robot moves to
-  the 8-neighbour (all eight directions) with the lowest potential, provided that it is
-  lower than the current one and the move is collision-free.
+  the neighbour (8 in 2-D, 26 in 3-D) with the lowest potential, provided that it is
+  lower than the current one and the move is collision-free. The potential is evaluated only at
+  the neighbours of the nodes the robot visits, so the cost grows with the path length, not with
+  the number of lattice nodes.
 - **continuous**: normalised gradient steps
   $q_{k+1} = q_k - \alpha_k\,\nabla U(q_k)/\lVert\nabla U(q_k)\rVert$, starting with
   $\alpha_k = \alpha$ and halving it until the step is collision-free and lowers $U$.
@@ -146,6 +156,13 @@ python3 pf.py -g 1.0 -f paraboloid --save out/apf.png
 python3 pf.py -m continuous --step 0.2 -f combined --switch 4
 python3 pf.py --scenario cup                       # reports the local minimum
 python3 pf.py --size 20 10 --obstacles "10,5,2;15,8,1" --start 1 5 --goal 19 5.5
+
+python3 bi_rrt.py --dim 3 --seed 1 --save out/bi_rrt_3d.png        # 3-D scattered spheres
+python3 bi_rrt.py --scenario wall3d --animate out/wall.gif         # trees growing, camera turning
+python3 pf.py --dim 3 --save out/apf_3d.png                        # 3-D potential field
+python3 pf.py --scenario cup3d                                     # reports the local minimum
+python3 pf.py --dim 3 --size 20 10 10 --obstacles "10,5,5,2" --start 1 5 5 --goal 19 5 5.5
+python3 pf.py --animate out/apf.gif --frames 60                    # robot descending the potential
 ```
 
 <details>
@@ -200,11 +217,19 @@ Shared options of both tools:
 
 | Option | Meaning |
 | --- | --- |
-| `--scenario {scattered,gap,cup}` | ready-made world, start and goal (default `scattered`, a 30 x 30 world with seven discs) |
-| `--size W H` | use the world $[0, W] \times [0, H]$ |
-| `--obstacles SPEC` | discs as `"x,y,r;x,y,r;..."`, or `none` |
-| `--start X Y`, `--goal X Y` | end points; they must be free points of the world |
+| `--dim {2,3}` | planning space; default: that of `--scenario`, else 2 |
+| `--scenario NAME` | ready-made world, start and goal: `scattered` (default, a 30 x 30 world with seven discs), `gap`, `cup`, `scattered3d` (default with `--dim 3`, eight spheres in a 30-unit cube), `wall3d`, `cup3d` |
+| `--size W H [D]` | use the world $[0, W] \times [0, H]$ (3-D: also $[0, D]$) |
+| `--obstacles SPEC` | discs as `"x,y,r;x,y,r;..."`, spheres as `"x,y,z,r;..."`, or `none` |
+| `--start X Y [Z]`, `--goal X Y [Z]` | end points; they must be free points of the world |
 | `--save PATH`, `--dpi DPI`, `--show` | write the plot (format from the extension), its resolution, also open a window |
+| `--animate PATH`, `--frames N` | write a GIF (trees growing; robot descending with the potential profile); in 3-D the camera turns |
+| `--view ELEV AZIM` | camera of the 3-D plots in degrees (default 24 -58) |
+
+`pf.py` also takes `--no-profile` to leave out the plot of the potential along the path.
+The three 3-D scenarios mirror the 2-D ones: `scattered3d` is solved by both planners, in `wall3d` the
+potential field stops in front of a wall whose only window is off the straight line while Bi-RRT
+threads it, and `cup3d` is the local-minimum trap.
 
 ![APF on the default scenario](./images/apf.png)
 
@@ -214,9 +239,10 @@ Shared options of both tools:
 streamlit run app.py
 ```
 
-The sidebar selects the planner and the scenario. The obstacle list (one `x, y, r` per
-line), start and goal can be edited, and every planner parameter above has a control;
-any change replans immediately. When Bi-RRT finds no path (for example with 0 iterations)
+The sidebar selects the planner and the scenario (2-D or 3-D). The obstacle list (one `x, y, r` per
+line, or `x, y, z, r` in 3-D), start and goal can be edited, and every planner parameter above has a
+control; any change replans immediately. A replay slider shows the trees as they were after any
+iteration, or the first moves of the robot, and in 3-D two sliders turn the camera. When Bi-RRT finds no path (for example with 0 iterations)
 the trees are drawn and a warning is shown; an APF run that gets stuck is reported the
 same way. The app never writes files; the plot has a download button instead.
 
@@ -229,12 +255,20 @@ sc = SCENARIOS["scattered"]
 rrt = plan_birrt(sc.world, sc.start, sc.goal, step=1.0, max_iter=1000, seed=1)
 apf = plan_apf(sc.world, sc.start, sc.goal, shape="paraboloid", mode="grid", grid_size=0.5)
 print(rrt.success, rrt.path.shape, apf.status, apf.message)
+
+sc = SCENARIOS["wall3d"]                      # a World3D with Sphere obstacles; paths have shape (k, 3)
+print(plan_birrt(sc.world, sc.start, sc.goal, seed=1).message)
+print(plan_apf(sc.world, sc.start, sc.goal).message)    # stops in a local minimum in front of the wall
 ```
+
+Build your own world with `World.from_size(w, h, [Circle(x, y, r), ...])` or
+`World3D.from_size(w, d, h, [Sphere(x, y, z, r), ...])`; `plotting.plot_birrt`, `plot_apf`,
+`animate_birrt` and `animate_apf` draw either.
 
 ## Test
 
 ```bash
-python3 -m pytest          # from this folder; headless, about 20 s
+python3 -m pytest          # from this folder; headless, about a minute
 ```
 
 The suite checks:
@@ -254,9 +288,16 @@ The suite checks:
   cap as `max_steps`; that grid size and shape change the result;
 - both command-line tools run from another directory, write only where `--save` points,
   reject bad arguments with exit status 2, and leave the project folder untouched;
+- in 3-D: sphere geometry against dense sampling, Bi-RRT on the three 3-D scenarios (collision-free
+  paths and tree edges, step length, determinism, per-node iteration records), the potential and its
+  gradient against formulas and finite differences, the 26-neighbour grid, the lattice-size limit,
+  descent on a 27-million-node lattice, the wall and cup traps, plots, GIF animations and the 3-D
+  command-line options;
 - the Streamlit app through `streamlit.testing` (skipped if Streamlit is not installed):
-  0 iterations gives a warning rather than an error, and the shape and grid controls
-  reach the planner.
+  0 iterations gives a warning rather than an error, the shape and grid controls
+  reach the planner, and the 3-D scenarios run.
+
+Static checks: `ruff check .` (rules in `ruff.toml`) passes.
 
 ## References
 

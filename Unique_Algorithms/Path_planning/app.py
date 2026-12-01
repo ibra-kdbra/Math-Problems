@@ -1,4 +1,4 @@
-"""Streamlit front end for the two planners.
+"""Streamlit front end for the two planners, in 2-D and 3-D.
 
 Run with:  streamlit run app.py
 
@@ -13,45 +13,70 @@ import io
 
 import streamlit as st
 
-from pathplan import SCENARIOS, PotentialField, World, plan_birrt
+from pathplan import SCENARIOS, AnyWorld, PotentialField, parse_obstacles, plan_birrt
 from pathplan.apf import descend_continuous, descend_grid
-from pathplan.geometry import parse_circles
-from pathplan.plotting import plot_apf, plot_birrt
+from pathplan.plotting import figure_size, new_figure, plot_apf, plot_birrt
 
 RRT = "Bi-RRT (RRT-Connect)"
 APF = "Artificial potential field"
 
 
-def obstacles_to_text(world: World) -> str:
-    return "\n".join(f"{c.x:g}, {c.y:g}, {c.r:g}" for c in world.obstacles)
+def obstacles_to_text(world: AnyWorld) -> str:
+    return "\n".join(", ".join(f"{v:g}" for v in (*o.centre, o.r)) for o in world.obstacles)
 
 
-def world_controls() -> tuple[World, tuple[float, float], tuple[float, float]]:
+def world_controls() -> tuple[AnyWorld, tuple[float, ...], tuple[float, ...]]:
     """Sidebar widgets for the world; editing a scenario's values replaces them."""
     st.sidebar.header("World")
     name = st.sidebar.selectbox("Scenario", list(SCENARIOS), key="scenario",
-                                format_func=lambda n: f"{n}: {SCENARIOS[n].description}")
+                                format_func=lambda n: f"{n} ({SCENARIOS[n].dim}-D): {SCENARIOS[n].description}")
     scenario = SCENARIOS[name]
     base = scenario.world
+    dim = base.dim
+    labels = "xyz"[:dim]
     # Keys include the scenario name so that switching scenarios resets these fields.
-    text = st.sidebar.text_area("Obstacles, one 'x, y, r' per line", obstacles_to_text(base),
+    text = st.sidebar.text_area(f"Obstacles, one '{', '.join(labels)}, r' per line", obstacles_to_text(base),
                                 height=180, key=f"obstacles-{name}")
     try:
-        obstacles = parse_circles(text)
+        obstacles = parse_obstacles(text, dim)
     except ValueError as err:
         st.error(str(err))
         st.stop()
-    world = World(base.xmin, base.ymin, base.xmax, base.ymax, obstacles)
-    st.sidebar.caption(f"World: [{base.xmin:g}, {base.xmax:g}] x [{base.ymin:g}, {base.ymax:g}]")
-    left, right = st.sidebar.columns(2)
-    sx = left.number_input("start x", base.xmin, base.xmax, scenario.start[0], key=f"sx-{name}")
-    sy = right.number_input("start y", base.ymin, base.ymax, scenario.start[1], key=f"sy-{name}")
-    gx = left.number_input("goal x", base.xmin, base.xmax, scenario.goal[0], key=f"gx-{name}")
-    gy = right.number_input("goal y", base.ymin, base.ymax, scenario.goal[1], key=f"gy-{name}")
-    return world, (sx, sy), (gx, gy)
+    world = base.with_obstacles(obstacles)
+    box = " x ".join(f"[{lo:g}, {hi:g}]" for lo, hi in zip(base.lower, base.upper, strict=True))
+    st.sidebar.caption(f"World: {box}")
+    start, goal = [], []
+    columns = st.sidebar.columns(dim)
+    for axis in range(dim):
+        lo, hi = float(base.lower[axis]), float(base.upper[axis])
+        start.append(columns[axis].number_input(f"start {labels[axis]}", lo, hi, float(scenario.start[axis]),
+                                                key=f"s{labels[axis]}-{name}"))
+    for axis in range(dim):
+        lo, hi = float(base.lower[axis]), float(base.upper[axis])
+        goal.append(columns[axis].number_input(f"goal {labels[axis]}", lo, hi, float(scenario.goal[axis]),
+                                               key=f"g{labels[axis]}-{name}"))
+    return world, tuple(start), tuple(goal)
 
 
-def run_birrt(world: World, start, goal):
+def view_controls(dim: int) -> tuple[float, float]:
+    """Camera sliders (3-D only)."""
+    if dim != 3:
+        return (24.0, -58.0)
+    st.sidebar.header("View")
+    elev = st.sidebar.slider("Elevation", 0, 90, 24, key="elev")
+    azim = st.sidebar.slider("Azimuth", -180, 180, -58, key="azim")
+    return (float(elev), float(azim))
+
+
+def replay_slider(total: int, label: str) -> int | None:
+    """Replay slider: show the run as it was after this many steps (None = the complete run)."""
+    if total < 1:
+        return None
+    shown = st.slider(label, 0, total, total)  # no key: the widget resets when the run length changes
+    return None if shown >= total else shown
+
+
+def run_birrt(world: AnyWorld, start, goal, view):
     st.sidebar.header("Bi-RRT")
     iterations = st.sidebar.slider("Iterations", 0, 3000, 1000, step=50, key="iterations")
     step = st.sidebar.slider("Step size", 0.2, 5.0, 1.0, step=0.1, key="step")
@@ -66,10 +91,11 @@ def run_birrt(world: World, start, goal):
     cols[0].metric("Iterations used", result.iterations)
     cols[1].metric("Tree nodes", len(result.start_tree) + len(result.goal_tree))
     cols[2].metric("Path length", f"{result.length:.2f}" if result.success else "none")
-    return plot_birrt(world, result)
+    upto = replay_slider(result.iterations, "Replay: iteration")
+    return plot_birrt(world, result, new_figure(figure_size(world)), upto=upto, view=view)
 
 
-def run_apf(world: World, start, goal):
+def run_apf(world: AnyWorld, start, goal, view):
     st.sidebar.header("Potential field")
     mode = st.sidebar.radio("Descent", ["grid", "continuous"], horizontal=True, key="mode")
     if mode == "grid":
@@ -95,16 +121,19 @@ def run_apf(world: World, start, goal):
     cols[0].metric("Moves", result.steps)
     cols[1].metric("Path length", f"{result.length:.2f}")
     cols[2].metric("Distance to goal", f"{result.final_distance:.2f}")
-    return plot_apf(field, start, result)
+    upto = replay_slider(result.steps, "Replay: move")
+    return plot_apf(field, start, result, new_figure(figure_size(world, 9.0 if world.dim == 2 else 8.0,
+                                                                   profile=True)), upto=upto, view=view)
 
 
 def main() -> None:
     st.set_page_config(page_title="Path planning", layout="wide")
-    st.title("Path planning among circular obstacles")
+    st.title("Path planning among round obstacles (2-D and 3-D)")
     planner = st.sidebar.radio("Planner", [RRT, APF], key="planner")
     world, start, goal = world_controls()
+    view = view_controls(world.dim)
     try:
-        fig = run_birrt(world, start, goal) if planner == RRT else run_apf(world, start, goal)
+        fig = run_birrt(world, start, goal, view) if planner == RRT else run_apf(world, start, goal, view)
     except ValueError as err:  # e.g. start inside an obstacle
         st.error(str(err))
         return

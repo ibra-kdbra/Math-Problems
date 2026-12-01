@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Command-line front end for the bidirectional RRT (RRT-Connect) planner.
+"""Command-line front end for the bidirectional RRT (RRT-Connect) planner, in 2-D and 3-D.
 
-Example:  python3 bi_rrt.py -i 500 --seed 7 --save out/bi_rrt.png
+Examples:  python3 bi_rrt.py -i 500 --seed 7 --save out/bi_rrt.png
+           python3 bi_rrt.py --dim 3 --seed 1 --animate out/bi_rrt_3d.gif
 """
 
 from __future__ import annotations
@@ -15,12 +16,13 @@ from pathplan._cli import (
     add_output_arguments,
     add_world_arguments,
     build_world,
+    check_output_arguments,
     non_negative_int,
     output_figure,
     positive_float,
-    pyplot_axes,
+    pyplot_figure,
 )
-from pathplan.plotting import figure_size, plot_birrt
+from pathplan.plotting import animate_birrt, figure_size, plot_birrt
 
 
 def probability(text: str) -> float:
@@ -32,7 +34,7 @@ def probability(text: str) -> float:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Bidirectional RRT (RRT-Connect) on a 2-D world with circular obstacles.",
+        description="Bidirectional RRT (RRT-Connect) in a 2-D world with discs or a 3-D world with spheres.",
         epilog="Exit status: 0 if a path was found, 1 if not, 2 for invalid arguments.",
     )
     parser.add_argument("-i", "--iter", type=non_negative_int, default=1000,
@@ -52,7 +54,8 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
-    world, start, goal = build_world(args)
+    check_output_arguments(args, parser)
+    world, start, goal = build_world(args, parser)
     seed = args.seed if args.seed is not None else secrets.randbelow(2**31)
     try:
         result = plan_birrt(world, start, goal, step=args.step, max_iter=args.iter,
@@ -61,8 +64,11 @@ def main(argv: list[str] | None = None) -> int:
         parser.error(str(err))
 
     print(f"seed {seed}: {result.message}")
-    fig, ax = pyplot_axes(figure_size(world, 8.0))
-    plot_birrt(world, result, ax=ax)
+    if args.animate is not None:
+        animate_birrt(world, result, args.animate, frames=args.frames, view=tuple(args.view))
+        print(f"Animation written to {args.animate}")
+    fig = pyplot_figure(figure_size(world, 8.0))
+    plot_birrt(world, result, fig, view=tuple(args.view))
     output_figure(fig, args)
     return 0 if result.success else 1
 

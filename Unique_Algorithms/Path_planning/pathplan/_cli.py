@@ -6,19 +6,11 @@ import argparse
 import math
 from pathlib import Path
 
-from .geometry import Circle, World, parse_circles
-from .scenarios import DEFAULT_SCENARIO, SCENARIOS
+from .geometry import AnyWorld, World, World3D, parse_obstacles
+from .scenarios import SCENARIOS, default_scenario
 
 # Backends that cannot open a window; with one of these and no --save we only print.
 _FILE_ONLY_BACKENDS = {"agg", "cairo", "pdf", "pgf", "ps", "svg", "template"}
-
-
-def parse_obstacles(text: str) -> tuple[Circle, ...]:
-    """argparse type for 'x,y,r;x,y,r;...' (see geometry.parse_circles)."""
-    try:
-        return parse_circles(text)
-    except ValueError as err:
-        raise argparse.ArgumentTypeError(str(err)) from None
 
 
 def _finite(text: str) -> float:
@@ -44,14 +36,17 @@ def non_negative_int(text: str) -> int:
 
 def add_world_arguments(parser: argparse.ArgumentParser) -> None:
     group = parser.add_argument_group("world")
-    group.add_argument("--scenario", choices=sorted(SCENARIOS), default=DEFAULT_SCENARIO,
-                       help=f"ready-made world, start and goal; default={DEFAULT_SCENARIO}")
-    group.add_argument("--size", nargs=2, type=positive_float, metavar=("W", "H"),
-                       help="world [0, W] x [0, H] (replaces the scenario's bounds)")
-    group.add_argument("--obstacles", type=parse_obstacles, metavar="SPEC",
-                       help="discs as 'x,y,r;x,y,r;...' (replaces the scenario's obstacles; 'none' for none)")
-    group.add_argument("--start", nargs=2, type=_finite, metavar=("X", "Y"), help="start position")
-    group.add_argument("--goal", nargs=2, type=_finite, metavar=("X", "Y"), help="goal position")
+    group.add_argument("--dim", type=int, choices=(2, 3),
+                       help="planning space: 2 (discs) or 3 (spheres); default: that of --scenario, else 2")
+    group.add_argument("--scenario", choices=sorted(SCENARIOS),
+                       help="ready-made world, start and goal; default=scattered (2-D) or scattered3d (3-D)")
+    group.add_argument("--size", nargs="+", type=positive_float, metavar="L",
+                       help="world [0, W] x [0, H] (x [0, D] in 3-D), replacing the scenario's bounds")
+    group.add_argument("--obstacles", type=str, metavar="SPEC",
+                       help="discs 'x,y,r;x,y,r;...' or spheres 'x,y,z,r;...' (replaces the scenario's "
+                            "obstacles; 'none' for none)")
+    group.add_argument("--start", nargs="+", type=_finite, metavar="X", help="start position (2 or 3 numbers)")
+    group.add_argument("--goal", nargs="+", type=_finite, metavar="X", help="goal position (2 or 3 numbers)")
 
 
 def add_output_arguments(parser: argparse.ArgumentParser) -> None:
@@ -63,26 +58,55 @@ def add_output_arguments(parser: argparse.ArgumentParser) -> None:
                        help="resolution of saved raster images; default=150")
     group.add_argument("--show", action="store_true",
                        help="also open a plot window when --save is given")
+    group.add_argument("--animate", type=Path, metavar="PATH",
+                       help="write a GIF of the planner at work (trees growing / robot descending); "
+                            "in 3-D the camera turns slowly")
+    group.add_argument("--frames", type=int, default=40, metavar="N",
+                       help="frames of the animation (2..500); default=40")
+    group.add_argument("--view", nargs=2, type=_finite, metavar=("ELEV", "AZIM"), default=(24.0, -58.0),
+                       help="camera of the 3-D plots in degrees; default=24 -58")
 
 
-def build_world(args: argparse.Namespace) -> tuple[World, tuple[float, float], tuple[float, float]]:
-    scenario = SCENARIOS[args.scenario]
+def build_world(args: argparse.Namespace, parser: argparse.ArgumentParser
+                ) -> tuple[AnyWorld, tuple[float, ...], tuple[float, ...]]:
+    """World, start and goal from the parsed arguments; invalid combinations end in `parser.error`."""
+    chosen = SCENARIOS[args.scenario] if args.scenario else None
+    dim = args.dim or (chosen.dim if chosen else 2)
+    if chosen is not None and chosen.dim != dim:
+        parser.error(f"scenario {args.scenario!r} is {chosen.dim}-D but --dim {dim} was given")
+    scenario = chosen or SCENARIOS[default_scenario(dim)]
     world = scenario.world
     if args.size is not None:
-        world = World.from_size(*args.size, world.obstacles)
+        if len(args.size) != dim:
+            parser.error(f"--size needs {dim} numbers for a {dim}-D world")
+        world = (World.from_size(*args.size, world.obstacles) if dim == 2
+                 else World3D.from_size(*args.size, world.obstacles))
     if args.obstacles is not None:
-        world = World(world.xmin, world.ymin, world.xmax, world.ymax, args.obstacles)
-    start = tuple(args.start) if args.start is not None else scenario.start
-    goal = tuple(args.goal) if args.goal is not None else scenario.goal
-    return world, start, goal
+        try:
+            world = world.with_obstacles(parse_obstacles(args.obstacles, dim))
+        except ValueError as err:
+            parser.error(f"argument --obstacles: {err}")
+    points = []
+    for name, given, default in (("start", args.start, scenario.start), ("goal", args.goal, scenario.goal)):
+        if given is None:
+            points.append(tuple(default))
+        elif len(given) != dim:
+            parser.error(f"--{name} needs {dim} numbers for a {dim}-D world")
+        else:
+            points.append(tuple(given))
+    return world, points[0], points[1]
 
 
-def pyplot_axes(figsize: tuple[float, float]):
+def check_output_arguments(args: argparse.Namespace, parser: argparse.ArgumentParser) -> None:
+    if not 2 <= args.frames <= 500:
+        parser.error("argument --frames: must lie in 2..500")
+
+
+def pyplot_figure(figsize: tuple[float, float]):
     """A pyplot-managed figure, so that --show can display it."""
     import matplotlib.pyplot as plt
 
-    fig, ax = plt.subplots(figsize=figsize, layout="constrained")
-    return fig, ax
+    return plt.figure(figsize=figsize, layout="constrained")
 
 
 def output_figure(fig, args: argparse.Namespace) -> None:
@@ -91,7 +115,7 @@ def output_figure(fig, args: argparse.Namespace) -> None:
         args.save.parent.mkdir(parents=True, exist_ok=True)
         fig.savefig(args.save, dpi=args.dpi)
         print(f"Plot written to {args.save}")
-    if args.save is None or args.show:
+    if (args.save is None and args.animate is None) or args.show:
         import matplotlib
         import matplotlib.pyplot as plt
 
