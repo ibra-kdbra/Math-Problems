@@ -1,12 +1,20 @@
 """Escape counts, views and the renderers (render.py has no GUI code)."""
 
 import math
+import time
 from itertools import pairwise
 
 import numpy as np
 import pytest
-
-from render import INSIDE, Renderer, View, escape_time, escape_times, known_inside, row_bands
+from render import (
+    INSIDE,
+    Renderer,
+    View,
+    escape_time,
+    escape_times,
+    known_inside,
+    row_bands,
+)
 
 
 @pytest.mark.parametrize("c", [0, -1, -2, 0.25, 1j, -1j, -0.1 + 0.1j, -1.75, -0.12 + 0.75j])
@@ -135,3 +143,128 @@ def test_escape_count_bound():
             growth.append(abs(z))
         assert all(b > a for a, b in pairwise(growth)), c
         assert math.isfinite(growth[0])
+
+
+def test_inside_is_minus_one():
+    # the documented value for points that did not escape
+    assert INSIDE == -1
+
+
+def test_cycle_test_and_cardioid_test_never_change_an_answer():
+    # a grid across the boundary regions, with the scalar reference loop (no shortcuts) as the judge
+    for view in [View(x=-0.7436, y=0.1318, radius=0.004, width=60, height=60, iterations=2500),
+                 View(x=-1.7685, y=0.0, radius=0.002, width=60, height=40, iterations=3000),
+                 View(x=0.25, y=0.0, radius=0.001, width=60, height=40, iterations=3000),
+                 View(x=-0.1, y=0.65, radius=0.05, width=60, height=60, iterations=2000)]:
+        counts = escape_times(view)
+        reference = np.array([[escape_time(*view.point(px + 0.5, py + 0.5), view.iterations)
+                               for px in range(view.width)] for py in range(view.height)])
+        assert np.array_equal(counts, reference), view
+
+
+def test_smooth_counts():
+    from render import smooth_escape_times
+
+    view = View(x=-0.7436, y=0.1318, radius=0.02, width=64, height=48, iterations=400)
+    counts = escape_times(view)
+    nu = smooth_escape_times(view)
+    assert nu.dtype == np.float32 and nu.shape == counts.shape
+    inside = counts == INSIDE
+    assert (nu[inside] == INSIDE).all() and (nu[~inside] >= 0).all()
+    assert (nu[~inside] <= view.iterations - 1).all()
+    gap = nu[~inside] - counts[~inside]
+    assert gap.min() > -1.5 and gap.max() < 5.5 and abs(gap.mean()) < 1.0
+
+
+def test_smooth_counts_have_no_jumps():
+    from render import smooth_escape_times
+
+    # along the real axis outside the set, neighbouring pixels differ by little where the
+    # integer counts jump by whole steps
+    view = View(x=0.7, y=0.0003, radius=1e-4, width=2000, height=1, iterations=3000)  # step 2e-4
+    row = smooth_escape_times(view)[0]
+    counts = escape_times(view)[0]
+    ok = (row >= 0) & (np.roll(row, 1) >= 0)
+    ok[0] = False
+    assert np.abs(np.diff(row))[ok[1:]].max() < 0.2
+    assert np.abs(np.diff(counts.astype(float)))[ok[1:]].max() >= 1
+
+
+def test_zoom_about_a_point_keeps_it_fixed():
+    view = View(x=-0.5, y=0.25, radius=1.2, width=300, height=200)
+    for factor in (2.0, 0.5, 1.5):
+        zoomed = view.zoomed_at(70, 30, factor)
+        assert zoomed.radius == pytest.approx(view.radius / factor)
+        assert zoomed.point(70, 30) == pytest.approx(view.point(70, 30))
+
+
+def test_drag_moves_the_picture_with_the_pointer():
+    view = View(x=-0.5, y=0.25, radius=1.2, width=300, height=200)
+    grabbed = view.point(100, 80)
+    dragged = view.panned(40, -25)
+    assert dragged.point(140, 55) == pytest.approx(grabbed)
+    assert dragged.radius == view.radius
+
+
+def test_box_zoom_shows_the_whole_box():
+    view = View(x=-0.5, y=0.25, radius=1.2, width=300, height=200)
+    box = view.boxed(60, 50, 160, 90)  # 100 x 40 pixels
+    assert box.point(150, 100) == pytest.approx(view.point(110, 70))
+    left, right, bottom, top = view.bounds()
+    for px, py in [(60, 50), (160, 90)]:
+        x, y = view.point(px, py)
+        b_left, b_right, b_bottom, b_top = box.bounds()
+        assert b_left <= x <= b_right and b_bottom <= y <= b_top
+    # the width of the box fills the width of the window (it is the wider side relative to the window)
+    assert box.bounds()[1] - box.bounds()[0] == pytest.approx(100 * view.step, rel=1e-9)
+    assert box.boxed(0, 0, 300, 200).radius == pytest.approx(box.radius)
+    # a box given in any corner order is the same box
+    assert view.boxed(160, 90, 60, 50) == box
+
+
+def test_sized_and_valid():
+    view = View()
+    assert view.sized(100, 50) == View(width=100, height=50)
+    assert view.valid()
+    for bad in [View(radius=0), View(radius=float("nan")), View(x=float("inf")), View(width=0),
+                View(width=100000, height=100000), View(iterations=0)]:
+        assert not bad.valid(), bad
+
+
+def test_background_jobs_deliver_every_band_and_match_the_direct_render():
+    view = View(width=120, height=90, iterations=150)
+    for parallel in (False, True):
+        with Renderer(parallel=parallel, workers=3) as renderer:
+            for smooth in (False, True):
+                job = renderer.submit(view, smooth=smooth, coarse=True)
+                pieces = []
+                while not job.done:
+                    pieces += job.poll()
+                    time.sleep(0.005)
+                pieces += job.poll()
+                kinds = [p[0] for p in pieces]
+                assert kinds.count("coarse") == 1
+                rows = [r for kind, *rest in pieces if kind == "band" for r in range(*rest[0])]
+                assert sorted(rows) == list(range(view.height))
+                coarse = next(p[1] for p in pieces if p[0] == "coarse")
+                assert coarse.shape == (view.height // 4, view.width // 4)
+                image = np.zeros((view.height, view.width), dtype=np.float32 if smooth else np.int32)
+                for kind, *rest in pieces:
+                    if kind == "band":
+                        image[rest[0][0]:rest[0][1]] = rest[1]
+                direct = renderer.render(view, smooth=smooth)
+                assert np.array_equal(image, direct)
+                assert np.array_equal(job.result(), direct)
+
+
+def test_cancelling_a_job_drops_what_has_not_started():
+    view = View(x=-0.7436, y=0.1318, radius=1e-3, width=300, height=300, iterations=6000)
+    with Renderer(parallel=False) as renderer:
+        job = renderer.submit(view, coarse=False)
+        job.cancel()
+        deadline = time.time() + 60
+        while not job.done and time.time() < deadline:
+            time.sleep(0.01)
+        assert job.done and job.cancelled
+        # at most the band that was already running arrives
+        assert len([p for p in job.poll() if p[0] == "band"]) <= 1

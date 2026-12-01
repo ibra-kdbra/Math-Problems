@@ -77,6 +77,18 @@ def test_render_zoom_and_save_with_every_start_method(method, tmp_path):
     from PIL import Image
 
     with Image.open(tmp_path / saved[0]) as image:
-        assert image.size == (80, 60)
+        assert image.size == (320, 240)
         assert len(image.getcolors(10000)) > 10
     assert "view: -x -0.75 -y 0.0 -r 1.5 -i 120" in result.stdout
+    assert "view: -x 0.25 -y -0.75 -r 0.15 -i 120" in result.stdout  # the zoom: the point at (240, 180)
+
+
+@pytest.mark.skipif(shutil.which("xvfb-run") is None and not os.environ.get("DISPLAY"),
+                    reason="needs a display or xvfb-run")
+def test_mouse_and_keys_drive_the_window():
+    command = [sys.executable, os.path.join(HERE, "gui_drive.py")]
+    if not os.environ.get("DISPLAY"):
+        command = ["xvfb-run", "-a", *command]
+    result = subprocess.run(command, capture_output=True, text=True, timeout=180, check=False)
+    assert result.returncode == 0 and "FAIL" not in result.stdout, result.stdout + result.stderr
+    assert result.stdout.count("ok   ") >= 17, result.stdout

@@ -1,37 +1,35 @@
 """Mandelbrot set explorer: a Tkinter window onto the set that you zoom into with the mouse.
 
-Run `python3 framework.py --help` for the options. Importing this module does not open a window,
-so the tests can use its pieces.
+Run `python3 framework.py --help` for the options. Importing this module does not open a window
+and does not need Tkinter (only `main()` and the `Explorer` window class do), so the tests can
+use its pieces.
 """
 
 from __future__ import annotations
 
 import argparse
-import contextlib
 import datetime as dt
 import os
 import random
 import signal
 import sys
-import time
-import tkinter as tk
 from dataclasses import replace
 
-from PIL import Image, ImageTk
-
-from palette import colorize, random_palette
-from render import Renderer, View
+from palette import PALETTE_NAMES, named_palette, paint
+from render import MAX_PIXELS, Renderer, View
+from session import MAX_ITERATIONS, MAX_RADIUS, MIN_RADIUS
 
 SCREEN_SHARE = 0.9  # default image side, as a share of the screen height
+MAX_SIDE = 16_384
 
 
-def mouse_buttons(windowing_system: str, tk_version: float) -> tuple[int, int]:
-    """Tk event numbers of the (right, middle) mouse buttons. Tk 8 on macOS (the "aqua"
-    windowing system) calls the right button 2 and the middle one 3; X11, Windows and Tk 9
-    everywhere use 3 and 2."""
-    if windowing_system == "aqua" and tk_version < 9:
-        return 2, 3
-    return 3, 2
+def __getattr__(name: str):
+    # the window classes live in gui.py, which needs Tkinter; load it only when asked for
+    if name in ("Explorer", "mouse_buttons"):
+        import gui
+
+        return getattr(gui, name)
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
 def default_size(width: int | None, height: int | None, screen_height: int) -> tuple[int, int]:
@@ -46,9 +44,17 @@ def default_size(width: int | None, height: int | None, screen_height: int) -> t
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     defaults = View()
     parser = argparse.ArgumentParser(
-        description="Explore the Mandelbrot set. Left click zooms in, right click zooms out, "
-                    "Ctrl + left click recentres, Ctrl + right click or P changes the palette, "
-                    "middle click or S saves the image.")
+        prog="framework.py",
+        description="Explore the Mandelbrot set. Left click zooms in, right click zooms out, drag "
+                    "moves the view, the wheel zooms about the pointer, Shift + drag zooms to a "
+                    "box, Ctrl + left click recentres, Ctrl + right click or P changes the "
+                    "palette, middle click or S saves the image, F1 lists all keys.",
+        epilog="examples:\n"
+               "  framework.py -x -0.7436 -y 0.1318 -r 3E-4 -i 1000\n"
+               "  framework.py --palette fire --seed 3\n"
+               "  framework.py --render spiral.png -wi 1600 -he 1200 -x -0.7436 -y 0.1318 -r 3E-4 -i 1500\n"
+               "A negative number in scientific notation needs '=': -x=-7.4e-1",
+        formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("-i", "--iterations", type=int, default=defaults.iterations,
                         help="iteration limit per pixel (default %(default)s); higher shows more "
                              "detail near the set but takes longer")
@@ -66,15 +72,36 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("-s", "--save", action="store_true", help="save every image that is drawn")
     parser.add_argument("-o", "--out", default="output", help="folder for saved images (default %(default)s)")
     parser.add_argument("-nm", "--noMulti", action="store_true", help="render in this process only")
+    parser.add_argument("--workers", type=int, help="number of worker processes (default: one per CPU)")
     parser.add_argument("--seed", type=int, help="seed of the random palettes, for repeatable colours")
+    parser.add_argument("--palette", default="random", metavar="NAME|FILE",
+                        help=f"start palette: one of {', '.join(PALETTE_NAMES)}, or a palette file "
+                             "saved with K (default %(default)s)")
+    parser.add_argument("--smooth", action=argparse.BooleanOptionalAction, default=True,
+                        help="continuous colouring without bands (default; --no-smooth shows the "
+                             "bands of whole escape counts)")
+    parser.add_argument("--render", metavar="FILE.png",
+                        help="draw one image of this view without opening a window, save it and exit")
     args = parser.parse_args(argv)
-    if args.iterations < 1:
-        parser.error("--iterations must be at least 1")
-    if not args.radius > 0:
-        parser.error("--radius must be positive")
+    if not 1 <= args.iterations <= MAX_ITERATIONS:
+        parser.error(f"--iterations must be from 1 to {MAX_ITERATIONS}")
+    if not MIN_RADIUS <= args.radius <= MAX_RADIUS:
+        parser.error(f"--radius must be from {MIN_RADIUS:g} to {MAX_RADIUS:g}")
+    for name, value in (("-x", args.x), ("-y", args.y)):
+        if not -MAX_RADIUS <= value <= MAX_RADIUS:
+            parser.error(f"{name} must be a number from -{MAX_RADIUS:g} to {MAX_RADIUS:g}")
     for name in ("width", "height"):
-        if getattr(args, name) is not None and getattr(args, name) < 1:
-            parser.error(f"--{name} must be at least 1")
+        value = getattr(args, name)
+        if value is not None and not 1 <= value <= MAX_SIDE:
+            parser.error(f"--{name} must be from 1 to {MAX_SIDE}")
+    if args.workers is not None and not 1 <= args.workers <= 256:
+        parser.error("--workers must be from 1 to 256")
+    if args.width and args.height and args.width * args.height > MAX_PIXELS:
+        parser.error(f"the image may have at most {MAX_PIXELS} pixels")
+    try:
+        named_palette(args.palette, None)
+    except (ValueError, OSError) as error:
+        parser.error(f"--palette: {error}")
     return args
 
 
@@ -88,102 +115,37 @@ def save_path(folder: str, when: dt.datetime | None = None) -> str:
     return path
 
 
-class Explorer:
-    """The window: shows the current view and turns clicks and keys into new views."""
+def render_to_file(args: argparse.Namespace, path: str) -> str:
+    """Draw the view of the command line without a window and save it as an image."""
+    from PIL import Image
 
-    def __init__(self, root: tk.Misc, view: View, *, parallel: bool = True, save_all: bool = False,
-                 out_dir: str = "output", seed: int | None = None) -> None:
-        self.root = root
-        self.view = view
-        self.save_all = save_all
-        self.out_dir = out_dir
-        self.rng = random.Random(seed)
-        self.palette = random_palette(self.rng)
-        self.renderer = Renderer(parallel=parallel)
-        self.counts = None
-        self.image: Image.Image | None = None
-        self.photo: ImageTk.PhotoImage | None = None  # Tk shows the image only while it is referenced
-        self.saved: list[str] = []
-
-        self.label = tk.Label(root, borderwidth=0, highlightthickness=0, cursor="crosshair")
-        self.label.pack()
-        right, middle = mouse_buttons(root.tk.call("tk", "windowingsystem"), tk.TkVersion)
-        self.label.bind("<Button-1>", lambda e: self.zoom_in(e.x, e.y))
-        self.label.bind("<Control-Button-1>", lambda e: self.recentre(e.x, e.y))
-        self.label.bind(f"<Button-{right}>", lambda e: self.zoom_out(e.x, e.y))
-        self.label.bind(f"<Control-Button-{right}>", lambda e: self.new_palette())
-        self.label.bind(f"<Button-{middle}>", lambda e: self.save())
-        for key in ("p", "P"):
-            root.bind(f"<Key-{key}>", lambda e: self.new_palette())
-        for key in ("s", "S"):
-            root.bind(f"<Key-{key}>", lambda e: self.save())
-        self.redraw()
-
-    # --- view changes -------------------------------------------------------------------------
-
-    def zoom_in(self, px: float, py: float) -> None:
-        self.show(self.view.zoomed_in(px, py))
-
-    def zoom_out(self, px: float, py: float) -> None:
-        self.show(self.view.zoomed_out(px, py))
-
-    def recentre(self, px: float, py: float) -> None:
-        self.show(self.view.centred_on(px, py))
-
-    def show(self, view: View) -> None:
-        self.view = view
-        self.redraw()
-
-    # --- drawing ------------------------------------------------------------------------------
-
-    def redraw(self) -> None:
-        """Compute the escape counts of the view and draw them."""
-        started = time.perf_counter()
-        self.counts = self.renderer.render(self.view)
-        v = self.view
-        print(f"{v.width}x{v.height} in {time.perf_counter() - started:.2f} s; view: "
-              f"-x {v.x!r} -y {v.y!r} -r {v.radius!r} -i {v.iterations}", flush=True)
-        self.paint()
-
-    def new_palette(self) -> None:
-        """Draw the same escape counts with a new random palette."""
-        self.palette = random_palette(self.rng)
-        self.paint()
-
-    def paint(self) -> None:
-        self.image = Image.fromarray(colorize(self.counts, self.palette), "RGB")
-        self.photo = ImageTk.PhotoImage(self.image, master=self.root)
-        self.label.configure(image=self.photo)
-        v = self.view
-        self.root.title(f"Mandelbrot set explorer: {v.x:.15g} {v.y:+.15g}i, radius {v.radius:.3g}")
-        if self.save_all:
-            self.save()
-
-    def save(self) -> str | None:
-        if self.image is None:
-            return None
-        os.makedirs(self.out_dir, exist_ok=True)
-        path = save_path(self.out_dir)
-        self.image.save(path)
-        self.saved.append(path)
-        print(f"saved {path}", flush=True)
-        return path
-
-    def close(self) -> None:
-        self.renderer.close()
-        with contextlib.suppress(tk.TclError):  # the window may already be gone
-            self.root.destroy()
+    width, height = default_size(args.width, args.height, 800 / SCREEN_SHARE)
+    view = replace(View(), x=args.x, y=args.y, radius=args.radius, width=width, height=height,
+                   iterations=args.iterations)
+    palette = named_palette(args.palette, random.Random(args.seed))
+    with Renderer(parallel=not args.noMulti, workers=args.workers) as renderer:
+        values = renderer.render(view, smooth=args.smooth)
+    image = Image.fromarray(paint(values, palette), "RGB")
+    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+    image.save(path)
+    return path
 
 
 def main(argv: list[str] | None = None) -> None:
     args = parse_args(argv)
+    if args.render:
+        print(f"saved {render_to_file(args, args.render)}", flush=True)
+        return
+    import tkinter as tk
+
+    from gui import Explorer
+
     root = tk.Tk()
-    root.resizable(False, False)
     width, height = default_size(args.width, args.height, root.winfo_screenheight())
     view = replace(View(), x=args.x, y=args.y, radius=args.radius, width=width, height=height,
                    iterations=args.iterations)
     app = Explorer(root, view, parallel=not args.noMulti, save_all=args.save, out_dir=args.out,
-                   seed=args.seed)
+                   seed=args.seed, smooth=args.smooth, palette=args.palette, workers=args.workers)
     root.protocol("WM_DELETE_WINDOW", app.close)
     # Python runs signal handlers only between bytecodes, so wake up regularly to let a
     # Ctrl+C or a SIGTERM (e.g. from `timeout`) close the window and the worker pool.

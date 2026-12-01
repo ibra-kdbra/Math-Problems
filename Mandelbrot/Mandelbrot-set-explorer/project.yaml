@@ -3,8 +3,9 @@
 schema: 1
 id: mandelbrot-explorer
 name: Mandelbrot Set Explorer
-summary: A Tkinter explorer that computes Mandelbrot escape counts with NumPy in parallel worker processes and
-  colours them with random cyclic cosine palettes; click to zoom in or out and save images.
+summary: A Tkinter explorer that computes Mandelbrot escape counts (whole and smooth) with NumPy in background worker
+  processes and colours them with random and preset palettes; click, drag, wheel and box zoom, history, status bar
+  and palette files.
 domain: fractals
 languages: [Python]
 build:
