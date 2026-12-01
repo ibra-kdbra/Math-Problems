@@ -107,7 +107,7 @@ explains the task runner and the manifests.
 | --- | --- | --- | --- |
 | **Cryptography in C**<br>[`Security_Algorithms/Cryptographic_Clang`](Security_Algorithms/Cryptographic_Clang) | Readable C11 implementations of AES (CBC with PKCS#7, CMAC), SHA-256, HMAC-SHA-256, big integers with Montgomery exponentiation and RSA (key generation, PKCS#1 v1.5 signatures, PEM export), checked against the standards, Python and OpenSSL. | C · Make | [page](https://docs-math.vercel.app/security-algorithms/cryptographic-clang/) |
 | **Cryptography Performance Analysis**<br>[`Security_Algorithms/Cryptography-Analysis`](Security_Algorithms/Cryptography-Analysis) | Benchmarks RSA-OAEP and ECDSA (OpenSSL 3) against post-quantum KEMs (ML-KEM, sntrup761, FrodoKEM, BIKE) and signatures (Falcon, ML-DSA) from liboqs with one protocol, checking every result and writing median and p95 times and key sizes to CSV. | C · CMake | [page](https://docs-math.vercel.app/security-algorithms/cryptography-analysis/) |
-| **Solvatore**<br>[`Security_Algorithms/SOLvatore`](Security_Algorithms/SOLvatore) | Models a cipher's round function as SAT clauses over the bit-based division property and asks a SAT solver which output bits are balanced, finding integral distinguishers for over 40 ciphers. | Python · pip | [page](https://docs-math.vercel.app/security-algorithms/solvatore/) |
+| **Solvatore**<br>[`Security_Algorithms/SOLvatore`](Security_Algorithms/SOLvatore) | Turns a cipher's round function into SAT clauses over the bit-based division property and asks CryptoMiniSat which output bits are balanced, finding integral distinguishers for 61 descriptions of ciphers, permutations and stream ciphers. | Python · pip | [page](https://docs-math.vercel.app/security-algorithms/solvatore/) |
 
 ### Optimisation and search
 
@@ -129,7 +129,7 @@ explains the task runner and the manifests.
 
 | Project | What it is | Stack | Docs |
 | --- | --- | --- | --- |
-| **Differentiator**<br>[`Equations_Field/Differentiator`](Equations_Field/Differentiator) | Parses an expression into a tree, differentiates it symbolically with simplification, and writes a LaTeX article with successive derivatives, a Taylor expansion and the tangent line. | C++ · Make | [page](https://docs-math.vercel.app/equations-field/differentiator/) |
+| **Differentiator**<br>[`Equations_Field/Differentiator`](Equations_Field/Differentiator) | Parses a formula into an expression tree, differentiates and simplifies it symbolically, computes Taylor coefficients with power-series arithmetic and writes a LaTeX article with the derivatives, the expansion, the tangent line and a graph. | C++ · Make | [page](https://docs-math.vercel.app/equations-field/differentiator/) |
 | **Equa Plot**<br>[`Equations_Field/Equa_Plot`](Equations_Field/Equa_Plot) | A Dear ImGui and ImPlot plotter that compiles typed formulas with its own recursive-descent parser and resamples them for every view, splitting curves at poles, jumps and domain edges; several functions and an optional derivative overlay. | C++ · CMake | [page](https://docs-math.vercel.app/equations-field/equa-plot/) |
 
 ### Geometry and computer graphics
