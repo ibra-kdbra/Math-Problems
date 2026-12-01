@@ -1,6 +1,6 @@
-"""Shared pytest set-up: make the project modules importable and register the slow marker.
+"""pytest set-up: import the package from the project directory and skip slow tests by default.
 
-Tests marked slow (full scans that take minutes) run only with SOLVATORE_SLOW=1.
+Tests marked ``slow`` (full scans that take minutes) run only with SOLVATORE_SLOW=1.
 """
 
 import os

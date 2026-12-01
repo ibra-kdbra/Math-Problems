@@ -3,8 +3,9 @@
 schema: 1
 id: solvatore
 name: Solvatore
-summary: Models a cipher's round function as SAT clauses over the bit-based division property and asks a SAT solver
-  which output bits are balanced, finding integral distinguishers for over 40 ciphers.
+summary: Turns a cipher's round function into SAT clauses over the bit-based division property and asks CryptoMiniSat
+  which output bits are balanced, finding integral distinguishers for 61 descriptions of ciphers, permutations and
+  stream ciphers.
 domain: cryptography
 languages: [Python]
 build:
@@ -12,11 +13,11 @@ build:
   commands: [python3 -m venv .venv, .venv/bin/pip install -r requirements.txt]
   requires:
     pip: [pycryptosat, pytest]
-run: {command: .venv/bin/python analysis_present.py, gui: false, headless: timeout 60 .venv/bin/python analysis_present.py}
+run: {command: .venv/bin/python -m solvatore scan present -r 9, gui: false, headless: timeout 120 .venv/bin/python
+    -m solvatore balanced present -r 9 -c 1}
 test: {command: .venv/bin/python -m pytest tests}
 license: MIT
-upstream: {url: 'https://github.com/kste/solvatore', author: 'Zahra Eskandari, Andreas Brasen Kidmose, Stefan Kölbl,
-    Tyge Tiessen'}
+upstream: null
 concepts: [cryptanalysis, boolean-algebra, sat-solving, block-ciphers]
 related: [cryptographic-clang]
 docs: security-algorithms/solvatore

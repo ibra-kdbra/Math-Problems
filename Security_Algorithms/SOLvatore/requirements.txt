@@ -1,4 +1,3 @@
-# Python >= 3.9. Tested with Python 3.13 and pycryptosat 5.18.0.
-pycryptosat>=5.11,<6
-# for the test suite (python -m pytest tests)
-pytest>=7
+# Python 3.12 or 3.13. pycryptosat brings the CryptoMiniSat SAT solver; pytest runs tests/.
+pycryptosat==5.18.0
+pytest==9.1.1
