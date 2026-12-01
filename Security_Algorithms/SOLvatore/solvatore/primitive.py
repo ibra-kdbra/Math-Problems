@@ -102,6 +102,15 @@ class AddKey:
 
 
 @dataclass(frozen=True)
+class LoadKey:
+    """Key material is XORed into the (zero) scratch bits ``positions`` so that they can be used as
+    the operand of an AND or OR with a key (as in MISTY1's FL). The division property treats
+    them as live variables that carry the division value 0, so a product with a key bit passes
+    the other operand's division value on."""
+    positions: tuple[int, ...]
+
+
+@dataclass(frozen=True)
 class AddConstant:
     """XOR the fixed constant ``value`` into the word ``positions`` (no effect on the division
     property)."""
@@ -109,7 +118,7 @@ class AddConstant:
     value: int
 
 
-Operation = SBox | Permutation | Clear | Xor | AndXor | ModularAdd | LinearMap | AddKey | AddConstant
+Operation = SBox | Permutation | Clear | Xor | AndXor | ModularAdd | LinearMap | AddKey | LoadKey | AddConstant
 
 
 # --------------------------------------------------------------------------------------------
@@ -295,6 +304,11 @@ class Primitive:
         positions = self._check(range(self.size) if positions is None else positions)
         self.operations.append(AddKey(positions, modular))
 
+    def load_key(self, positions: Sequence[int]) -> None:
+        """Put key material into the scratch bits ``positions`` (zero before): a key operand for
+        :meth:`and_xor`. Discard the bits with :meth:`clear` when they are no longer needed."""
+        self.operations.append(LoadKey(self._check(positions)))
+
     def add_constant(self, positions: Sequence[int], value: int) -> None:
         """XOR a fixed constant into a word (least significant bit first)."""
         positions = self._check(positions)
@@ -331,7 +345,7 @@ class Primitive:
 
     def key_bits_per_round(self) -> int:
         """How many key/constant bits one call of :meth:`evaluate_round` consumes."""
-        return sum(len(op.positions) for op in self.operations if isinstance(op, AddKey))
+        return sum(len(op.positions) for op in self.operations if isinstance(op, AddKey | LoadKey))
 
     def evaluate_round(self, state: Sequence[int], key: Sequence[int] = ()) -> list[int]:
         """Apply the round to a list of ``size`` bits. ``key`` supplies the bits for the
@@ -375,6 +389,10 @@ class Primitive:
                 packed = self._read(bits, op.positions)
                 for i, row in enumerate(op.rows):
                     bits[op.positions[i]] = (row & packed).bit_count() & 1
+            elif isinstance(op, LoadKey):
+                for p in op.positions:
+                    bits[p] ^= key[used] if used < len(key) else 0
+                    used += 1
             elif isinstance(op, AddKey):
                 material = [key[used + k] if used + k < len(key) else 0 for k in range(len(op.positions))]
                 used += len(op.positions)

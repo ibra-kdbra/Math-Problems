@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from functools import partial
 
 from ..primitive import Primitive
-from . import arx, feistel, permutations, spn, stream
+from . import arx, feistel, misty, permutations, spn, stream
 
 VECTORS = "published test vectors"
 REFERENCE = "reference round function"
@@ -86,6 +86,9 @@ def _entries() -> dict[str, Entry]:
                             "NIST, Skipjack and KEA specification"),
         "skipjack-b": Entry(partial(feistel.skipjack, "B"), "Skipjack round, rule B", "Feistel", block,
                             "NIST, Skipjack and KEA specification"),
+        "misty1": Entry(misty.misty1, "MISTY1, two rounds with the FL layer in front", "Feistel", block, "RFC 2994"),
+        "misty1-fo": Entry(partial(misty.misty1, False), "MISTY1, two rounds (FO only, without FL)", "Feistel", block,
+                           "RFC 2994"),
         "speck32": Entry(partial(arx.speck, 32), "Speck32", "ARX", block, "Beaulieu et al., ePrint 2013/404"),
         "speck48": Entry(partial(arx.speck, 48), "Speck48", "ARX", block, "Beaulieu et al., ePrint 2013/404"),
         "speck64": Entry(partial(arx.speck, 64), "Speck64", "ARX", block, "Beaulieu et al., ePrint 2013/404"),

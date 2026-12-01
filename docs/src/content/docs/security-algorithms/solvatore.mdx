@@ -11,7 +11,7 @@ import { GroupName, TextBlock, Aside, Steps, Card, CardGrid } from '../../../com
 </div>
 
 <TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
-Solvatore searches for **integral distinguishers**. A primitive is described as a list of bit operations; Solvatore turns the description into a SAT problem for the bit-based division property and asks CryptoMiniSat which output bits are balanced. The catalogue holds 67 descriptions, from PRESENT, SKINNY, QARMA and AES to ChaCha, Keccak-f, ACORN and Trivium.
+Solvatore searches for **integral distinguishers**. A primitive is described as a list of bit operations; Solvatore turns the description into a SAT problem for the bit-based division property and asks CryptoMiniSat which output bits are balanced. The catalogue holds 69 descriptions, from PRESENT, SKINNY, QARMA and AES to ChaCha, Keccak-f, ACORN and Trivium.
 </TextBlock>
 
 ## Integral distinguishers
@@ -27,7 +27,7 @@ Take a set of inputs in which some *active* bits take all values and the others 
     A fresh, pre-simplified CryptoMiniSat instance per question (two to five times faster than assumptions), an incremental solver for single trail queries, and symmetry and multi-process scans.
   </Card>
 
-  <Card title="67 descriptions" icon="pencil">
+  <Card title="69 descriptions" icon="pencil">
     SPN, Feistel and ARX block ciphers, sponge permutations and stream ciphers, most of them checked against published test vectors; `list` and `info` show family, reference and how each was checked.
   </Card>
 
@@ -81,6 +81,10 @@ Take a set of inputs in which some *active* bits take all values and the others 
 
 Bit lists are written `0-3,7,10-12`. All commands except `list` and `info` also take `--json` (one JSON object per line) and `-o FILE` (a JSON report, replaced atomically). With one constant bit the tool finds 9 rounds for PRESENT (and none over 10 rounds), 10 for SKINNY-64, 9 for GIFT-64 and RECTANGLE, 18 for HIGHT, 16 for TWINE, 14 for Simeck32, 6 for QARMA-64 and 13 for Simon32. Inputs are validated: at most 1000 rounds, bit positions inside the state, at most 5 million choices of constant bits per scan.
 
+## MISTY1
+
+`misty1` models FL, FO and FI of RFC 2994 bit by bit: the 7-bit and 9-bit S-boxes S7 and S9 are read from the RFC text, FO has its three FI calls, and FL is `d1 ^= d0 & k1; d0 ^= d1 | k2` with the OR written as $a \oplus k \oplus (a \wedge k)$. One search round is a *step* of two cipher rounds preceded by the FL layer that the cipher applies before every even round; four steps are the eight rounds, and the keyed FL layer after round 8 is not part of the step. `misty1-fo` leaves FL out. The FL keys are operands of an AND and an OR, so they enter the model as key variables of division value 0 (an AND with a key passes the other operand's division value on). The tests run the ECB and CBC examples of the RFC through the description. With one constant bit (bit 40) two steps, four rounds, still leave every output bit balanced; a step is about 186,000 clauses.
+
 ## Speed
 
 CPU time of the same questions before and after the changes (a shared machine with load above 20):
@@ -128,7 +132,7 @@ search = IntegralSearch(present, rounds=9)
 print(search.balanced_bits(search.active_bits([1])))  # [0, 4, 8, 12]
 ```
 
-A `Primitive` also offers `xor`, `and_xor`, `modular_add`, `modular_subtract`, `linear` (binary matrices), `rotate_left`, `swap`, scratch bits for Feistel functions and `add_key(..., modular=True)`. `add_symmetry` declares a bit permutation that commutes with the round, which lets scans try one input set per orbit. The same description runs on concrete bits (`evaluate`), so the tests compare each one with published test vectors: PRESENT, GIFT, SKINNY, LED, PRINCE, AES, QARMA-64, Simon, Simeck, Speck, TWINE, LBlock, DES, SM4, Skipjack, BelT, HIGHT, LEA, ChaCha20, Salsa20, Keccak-f[1600] (through SHA3-256), Ascon and Gimli. RECTANGLE, Midori64, MANTIS, PHOTON, SPONGENT, NORX, Chaskey, Trivium, Bivium, Kreyvium, Grain-128a and ACORN are compared with independent implementations of their round functions. The script-style interface `solvatore.compat` (`CipherDescription`, `Solvatore`) names bits `s0` ... `sN` and writes permutations in cycle notation.
+A `Primitive` also offers `xor`, `and_xor`, `modular_add`, `modular_subtract`, `linear` (binary matrices), `rotate_left`, `swap`, scratch bits for Feistel functions and `add_key(..., modular=True)`. `add_symmetry` declares a bit permutation that commutes with the round, which lets scans try one input set per orbit. The same description runs on concrete bits (`evaluate`), so the tests compare each one with published test vectors: PRESENT, GIFT, SKINNY, LED, PRINCE, AES, QARMA-64, MISTY1, Simon, Simeck, Speck, TWINE, LBlock, DES, SM4, Skipjack, BelT, HIGHT, LEA, ChaCha20, Salsa20, Keccak-f[1600] (through SHA3-256), Ascon and Gimli. RECTANGLE, Midori64, MANTIS, PHOTON, SPONGENT, NORX, Chaskey, Trivium, Bivium, Kreyvium, Grain-128a and ACORN are compared with independent implementations of their round functions. The script-style interface `solvatore.compat` (`CipherDescription`, `Solvatore`) names bits `s0` ... `sN` and writes permutations in cycle notation.
 
 <Aside type="note">
 The tests also check the model itself: for small toy primitives that use every kind of operation, every bit the SAT model calls balanced must XOR to zero over the whole input set for random keys.

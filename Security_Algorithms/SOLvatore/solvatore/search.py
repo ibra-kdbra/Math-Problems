@@ -37,7 +37,19 @@ from math import comb
 import pycryptosat
 
 from .division import forbidden_cubes
-from .primitive import AddConstant, AddKey, AndXor, Clear, LinearMap, ModularAdd, Permutation, Primitive, SBox, Xor
+from .primitive import (
+    AddConstant,
+    AddKey,
+    AndXor,
+    Clear,
+    LinearMap,
+    LoadKey,
+    ModularAdd,
+    Permutation,
+    Primitive,
+    SBox,
+    Xor,
+)
 from .symmetry import SymmetryGroup
 
 MAX_SETS = 5_000_000          # largest number of constant-bit choices a scan accepts
@@ -402,6 +414,9 @@ class IntegralSearch:
                     total, _ = self._modular_add([current[p] for p in op.positions], key, keep_source=False)
                     for p, v in zip(op.positions, total, strict=False):
                         current[p] = v
+            elif isinstance(op, LoadKey):
+                for p in op.positions:
+                    current[p] = self._zero()       # a key bit: a live variable with division value 0
             elif isinstance(op, AddConstant):
                 pass
             else:  # pragma: no cover - the Operation union is closed

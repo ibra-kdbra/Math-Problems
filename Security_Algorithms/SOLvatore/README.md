@@ -3,7 +3,7 @@
 Solvatore searches for integral distinguishers of block ciphers, permutations and stream ciphers.
 A primitive is described as a list of bit operations; Solvatore turns that description into a SAT
 problem for the bit-based division property and asks CryptoMiniSat (through `pycryptosat`) which
-output bits are balanced. The catalogue holds 67 descriptions, from PRESENT, SKINNY, QARMA and AES to
+output bits are balanced. The catalogue holds 69 descriptions, from PRESENT, SKINNY, QARMA and AES to
 ChaCha, Keccak-f, ACORN and Trivium.
 
 ```text
@@ -312,7 +312,7 @@ noted.
 | --- | --- |
 | SPN, bit permutations | `present`, `gift64`, `gift128`, `rectangle`, `spongent88` ... `spongent272` |
 | SPN, cells | `skinny64`, `skinny128`, `midori64`, `mantis` (forward round), `led`, `prince` (forward round), `aes`, `qarma64-s0`, `qarma64-s1`, `qarma64-s2` (forward round, S-boxes $\sigma_0, \sigma_1, \sigma_2$), `photon100` ... `photon288`, `toy` (a 16-bit example) |
-| Feistel and generalised Feistel | `simon32` ... `simon128`, `simeck32`, `simeck48`, `simeck64`, `twine`, `lblock`, `des` (without IP and FP), `sm4`, `skipjack-a`, `skipjack-b` (rules A and B) |
+| Feistel and generalised Feistel | `simon32` ... `simon128`, `simeck32`, `simeck48`, `simeck64`, `twine`, `lblock`, `des` (without IP and FP), `sm4`, `skipjack-a`, `skipjack-b` (rules A and B), `misty1` (two rounds of the 8-round cipher with the FL layer in front), `misty1-fo` (two rounds, FO only) |
 | ARX | `speck32` ... `speck128`, `lea`, `hight`, `belt`, `chaskey`, `chacha` and `salsa20` (one double round), `norx32`, `norx64` |
 | Sponge permutations | `keccak25` ... `keccak1600`, `ascon`, `gimli` (four rounds, one period of the swaps) |
 | Stream ciphers (one initialisation clock) | `trivium`, `bivium`, `kreyvium`, `grain128a`, `acorn` (with $c_a = c_b = 1$, the message bit enters as key material), `acorn-iv` (the message bit is the first bit of a 128-bit IV register, so IV bits can be active) |
@@ -322,13 +322,27 @@ The functions in `solvatore.ciphers` also build non-iterated variants, for examp
 `permutations.gimli(rounds, first_round)` and `spn.aes(mix_columns=False)`.
 
 The descriptions of PRESENT, GIFT-64, GIFT-128, SKINNY-64, SKINNY-128, LED, PRINCE, AES, QARMA-64,
-Simon, Simeck, Speck, TWINE, LBlock, DES, SM4, Skipjack, BelT, HIGHT, LEA, ChaCha20, Salsa20,
+Simon, Simeck, Speck, MISTY1, TWINE, LBlock, DES, SM4, Skipjack, BelT, HIGHT, LEA, ChaCha20, Salsa20,
 Keccak-f[1600], Ascon and Gimli reproduce published test vectors when the tests supply the key
-schedules (QARMA-64: the three vectors of the specification for $\sigma_0, \sigma_1, \sigma_2$
+schedules (MISTY1: the ECB and CBC examples of RFC 2994 through four steps and the final FL layer, with the S-boxes read from the RFC text; QARMA-64: the three vectors of the specification for $\sigma_0, \sigma_1, \sigma_2$
 through the complete cipher with its reflector). RECTANGLE, Midori64, MANTIS, PHOTON, SPONGENT,
 NORX, Chaskey, Trivium, Bivium, Kreyvium, Grain-128a and ACORN are compared with independent
 word-level implementations of their round functions (`info NAME` shows which kind of check each
 description has).
+
+### MISTY1
+
+`misty1` models FL, FO and FI of RFC 2994 on bits: FI's 7-bit and 9-bit S-boxes S7 and S9 (read
+from the RFC text into `solvatore/ciphers/misty_tables.py`), the FO network with its three FI calls,
+and FL as `d1 ^= d0 & k1; d0 ^= d1 | k2` with the OR written as `a ^ k ^ (a & k)`. One search round is
+a *step* of two cipher rounds, preceded by the FL layer that the cipher applies before every even
+round: `D0 = FL(D0); D1 = FL(D1); D1 ^= FO(D0); D0 ^= FO(D1)`. Four steps are the eight rounds of
+MISTY1; the keyed FL layer after round 8 is `misty.fl_layer()` and is not part of the step.
+`misty1-fo` leaves FL out. State bits are the plaintext integer `D0 << 32 | D1`. The keys of FL
+are operands of an AND and an OR, so the model loads them as key variables of division value 0
+(`Primitive.load_key`), which lets the AND pass the other operand's division value on; XORs with
+key material change nothing. The S-box clause sets are large (S9 has 9-bit inputs and outputs), so
+a step is 186,000 clauses and the first model takes about 15 s to build (the S-box tables are cached).
 
 ## Tests
 

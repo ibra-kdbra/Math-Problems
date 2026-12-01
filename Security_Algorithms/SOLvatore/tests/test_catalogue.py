@@ -9,7 +9,7 @@ from solvatore.primitive import SBox, bits_of
 
 
 def test_catalogue_size():
-    assert len(CATALOGUE) == 67
+    assert len(CATALOGUE) == 69
     assert names() == sorted(names())
 
 
