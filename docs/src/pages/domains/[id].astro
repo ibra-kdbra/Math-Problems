@@ -1,11 +1,16 @@
 ---
-/** /domains/<id>/: a mathematical domain with its projects, concepts and local graph. */
+/**
+ * /domains/<id>/: a mathematical domain, with a hero (figures for what it contains), its projects as cards
+ * with pictures and badges, its concepts with the projects that implement them, and a local graph.
+ */
 import type { GetStaticPaths } from 'astro';
 import { getCollection } from 'astro:content';
 import LocalGraph from '../../components/graph/LocalGraph.astro';
 import CardList from '../../components/project/CardList.astro';
 import ProjectCard from '../../components/project/ProjectCard.astro';
+import TopicHero from '../../components/project/TopicHero.astro';
 import { t } from '../../i18n/ui';
+import { hasExplorer } from '../../islands/registry';
 import { getKnowledge } from '../../lib/knowledge';
 import DocsLayout from '../../layouts/DocsLayout.astro';
 
@@ -16,12 +21,20 @@ export const getStaticPaths = (async () => {
 
 const k = await getKnowledge();
 const domain = k.domainById.get(Astro.params.id!)!;
-const projects = [...domain.projects].sort((a, b) => a.name.localeCompare(b.name));
+// Projects with something to run first, then by name.
+const runnable = (p: (typeof domain.projects)[number]) => Number(Boolean(p.demo) || hasExplorer(p.id));
+const projects = [...domain.projects].sort((a, b) => runnable(b) - runnable(a) || a.name.localeCompare(b.name));
 const description = t('domain.description', {
   projects: projects.length === 1 ? t('nav.projectCount', { n: 1 }) : t('nav.projectsCount', { n: projects.length }),
   concepts: t('concept.count', { n: domain.concepts.length }),
   name: domain.name.toLowerCase(),
 });
+const stats = [
+  { value: projects.length, label: t('domain.figure.projects') },
+  { value: domain.concepts.length, label: t('domain.figure.concepts') },
+  ...(projects.some((p) => runnable(p)) ? [{ value: projects.filter((p) => runnable(p)).length, label: t('domain.figure.interactive') }] : []),
+];
+const concepts = domain.concepts.map((c) => ({ ...c, projects: c.usedBy.length }));
 const headings = [
   { depth: 2, slug: 'projects', text: t('domain.projects') },
   { depth: 2, slug: 'concepts', text: t('project.concepts') },
@@ -33,13 +46,14 @@ const headings = [
   title={domain.name}
   description={description}
   headings={headings}
-  eyebrow={t('domain.eyebrow')}
-  eyebrowHue={domain.hue}
+  renderTitle={false}
   crumbs={[{ label: domain.name }]}
   filters={{ domain: domain.name, type: 'Domain' }}
   ogImage={`/og/domains/${domain.id}.png`}
   pageType="Domain"
 >
+  <TopicHero slot="lead" title={domain.name} lead={description} hue={domain.hue} eyebrow={t('domain.eyebrow')} stats={stats} />
+
   <h2 id="projects">{t('domain.projects')}</h2>
   <CardList>
     {
@@ -52,12 +66,16 @@ const headings = [
   </CardList>
 
   <h2 id="concepts">{t('project.concepts')}</h2>
-  <ul class="domain-concepts" role="list">
+  <p class="domain-hint">{t('domain.conceptsHint')}</p>
+  <ul class="domain-concepts" role="list" style={`--hue: var(--domain-${domain.hue})`}>
     {
-      domain.concepts.map((c) => (
+      concepts.map((c) => (
         <li>
-          <a href={c.url}>{c.name}</a>
-          <span> — {c.summary}</span>
+          <a class="domain-concept" href={c.url}>
+            <span class="domain-concept__name">{c.name}</span>
+            <span class="domain-concept__count">{c.projects ? t('concept.usedByCount', { n: c.projects }) : '—'}</span>
+            <span class="domain-concept__summary">{c.summary}</span>
+          </a>
         </li>
       ))
     }
@@ -68,22 +86,69 @@ const headings = [
 </DocsLayout>
 
 <style>
+  .domain-hint {
+    margin-block-start: calc(var(--space-2) * -1);
+    color: var(--color-fg-muted);
+  }
+
   .domain-concepts {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+    gap: var(--space-3);
+    margin: var(--space-4) 0 var(--space-8) !important;
     padding: 0 !important;
     list-style: none;
   }
 
-  .domain-concepts li {
-    padding-block: var(--space-1-5);
-    border-block-end: 1px solid var(--color-border);
+  .domain-concepts > :global(li) {
+    margin: 0 !important;
+  }
+
+  .domain-concept {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-1) var(--space-3);
+    block-size: 100%;
+    padding: var(--space-3) var(--space-4);
+    border: 1px solid var(--color-border);
+    border-inline-start: 3px solid var(--hue);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    color: var(--color-fg);
+    font-family: var(--font-sans);
+    text-decoration: none;
+    transition: border-color var(--duration-fast) var(--ease-out), box-shadow var(--duration) var(--ease-out);
+  }
+
+  .domain-concept:hover {
+    border-color: var(--hue);
+    box-shadow: var(--shadow-sm);
+    color: var(--color-fg);
+  }
+
+  .domain-concept__name {
+    color: var(--color-heading);
+    font-family: var(--font-serif);
     font-size: var(--text-md);
-  }
-
-  .domain-concepts a {
     font-weight: 620;
+    line-height: var(--leading-snug);
   }
 
-  .domain-concepts span {
+  .domain-concept__count {
+    align-self: center;
     color: var(--color-fg-muted);
+    font-size: var(--text-2xs);
+    white-space: nowrap;
+  }
+
+  .domain-concept__summary {
+    grid-column: 1 / -1;
+    display: -webkit-box;
+    overflow: hidden;
+    color: var(--color-fg-muted);
+    font-size: var(--text-sm);
+    line-height: var(--leading-snug);
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
   }
 </style>

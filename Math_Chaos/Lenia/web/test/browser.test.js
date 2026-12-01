@@ -456,3 +456,28 @@ test('dark colour scheme renders the same page without errors', { skip }, async 
         await browser.close();
     }
 });
+
+test('?embed=1 drops the title, fits a docs frame and stops on the docs-demo message', { skip, timeout: 120000 }, async () => {
+    const browser = await chromium.launch();
+    try {
+        const page = await browser.newPage({ viewport: { width: 1000, height: 625 } });
+        const log = watch(page);
+        await page.goto(`${PAGE}?embed=1`);
+        await page.waitForFunction(() => window.leniaApp && window.leniaApp.world && window.leniaApp.frames > 3);
+        assert.equal(await page.isVisible('.masthead h1'), false);
+        assert.equal(await page.isVisible('#world'), true);
+        const world = await page.locator('#world').boundingBox();
+        assert.ok(world.width > 380 && world.y + world.height <= 625, `world is ${world.width} px wide and ends at ${world.y + world.height}`);
+        await page.evaluate(() => window.postMessage({ type: 'docs-demo', visible: false }, '*'));
+        await page.waitForTimeout(300);
+        const frames = await page.evaluate(() => window.leniaApp.frames);
+        await page.waitForTimeout(400);
+        assert.equal(await page.evaluate(() => window.leniaApp.frames), frames, 'no frames while hidden');
+        await page.evaluate(() => window.postMessage({ type: 'docs-demo', visible: true }, '*'));
+        await page.waitForFunction((n) => window.leniaApp.frames > n, frames);
+        assert.deepEqual(log.errors, []);
+        assert.deepEqual(log.outside, []);
+    } finally {
+        await browser.close();
+    }
+});

@@ -95,9 +95,24 @@ even before the island has hydrated (the hero button uses this). The island post
 `{ type: 'docs-demo', visible: boolean }` to the frame when it leaves or enters the viewport; a demo can
 listen for it and pause itself.
 
-Embedding details a demo may still want (do these inside the demo, not in the docs): skip its own start
-screen when loaded in a frame, pause on the `docs-demo` message, a small-screen layout at about 340 px wide.
-The demo is offered a 4:5 frame below 34rem of width (`LiveDemo` `narrowAspect`).
+Embedding: `LiveDemo` loads the demo as `<entry>?embed=1`. Every demo handles it (see the five projects): it
+skips its own start screen, hides chrome that the docs frame already provides (title bar, GitHub link, Exit and
+fullscreen buttons) and pauses when the host posts `{ type: 'docs-demo', visible: false }`. Do the same in a new
+demo (set a class on `<html>` from an inline script in `<head>`, so there is no flash of the standalone layout),
+add a test for it to the project's own browser test, and lay out at about 340 px wide (the demo is offered a 4:5
+frame below 34rem of width, `LiveDemo` `narrowAspect`).
+
+Posters are real screenshots of the demo running: add a recipe for the project to `scripts/capture-posters.mjs`,
+run `node scripts/capture-posters.mjs <id>` and commit the images it writes to the path in `demo.poster` (plus a
+`-narrow` variant for phones). `prepare-demos.mjs` turns them into `poster.webp`, `poster-sm.webp` (cards) and
+`poster-narrow.webp`.
+
+## The knowledge graph (`src/islands/graph`)
+
+`/graph/` is one island: `engine.ts` (Canvas 2D, a live d3-force simulation seeded from the build-time layout in
+`src/lib/graph-layout.ts`, camera, label collision avoidance, pointer gestures) and `GraphExplorer.tsx` (search,
+filters, side panel, minimap, keyboard, URL state `?focus=project:lenia`). The engine draws only while something
+moves. For tests it is reachable as `canvas.__engine` (`screenPos`, `state`, `stats`).
 
 ## The kit (`src/islands/kit`, import from `'../../kit'`)
 

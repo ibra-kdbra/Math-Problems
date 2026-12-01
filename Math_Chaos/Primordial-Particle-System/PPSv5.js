@@ -44,7 +44,8 @@ function initialize() {
     mediacontrols=document.getElementById("mediacontrols");
     
     // Check URL for settings
-    let params=window.location.search.substring(1);  
+    // (?embed=1 only says that the page is shown inside another page; it is not a setting)
+    let params=window.location.search.substring(1).split('&').filter(function(p) { return p!=='embed=1'; }).join('&');
     if (params!='') loadParameters(params);
     else loadParameters(demo);
   
@@ -295,13 +296,13 @@ function createParticles() {
       else if (simulation.mozRequestFullScreen) simulation.mozRequestFullScreen();
       else if (simulation.webkitRequestFullscreen) simulation.webkitRequestFullscreen();
       else if (simulation.msRequestFullscreen) simulation.msRequestFullscreen();
-      mediacontrols.lastElementChild.innerHTML='fullscreen_exit';
+      mediacontrols.lastElementChild.classList.add('is-fullscreen');
     } else {
       if (document.exitFullscreen) document.exitFullscreen();
       else if (document.mozCancelFullScreen) document.mozCancelFullScreen();
       else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
       else if (document.msExitFullscreen) document.msExitFullscreen();
-      mediacontrols.lastElementChild.innerHTML='fullscreen';
+      mediacontrols.lastElementChild.classList.remove('is-fullscreen');
     }
   }
   
@@ -431,11 +432,25 @@ function createParticles() {
       window.clearTimeout(run);
       paused=true;
       elapsed+=(new Date().getTime()-time);
-      console.log(count+' frames, '+(elapsed/1000)+' seconds ('+Math.round(count*10000/elapsed)/10+' fps)');
+
     }
     toggleOverlay();
   }
   
+  // Embedded in another page (?embed=1): the host says when the simulation is out of sight with
+  // { type: 'docs-demo', visible }; it is paused meanwhile, and continues if the visitor had not paused it.
+  var pausedByHost=false;
+  window.addEventListener('message', function(event) {
+    const data=event.data;
+    if ((event.origin!==window.location.origin && event.origin!=='null') || !data || data.type!=='docs-demo') return;
+    if (data.visible===false) {
+      if (!paused) { playPause(); pausedByHost=true; }
+    } else if (pausedByHost) {
+      pausedByHost=false;
+      if (paused) playPause();
+    }
+  });
+
   // Begin new simulation
   function refresh(rd) {
     if (!paused) playPause();

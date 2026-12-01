@@ -210,3 +210,14 @@ dialog h2 { font-size: 16px; margin: 6px 0; }
 @media (prefers-reduced-motion: reduce) {
   * { scroll-behavior: auto !important; }
 }
+
+/* ?embed=1: inside the documentation site, which shows the title and the frame. */
+.embed .skip,
+.embed .masthead h1,
+.embed .masthead .tagline {
+  display: none;
+}
+.embed .masthead { padding: 6px 12px 0; justify-content: flex-end; }
+.embed .layout { padding-top: 4px; }
+.embed .viewport { width: min(100%, calc(100vh - 168px)); }
+@media (max-width: 960px) { .embed .viewport { width: 100%; } }

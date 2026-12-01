@@ -1,41 +1,81 @@
 ---
-/** A project as a card: domain, name, summary, languages. Links to the project's page. */
+/**
+ * A project as a card: a picture (the explorer's static frame, a screenshot of the live demo or the first
+ * image of the page, else a tinted placeholder), badges for what can be run in the browser, domain, name,
+ * summary and languages. Links to the project's page.
+ */
+import { Image } from 'astro:assets';
 import { t } from '../../i18n/ui';
+import { hasExplorer, loadExplorer } from '../../islands/registry';
+import { demoPoster, heroMedia } from '../../lib/hero-media';
 import { getKnowledge, type Project } from '../../lib/knowledge';
 
 interface Props {
   project: Project;
   headingLevel?: 'h3' | 'h4' | 'span';
   showLanguages?: boolean;
+  /** Show the picture (default). */
+  media?: boolean;
 }
 
-const { project, headingLevel = 'span', showLanguages = true } = Astro.props;
+const { project, headingLevel = 'span', showLanguages = true, media: withMedia = true } = Astro.props;
 const k = await getKnowledge();
 const domain = k.domainById.get(project.domain)!;
 const Heading = headingLevel;
+
+const explorer = hasExplorer(project.id);
+const Fallback = withMedia && explorer ? (await loadExplorer(project.id)).Fallback : undefined;
+const picture = withMedia && !Fallback ? (demoPoster(project, true) ?? (project.docs ? heroMedia(project.docs, project.name) : null)) : null;
 ---
 
 <a class="project-card" href={project.url ?? `/graph/?focus=project:${project.id}`} style={`--hue: var(--domain-${domain.hue})`}>
-  <span class="project-card__domain"><span class="dot" style="--dot-color: var(--hue)" aria-hidden="true"></span>{domain.name}</span>
-  <Heading class="project-card__name">{project.name}</Heading>
-  <span class="project-card__summary">{project.summary}</span>
   {
-    showLanguages && (
-      <span class="project-card__langs">
-        {project.languages.join(' · ')}
-        {project.status === 'broken' && <span class="project-card__broken">{t('project.status.broken')}</span>}
+    withMedia && (
+      <span class:list={['project-card__media', { 'project-card__media--stage': Boolean(Fallback) }]} aria-hidden="true">
+        {Fallback ? (
+          <span class="project-card__frame">
+            <Fallback />
+          </span>
+        ) : picture?.kind === 'asset' ? (
+          <Image class="project-card__image" src={picture.asset} alt="" widths={[320, 480, 640]} sizes="(min-width: 64rem) 22rem, 90vw" loading="lazy" decoding="async" />
+        ) : picture ? (
+          <img class="project-card__image" src={picture.src} alt="" loading="lazy" decoding="async" />
+        ) : (
+          <span class="project-card__placeholder" />
+        )}
       </span>
     )
   }
+  {
+    (project.demo || explorer) && (
+      <span class="project-card__badges">
+        {explorer && <span class="project-card__badge">{t('project.badge.interactive')}</span>}
+        {project.demo && <span class="project-card__badge">{t('project.badge.demo')}</span>}
+      </span>
+    )
+  }
+  <span class="project-card__body">
+    <span class="project-card__domain"><span class="dot" style="--dot-color: var(--hue)" aria-hidden="true"></span>{domain.name}</span>
+    <Heading class="project-card__name">{project.name}</Heading>
+    <span class="project-card__summary">{project.summary}</span>
+    {
+      showLanguages && (
+        <span class="project-card__langs">
+          {project.languages.join(' · ')}
+          {project.status === 'broken' && <span class="project-card__broken">{t('project.status.broken')}</span>}
+        </span>
+      )
+    }
+  </span>
 </a>
 
 <style>
   .project-card {
+    position: relative;
     display: flex;
     flex-direction: column;
-    gap: var(--space-1-5);
     block-size: 100%;
-    padding: var(--space-4) var(--space-5);
+    overflow: hidden;
     border: 1px solid var(--color-border);
     border-radius: var(--radius-lg);
     background: var(--color-surface);
@@ -53,6 +93,78 @@ const Heading = headingLevel;
     box-shadow: var(--shadow-md);
     color: var(--color-fg);
     transform: translateY(-2px);
+  }
+
+  .project-card__media {
+    display: block;
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+    border-block-end: 1px solid var(--color-border);
+    background: var(--stage-bg);
+  }
+
+  .project-card__image {
+    display: block;
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: cover;
+    object-position: top center;
+    transition: transform var(--duration-slow) var(--ease-out);
+  }
+
+  .project-card:hover .project-card__image {
+    transform: scale(1.035);
+  }
+
+  .project-card__frame {
+    display: grid;
+    inline-size: 100%;
+    block-size: 100%;
+    padding: var(--space-3);
+  }
+
+  .project-card__media--stage {
+    background:
+      radial-gradient(70% 90% at 50% 40%, var(--stage-bg-2), transparent 80%),
+      var(--stage-bg);
+  }
+
+  .project-card__placeholder {
+    display: block;
+    inline-size: 100%;
+    block-size: 100%;
+    background:
+      radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--hue) 30%, transparent) 1px, transparent 0) 0 0 / 16px 16px,
+      radial-gradient(80% 100% at 20% 0%, color-mix(in srgb, var(--hue) 28%, transparent), transparent 75%),
+      var(--stage-bg);
+  }
+
+  .project-card__badges {
+    position: absolute;
+    inset-block-start: var(--space-2);
+    inset-inline-start: var(--space-2);
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+  }
+
+  .project-card__badge {
+    padding: 0.12rem var(--space-2);
+    border-radius: var(--radius-full);
+    background: var(--color-accent);
+    color: var(--color-on-accent);
+    font-size: var(--text-2xs);
+    font-weight: 650;
+    letter-spacing: 0.01em;
+    box-shadow: var(--shadow-sm);
+  }
+
+  .project-card__body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: var(--space-1-5);
+    padding: var(--space-4) var(--space-5);
   }
 
   .project-card__domain {
@@ -104,5 +216,12 @@ const Heading = headingLevel;
     color: var(--color-caution);
     font-family: var(--font-sans);
     font-weight: 600;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .project-card:hover,
+    .project-card:hover .project-card__image {
+      transform: none;
+    }
   }
 </style>

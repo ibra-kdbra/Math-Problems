@@ -9,7 +9,7 @@
  *     (or only the paths listed in `include`);
  *   - removes references to third-party hosts from the HTML pages (the site makes no third-party
  *     requests) and says so;
- *   - writes poster.webp (at most 1600 px wide) from the manifest's `poster` image;
+ *   - writes poster.webp (at most 1600 px wide) and poster-sm.webp (640 px, for cards) from the manifest's `poster` image;
  *   - writes demos/index.json, a list of what was copied.
  *
  * A demo is only replaced when its sources changed, and replaced by renaming a finished copy, so a
@@ -91,8 +91,16 @@ function stripThirdParty(html) {
   return { html: out, removed };
 }
 
+/**
+ * poster.webp (at most 1600 px wide, for the demo frame and the page hero), poster-sm.webp (640 px, for cards)
+ * and, when the project has a `<poster>-narrow` image next to its poster, poster-narrow.webp (for the
+ * phone-shaped frame; see capture-posters.mjs).
+ */
 async function writePoster(source, target) {
-  await sharp(source).resize({ width: 1600, withoutEnlargement: true }).webp({ quality: 80 }).toFile(target);
+  const narrow = source.replace(/(\.[a-z]+)$/, '-narrow$1');
+  if (existsSync(narrow)) await sharp(narrow).resize({ width: 800, withoutEnlargement: true }).webp({ quality: 80 }).toFile(target.replace(/poster\.webp$/, 'poster-narrow.webp'));
+  await sharp(source).resize({ width: 1600, withoutEnlargement: true }).webp({ quality: 82 }).toFile(target);
+  await sharp(source).resize({ width: 640, withoutEnlargement: true }).webp({ quality: 78 }).toFile(target.replace(/poster\.webp$/, 'poster-sm.webp'));
 }
 
 const manifests = findManifests(repoRoot)
@@ -125,7 +133,9 @@ for (const { file, data } of manifests) {
     hash.update(`${f}:${st.size}:${st.mtimeMs}\n`);
   }
   if (poster) hash.update(`poster:${statSync(poster).mtimeMs}`);
+  if (poster && existsSync(poster.replace(/(\.[a-z]+)$/, '-narrow$1'))) hash.update(`narrow:${statSync(poster.replace(/(\.[a-z]+)$/, '-narrow$1')).mtimeMs}`);
   hash.update(JSON.stringify(demo));
+  hash.update('prepare-v3'); // bump when this script changes what it writes
   const digest = hash.digest('hex').slice(0, 16);
 
   const target = join(outRoot, id);

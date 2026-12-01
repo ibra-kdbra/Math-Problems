@@ -43,7 +43,12 @@ const extraHeadings = project
     ]
   : [];
 const exploreHeading = extraHeadings.filter((h) => h.slug === 'explore');
-const tocItems = [...exploreHeading, ...headings.filter((h) => h.depth > 1), ...extraHeadings.filter((h) => h.slug !== 'explore')];
+// The generated sections (Explore, Run it yourself, Connections) are listed once: an authored heading with the
+// same text or the same anchor is left out of the table of contents.
+const norm = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+const generated = new Set(extraHeadings.flatMap((h) => [h.slug, norm(h.text)]));
+const authored = headings.filter((h) => h.depth > 1 && !generated.has(h.slug) && !generated.has(norm(h.text)));
+const tocItems = [...exploreHeading, ...authored, ...extraHeadings.filter((h) => h.slug !== 'explore')];
 
 Astro.locals.page = { docId: entry.id, projectId: project?.id, headings: tocItems };
 

@@ -24,6 +24,9 @@
 
     const query = new URLSearchParams(location.search);
     const canvas = $('pool');
+    // ?embed=1: shown inside the documentation site, which supplies the title and the frame.
+    const EMBED = query.get('embed') === '1';
+    if (EMBED) document.documentElement.classList.add('embed');
 
     function store(key, value) {
         try {
@@ -112,6 +115,7 @@
 
     // Put the seed and preset in the address so that a reload repeats the run (not possible on some file:// pages).
     function updateAddress() {
+        if (EMBED) return;
         try {
             const q = new URLSearchParams(location.search);
             q.set('seed', app.world.seed);
@@ -794,8 +798,26 @@
         app.render();
         if (app.frames % 15 === 0) refreshPanels();
         app.frames++;
+        if (hostHidden) {
+            looping = false;
+            return;
+        }
         requestAnimationFrame(frame);
     }
+
+    // Embedded: the host page tells when the demo is scrolled out of sight; the loop stops until it returns.
+    let hostHidden = false;
+    let looping = true;
+    window.addEventListener('message', (event) => {
+        const data = event.data;
+        if ((event.origin !== location.origin && event.origin !== 'null') || !data || data.type !== 'docs-demo') return;
+        hostHidden = data.visible === false;
+        if (!hostHidden && !looping) {
+            looping = true;
+            app.rate.since = performance.now();
+            requestAnimationFrame(frame);
+        }
+    });
 
     // ----- start -----
 

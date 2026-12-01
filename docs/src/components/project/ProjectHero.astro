@@ -6,8 +6,8 @@
 import { Image } from 'astro:assets';
 import { treeUrl } from '../../config';
 import { t } from '../../i18n/ui';
-import { hasExplorer } from '../../islands/registry';
-import { heroMedia } from '../../lib/hero-media';
+import { hasExplorer, loadExplorer } from '../../islands/registry';
+import { demoPoster, heroMedia } from '../../lib/hero-media';
 import { getKnowledge } from '../../lib/knowledge';
 import Icon from '../Icon.astro';
 
@@ -23,9 +23,12 @@ const { id, title, description, docId, sourceFile } = Astro.props;
 const k = await getKnowledge();
 const project = k.projectById.get(id)!;
 const domain = k.domainById.get(project.domain)!;
-const media = heroMedia(docId, title, sourceFile);
 const explorerExists = hasExplorer(id);
 const hasDemo = Boolean(project.demo);
+// What the hero shows, in order of preference: the explorer's own static frame, the poster of the live demo
+// (a real screenshot of it running), the first picture of the page.
+const Fallback = explorerExists ? (await loadExplorer(id)).Fallback : undefined;
+const media = Fallback ? null : (demoPoster(project) ?? heroMedia(docId, title, sourceFile));
 const alt = t('project.heroMedia', { name: project.name });
 ---
 
@@ -57,8 +60,20 @@ const alt = t('project.heroMedia', { name: project.name });
     </a>
   </div>
   {
+    Fallback && (
+      <div class="project-hero__media project-hero__media--explorer" data-hero-kind="explorer">
+        <div class="project-hero__frame">
+          <Fallback />
+        </div>
+        <a class="project-hero__play" href="#explorer" aria-label={t('project.exploreLabel', { name: project.name })}>
+          <span aria-hidden="true"><Icon name="sparkles" size={22} /></span>
+        </a>
+      </div>
+    )
+  }
+  {
     media && (
-      <div class="project-hero__media">
+      <div class="project-hero__media" data-hero-kind={media.kind}>
         {media.kind === 'asset' ? (
           <>
             <Image class="project-hero__backdrop" src={media.asset} alt="" aria-hidden="true" widths={[320]} sizes="320px" loading="eager" />
@@ -175,6 +190,19 @@ const alt = t('project.heroMedia', { name: project.name });
     border-radius: var(--radius-xl);
     background: var(--stage-bg);
     box-shadow: var(--shadow-lg);
+  }
+
+  .project-hero__media--explorer {
+    background:
+      radial-gradient(70% 90% at 50% 40%, var(--stage-bg-2), transparent 80%),
+      var(--stage-bg);
+  }
+
+  .project-hero__frame {
+    display: grid;
+    inline-size: 100%;
+    block-size: 100%;
+    padding: var(--space-4);
   }
 
   .project-hero__backdrop {

@@ -4,6 +4,8 @@
  * "Run live demo" button, hydrated when it scrolls into view. The program itself is loaded into a
  * sandboxed iframe only after the click. Usable in MDX: <Demo id="fractal-gh" />.
  */
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { getImage } from 'astro:assets';
 import { getKnowledge } from '../lib/knowledge';
 import { heroMedia } from '../lib/hero-media';
@@ -26,10 +28,13 @@ if (!poster && project.docs) {
   if (media?.kind === 'asset') poster = (await getImage({ src: media.asset, width: 1280, format: 'webp' })).src;
   else if (media) poster = media.src;
 }
+// A phone-shaped poster, when the project has one (its 4:5 frame is a different picture from the wide one).
+const narrowFile = join(process.cwd(), 'public', 'demos', project.id, 'poster-narrow.webp');
+const posterNarrow = !Astro.props.poster && existsSync(narrowFile) ? `/demos/${project.id}/poster-narrow.webp` : undefined;
 const src = `/demos/${project.id}/${demo.entry}`;
 ---
 
-<LiveDemo client:visible id={project.id} title={project.name} src={src} poster={poster} aspect={demo.aspect} />
+<LiveDemo client:visible id={project.id} title={project.name} src={src} poster={poster} posterNarrow={posterNarrow} aspect={demo.aspect} />
 
 <script>
   // Starting the demo before its island has hydrated (hero button, poster): remember the request, so

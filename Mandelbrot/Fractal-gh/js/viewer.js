@@ -14,6 +14,11 @@
   const KEY_PAN = 0.1; // fraction of the view moved by an arrow key
   const ESCAPE_TIMES = [224, 448, 896, 1792];
 
+  // ?embed=1: shown inside another page (the documentation site), which supplies the frame, the
+  // fullscreen button and the start screen. The picture opens at once and there is no Exit.
+  const EMBEDDED = new URLSearchParams(window.location.search).get('embed') === '1';
+  if (EMBEDDED) document.documentElement.classList.add('embed');
+
   const $ = (id) => document.getElementById(id);
   const el = {
     launchPage: $('launch-page'),
@@ -246,7 +251,7 @@
   }
 
   function leave() {
-    if (!viewer.exploring) return;
+    if (!viewer.exploring || EMBEDDED) return;
     stopDrawing();
     closeHelp();
     viewer.exploring = false;
@@ -651,4 +656,28 @@
 
   // A link that carries a view opens it straight away (no fullscreen: that needs a click).
   applyHash();
+
+  if (EMBEDDED) {
+    if (!viewer.exploring) {
+      show();
+      draw(Object.assign({ maxEscapeTime: Fractal.DEFAULT_MAX_ESCAPE_TIME }, canvasSize()));
+    }
+    // The host page says when the demo is scrolled out of sight: stop a running draw and finish it
+    // when the demo comes back.
+    let interrupted = false;
+    window.addEventListener('message', (event) => {
+      const data = event.data;
+      if (event.origin !== window.location.origin || !data || data.type !== 'docs-demo') return;
+      if (data.visible === false) {
+        if (viewer.drawing) {
+          stopDrawing();
+          interrupted = true;
+        }
+      } else if (interrupted) {
+        interrupted = false;
+        fractal.valuesReady = false;
+        draw(canvasSize());
+      }
+    });
+  }
 })();

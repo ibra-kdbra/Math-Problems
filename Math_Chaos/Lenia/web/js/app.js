@@ -465,8 +465,27 @@
         }
         if (app.dirty || moving) render();
         app.emit('frame');
+        if (hostHidden) {
+            looping = false;
+            lastFrameTime = 0;
+            return;
+        }
         requestAnimationFrame(frame);
     }
+
+    // Embedded in another page (?embed=1, the documentation site): the host says when the demo is out of
+    // sight with { type: 'docs-demo', visible }; the loop stops until it is back.
+    let hostHidden = false;
+    let looping = true;
+    window.addEventListener('message', (event) => {
+        const data = event.data;
+        if ((event.origin !== location.origin && event.origin !== 'null') || !data || data.type !== 'docs-demo') return;
+        hostHidden = data.visible === false;
+        if (!hostHidden && !looping) {
+            looping = true;
+            requestAnimationFrame(frame);
+        }
+    });
 
     function setRunning(on) {
         app.running = on;

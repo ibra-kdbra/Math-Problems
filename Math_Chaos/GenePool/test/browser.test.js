@@ -318,3 +318,30 @@ test('GenePool in headless Chromium', { skip: chromium ? false : 'Playwright and
         await browser.close();
     }
 });
+
+test('GenePool with ?embed=1 drops the title, keeps running and stops on the docs-demo message', { skip: chromium ? false : 'Playwright and its Chromium are not installed' }, async () => {
+    const browser = await chromium.launch();
+    const errors = [];
+    try {
+        const page = await browser.newPage({ viewport: { width: 1000, height: 625 } });
+        page.on('pageerror', (e) => errors.push(e.message));
+        page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+        await page.goto(PAGE + '?seed=embed&embed=1');
+        await page.waitForFunction(() => window.genepool && window.genepool.world && window.genepool.world.time > 5);
+        assert.equal(await page.isVisible('.panel > header'), false);
+        assert.equal(await page.isVisible('#pool'), true);
+        assert.ok((await page.evaluate(() => document.documentElement.scrollHeight - document.documentElement.clientHeight)) <= 0, 'the frame needs no scrolling at 1000 x 625');
+        // The address bar is left alone in a frame.
+        assert.ok(!(await page.evaluate(() => location.search)).includes('preset='));
+        await page.evaluate(() => window.postMessage({ type: 'docs-demo', visible: false }, '*'));
+        await page.waitForTimeout(200);
+        const stopped = await page.evaluate(() => window.genepool.world.time);
+        await page.waitForTimeout(400);
+        assert.equal(await page.evaluate(() => window.genepool.world.time), stopped, 'no steps while hidden');
+        await page.evaluate(() => window.postMessage({ type: 'docs-demo', visible: true }, '*'));
+        await page.waitForFunction((t) => window.genepool.world.time > t, stopped);
+        assert.deepEqual(errors, []);
+    } finally {
+        await browser.close();
+    }
+});

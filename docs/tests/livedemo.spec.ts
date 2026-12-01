@@ -70,7 +70,7 @@ test.describe('LiveDemo island', () => {
     const demo = page.locator('[data-live-demo="fractal-gh"]');
     await demo.locator('[data-demo-run]').click();
     const iframe = demo.locator('iframe');
-    await expect(iframe).toHaveAttribute('src', '/demos/fractal-gh/index.html');
+    await expect(iframe).toHaveAttribute('src', '/demos/fractal-gh/index.html?embed=1');
     await expect(demo).toHaveAttribute('data-state', 'running');
     const sandbox = await iframe.getAttribute('sandbox');
     expect(sandbox).toContain('allow-scripts');
@@ -128,6 +128,7 @@ test.describe('LiveDemo island', () => {
   });
 
   test('accessible and without overflow at 375 px, light and dark', async ({ page }) => {
+    test.setTimeout(180_000); // two themes, each with an axe scan of a page holding a live frame
     for (const scheme of ['light', 'dark'] as const) {
       await setTheme(page, scheme);
       await page.setViewportSize({ width: 375, height: 812 });
@@ -153,6 +154,86 @@ test.describe('LiveDemo island', () => {
   });
 });
 
+/** What each embedded demo must hide (its own title and chrome, duplicated by the docs frame) and show. */
+const EMBED = {
+  'fractal-gh': { hidden: ['#launch-page', '[data-action="exit"]', '[data-action="fullscreen"]'], shown: '#fractal-canvas' },
+  'chaos-dotter': { hidden: ['header', 'details'], shown: '#mycanvas' },
+  genepool: { hidden: ['.panel > header', '.skip'], shown: '#pool' },
+  lenia: { hidden: ['.masthead h1', '.tagline'], shown: '#world' },
+  'primordial-particle-system': { hidden: ['#title', '#footer'], shown: '#canvas' },
+} as const;
+
+test.describe('embedded demos', () => {
+  for (const d of DEMOS) {
+    test(`${d.id}: a real poster, then the demo without its start screen or duplicate chrome`, async ({ page }) => {
+      const errors = watchErrors(page);
+      await page.setViewportSize({ width: 1280, height: 900 });
+      await page.goto(d.page, { waitUntil: 'networkidle' });
+      await page.locator('#live-demo').scrollIntoViewIfNeeded();
+      const demo = page.locator(`[data-live-demo="${d.id}"]`);
+      const poster = demo.getByRole('img', { name: /Screenshot of/ });
+      await expect(poster).toBeVisible();
+      expect(await poster.evaluate((img: HTMLImageElement) => img.naturalWidth), 'poster width').toBeGreaterThanOrEqual(1000);
+      expect(await poster.getAttribute('src')).toContain(`/demos/${d.id}/poster.webp`);
+
+      await demo.locator('[data-demo-run]').click();
+      const frame = page.frameLocator(`[data-live-demo="${d.id}"] iframe`);
+      const spec = EMBED[d.id as keyof typeof EMBED];
+      await expect(frame.locator(spec.shown)).toBeVisible();
+      for (const selector of spec.hidden) await expect(frame.locator(selector), selector).toBeHidden();
+      // The picture is not blank.
+      await expect
+        .poll(async () =>
+          frame.locator(spec.shown).evaluate((el) => {
+            const c = el as HTMLCanvasElement;
+            const ctx = c.getContext('2d');
+            if (!ctx) return 1; // a WebGL surface: nothing to sample here
+            const { data } = ctx.getImageData(0, 0, c.width, c.height);
+            let lit = 0;
+            for (let i = 0; i < data.length; i += 4 * 37) if (data[i]! + data[i + 1]! + data[i + 2]! > 40) lit++;
+            return lit;
+          }),
+        )
+        .toBeGreaterThan(20);
+      expect(errors).toEqual([]);
+    });
+  }
+
+  test('the demo frame fits a 375 px screen without page overflow', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    for (const d of DEMOS) {
+      await page.goto(d.page, { waitUntil: 'networkidle' });
+      await page.locator('#live-demo').scrollIntoViewIfNeeded();
+      await page.locator(`[data-live-demo="${d.id}"] [data-demo-run]`).click();
+      const iframe = page.locator(`[data-live-demo="${d.id}"] iframe`);
+      await expect(iframe).toBeVisible();
+      const box = (await iframe.boundingBox())!;
+      expect(box.x, d.id).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width, d.id).toBeLessThanOrEqual(375);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), d.id).toBeLessThanOrEqual(0);
+    }
+  });
+
+  test('GenePool stops simulating when scrolled out of view and carries on when it returns', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 700 });
+    await page.goto('/math-chaos/genepool/', { waitUntil: 'networkidle' });
+    await page.locator('#live-demo').scrollIntoViewIfNeeded();
+    const demo = page.locator('[data-live-demo="genepool"]');
+    await demo.locator('[data-demo-run]').click();
+    const handle = await page.locator('[data-live-demo="genepool"] iframe').elementHandle();
+    const frame = (await handle!.contentFrame())!;
+    const time = () => frame.evaluate(() => (window as unknown as { genepool: { world: { time: number } } }).genepool.world.time);
+    await expect.poll(time).toBeGreaterThan(20);
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await page.waitForTimeout(400);
+    const frozen = await time();
+    await page.waitForTimeout(500);
+    expect(await time()).toBe(frozen);
+    await page.locator('#live-demo').scrollIntoViewIfNeeded();
+    await expect.poll(time).toBeGreaterThan(frozen);
+  });
+});
+
 test.describe('project page layout', () => {
   test('a project page has a hero with domain, title, summary, media and actions, then the facts and Explore', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
@@ -160,7 +241,8 @@ test.describe('project page layout', () => {
     const hero = page.locator('.project-hero');
     await expect(hero.locator('h1')).toHaveText('Lorenz Attractor');
     await expect(hero.getByRole('link', { name: /Dynamical systems/ })).toBeVisible();
-    await expect(hero.locator('img[alt^="Screenshot of"]')).toBeVisible();
+    // The explorer's own static frame stands in for a screenshot.
+    await expect(hero.locator('[data-hero-kind="explorer"] svg[role="img"]')).toBeVisible();
     await expect(hero.getByRole('link', { name: 'Explore it' })).toBeVisible();
     await expect(hero.getByRole('link', { name: 'View source' })).toBeVisible();
     await expect(hero.getByRole('link', { name: 'Run live demo' })).toHaveCount(0);

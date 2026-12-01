@@ -28,7 +28,7 @@ docs: math-chaos/lenia
 demo:
   root: web
   entry: index.html
-  poster: screenshots/web.png
+  poster: screenshots/demo-poster.webp
   aspect: 16 / 10
 ci: {toolchains: [node]}
 status: working

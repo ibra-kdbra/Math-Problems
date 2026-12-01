@@ -18,7 +18,7 @@ docs: math-chaos/primordial-particle-system
 demo:
   entry: PPSv5.2.html
   include: [PPSv5.2.html, PPSv5.js, pps-core.js, style.css, thumbnails]
-  poster: examples.png
+  poster: demo-poster.webp
   aspect: 4 / 3
 ci: {toolchains: [node]}
 status: working

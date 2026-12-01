@@ -127,3 +127,37 @@ test('index.html in headless Chromium', { skip: chromium ? false : 'Playwright a
         await browser.close();
     }
 });
+
+test('index.html?embed=1 hides the page chrome, fills the frame and pauses on the docs-demo message', { skip: chromium ? false : 'Playwright and its Chromium are not installed' }, async () => {
+    const browser = await chromium.launch();
+    const page = await browser.newPage({ viewport: { width: 900, height: 560 } });
+    const errors = [];
+    page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+    page.on('pageerror', (e) => errors.push(e.message));
+    try {
+        await page.goto(`${PAGE}?embed=1`);
+        await frames(page, 5);
+        assert.equal(await page.isVisible('header'), false);
+        assert.equal(await page.isVisible('details'), false);
+        const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+        assert.ok(overflow <= 0, `horizontal overflow of ${overflow}px`);
+        const box = await page.locator('#mycanvas').boundingBox();
+        assert.ok(box.width > 500 && box.height > 400, `canvas is ${box.width} x ${box.height}`);
+        // Hidden: no more points; visible again: plotting resumes.
+        await page.evaluate(() => window.postMessage({ type: 'docs-demo', visible: false }, '*'));
+        await frames(page, 3);
+        const paused = await page.evaluate(() => pointsPlotted);
+        await frames(page, 10);
+        assert.equal(await page.evaluate(() => pointsPlotted), paused);
+        await page.evaluate(() => window.postMessage({ type: 'docs-demo', visible: true }, '*'));
+        await frames(page, 10);
+        assert.ok((await page.evaluate(() => pointsPlotted)) > paused);
+        // A phone-width frame stacks the controls under the picture.
+        await page.setViewportSize({ width: 340, height: 425 });
+        await frames(page, 3);
+        assert.ok((await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)) <= 0);
+        assert.deepEqual(errors, []);
+    } finally {
+        await browser.close();
+    }
+});

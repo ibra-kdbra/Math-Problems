@@ -166,6 +166,24 @@ test('Primordial Particle System pages in headless Chromium', { skip: chromium ?
       assert.deepEqual(state, [-23.5, -4, 0.166, 700, 8, 0.1, 0.4, 25, 0]);
       assert.deepEqual(errors, []);
     });
+
+    await t.test('?embed=1 drops the title bar, draws icons without fonts, starts running and pauses on the docs-demo message', async () => {
+      const page = await open(V5 + '?embed=1');
+      await page.waitForTimeout(500);
+      assert.equal(await page.isVisible('#title'), false);
+      assert.equal(await page.isVisible('#footer'), false);
+      assert.equal(await page.evaluate(() => paused), false, 'the simulation runs at once');
+      assert.equal(await page.evaluate(() => demo), 0, 'embed=1 is not read as a setting');
+      const icons = await page.$$eval('#mediacontrols button', (buttons) => buttons.map((b) => ({ label: b.getAttribute('aria-label'), svg: !!b.querySelector('svg'), text: b.textContent.trim() })));
+      assert.ok(icons.every((i) => i.svg && i.label && i.text === ''), JSON.stringify(icons));
+      assert.equal(await page.evaluate(() => document.fonts.check('16px "Material Icons"') && document.querySelectorAll('.material-icons').length > 0), false);
+      await page.evaluate(() => window.postMessage({ type: 'docs-demo', visible: false }, '*'));
+      assert.equal(await page.evaluate(() => paused), true, 'paused while out of sight');
+      await page.evaluate(() => window.postMessage({ type: 'docs-demo', visible: true }, '*'));
+      assert.equal(await page.evaluate(() => paused), false, 'continues when back');
+      await page.close();
+      assert.deepEqual(errors, []);
+    });
   } finally {
     await browser.close();
   }

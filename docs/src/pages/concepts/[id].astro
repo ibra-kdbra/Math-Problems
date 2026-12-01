@@ -1,16 +1,21 @@
 ---
 /**
- * /concepts/<id>/: one page per concept (issue #387) with its summary, domain, broader and narrower
- * concepts, every project that uses it (backlinks), concepts it is used with, and a local graph.
+ * /concepts/<id>/: one page per concept (issue #387): its definition and defining formula, the projects that
+ * use it (with pictures: backlinks), related concepts (broader, narrower, used together, same domain) and a
+ * local graph.
  */
 import type { GetStaticPaths } from 'astro';
 import { getCollection } from 'astro:content';
+import MathBlock from '../../components/Math.astro';
 import LocalGraph from '../../components/graph/LocalGraph.astro';
 import CardList from '../../components/project/CardList.astro';
 import ProjectCard from '../../components/project/ProjectCard.astro';
+import TopicHero from '../../components/project/TopicHero.astro';
 import { SITE_NAME, SITE_URL } from '../../config';
 import { t } from '../../i18n/ui';
-import { getKnowledge } from '../../lib/knowledge';
+import { hasExplorer } from '../../islands/registry';
+import { CONCEPT_FORMULAS } from '../../lib/concept-formulas';
+import { getKnowledge, type Concept } from '../../lib/knowledge';
 import DocsLayout from '../../layouts/DocsLayout.astro';
 
 export const getStaticPaths = (async () => {
@@ -24,21 +29,43 @@ const domain = k.domainById.get(concept.domain)!;
 const broader = concept.broader ? k.conceptById.get(concept.broader) : undefined;
 const narrower = concept.narrower.map((id) => k.conceptById.get(id)!);
 const projects = concept.usedBy.map((id) => k.projectById.get(id)!).sort((a, b) => a.name.localeCompare(b.name));
+const formula = CONCEPT_FORMULAS[concept.id];
+const runnable = projects.filter((p) => p.demo || hasExplorer(p.id)).length;
 
 // Concepts that appear in the same projects, most shared first.
 const shared = new Map<string, number>();
 for (const p of projects) for (const c of p.concepts) if (c !== concept.id) shared.set(c, (shared.get(c) ?? 0) + 1);
-const usedWith = [...shared.entries()]
+
+interface Relation {
+  concept: Concept;
+  label: string;
+  detail?: string;
+}
+const related: Relation[] = [];
+const seen = new Set([concept.id]);
+const add = (c: Concept | undefined, label: string, detail?: string) => {
+  if (!c || seen.has(c.id)) return;
+  seen.add(c.id);
+  related.push({ concept: c, label, detail });
+};
+add(broader, t('concept.relation.broader'));
+for (const c of narrower) add(c, t('concept.relation.narrower'));
+[...shared.entries()]
   .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-  .slice(0, 12)
-  .map(([id]) => k.conceptById.get(id)!);
-const siblings = domain.concepts.filter((c) => c.id !== concept.id && c.id !== concept.broader && !concept.narrower.includes(c.id));
+  .slice(0, 8)
+  .forEach(([id, n]) => add(k.conceptById.get(id), t('concept.relation.together'), t('concept.sharedProjects', { n })));
+domain.concepts.slice(0, 40).forEach((c) => related.length < 14 && add(c, t('concept.relation.sibling')));
 
 const headings = [
   { depth: 2, slug: 'used-by', text: t('concept.usedBy') },
-  ...(usedWith.length ? [{ depth: 2, slug: 'used-with', text: t('concept.usedWith') }] : []),
+  ...(related.length ? [{ depth: 2, slug: 'related', text: t('concept.related') }] : []),
   { depth: 2, slug: 'neighbourhood', text: t('project.localGraph') },
-  ...(siblings.length ? [{ depth: 2, slug: 'siblings', text: t('concept.siblings') }] : []),
+];
+
+const stats = [
+  { value: projects.length, label: t('concept.figure.projects') },
+  ...(narrower.length ? [{ value: narrower.length, label: t('concept.figure.narrower') }] : []),
+  ...(runnable ? [{ value: runnable, label: t('concept.figure.interactive') }] : []),
 ];
 
 const jsonLd = {
@@ -55,36 +82,24 @@ const jsonLd = {
   title={concept.name}
   description={concept.summary}
   headings={headings}
-  eyebrow={domain.name}
-  eyebrowHue={domain.hue}
+  renderTitle={false}
   crumbs={[{ label: t('concept.index.title'), href: '/concepts/' }, { label: domain.name, href: domain.url }, { label: concept.name }]}
   filters={{ domain: domain.name, type: 'Concept' }}
   jsonLd={jsonLd}
   ogImage={`/og/concepts/${concept.id}.png`}
   pageType="Concept"
 >
-  <dl class="concept-facts not-prose">
-    <div>
-      <dt>{t('concept.domain')}</dt>
-      <dd><a class="chip" href={domain.url}><span class="dot" style={`--dot-color: var(--domain-${domain.hue})`} aria-hidden="true"></span>{domain.name}</a></dd>
-    </div>
+  <TopicHero slot="lead" title={concept.name} lead={concept.summary} hue={domain.hue} eyebrow={domain.name} eyebrowHref={domain.url} stats={stats}>
     {
-      broader && (
-        <div>
-          <dt>{t('concept.broader')}</dt>
-          <dd><a class="chip" href={broader.url}>{broader.name}</a></dd>
-        </div>
+      formula && (
+        <figure class="formula-card" aria-label={t('concept.formula')}>
+          <figcaption class="formula-card__label">{t('concept.formula')}</figcaption>
+          <div class="formula-card__tex"><MathBlock formula={formula.tex} displayMode /></div>
+          <p class="formula-card__note">{formula.note}</p>
+        </figure>
       )
     }
-    {
-      narrower.length > 0 && (
-        <div>
-          <dt>{t('concept.narrower')}</dt>
-          <dd class="concept-facts__chips">{narrower.map((c) => <a class="chip" href={c.url}>{c.name}</a>)}</dd>
-        </div>
-      )
-    }
-  </dl>
+  </TopicHero>
 
   <h2 id="used-by">{t('concept.usedBy')} <span class="count">{projects.length}</span></h2>
   {
@@ -102,61 +117,73 @@ const jsonLd = {
   }
 
   {
-    usedWith.length > 0 && (
+    related.length > 0 && (
       <>
-        <h2 id="used-with">{t('concept.usedWith')}</h2>
-        <p class="chips">{usedWith.map((c) => <a class="chip" href={c.url}><span class="dot" style={`--dot-color: var(--domain-${k.domainById.get(c.domain)!.hue})`} aria-hidden="true" />{c.name}</a>)}</p>
+        <h2 id="related">{t('concept.related')}</h2>
+        <ul class="related-concepts" role="list">
+          {related.map((r) => (
+            <li>
+              <a class="related-concept" href={r.concept.url} style={`--hue: var(--domain-${k.domainById.get(r.concept.domain)!.hue})`}>
+                <span class="related-concept__tag">
+                  <span class="dot" style="--dot-color: var(--hue)" aria-hidden="true" />
+                  {r.label}
+                  {r.detail && <span class="related-concept__detail">· {r.detail}</span>}
+                </span>
+                <span class="related-concept__name">{r.concept.name}</span>
+                <span class="related-concept__summary">{r.concept.summary}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
       </>
     )
   }
 
   <h2 id="neighbourhood">{t('project.localGraph')}</h2>
   <LocalGraph focus={`concept:${concept.id}`} depth={2} />
-
-  {
-    siblings.length > 0 && (
-      <>
-        <h2 id="siblings">{t('concept.siblings')}</h2>
-        <p class="chips">{siblings.map((c) => <a class="chip" href={c.url}>{c.name}</a>)}</p>
-      </>
-    )
-  }
 </DocsLayout>
 
 <style>
-  .concept-facts {
-    display: flex !important;
-    flex-wrap: wrap;
-    gap: var(--space-4) var(--space-8);
-    margin-block: 0 var(--space-8);
-    padding: var(--space-4) var(--space-5);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-lg);
-    background: var(--color-surface);
-    font-family: var(--font-sans);
+  .formula-card {
+    inline-size: 100%;
+    max-inline-size: 44rem;
+    margin: var(--space-2) 0 0;
+    padding: var(--space-4) var(--space-5) var(--space-4);
+    border: 1px solid color-mix(in srgb, var(--hero-hue) 30%, var(--color-border));
+    border-radius: var(--radius-xl);
+    background:
+      radial-gradient(90% 120% at 0% 0%, color-mix(in srgb, var(--hero-hue) 9%, transparent), transparent 70%),
+      var(--color-surface);
+    box-shadow: var(--shadow-md);
   }
 
-  .concept-facts dt {
-    margin-block-end: var(--space-1);
+  .formula-card__label {
     color: var(--color-fg-muted);
+    font-family: var(--font-sans);
     font-size: var(--text-xs);
-    font-weight: 600;
+    font-weight: 700;
+    letter-spacing: var(--tracking-wide);
+    text-transform: uppercase;
   }
 
-  .concept-facts dd {
+  .formula-card__tex {
+    margin-block: var(--space-2);
+    overflow-x: auto;
+    overflow-y: hidden;
+    font-size: 1.2rem;
+    text-align: center;
+  }
+
+  .formula-card__tex :global(.katex-display) {
+    margin: var(--space-2) 0;
+  }
+
+  .formula-card__note {
     margin: 0;
-  }
-
-  .concept-facts__chips,
-  .chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-1-5);
-  }
-
-  .chips .chip,
-  .concept-facts .chip {
+    color: var(--color-fg-muted);
+    font-family: var(--font-sans);
     font-size: var(--text-sm);
+    line-height: var(--leading-snug);
   }
 
   .count {
@@ -169,5 +196,76 @@ const jsonLd = {
     font-size: 0.55em;
     font-weight: 650;
     vertical-align: 0.3em;
+  }
+
+  .related-concepts {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+    gap: var(--space-3);
+    margin: var(--space-4) 0 var(--space-8) !important;
+    padding: 0 !important;
+    list-style: none;
+  }
+
+  .related-concepts > :global(li) {
+    margin: 0 !important;
+  }
+
+  .related-concept {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    block-size: 100%;
+    padding: var(--space-3) var(--space-4);
+    border: 1px solid var(--color-border);
+    border-inline-start: 3px solid var(--hue);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    color: var(--color-fg);
+    font-family: var(--font-sans);
+    text-decoration: none;
+    transition: border-color var(--duration-fast) var(--ease-out), box-shadow var(--duration) var(--ease-out);
+  }
+
+  .related-concept:hover {
+    border-color: var(--hue);
+    box-shadow: var(--shadow-sm);
+    color: var(--color-fg);
+  }
+
+  .related-concept__tag {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1-5);
+    color: var(--color-fg-muted);
+    font-size: var(--text-2xs);
+    font-weight: 650;
+    letter-spacing: var(--tracking-wide);
+    text-transform: uppercase;
+  }
+
+  .related-concept__detail {
+    font-weight: 500;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+
+  .related-concept__name {
+    color: var(--color-heading);
+    font-family: var(--font-serif);
+    font-size: var(--text-md);
+    font-weight: 620;
+    line-height: var(--leading-snug);
+  }
+
+  .related-concept__summary {
+    display: -webkit-box;
+    overflow: hidden;
+    color: var(--color-fg-muted);
+    font-size: var(--text-sm);
+    line-height: var(--leading-snug);
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
   }
 </style>

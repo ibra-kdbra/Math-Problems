@@ -302,6 +302,12 @@ body.exploring {
   pointer-events: none;
 }
 
+/* ?embed=1: the host page provides fullscreen and there is nothing to exit to. */
+.embed [data-action='exit'],
+.embed [data-action='fullscreen'] {
+  display: none;
+}
+
 @media (max-width: 30rem) {
   table.controls th,
   table.controls td {

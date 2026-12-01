@@ -10,6 +10,7 @@ import {
   forceSimulation,
   forceX,
   forceY,
+  type Simulation,
   type SimulationLinkDatum,
   type SimulationNodeDatum,
 } from 'd3-force';
@@ -20,9 +21,12 @@ export interface LaidOutNode extends GraphNode {
   y: number;
   degree: number;
   hue: number;
+  /** Anchor of the node's domain cluster (clustered layout only). */
+  ax?: number;
+  ay?: number;
 }
 
-interface SimNode extends SimulationNodeDatum {
+export interface SimNode extends SimulationNodeDatum {
   id: string;
   type: NodeType;
   degree: number;
@@ -102,8 +106,148 @@ let fullLayout: LaidOutNode[] | undefined;
 
 /** Layout of the whole knowledge graph (cached for the build). */
 export function fullGraphLayout(k: Knowledge): LaidOutNode[] {
-  fullLayout ??= layout(k.graph.nodes, k.graph.edges, k, { ticks: 500 });
+  fullLayout ??= clusteredLayout(k.graph.nodes, k.graph.edges, k);
   return fullLayout;
+}
+
+/** Domain id of a node (a domain node belongs to itself). */
+function domainOf(n: GraphNode): string | undefined {
+  return n.type === 'domain' ? n.id.slice('domain:'.length) : n.domain;
+}
+
+/**
+ * Orders the domains around a ring so that domains joined by many links sit next to each other
+ * (deterministic hill climbing on the sum of link count times ring distance).
+ */
+export function ringOrder(domains: string[], weight: (a: string, b: string) => number): string[] {
+  const n = domains.length;
+  if (n < 4) return [...domains];
+  const w = domains.map((a) => domains.map((b) => weight(a, b)));
+  const cost = (order: number[]) => {
+    let c = 0;
+    for (let i = 0; i < n; i++) {
+      for (let j = i + 1; j < n; j++) {
+        const d = Math.min(j - i, n - (j - i));
+        c += w[order[i]!]![order[j]!]! * d * d;
+      }
+    }
+    return c;
+  };
+  let seed = 12345;
+  const random = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+  let best = [...domains.keys()];
+  let bestCost = cost(best);
+  for (let restart = 0; restart < 40; restart++) {
+    const order = [...domains.keys()];
+    for (let i = n - 1; i > 0; i--) {
+      const j = Math.floor(random() * (i + 1));
+      [order[i], order[j]] = [order[j]!, order[i]!];
+    }
+    let current = cost(order);
+    let improved = true;
+    while (improved) {
+      improved = false;
+      for (let i = 0; i < n; i++) {
+        for (let j = i + 1; j < n; j++) {
+          [order[i], order[j]] = [order[j]!, order[i]!];
+          const c = cost(order);
+          if (c < current) {
+            current = c;
+            improved = true;
+          } else {
+            [order[i], order[j]] = [order[j]!, order[i]!];
+          }
+        }
+      }
+    }
+    if (current < bestCost) {
+      bestCost = current;
+      best = [...order];
+    }
+  }
+  return best.map((i) => domains[i]!);
+}
+
+/**
+ * The layout used by /graph/ and the landing preview: a force simulation in which every domain has an
+ * anchor on an ellipse (neighbouring domains next to each other), so that each domain forms a
+ * readable cluster while links between clusters still pull them into one picture.
+ */
+export function clusteredLayout(nodes: GraphNode[], edges: GraphEdge[], k: Knowledge): LaidOutNode[] {
+  const domains = nodes.filter((n) => n.type === 'domain').map((n) => n.id.slice('domain:'.length));
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const cross = new Map<string, number>();
+  for (const e of edges) {
+    const a = domainOf(byId.get(e.source)!);
+    const b = domainOf(byId.get(e.target)!);
+    if (a && b && a !== b) {
+      const key = [a, b].sort().join('|');
+      cross.set(key, (cross.get(key) ?? 0) + 1);
+    }
+  }
+  const order = ringOrder(domains, (a, b) => cross.get([a, b].sort().join('|')) ?? 0);
+  const RX = 330;
+  const RY = 235;
+  const anchor = new Map(
+    order.map((d, i) => {
+      const a = -Math.PI / 2 + (2 * Math.PI * i) / order.length;
+      return [d, { x: Math.cos(a) * RX, y: Math.sin(a) * RY }] as const;
+    }),
+  );
+  const degree = new Map<string, number>();
+  for (const e of edges) {
+    degree.set(e.source, (degree.get(e.source) ?? 0) + 1);
+    degree.set(e.target, (degree.get(e.target) ?? 0) + 1);
+  }
+  const sim: SimNode[] = nodes.map((n) => {
+    const home = anchor.get(domainOf(n) ?? '') ?? { x: 0, y: 0 };
+    // Start on the anchor with a small deterministic spread, so that the result does not depend on chance.
+    const i = nodes.indexOf(n);
+    const a = i * 2.399963;
+    const r = 18 * Math.sqrt(i % 17);
+    return { id: n.id, type: n.type, degree: degree.get(n.id) ?? 0, x: home.x + Math.cos(a) * r, y: home.y + Math.sin(a) * r };
+  });
+  const links: SimLink[] = edges.map((e) => ({ source: e.source, target: e.target, type: e.type }));
+  const homeOf = (id: string) => anchor.get(domainOf(byId.get(id)!) ?? '') ?? { x: 0, y: 0 };
+  const simulation = forceSimulation<SimNode>(sim).stop();
+  applyClusterForces(simulation, links, (d) => homeOf(d.id));
+  for (let i = 0; i < 600; i++) simulation.tick();
+  return nodes.map((n, i) => {
+    const s = sim[i]!;
+    const d = domainOf(n);
+    return {
+      ...n,
+      x: Math.round((s.x ?? 0) * 10) / 10,
+      y: Math.round((s.y ?? 0) * 10) / 10,
+      degree: s.degree,
+      hue: d ? (k.domainById.get(d)?.hue ?? 1) : 1,
+      ax: Math.round(homeOf(n.id).x),
+      ay: Math.round(homeOf(n.id).y),
+    };
+  });
+}
+
+/**
+ * The forces of the clustered layout, shared by the build-time layout and the live simulation on /graph/
+ * (dragging a node there relaxes the picture back into the same clusters).
+ */
+export function applyClusterForces<N extends SimNode, L extends SimulationLinkDatum<N> & { type: EdgeType }>(
+  simulation: Simulation<N, L>,
+  links: L[],
+  home: (node: N) => { x: number; y: number },
+): void {
+  simulation
+    .force(
+      'link',
+      forceLink<N, L>(links)
+        .id((d) => d.id)
+        .distance((l) => LINK_DISTANCE[l.type])
+        .strength((l) => (l.type === 'in-domain' ? 0.5 : l.type === 'related' ? 0.12 : 0.5)),
+    )
+    .force('charge', forceManyBody<N>().strength((d) => (d.type === 'domain' ? -360 : d.type === 'project' ? -120 : -85)))
+    .force('collide', forceCollide<N>((d) => NODE_RADIUS[d.type](d.degree) + 7).iterations(3))
+    .force('x', forceX<N>((d) => home(d).x).strength((d) => (d.type === 'domain' ? 0.25 : 0.09)))
+    .force('y', forceY<N>((d) => home(d).y).strength((d) => (d.type === 'domain' ? 0.25 : 0.09)));
 }
 
 /**

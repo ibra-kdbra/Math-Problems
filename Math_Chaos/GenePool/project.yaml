@@ -18,7 +18,7 @@ docs: math-chaos/genepool
 demo:
   root: GenePool
   entry: index.html
-  poster: screenshot.png
+  poster: demo-poster.webp
   aspect: 16 / 10
 ci: {toolchains: [node]}
 status: working

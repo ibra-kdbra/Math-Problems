@@ -375,3 +375,31 @@ test('at phone width nothing overflows and the controls stay inside the screen',
     server.close();
   }
 });
+
+test('?embed=1 opens the picture at once, without the start screen, Exit or fullscreen, and survives the docs-demo message', { skip, timeout: 120000 }, async () => {
+  const server = await serve(ROOT, PREFIX);
+  const base = `http://127.0.0.1:${server.address().port}${PREFIX}`;
+  const browser = await playwright.chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 640, height: 400 } });
+    const log = watch(page);
+    await page.goto(`${base}?embed=1`);
+    await page.waitForFunction(() => { const v = window.mandelbrot.viewer; return !v.drawing && v.drawnAt > 0; }, null, { timeout: 60000 });
+    assert.equal(await page.isVisible('#launch-page'), false);
+    assert.equal(await page.isVisible('#stage'), true);
+    assert.equal(await page.isVisible('[data-action="exit"]'), false);
+    assert.equal(await page.isVisible('[data-action="fullscreen"]'), false);
+    // Escape does not bring the start screen back.
+    await page.keyboard.press('Escape');
+    assert.equal(await page.isVisible('#launch-page'), false);
+    // Hidden then visible again: the picture is complete afterwards.
+    await page.evaluate(() => window.postMessage({ type: 'docs-demo', visible: false }, window.location.origin));
+    await page.evaluate(() => window.postMessage({ type: 'docs-demo', visible: true }, window.location.origin));
+    await page.waitForFunction(() => !window.mandelbrot.viewer.drawing, null, { timeout: 60000 });
+    assert.deepEqual(log.errors, []);
+    assert.deepEqual(log.messages, []);
+  } finally {
+    await browser.close();
+    server.close();
+  }
+});

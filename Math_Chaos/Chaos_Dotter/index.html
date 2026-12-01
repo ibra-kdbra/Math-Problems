@@ -91,7 +91,87 @@
             cursor: pointer;
             font-weight: bold;
         }
+
+        /* ?embed=1: shown inside the documentation site, which supplies the frame, the GitHub link and the
+           explanation. The canvas fills the frame; the controls sit beside it (below it on narrow frames). */
+        .embed header,
+        .embed details {
+            display: none;
+        }
+        .embed body {
+            min-width: 0;
+            height: 100vh;
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) minmax(15rem, 19rem);
+            overflow: hidden;
+            background: #0b0d10;
+            color: #e8eaed;
+        }
+        .embed .canvas-frame {
+            display: grid;
+            min-width: 0;
+            min-height: 0;
+            margin: 0;
+            padding: 0;
+            border: 0;
+            border-radius: 0;
+            background: #000;
+        }
+        .embed #mycanvas {
+            width: 100%;
+            height: 100%;
+            min-height: 0;
+            object-fit: contain;
+        }
+        .embed #container {
+            min-height: 0;
+            padding: 12px;
+            overflow: auto;
+            justify-content: center;
+        }
+        .embed #container > * {
+            margin: 6px 0;
+        }
+        .embed .controls {
+            width: 100%;
+            padding: 10px 14px;
+            line-height: 2.1;
+            border-color: #30363d;
+            background: #14181d;
+            box-shadow: none;
+        }
+        .embed .controls input {
+            width: 100%;
+            box-sizing: border-box;
+            color: #e8eaed;
+            background: #0b0d10;
+            border-color: #3b4654;
+        }
+        .embed .hint {
+            display: block;
+            color: #9aa4af;
+            line-height: 1.4;
+        }
+        .embed #message {
+            color: #ff8a80;
+        }
+        @media (max-width: 40rem) {
+            .embed body {
+                grid-template-columns: minmax(0, 1fr);
+                grid-template-rows: minmax(0, 1fr) auto;
+            }
+            .embed #container {
+                padding: 8px 10px 10px;
+            }
+            .embed .controls {
+                line-height: 1.9;
+            }
+        }
     </style>
+    <script>
+        // Set before the first paint so that the embedded layout never flashes the standalone one.
+        if (/[?&]embed=1(?:&|$)/.test(window.location.search)) document.documentElement.classList.add('embed');
+    </script>
 </head>
 <body>
     <header>
@@ -219,6 +299,24 @@
         }
 
         nInput.addEventListener('input', showHint);
+
+        // Embedded in the documentation site: pause while the demo is scrolled out of sight.
+        let pausedByHost = false;
+        window.addEventListener('message', function (event) {
+            const data = event.data;
+            if ((event.origin !== window.location.origin && event.origin !== 'null') || !data || data.type !== 'docs-demo') return;
+            if (data.visible === false) {
+                if (rafId !== null) {
+                    cancelAnimationFrame(rafId);
+                    rafId = null;
+                    pausedByHost = true;
+                }
+            } else if (pausedByHost) {
+                pausedByHost = false;
+                if (rafId === null) rafId = requestAnimationFrame(draw);
+            }
+        });
+
         window.onload = function () {
             showHint();
             init();

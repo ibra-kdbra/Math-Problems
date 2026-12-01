@@ -627,3 +627,21 @@ dialog h2 {
         height: 30px;
     }
 }
+
+/* ?embed=1: inside the documentation site, which already shows the title, the description and a frame. */
+.embed .skip,
+.embed .panel > header {
+    display: none;
+}
+
+@media (max-width: 860px) {
+    .embed .app {
+        height: auto;
+        min-height: 0;
+    }
+
+    .embed .stage {
+        height: 100vh;
+        min-height: 0;
+    }
+}

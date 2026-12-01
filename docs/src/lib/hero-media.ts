@@ -43,7 +43,25 @@ function candidates(raw: string, slug: string): { src: string; alt?: string }[] 
   return found;
 }
 
+/**
+ * The poster of a project's live demo, a real screenshot of it running (scripts/prepare-demos.mjs), if it
+ * has one. `small` is the 640 px version used on cards.
+ */
+export function demoPoster(project: { id: string; name: string; demo?: { poster?: string } }, small = false): HeroMedia | null {
+  if (!project.demo?.poster) return null;
+  const src = `/demos/${project.id}/${small ? 'poster-sm' : 'poster'}.webp`;
+  return existsSync(join(process.cwd(), 'public', src)) ? { kind: 'public', src, alt: project.name } : null;
+}
+
+const cache = new Map<string, HeroMedia | null>();
+
 export function heroMedia(docId: string, title: string, sourceFile?: string): HeroMedia | null {
+  const key = `${docId}|${title}|${sourceFile ?? ''}`;
+  if (!cache.has(key)) cache.set(key, pickHeroMedia(docId, title, sourceFile));
+  return cache.get(key)!;
+}
+
+function pickHeroMedia(docId: string, title: string, sourceFile?: string): HeroMedia | null {
   const slug = docId.split('/').pop()!;
   const file = join(process.cwd(), sourceFile ?? `src/content/docs/${docId}.mdx`);
   const raw = existsSync(file) ? readFileSync(file, 'utf8') : '';

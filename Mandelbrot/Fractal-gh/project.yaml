@@ -18,7 +18,7 @@ docs: mandelbrot/fractal-gh
 demo:
   entry: index.html
   exclude: [screenshots, 404.html]
-  poster: screenshots/seahorse-fire.jpg
+  poster: screenshots/demo-poster.webp
   aspect: 16 / 10
 status: working
 ci: {toolchains: [node]}

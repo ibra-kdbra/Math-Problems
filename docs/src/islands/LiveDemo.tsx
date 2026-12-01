@@ -18,10 +18,12 @@ export interface LiveDemoProps {
   id: string;
   /** Name of the program, used in labels. */
   title: string;
-  /** URL of the demo page, such as /demos/fractal-gh/index.html. */
+  /** URL of the demo page, such as /demos/fractal-gh/index.html (also the "open in a new tab" link). */
   src: string;
   /** Poster image shown before the demo is started. */
   poster?: string;
+  /** Poster for the phone-shaped frame (below 34rem of width). */
+  posterNarrow?: string;
   /** Shape of the frame as `width / height`. */
   aspect?: string;
   /** Shape below 34rem of width, where the demos' own layouts turn into a single column. */
@@ -31,7 +33,9 @@ export interface LiveDemoProps {
 /** Everything a first-party demo needs, nothing more: scripts and same-origin storage and workers. */
 const SANDBOX = 'allow-scripts allow-same-origin allow-forms allow-downloads allow-modals allow-pointer-lock allow-popups allow-popups-to-escape-sandbox';
 
-export default function LiveDemo({ id, title, src, poster, aspect = '16 / 10', narrowAspect = '4 / 5' }: LiveDemoProps) {
+export default function LiveDemo({ id, title, src, poster, posterNarrow, aspect = '16 / 10', narrowAspect = '4 / 5' }: LiveDemoProps) {
+  // Inside the frame the demo drops its own start screen and chrome (?embed=1, see each project's page).
+  const frameSrc = `${src}${src.includes('?') ? '&' : '?'}embed=1`;
   const headingId = useId();
   const [running, setRunning] = useState(false);
   const [loaded, setLoaded] = useState(false);
@@ -152,7 +156,7 @@ export default function LiveDemo({ id, title, src, poster, aspect = '16 / 10', n
             <iframe
               ref={frame}
               className={styles.frame}
-              src={src}
+              src={frameSrc}
               title={`${title}: live demo`}
               sandbox={SANDBOX}
               allow="fullscreen; clipboard-write; autoplay"
@@ -170,7 +174,10 @@ export default function LiveDemo({ id, title, src, poster, aspect = '16 / 10', n
             {poster ? (
               <>
                 <img className={styles.posterBackdrop} src={poster} alt="" aria-hidden="true" loading="lazy" decoding="async" />
-                <img className={styles.posterImage} src={poster} alt={`Screenshot of ${title}`} loading="lazy" decoding="async" />
+                <picture style={{ display: 'contents' }}>
+                  {posterNarrow && <source media="(max-width: 34rem)" srcSet={posterNarrow} />}
+                  <img className={styles.posterImage} src={poster} alt={`Screenshot of ${title}`} loading="lazy" decoding="async" />
+                </picture>
               </>
             ) : (
               <span className={styles.posterEmpty} aria-hidden="true" />
