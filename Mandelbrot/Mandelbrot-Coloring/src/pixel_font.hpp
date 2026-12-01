@@ -1,12 +1,10 @@
-// A small 5 x 7 pixel font for the overlay, drawn as rectangles, so the program needs no font file.
+// A small 5 x 7 pixel font for the overlay, drawn as rectangles: the fallback when no system font
+// is found, so the program never needs a font file.
 #pragma once
 
 #include <array>
 #include <cctype>
-#include <cstdio>
-#include <string>
 #include <string_view>
-#include <vector>
 
 namespace mandel {
 
@@ -14,14 +12,22 @@ inline constexpr int glyph_width = 5;
 inline constexpr int glyph_height = 7;
 
 struct Glyph {
-    char symbol;
+    char symbol = '\0';
     std::array<std::string_view, glyph_height> rows; // '#' = lit cell, '.' = empty
 };
 
-inline constexpr std::array<Glyph, 41> glyphs { {
+inline constexpr std::array<Glyph, 49> glyphs{ {
     { ' ', { ".....", ".....", ".....", ".....", ".....", ".....", "....." } },
     { '.', { ".....", ".....", ".....", ".....", ".....", ".##..", ".##.." } },
     { ':', { ".....", ".##..", ".##..", ".....", ".##..", ".##..", "....." } },
+    { ',', { ".....", ".....", ".....", ".....", ".##..", "..#..", ".#..." } },
+    { '%', { "##..#", "##..#", "...#.", "..#..", ".#...", "#..##", "#..##" } },
+    { '/', { "....#", "....#", "...#.", "..#..", ".#...", "#....", "#...." } },
+    { '=', { ".....", ".....", "#####", ".....", "#####", ".....", "....." } },
+    { '[', { "###..", "#....", "#....", "#....", "#....", "#....", "###.." } },
+    { ']', { "..###", "....#", "....#", "....#", "....#", "....#", "..###" } },
+    { '(', { "..#..", ".#...", "#....", "#....", "#....", ".#...", "..#.." } },
+    { ')', { "..#..", "...#.", "....#", "....#", "....#", "...#.", "..#.." } },
     { '+', { ".....", "..#..", "..#..", "#####", "..#..", "..#..", "....." } },
     { '-', { ".....", ".....", ".....", "#####", ".....", ".....", "....." } },
     { '0', { ".###.", "#...#", "#..##", "#.#.#", "##..#", "#...#", ".###." } },
@@ -70,16 +76,6 @@ inline const Glyph* find_glyph(const char symbol)
         if (glyph.symbol == upper)
             return &glyph;
     return nullptr;
-}
-
-// The overlay lines: frame rate, iteration limit and magnification (e.g. "ZOOM 1.44X").
-inline std::vector<std::string> overlay_lines(const double fps, const int limit, const double magnification)
-{
-    std::array<char, 64> zoom {};
-    std::snprintf(zoom.data(), zoom.size(), "ZOOM %.3GX", magnification);
-    std::array<char, 64> rate {};
-    std::snprintf(rate.data(), rate.size(), "FPS %.0f", fps);
-    return { rate.data(), "ITERATIONS " + std::to_string(limit), zoom.data() };
 }
 
 } // namespace mandel

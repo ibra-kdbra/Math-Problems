@@ -1,6 +1,6 @@
 ---
 title: Mandelbrot Coloring
-description: A C++17 SFML 3 viewer that renders the Mandelbrot set on every CPU thread and colours escape counts around the HSV colour wheel, with click-to-centre, zoom, pan and a variable iteration limit.
+description: A C++17 SFML 3 viewer that draws the Mandelbrot set tile by tile on all CPU threads, with six colour schemes, smooth colouring, supersampling, drag and wheel navigation, a system-font overlay and CMake presets for Linux, Windows and macOS.
 ---
 
 import { ControlsTable, GroupName, Album, TextBlock } from '../../../components/components'
@@ -12,99 +12,195 @@ import { ColoringMandelbrotSamples } from '../../../data/albumImages.ts'
 </div>
 
 <TextBlock size="lg" maxWidth="3xl" weight="medium" isProse invertInDark>
-A 600 × 600 SFML 3 window that draws the Mandelbrot set with `long double` arithmetic on every hardware thread and colours each escaping point by its escape count on the HSV colour wheel. Click to centre, zoom with the wheel or keys, pan with the arrows and raise the iteration limit as you go deeper.
+An SFML 3 viewer for the Mandelbrot set. It draws the escape-time image with `long double` arithmetic on every hardware thread, tile by tile and progressively: a coarse picture appears in milliseconds and sharpens while you look. You can drag, zoom with the wheel, pick one of six colour schemes, supersample for smooth edges and save the picture as PNG.
 </TextBlock>
 
-<Album title="The first view and spirals in the seahorse valley" images={ColoringMandelbrotSamples} columns={1} />
+<Album title="Colored Samples" images={ColoringMandelbrotSamples} columns={1} />
 
 ## The Maths
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-A complex number $c$ is in the Mandelbrot set when the orbit of 0 under
+Each pixel stands for a point $c$ of the complex plane. The program iterates
 
 $$
 z_{n+1} = z_n^2 + c, \qquad z_0 = 0
 $$
 
-stays bounded. Once $|z_n| > 2$ (and $|c| \le 2$), $|z_{n+1}| \ge |z_n|^2 - |c| > |z_n|$, so the orbit grows without limit; a point with $|c| > 2$ already escapes at the first step. The program therefore records the escape count
+and counts the steps until $|z_n|^2 > 2^2$ (that is $|z_n| > 2$, after which the orbit is certain to escape, because $|z_{n+1}| \ge |z_n|^2 - |c| > |z_n|$ for $|c| \le 2$) or until the iteration limit $N$ is reached; the limit starts at 250. A point that reaches $N$ is treated as inside the set and drawn black. The first view has side 2.5, centred on $-0.5$, with the imaginary axis pointing up.
+</TextBlock>
+
+### Shortcuts That Change No Answer
+
+<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
+Points of the main cardioid and of the period-2 disc never escape. With $q = (x - \tfrac14)^2 + y^2$ they satisfy
 
 $$
-n(c) = \min\bigl(N,\ \min\{\, n \ge 1 : |z_n| > 2 \,\}\bigr)
+q\,\bigl(q + x - \tfrac14\bigr) \le \tfrac14 y^2
+\qquad\text{or}\qquad
+(x + 1)^2 + y^2 \le \tfrac1{16},
 $$
 
-testing $x^2 + y^2 > 4$ for $z = x + iy$, where $N$ is the iteration limit (250 at the start). A point whose count reaches $N$ has not escaped and is drawn black.
+so they are marked inside without iterating. Other interior points are caught by Brent's cycle test: the orbit is compared with its position at the last power-of-two step, and once it returns to within $10^{-17}$ it has settled on an attracting cycle. The tests compare every result with a plain loop on thousands of points, boundary included.
 </TextBlock>
 
 ## Colouring
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-An escaping point gets the hue $H = n \bmod 360$ degrees with saturation $S = 0.8$ and value $V = 1$: neighbouring counts differ by one degree, and the bands go once round red, yellow, green, cyan, blue and magenta every 360 iterations. HSV becomes RGB through the closed form
+The scheme `bands` gives a point that escapes after $n$ steps the hue $H = n \bmod 360$ degrees with saturation $S = 0.8$ and value $V = 1$. With $h = \lfloor H / 60 \rfloor$ and $f = H / 60 - h$, the HSV to RGB conversion uses
 
 $$
-f(k) = V - VS\,\max\bigl(0, \min(k',\, 4 - k',\, 1)\bigr), \quad k' = (k + H/60) \bmod 6, \qquad (R, G, B) = \bigl(f(5), f(3), f(1)\bigr)
+p = V(1 - S), \quad q = V(1 - S f), \quad t = V(1 - S(1 - f))
 $$
 
-with every channel scaled to 0-255 and rounded. For example $n = 300$ gives $(255, 51, 255)$.
+and returns $(V, t, p)$, $(q, V, p)$, $(p, V, t)$, $(p, q, V)$, $(t, p, V)$, $(V, p, q)$ for $h = 0, \dots, 5$, each channel scaled to 0-255 and rounded. The bands run through red, yellow, green, cyan, blue and magenta and start again every 360 iterations.
 </TextBlock>
 
-## The View and the Threads
+### Smooth Colouring
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-The window shows a square of side $s$ centred on $c_0$; the first view has $c_0 = -0.5$ and $s = 2.5$. Window position $(p_x, p_y)$ is the point
+Neighbouring integer counts make visible bands. For a point that escapes, the program continues to $|z_n| > 256$ and uses the continuous value
 
 $$
-c = c_0 + \frac{s}{600}\Bigl((p_x - 300) + i\,(300 - p_y)\Bigr)
+\nu = n - \log_2 \ln |z_n| .
 $$
 
-so the imaginary axis points up, and each pixel is sampled at its centre. With $k$ hardware threads (at least one), thread $j$ draws rows $j, j + k, j + 2k, \dots$; rows through the black interior cost $N$ iterations per pixel, and interleaving gives every thread a similar share of them.
+Each step squares $|z|$, so $\ln|z_{n+1}| \approx 2\ln|z_n|$ and one more step subtracts exactly 1 from $\log_2 \ln|z|$: $\nu$ does not depend on the bailout radius and has no jumps between bands. It agrees with the integer count to within a few steps (on average to 0.1). The default scheme `smooth` uses the hue $H = \nu \bmod 360$, a continuous version of `bands`; `rainbow` turns the hue 8 degrees per step; `fire`, `ice` and `grey` are cyclic gradients with a period of 64, 64 and 32 steps. Members of the set are black in every scheme.
+</TextBlock>
+
+### Supersampling
+
+<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
+With the A key or `--samples N` the last pass draws $N \times N$ samples on a regular grid inside each pixel and averages their colours, which smooths the edges of the filaments at $N^2$ times the cost.
+</TextBlock>
+
+## Tiles and Threads
+
+<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
+A picture is drawn in up to three passes: one sample per 8 × 8 block (1/64 of the work, ready in a few milliseconds), then every pixel, then the supersampled pixels. Each pass is cut into 32 × 32 pixel tiles, ordered from the centre of the window outwards, that the worker threads take one at a time, so the slow tiles through the black interior and the quick ones outside are shared out as threads become free. A drag, a zoom or a key cancels the picture in progress: tiles still waiting are dropped and tiles that finish late are ignored. While you drag or zoom, the old picture is moved and scaled at once, so the window never shows a gap. The window can be resized; the shorter side of the window always shows the side of the view.
 </TextBlock>
 
 ## Requirements
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-- A C++17 compiler and CMake 3.25 or newer
+- A C++17 compiler (GCC, Clang or MSVC) and CMake 3.25 or newer
 - SFML 3.1.0 (graphics, window and system modules), which CMake downloads and builds
-- On Linux, the libraries SFML builds against, for example on Debian or Ubuntu: `sudo apt install libx11-dev libxrandr-dev libxcursor-dev libxi-dev libudev-dev libgl1-mesa-dev libfreetype-dev libharfbuzz-dev`
+- On Linux, the libraries SFML builds against, and optionally fontconfig and a monospace font for the overlay: `sudo apt install cmake g++ libx11-dev libxrandr-dev libxcursor-dev libxi-dev libudev-dev libgl1-mesa-dev libfreetype-dev libharfbuzz-dev libfontconfig-dev fonts-dejavu-core`
 </TextBlock>
 
 ## Building & Running
 
 ```shell
-cd Mandelbrot/Mandelbrot-Coloring
 cmake -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build                      # the viewer and the tests
-cmake --build build --target run         # open the window
+cmake --build build                    # the program and the tests
+cmake --build build --target run       # opens the window
 ctest --test-dir build --output-on-failure
 ```
 
 <TextBlock size="sm" maxWidth="3xl" isProse invertInDark>
-The overlay text is drawn with a small built-in 5 × 7 pixel font, so the program needs no font file and `build/mandelbrot` runs from any folder. `-DMANDELBROT_BUILD_TESTS=OFF` skips the tests.
+`-DMANDELBROT_BUILD_APP=OFF` builds only the tested core, without SFML or a display; `-DMANDELBROT_BUILD_TESTS=OFF` skips the tests; `-DFETCHCONTENT_SOURCE_DIR_SFML=<checkout>` builds offline.
 </TextBlock>
+
+### Presets, Style and Sanitizers
+
+```shell
+cmake --preset default && cmake --build --preset default && ctest --preset default
+cmake --preset core-sanitize && cmake --build --preset core-sanitize && ctest --preset core-sanitize
+cmake --build build --target format        # clang-format -i
+cmake --build build --target format-check  # fails if a file is not formatted
+cmake --build build --target tidy          # clang-tidy
+```
+
+<TextBlock size="sm" maxWidth="3xl" isProse invertInDark>
+`CMakePresets.json` has configure, build and test presets named `default`, `debug`, `sanitize` (AddressSanitizer and UndefinedBehaviorSanitizer), `core` and `core-sanitize` (tests only, no SFML) and `msvc` (Visual Studio 2022, Windows only). The code builds with `-Wall -Wextra -Wpedantic -Wshadow` (`/W4` on MSVC) and without warnings.
+</TextBlock>
+
+### Windows and macOS
+
+```bat
+:: Windows: Visual Studio 2022 with "Desktop development with C++"
+cmake --preset msvc
+cmake --build --preset msvc
+ctest --preset msvc
+build\msvc\Release\mandelbrot.exe
+```
+
+```shell
+# macOS: xcode-select --install ; brew install cmake
+cmake --preset default && cmake --build --preset default
+./build/default/mandelbrot
+```
+
+<TextBlock size="sm" maxWidth="3xl" isProse invertInDark>
+With MinGW-w64 use `cmake -B build -G "MinGW Makefiles"` and `cmake --build build`. SFML is linked statically, so `mandelbrot.exe` needs no DLLs. On MSVC and on Apple Silicon `long double` is a plain 64-bit `double`, so the deepest zoom is about $2 \cdot 10^{-12}$ instead of $10^{-15}$; the limit is computed from the type.
+</TextBlock>
+
+### Command Line
+
+```shell
+./build/mandelbrot --view -0.7436,0.1318,0.002 --iterations 1000 --colours fire
+./build/mandelbrot --render seahorse.png --size 1600x1600 --samples 3 --view -0.7436,0.1318,0.002
+./build/mandelbrot --bench
+```
+
+| Option | Meaning |
+| --- | --- |
+| `--size WxH` | window size, 100 to 8192 each (default 600x600) |
+| `--view RE,IM,SPAN` | start view: centre and length of the shorter side |
+| `--iterations N` | iteration limit, 25 to 100000 (default 250) |
+| `--colours NAME` | `bands`, `smooth` (default), `rainbow`, `fire`, `ice` or `grey` |
+| `--samples N` | supersampling, 1 to 3 samples per pixel side |
+| `--threads N` | worker threads (default: one per hardware thread) |
+| `--fullscreen`, `--no-system-font` | start fullscreen; use the built-in pixel font |
+| `--render FILE.png` | draw one picture and exit, without a window |
+| `--bench` | time the renderer and exit |
 
 ### Controls
 
 <ControlsTable
   controls={[
-    { key: "Left click", description: "Centre the view on the clicked point" },
-    { key: "Mouse wheel", description: "Zoom in or out by 1.2x; the point under the cursor stays put" },
-    { key: "W / S", description: "Zoom in by 1.5x / out by 1.2x about the centre" },
-    { key: "Arrow keys", description: "Pan by 1/25 of the view" },
-    { key: "[ / ]", description: "25 fewer / more iterations (never below 25)" },
-    { key: "R", description: "Reset the view and the iteration limit" },
+    { key: "Click", description: "Go to point (it becomes the centre)"},
+    { key: "Drag", description: "Move the view; the picture follows the pointer" },
+    { key: "Scroll", description: "Zoom in or out by 1.2x per notch about the cursor" },
+    { key: "W / S", description: "Zoom in by 1.5x / out by 1.2x" },
+    { key: "Arrow Keys", description: "Pan by 1/25 of the view" },
+    { key: "[ ]", description: "25 fewer / more iterations (at least 25)" },
+    { key: "C", description: "Next colour scheme (Shift: previous)" },
+    { key: "A", description: "Supersampling 1x1, 2x2, 3x3" },
+    { key: "P", description: "Save the picture as PNG" },
+    { key: "F", description: "Fullscreen" },
+    { key: "O / H", description: "Hide the overlay / show the list of keys" },
+    { key: "R", description: "Reset view and iterations" },
     { key: "Esc", description: "Quit" },
   ]}
 />
 
 <TextBlock size="sm" maxWidth="3xl" isProse invertInDark>
-The overlay shows the frame rate, the iteration limit and the magnification relative to the first view. Zooming out stops at four times the first view; zooming in stops at a side of $10^{-15}$, where neighbouring pixels approach the spacing of `long double` numbers.
+The overlay shows the frame rate, the time of one pass of the event loop, the iteration limit, the magnification, the colour scheme and supersampling, the centre, and the progress or duration of the picture. Zooming out stops at four times the first view.
 </TextBlock>
+
+### The Overlay Font
+
+<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
+The overlay text uses a system monospace font found at run time: the file named by the `MANDELBROT_FONT` environment variable, else fontconfig's match for DejaVu Sans Mono (or any monospace TrueType font), else DejaVu Sans Mono, Liberation Mono, Menlo, Monaco, Courier New or Consolas at their usual paths. When none is found, or with `--no-system-font`, the program draws the overlay with its own 5 × 7 pixel font, so it never needs a font file.
+</TextBlock>
+
+## Performance
+
+<TextBlock size="sm" maxWidth="3xl" isProse invertInDark>
+Measured on a shared 4-core machine at 600 × 600 pixels with one thread, colours included. The plain loop is the iteration without the shortcuts; the pictures are byte for byte the same.
+</TextBlock>
+
+| View (limit) | plain loop | `bands` | `smooth` |
+| --- | --- | --- | --- |
+| whole set (250) | 122 ms | 41 ms | 68 ms |
+| whole set (2000) | 805 ms | 75 ms | 99 ms |
+| seahorse valley, side 0.002 (1000) | 160 ms | 171 ms | 225 ms |
+| around the main cardioid, side 0.6 (1000) | 1620 ms | 7 ms | 7 ms |
 
 ## Implementation
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-- `src/fractal.hpp`: the escape count, the HSV colouring, the pixel-to-plane mapping and the threaded renderer, with no SFML dependency.
-- `src/controls.hpp`: the view state and what centring, zooming, panning, the limit keys and reset do to it.
-- `src/pixel_font.hpp`: the 5 × 7 pixel font and the overlay text.
-- `src/main.cpp`: the SFML window, events, texture upload and the overlay, which is drawn as small rectangles.
-- `tests/test_fractal.cpp` (run by `ctest`, no display needed): escape counts of known points (0, −1, −2, 1/4, $i$, $-0.1 + 0.1i$ and $-1.75$ are inside; $c = 1$ escapes after 3 steps) and of 200 sample points against a direct `std::complex` loop, every hue against the textbook chroma form of HSV, the pixel mapping, that the interleaved rows cover every row exactly once for 1 to 128 threads, that the threaded renderer matches a pixel-by-pixel loop, the navigation rules, and the font.
+- `src/fractal.hpp`, `colour.hpp`, `renderer.hpp`, `controls.hpp`, `options.hpp` and `overlay.hpp` hold the escape counts, colour schemes, the tiled renderer with its thread pool, the view rules, the command line and the overlay text, with no SFML dependency, so the tests can check them without a display.
+- `src/main.cpp` is the SFML window: events, texture updates, the overlay, PNG saving, `--render` and `--bench`. `src/font_lookup.cpp` finds a system font and `src/pixel_font.hpp` is the fallback.
+- The tests check known points and 9,000 sample points against a plain loop, the smooth count, every hue against the chroma form of HSV, the six schemes, pixel mapping for windows of any shape, the navigation rules, that tiles cover every pixel once, that the threaded renderer equals a pixel loop with 1 to 8 threads, that cancelling delivers only the newest picture, the command line (and 30 wrong options), the overlay text and the font lookup. They run clean under AddressSanitizer and UndefinedBehaviorSanitizer.
 </TextBlock>
