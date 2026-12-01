@@ -1,0 +1,29 @@
+.split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+@container (max-width: 30rem) {
+  .split {
+    grid-template-columns: 1fr;
+    grid-template-rows: 1fr 1fr;
+  }
+}
+
+.split > canvas {
+  min-inline-size: 0;
+  min-block-size: 0;
+}
+
+.charts {
+  display: grid;
+  gap: var(--space-3);
+}
+
+@container explorer (min-width: 34rem) {
+  .charts {
+    grid-template-columns: 1fr 1fr;
+  }
+}

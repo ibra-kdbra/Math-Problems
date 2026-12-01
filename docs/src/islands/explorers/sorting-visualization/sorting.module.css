@@ -1,0 +1,44 @@
+.key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--color-fg-muted);
+  font-size: var(--text-xs);
+}
+
+.key li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+}
+
+.dot {
+  display: inline-block;
+  inline-size: 0.6rem;
+  block-size: 0.6rem;
+  border-radius: var(--radius-full);
+}
+
+.line {
+  display: inline-block;
+  inline-size: 1.1rem;
+  block-size: 3px;
+  border-radius: 2px;
+}
+
+.dashed {
+  background: repeating-linear-gradient(90deg, currentColor 0 5px, transparent 5px 8px);
+}
+
+.metric {
+  margin-block: var(--space-1);
+}
+
+@container explorer (max-width: 34rem) {
+  .progress {
+    display: none;
+  }
+}
