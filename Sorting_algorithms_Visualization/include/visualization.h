@@ -26,7 +26,7 @@ private slots:
     void on_amountChanger_valueChanged(int);
     void on_delayChanger_valueChanged(int);
 
-    void on_comparision(int, int);
+    void on_swapped(int, int);
     void sortButtonStatus(int);
     void sortDone(int);
     void resetColumns(int, int);
@@ -41,6 +41,8 @@ private:
 
     //setting up columns, shuffeling them
     void columnsSetUp(int, int);
+    // deletes the column items and their heights
+    void removeColumns();
     void threadUpdate(int, int);
 
     std::vector<QGraphicsRectItem*> columns;
@@ -56,10 +58,10 @@ private:
     double sceneWidth;
 
     int amountOfColumns;
-    int comparisions;
+    int swaps;
 
     //key which is use to establish the algorithm to sort columns
-    int algorithmKey;
+    int algorithmKey = 0;
 
     // (-1) - App started, 0 - App ready to sort, (1) - App sorting, (2) - App sorted
     int appStates;

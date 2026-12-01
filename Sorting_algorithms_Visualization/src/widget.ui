@@ -169,17 +169,17 @@ background-color:rgb(31, 31, 31)</string>
            <enum>QLayout::SetMinimumSize</enum>
           </property>
           <item>
-           <widget class="QLabel" name="LabelArrayAccesses">
+           <widget class="QLabel" name="LabelComparisons">
             <property name="styleSheet">
              <string notr="true"/>
             </property>
             <property name="text">
-             <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Array Accesses:&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
+             <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Comparisons:&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
             </property>
            </widget>
           </item>
           <item>
-           <widget class="QLabel" name="LabelArrayAccesses_var">
+           <widget class="QLabel" name="LabelComparisons_var">
             <property name="styleSheet">
              <string notr="true">color: rgba(0, 0, 0, 150);</string>
             </property>
@@ -196,17 +196,17 @@ background-color:rgb(31, 31, 31)</string>
            <enum>QLayout::SetMinimumSize</enum>
           </property>
           <item>
-           <widget class="QLabel" name="LabelComparisions">
+           <widget class="QLabel" name="LabelSwaps">
             <property name="styleSheet">
              <string notr="true"/>
             </property>
             <property name="text">
-             <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Comparisions:&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
+             <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Swaps:&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
             </property>
            </widget>
           </item>
           <item>
-           <widget class="QLabel" name="LabelComparisions_var">
+           <widget class="QLabel" name="LabelSwaps_var">
             <property name="styleSheet">
              <string notr="true">color: rgba(0, 0, 0, 150);</string>
             </property>

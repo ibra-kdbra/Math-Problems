@@ -1,8 +1,11 @@
+# Legacy qmake project (Qt 5 `qmake`, Qt 6 `qmake6`). The CMake build in CMakeLists.txt is the main one
+# and also builds the tests.
+
 QT       += core gui
 
 greaterThan(QT_MAJOR_VERSION, 4): QT += widgets
 
-TARGET = find
+TARGET = SortingVisualization
 TEMPLATE = app
 
 # The following define makes your compiler emit warnings if you use
@@ -23,7 +26,8 @@ SOURCES += \
 
 HEADERS += \
     include/visualization.h \
-    include/algorithms.h
+    include/algorithms.h \
+    include/sorting_algorithms.h
 
 FORMS += \
     src/widget.ui

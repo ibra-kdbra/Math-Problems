@@ -21,7 +21,7 @@ Widget::Widget(QWidget *parent) :
 
     sceneHeight = ui->cellsToSortBackground->size().height();
     sceneWidth = ui->cellsToSortBackground->size().width();
-    comparisions = 0;
+    swaps = 0;
 
     //customize the ListWidget & set a QMap for sorting algorithms
     for(int i = 0; i < ui->algorithmSelection->count(); i++)
@@ -43,8 +43,8 @@ Widget::Widget(QWidget *parent) :
 void Widget::columnsSetUp(int ms, int n)
 {
     //configuring variables
-    ui->LabelComparisions_var->setNum(0);
-    ui->LabelArrayAccesses_var->setNum(0);
+    ui->LabelSwaps_var->setNum(0);
+    ui->LabelComparisons_var->setNum(0);
 
     sortDelay = ms;
     amountOfColumns = n;
@@ -53,10 +53,8 @@ void Widget::columnsSetUp(int ms, int n)
     //setting up columns to sort
     columns.resize(static_cast<unsigned>(amountOfColumns));
 
-    //setting up columns height
-    double incrementBy = sceneHeight / amountOfColumns;
-    for(auto i = incrementBy; i <= sceneHeight; i += incrementBy)
-        columnsHeight.push_back(i);
+    //setting up columns height: exactly one height per column
+    columnsHeight = sorting::columnHeights(amountOfColumns, sceneHeight);
 
     //randomize an array
     std::random_device m_random;
@@ -86,15 +84,23 @@ void Widget::columnsSetUp(int ms, int n)
     }
 }
 
+void Widget::removeColumns()
+{
+    // deleting an item also removes it from the scene
+    for(auto &p : columns)
+    {
+        delete p;
+        p = nullptr;
+    }
+    columns.clear();
+    columnsHeight.clear();
+}
+
 void Widget::resetColumns(int ms, int n)
 {
-    for(auto &p : columns)
-        scene->removeItem(p);
-
-    columnsHeight.clear();
-
+    stopThread();
+    removeColumns();
     columnsSetUp(ms, n);
-    threadUpdate(sortDelay, algorithmKey);
 }
 
 void Widget::stopThread()
@@ -103,6 +109,10 @@ void Widget::stopThread()
     {
         mThread->requestInterruption();
         mThread->wait();
+        // Drop the steps the stopped thread queued but the window has not drawn yet: they refer to
+        // the old columns.
+        QCoreApplication::removePostedEvents(this, QEvent::MetaCall);
+        QCoreApplication::removePostedEvents(ui->LabelComparisons_var, QEvent::MetaCall);
     }
 }
 
@@ -110,12 +120,12 @@ void Widget::threadUpdate(int ms, int key)
 {
     stopThread();
     delete mThread;
-    mThread = new Thread(ms, key, static_cast<int>(amountOfColumns), columnsHeight, this);
+    mThread = new Thread(ms, key, columnsHeight, this);
 
-    connect(mThread, SIGNAL(comparision(int, int)), this, SLOT(on_comparision(int, int)));
-    connect(mThread, SIGNAL(sortDone(int)), this, SLOT(sortDone(int)));
-    connect(mThread, SIGNAL(arrayAccess(int)), ui->LabelArrayAccesses_var, SLOT(setNum(int)));
-    connect(mThread, SIGNAL(changeButtonStatus(int)), this, SLOT(sortButtonStatus(int)));
+    connect(mThread, &Thread::swapped, this, &Widget::on_swapped);
+    connect(mThread, &Thread::sortDone, this, &Widget::sortDone);
+    connect(mThread, &Thread::compared, ui->LabelComparisons_var, qOverload<int>(&QLabel::setNum));
+    connect(mThread, &Thread::changeButtonStatus, this, &Widget::sortButtonStatus);
 }
 
 void Widget::on_algorithmSelection_itemClicked(QListWidgetItem *item)
@@ -156,7 +166,7 @@ void Widget::on_sortButton_clicked()
     {
         case 0:
             sortButtonStatus(1);
-            comparisions = 0;
+            swaps = 0;
             threadUpdate(sortDelay, algorithmKey);
             mThread->start();
             break;
@@ -167,10 +177,8 @@ void Widget::on_sortButton_clicked()
             break;
 
         case 2:
-            for(auto &p : columns)
-                scene->removeItem(p);
-
-            columnsHeight.clear();
+            stopThread();
+            removeColumns();
             columnsSetUp(sortDelay, static_cast<int>(amountOfColumns));
             sortButtonStatus(0);
             break;
@@ -215,8 +223,12 @@ void Widget::sortButtonStatus(int state)
     ui->sortButton->setStyleSheet(style);
 }
 
-void Widget::on_comparision(int n, int k)
+void Widget::on_swapped(int n, int k)
 {
+    const int size = static_cast<int>(columns.size());
+    if (n < 0 || k < 0 || n >= size || k >= size)
+        return;
+
     auto nRect = columns[n]->rect();
     auto kRect = columns[k]->rect();
     auto nColumnPos = nRect.left();
@@ -230,12 +242,14 @@ void Widget::on_comparision(int n, int k)
 
     std::swap(columns[n], columns[k]);
 
-    comparisions++;
-    ui->LabelComparisions_var->setNum(comparisions);
+    swaps++;
+    ui->LabelSwaps_var->setNum(swaps);
 }
 
 void Widget::sortDone(int n)
 {
+    if (n < 0 || n >= static_cast<int>(columns.size()))
+        return;
     columns[n]->setBrush(QBrush(QColor(0,200,0)));
 }
 

@@ -20,85 +20,61 @@ export const sortingSamples = [
 </div>
 
 <TextBlock size="lg" maxWidth="3xl" weight="medium" isProse invertInDark>
-Interactive desktop application that visualizes the sorting process of the most popular sorting algorithms. The application generates columns in a triangular arrangement and demonstrates how different algorithms organize data through animated visualizations.
+A Qt desktop application that animates six sorting algorithms. It draws columns of increasing height (a right-angled triangle), shuffles them, and sorts them step by step with the chosen algorithm while counting comparisons and swaps. The previews below were recorded with 200 columns and a 1 ms delay.
 </TextBlock>
 
 <Album title="Sorting Algorithm Visualizations" images={sortingSamples} columns={2} />
 
-## Algorithmic Foundations
+## Implemented Algorithms
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-Sorting algorithms are fundamental to computer science and demonstrate various approaches to data organization. Each algorithm represents different trade-offs between time complexity, space complexity, and stability.
+Each algorithm sorts the shuffled column heights in ascending order. n is the number of columns.
 </TextBlock>
 
-### Implemented Algorithms
+| Algorithm | Comparisons | How it works |
+| --- | --- | --- |
+| Bubble Sort | always n(n-1) | n passes over the whole array, swapping neighbours that are out of order (no early exit) |
+| Recursive Bubble Sort | always n(n-1)/2 | one pass over the first n columns, then the same on the first n-1 |
+| Cocktail Sort | O(n²), O(n) if already sorted | bubble passes in alternating directions until a pass makes no swap |
+| Gnome Sort | O(n²), O(n) if already sorted | moves forward while neighbours are in order and steps back after each swap |
+| Quick Sort | O(n log n) on average, O(n²) worst case | Lomuto partition with the last column as the pivot |
+| Heap Sort | O(n log n) | builds a max-heap, then repeatedly moves the maximum to the end |
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-- **Bubble Sort**: Simple comparison-based algorithm with O(n²) time complexity
-- **Recursive Bubble Sort**: Recursive implementation of the classic bubble sort
-- **Cocktail Sort**: Bidirectional bubble sort variant that sorts in both directions
-- **Gnome Sort**: Simple sorting algorithm similar to insertion sort
-- **Quick Sort**: Efficient divide-and-conquer algorithm with O(n log n) average complexity
-- **Heap Sort**: Comparison-based sorting using binary heap data structure
+The window counts **Comparisons** (two columns compared) and **Swaps** (two columns exchanged). For the four adjacent-swap sorts (bubble, recursive bubble, cocktail and gnome) the number of swaps equals the number of inversions in the shuffled columns.
 </TextBlock>
 
-## Technical Implementation
-
-<TextBlock size="lg" maxWidth="3xl" weight="medium" isProse invertInDark>
-The application is built using the Qt framework for cross-platform desktop development, providing smooth animations and responsive user interaction.
-</TextBlock>
-
-### Architecture
+## How It Works
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-- **Frontend**: Qt-based GUI with customizable visualization parameters
-- **Algorithm Engine**: Modular design allowing easy addition of new sorting algorithms
-- **Animation System**: Frame-based rendering with configurable timing
-- **Data Generation**: Pseudo-random data generation with reproducible seeds
+- **Columns**: n columns with heights `height * i / n` for i = 1..n, shuffled with `std::mt19937` seeded from `std::random_device`, so every run starts from a different order (there is no seed setting).
+- **Algorithms**: plain C++ templates in `include/sorting_algorithms.h` that report every comparison and swap to an observer. They have no Qt dependency and are unit tested on their own.
+- **Animation**: a worker `QThread` runs the chosen algorithm on a copy of the heights. After each comparison it emits a signal and sleeps for the chosen delay (1 to 20 ms); after each swap it emits a signal that the window uses to exchange the two column rectangles. Cancelling interrupts the sleep and stops the sort.
+- **Selection**: the list row picks one of the six algorithms.
 </TextBlock>
 
-## Usage Instructions
+## Usage
 
-### Compilation
+### Build
 
 ```bash
-qmake
-make
-./SortingVisualization
+cd Sorting_algorithms_Visualization
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build
+ctest --test-dir build
+./build/SortingVisualization
 ```
+
+<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
+It needs Qt 6.2 or newer (on Ubuntu 24.04: `sudo apt install qt6-base-dev cmake g++`) or Qt 5.15 (add `-DSORTING_QT_VERSION=5`). The legacy qmake project `SortingVisualization.pro` builds the same program with `qmake6 && make`, without the tests. Without a display, run it under `xvfb-run -a` or with `QT_QPA_PLATFORM=offscreen`.
+</TextBlock>
 
 ### Operation
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-1. **Algorithm Selection**: Choose from the available sorting algorithms
-2. **Parameter Configuration**: Optionally specify the number of columns and animation delay
-3. **Visualization**: Click start to begin the animated sorting process
-4. **Analysis**: Observe the efficiency and pattern of each algorithm
-</TextBlock>
-
-## Educational Value
-
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-This visualization tool serves as an educational resource for understanding:
-- **Algorithm Efficiency**: Visual comparison of time complexity
-- **Pattern Recognition**: Understanding how different algorithms approach sorting
-- **Performance Analysis**: Real-world performance characteristics
-- **Algorithm Design**: Insights into algorithmic thinking and optimization
-</TextBlock>
-
-## Computational Complexity Analysis
-
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-The visualization clearly demonstrates the theoretical complexity differences:
-- **O(n²) Algorithms**: Bubble, Cocktail, and Gnome sort show quadratic behavior
-- **O(n log n) Algorithms**: Quick and Heap sort demonstrate logarithmic efficiency
-- **Best vs. Worst Case**: Visual representation of algorithm performance under different conditions
-</TextBlock>
-
-## Extensions and Modifications
-
-<TextBlock size="sm" maxWidth="lg" isProse invertInDark>
-The modular architecture allows for easy addition of new algorithms, comparison modes, and statistical analysis features for advanced algorithmic study.
+1. **Select an algorithm** in the list; this enables the controls.
+2. **Optionally set** the amount of columns (50 to 500; the arrows step by 50) and the delay after each comparison (1 to 20 ms). Changing either reshuffles the columns.
+3. **Press sort**. The button turns into **cancel** while sorting and into **new sort** when the sort ends; the sorted columns then turn green one by one.
 </TextBlock>
 
 ## Credits

@@ -1,30 +1,29 @@
 #include "include/algorithms.h"
 #include <algorithm>
 
-Thread::Thread(int ms, int alg, int n, std::vector<double> col, QObject *parent = nullptr) : QThread(parent)
+struct ThreadObserver
 {
-    sortWith = alg;
-    amount = n;
-    columnsHeight = col;
-    arrayAccessVariable = 0;
+    Thread& thread;
+    void compare(int, int) { thread.onCompare(); }
+    void swap(int i, int j) { thread.onSwap(i, j); }
+};
 
-    sortDoneDelay = (amount >= 300 ? 2 : 5);
-    sortDelay = ms;
+Thread::Thread(int delayMs, int algorithm, std::vector<double> heights, QObject *parent) :
+    QThread(parent),
+    columnsHeight(std::move(heights)),
+    sortDoneDelay(columnsHeight.size() >= 300 ? 2 : 5),
+    sortDelay(delayMs),
+    sortWith(algorithm)
+{
 }
 
 void Thread::run()
 {
     try
     {
-        switch(sortWith)
-        {
-            case 0: BubbleSort(); break;
-            case 1: RecursiveBubbleSort(amount); break;
-            case 2: CocktailSort(); break;
-            case 3: GnomeSort(); break;
-            case 4: QuickSort(0, amount -1); break;
-            case 5: HeapSort(); break;
-        }
+        ThreadObserver observer{*this};
+        if (sortWith >= 0 && sortWith < sorting::ALGORITHM_COUNT)
+            sorting::sort(static_cast<sorting::Algorithm>(sortWith), columnsHeight, observer);
         Sorted();
     }
     catch (const Interrupted&)
@@ -46,201 +45,25 @@ void Thread::pause(int ms)
         throw Interrupted();
 }
 
+void Thread::onCompare()
+{
+    comparisons++;
+    emit compared(comparisons);
+    pause(sortDelay);
+}
+
+void Thread::onSwap(int i, int j)
+{
+    emit swapped(i, j);
+}
+
 void Thread::Sorted()
 {
-    for(auto i=0; i<amount; i++)
+    const int amount = static_cast<int>(columnsHeight.size());
+    for (int i = 0; i < amount; i++)
     {
         emit sortDone(i);
         pause(sortDoneDelay);
     }
     emit changeButtonStatus(2);
-}
-
-void Thread::swap(int n, int k)
-{
-    std::swap(columnsHeight[n], columnsHeight[k]);
-    emit comparision(n, k);
-}
-
-void Thread::isAccessToArray()
-{
-    arrayAccessVariable++;
-    emit arrayAccess(arrayAccessVariable);
-}
-
-//--------- BUBBLE SORT -----------
-
-void Thread::BubbleSort()
-{
-    for(auto i = 0; i < amount; i++)
-            for(auto j = 0; j< amount-1; j++)
-            {
-                if(columnsHeight[j] > columnsHeight[j+1])
-                    swap(j, j+1);
-
-                isAccessToArray();
-                pause(sortDelay);
-            }
-}
-
-//--------- RECURSIVE BUBBLE SORT -
-
-void Thread::RecursiveBubbleSort(int n)
-{
-    if (n == 1)
-        return;
-
-    for (int i=0; i<n-1; i++)
-    {
-        if (columnsHeight[i] > columnsHeight[i+1])
-            swap(i, i+1);
-
-        isAccessToArray();
-        pause(sortDelay);
-    }
-    RecursiveBubbleSort(n-1);
-}
-
-//--------- COCKTAIL SORT ---------
-
-void Thread::CocktailSort()
-{
-    bool swapped = true;
-    auto start = 0;
-    auto end = amount-1;
-
-    while(swapped)
-    {
-        swapped = false;
-        for (auto i = start; i < end; i++)
-        {
-            if(columnsHeight[i] > columnsHeight[i + 1])
-            {
-                swap(i, i+1);
-                swapped = true;
-            }
-            isAccessToArray();
-            pause(sortDelay);
-        }
-
-        if (!swapped)
-            break;
-
-        swapped = false;
-        end--;
-
-        for (auto i = end-1; i >= start; i--)
-        {
-            if (columnsHeight[i] > columnsHeight[i + 1])
-            {
-                swap(i, i+1);
-                swapped = true;
-            }
-            isAccessToArray();
-            pause(sortDelay);
-        }
-        start++;
-    }
-}
-
-//--------- GNOME SORT ------------
-
-void Thread::GnomeSort()
-{
-    int index = 0;
-
-    while (index < amount)
-    {
-        if (index == 0)
-            index++;
-        if (columnsHeight[index] >= columnsHeight[index-1])
-            index++;
-        else
-        {
-            swap(index, index-1);
-            index--;
-        }
-        isAccessToArray();
-        pause(sortDelay);
-    }
-}
-
-//--------- QUICK SORT ------------
-
-int Thread::QuickSortPartition(int arrayBegin, int arrayEnd)
-{
-    auto pivot = columnsHeight[arrayEnd];
-    auto i = (arrayBegin - 1);
-
-    for (auto j = arrayBegin; j <= arrayEnd - 1; j++)
-    {
-        if (columnsHeight[j] <= pivot)
-        {
-            i++;
-            swap(i, j);
-        }
-
-        isAccessToArray();
-        pause(sortDelay);
-    }
-
-    swap(i+1, arrayEnd);
-
-    pause(sortDelay);
-    return(i + 1);
-}
-
-void Thread::QuickSort(int arrayBegin, int arrayEnd)
-{
-    if (arrayBegin < arrayEnd)
-    {
-        auto pi = QuickSortPartition(arrayBegin, arrayEnd);
-
-        QuickSort(arrayBegin, pi - 1);
-        QuickSort(pi + 1, arrayEnd);
-    }
-}
-
-//--------- HEAP SORT -------------
-
-void Thread::Heapify(int n, int i)
-{
-    int largest = i;
-    int l = 2*i + 1;
-    int r = 2*i + 2;
-
-    if (l < n && columnsHeight[l] > columnsHeight[largest])
-        largest = l;
-
-    isAccessToArray();
-
-    if (r < n && columnsHeight[r] > columnsHeight[largest])
-        largest = r;
-
-    isAccessToArray();
-
-    if (largest != i)
-    {
-        swap(i, largest);
-        Heapify(n, largest);
-
-        pause(sortDelay);
-    }
-}
-
-void Thread::HeapSort()
-{
-    auto n = amount;
-
-    for (int i = n / 2 - 1; i >= 0; i--)
-    {
-        Heapify(n, i);
-    }
-
-    for (int i=n-1; i>=0; i--)
-    {
-        swap(0, i);
-        pause(sortDelay);
-        Heapify(i, 0);
-    }
 }

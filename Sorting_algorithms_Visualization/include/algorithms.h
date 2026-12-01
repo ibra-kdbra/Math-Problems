@@ -4,17 +4,24 @@
 #include <QThread>
 #include <QtWidgets>
 
+#include <vector>
+
+#include "sorting_algorithms.h"
+
+// Runs one of the algorithms of sorting_algorithms.h on a copy of the column heights and reports every
+// step to the window: compared(count) after each comparison, swapped(i, j) after each exchange. It sleeps
+// for the chosen delay after every comparison so that the sort can be watched.
 class Thread : public QThread
 {
     Q_OBJECT
 public:
-    Thread(int, int, int, std::vector<double>, QObject*);
+    Thread(int delayMs, int algorithm, std::vector<double> columnsHeight, QObject* parent = nullptr);
 
 signals:
-    void comparision(int, int);
-    void sortDone(int);
-    void arrayAccess(int);
-    void changeButtonStatus(int);
+    void compared(int comparisons);
+    void swapped(int i, int j);
+    void sortDone(int column);
+    void changeButtonStatus(int state);
 
 protected:
     void run() override;
@@ -23,30 +30,21 @@ private:
     std::vector<double> columnsHeight;
     int sortDoneDelay;
     int sortDelay;
-    int amount;
     int sortWith;
-    int arrayAccessVariable;
+    int comparisons = 0;
 
     // Thrown by pause() to unwind the (possibly recursive) sort when interruption is requested.
     struct Interrupted {};
     // Sleeps for ms milliseconds in short slices; stops the sort if interruption was requested.
     void pause(int ms);
 
-    void swap(int, int);
-    void isAccessToArray();
+    // Observer passed to the algorithms
+    friend struct ThreadObserver;
+    void onCompare();
+    void onSwap(int i, int j);
+
+    // Colours the columns green one after another once the sort is finished
     void Sorted();
-
-    //sorting algorithms declaration
-    void BubbleSort();
-    void RecursiveBubbleSort(int);
-    void CocktailSort();
-    void GnomeSort();
-
-    int QuickSortPartition(int, int);
-    void QuickSort(int, int);
-
-    void Heapify(int n, int i);
-    void HeapSort();
 };
 
 #endif // THREAD_H
