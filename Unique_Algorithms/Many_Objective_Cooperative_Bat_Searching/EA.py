@@ -1,8 +1,9 @@
-"""Evolutionary operators used by the optional evolutionary step.
+"""Evolutionary-algorithm building blocks used by the evolutionary step of the bat search.
 
 * simulated binary crossover (SBX, Deb and Agrawal 1995),
 * polynomial mutation (Deb and Goyal 1996),
-* binary tournament selection.
+* binary tournament selection,
+* :func:`offspring`: tournament selection, SBX and mutation in one call.
 
 All take an explicit ``numpy.random.Generator``.
 """
@@ -11,7 +12,7 @@ from __future__ import annotations
 
 import numpy as np
 
-__all__ = ["sbx_spread_factor", "sbx_crossover", "polynomial_mutation", "binary_tournament"]
+__all__ = ["binary_tournament", "offspring", "polynomial_mutation", "sbx_crossover", "sbx_spread_factor"]
 
 
 def sbx_spread_factor(u, eta: float) -> np.ndarray:
@@ -86,3 +87,16 @@ def binary_tournament(scores, k: int, rng: np.random.Generator) -> np.ndarray:
     b = (a + rng.integers(1, n, size=k)) % n  # b != a
     a_wins = (scores[a] > scores[b]) | ((scores[a] == scores[b]) & (rng.random(k) < 0.5))
     return np.where(a_wins, a, b)
+
+
+def offspring(parent_pool, scores, count: int, lower, upper, rng: np.random.Generator,
+              eta_c: float = 20.0, eta_m: float = 20.0) -> np.ndarray:
+    """``count`` children of ``parent_pool`` (shape ``(n, D)``): parents come from binary
+    tournaments on ``scores`` (larger wins), pairs are recombined with SBX and every child is
+    mutated with polynomial mutation.  Children lie in ``[lower, upper]``."""
+    pool = np.asarray(parent_pool, dtype=float)
+    pairs = (count + 1) // 2
+    chosen = pool[binary_tournament(scores, 2 * pairs, rng)]
+    c1, c2 = sbx_crossover(chosen[:pairs], chosen[pairs:], lower, upper, rng, eta=eta_c)
+    children = np.vstack([c1, c2])[:count]
+    return polynomial_mutation(children, lower, upper, rng, eta=eta_m)

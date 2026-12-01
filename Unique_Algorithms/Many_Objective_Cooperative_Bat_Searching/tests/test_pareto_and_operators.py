@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from operators import binary_tournament, polynomial_mutation, sbx_crossover, sbx_spread_factor
+from EA import binary_tournament, polynomial_mutation, sbx_crossover, sbx_spread_factor
 from pareto import (
     ParetoArchive,
     crowding_distance,
@@ -14,7 +14,6 @@ from pareto import (
     nondominated_mask,
     truncate_by_crowding,
 )
-
 
 # --- dominance ------------------------------------------------------------------
 
@@ -105,7 +104,7 @@ def test_gd_and_igd():
     ref = np.column_stack([np.linspace(0, 1, 101), np.zeros(101)])
     assert generational_distance(ref, ref) == 0.0
     assert inverted_generational_distance(ref, ref) == 0.0
-    shifted = ref + [0.0, 0.25]
+    shifted = ref + [0.0, 0.25]  # noqa: RUF005  (ref is an array: element-wise shift)
     assert generational_distance(shifted, ref) == pytest.approx(0.25)
     assert inverted_generational_distance(shifted, ref) == pytest.approx(0.25)
     # A single point on the front converges (GD = 0) but covers it badly (IGD > 0).

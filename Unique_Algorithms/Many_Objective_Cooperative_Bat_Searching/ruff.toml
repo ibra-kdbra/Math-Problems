@@ -1,0 +1,7 @@
+# Stricter than the repository default (../../ruff.toml); run with `ruff check .`
+extend = "../../ruff.toml"
+line-length = 140
+
+[lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]
+ignore = ["C408"]

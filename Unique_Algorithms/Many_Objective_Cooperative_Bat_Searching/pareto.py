@@ -8,15 +8,20 @@ from __future__ import annotations
 
 import numpy as np
 
+from bfe import CONVERGENCE_KINDS, bfe_fitness, bfe_truncate
+
+SELECTIONS = ("crowding", "bfe")
+
 __all__ = [
-    "dominates",
-    "dominance_matrix",
-    "nondominated_mask",
-    "crowding_distance",
-    "truncate_by_crowding",
-    "generational_distance",
-    "inverted_generational_distance",
     "ParetoArchive",
+    "crowding_distance",
+    "dominance_matrix",
+    "dominates",
+    "generational_distance",
+    "hypervolume",
+    "inverted_generational_distance",
+    "nondominated_mask",
+    "truncate_by_crowding",
 ]
 
 
@@ -100,18 +105,93 @@ def inverted_generational_distance(F, reference) -> float:
     return float(_min_distances(reference, F).mean())
 
 
+def _hv_2d(F: np.ndarray, ref: np.ndarray) -> float:
+    order = np.argsort(F[:, 0])
+    F = F[order]
+    volume, best_f2 = 0.0, ref[1]
+    for f1, f2 in F:
+        if f2 < best_f2:
+            volume += (ref[0] - f1) * (best_f2 - f2)
+            best_f2 = f2
+    return float(volume)
+
+
+def _hv_3d(F: np.ndarray, ref: np.ndarray) -> float:
+    order = np.argsort(F[:, 2])
+    F = F[order]
+    volume = 0.0
+    for i in range(len(F)):
+        z_next = F[i + 1, 2] if i + 1 < len(F) else ref[2]
+        if z_next > F[i, 2]:
+            volume += _hv_2d(F[: i + 1, :2], ref[:2]) * (z_next - F[i, 2])
+    return float(volume)
+
+
+def hypervolume(F, reference, n_samples: int = 200_000, seed: int = 0) -> float:
+    """Hypervolume of the region dominated by the rows of ``F`` and bounded by ``reference``
+    (all objectives minimised).  Points that do not dominate the reference point are ignored.
+
+    Exact for two and three objectives (sweep); for more objectives a Monte Carlo estimate with
+    ``n_samples`` uniform points of the box between the ideal point of ``F`` and ``reference``
+    (a fixed ``seed`` makes it reproducible; the standard error is about
+    ``HV * sqrt((1 - p) / (p * n_samples))`` for the dominated fraction ``p``).
+    """
+    F = np.asarray(F, dtype=float)
+    ref = np.asarray(reference, dtype=float)
+    if F.ndim != 2 or F.shape[1] != ref.size:
+        raise ValueError("F must have one column per entry of reference")
+    F = F[np.all(ref > F, axis=1)]
+    if len(F) == 0:
+        return 0.0
+    F = F[nondominated_mask(F)]
+    m = F.shape[1]
+    if m == 1:
+        return float(ref[0] - F[:, 0].min())
+    if m == 2:
+        return _hv_2d(F, ref)
+    if m == 3:
+        return _hv_3d(F, ref)
+    low = F.min(axis=0)
+    box = float(np.prod(ref - low))
+    rng = np.random.default_rng(seed)
+    hits = 0
+    for start in range(0, n_samples, 20_000):
+        count = min(20_000, n_samples - start)
+        points = low + rng.random((count, m)) * (ref - low)
+        dominated = np.zeros(count, dtype=bool)
+        for row in F:
+            dominated |= np.all(points >= row, axis=1)
+        hits += int(dominated.sum())
+    return box * hits / n_samples
+
+
 class ParetoArchive:
     """External archive of mutually non-dominated solutions.
 
     ``update`` merges new solutions, drops every dominated point and exact
-    objective-space duplicates, and, when more than ``capacity`` remain,
-    removes the most crowded points (iterative crowding-distance truncation).
+    objective-space duplicates, and, when more than ``capacity`` remain, removes points until
+    ``capacity`` are left.  ``selection`` decides which: ``"crowding"`` removes the most crowded
+    point one at a time (NSGA-II crowding distance, recomputed after each removal); ``"bfe"``
+    removes the point with the worst balanceable fitness estimate (see :mod:`bfe`), with the
+    diversity weight ``balance`` (settable between updates) and the convergence measure
+    ``convergence``.
     """
 
-    def __init__(self, capacity: int, n_var: int, n_obj: int) -> None:
+    def __init__(self, capacity: int, n_var: int, n_obj: int, selection: str = "crowding",
+                 balance: float = 0.5, convergence: str = "sum", niche: float = 0.0) -> None:
         if capacity < 1:
             raise ValueError("archive capacity must be at least 1")
+        if selection not in SELECTIONS:
+            raise ValueError(f"selection must be one of {SELECTIONS}")
+        if not 0.0 <= balance <= 1.0:
+            raise ValueError("balance must lie in [0, 1]")
+        if convergence not in CONVERGENCE_KINDS:
+            raise ValueError(f"convergence must be one of {CONVERGENCE_KINDS}")
         self.capacity = int(capacity)
+        self.selection = selection
+        self.balance = float(balance)
+        self.convergence = convergence
+        self.niche = float(niche)
         self.x = np.empty((0, n_var))
         self.f = np.empty((0, n_obj))
 
@@ -128,9 +208,19 @@ class ParetoArchive:
         keep = nondominated_mask(f)
         x, f = x[keep], f[keep]
         if len(f) > self.capacity:
-            keep = truncate_by_crowding(f, self.capacity)
+            if self.selection == "bfe":
+                keep = bfe_truncate(f, self.capacity, self.balance, self.convergence, niche=self.niche)
+            else:
+                keep = truncate_by_crowding(f, self.capacity)
             x, f = x[keep], f[keep]
         self.x, self.f = x, f
 
     def crowding(self) -> np.ndarray:
         return crowding_distance(self.f)
+
+    def scores(self) -> np.ndarray:
+        """Leader-selection scores of the members (larger is better): the crowding distance, or
+        the negated balanceable fitness estimate."""
+        if self.selection == "bfe":
+            return -bfe_fitness(self.f, self.balance, self.convergence, niche=self.niche)
+        return self.crowding()
