@@ -107,7 +107,7 @@ def skinny(size, plaintext_hex, key_hex):
         state = run(cipher, state, [sum(v << (b * i) for i, v in enumerate(material))])
         tweakey = [tweakey[SKINNY_TWEAKEY_PERMUTATION[i]] for i in range(16)]
     out = [(state >> (b * i)) & ((1 << b) - 1) for i in range(16)]
-    return "".join("%x" % v for v in out) if b == 4 else bytes(out).hex()
+    return "".join(f"{v:x}" for v in out) if b == 4 else bytes(out).hex()
 
 
 def test_skinny64():
@@ -173,7 +173,7 @@ def aes128_round_keys(key):
             t = [spn.AES_SBOX[b] for b in t[1:] + t[:1]]
             t[0] ^= rcon
             rcon = (rcon << 1) ^ (0x11B if rcon & 0x80 else 0)
-        words.append([a ^ b for a, b in zip(words[i - 4], t)])
+        words.append([a ^ b for a, b in zip(words[i - 4], t, strict=False)])
     return [int.from_bytes(bytes(sum(words[4 * r:4 * r + 4], [])), "little") for r in range(11)]
 
 
@@ -237,10 +237,10 @@ def test_simeck32_64():
 
 def speck_round_keys(k0, l_words, n, rounds, alpha, beta):
     mask = (1 << n) - 1
-    k, l = [k0], list(l_words)
+    k, words = [k0], list(l_words)
     for i in range(rounds - 1):
-        l.append(((k[i] + (((l[i] >> alpha) | (l[i] << (n - alpha))) & mask)) & mask) ^ i)
-        k.append((((k[i] << beta) | (k[i] >> (n - beta))) & mask) ^ l[-1])
+        words.append(((k[i] + (((words[i] >> alpha) | (words[i] << (n - alpha))) & mask)) & mask) ^ i)
+        k.append((((k[i] << beta) | (k[i] >> (n - beta))) & mask) ^ words[-1])
     return k
 
 

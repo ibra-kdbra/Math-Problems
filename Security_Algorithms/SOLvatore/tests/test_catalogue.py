@@ -9,7 +9,7 @@ from solvatore.primitive import SBox, bits_of
 
 
 def test_catalogue_size():
-    assert len(CATALOGUE) == 61
+    assert len(CATALOGUE) == 67
     assert names() == sorted(names())
 
 
@@ -19,7 +19,9 @@ def test_one_round_model(name):
     search = IntegralSearch(primitive, 1)
     assert isinstance(search.is_balanced(0, range(1, primitive.size), 1), bool)
     # with every bit active the whole codebook is summed: every output bit is balanced
-    assert search.trail_exists(range(primitive.size), range(primitive.size), 1)
+    # (acorn-iv consumes an IV bit, so its step is not a bijection of the whole state)
+    if name != "acorn-iv":
+        assert search.trail_exists(range(primitive.size), range(primitive.size), 1)
 
 
 @pytest.mark.parametrize("name", names())
@@ -41,3 +43,27 @@ def test_get_caches_and_rejects_unknown_names():
     assert get("present") is get("PRESENT")
     with pytest.raises(KeyError):
         get("no-such-cipher")
+
+
+def test_entries_have_metadata():
+    from solvatore.ciphers import ALIASES, CHECKED, resolve
+    for name, entry in CATALOGUE.items():
+        assert entry.summary and entry.family and entry.reference
+        assert entry.kind in ("block cipher", "permutation", "stream cipher")
+        assert entry.checked in CHECKED
+        assert resolve(name) == name
+    assert all(target in CATALOGUE for target in ALIASES.values())
+    assert resolve("Simon") == "simon32"
+
+
+def test_short_names_are_accepted():
+    for old in ("acorn", "qarma", "testcipher", "gift", "midori", "simon", "simeck", "speck", "skinny", "keccak",
+                "grain", "norx", "photon", "spongent", "skipjack", "present", "aes", "des", "hight", "lea", "led",
+                "twine", "lblock", "belt", "chacha", "chaskey", "gimli", "ascon", "salsa20", "mantis", "prince",
+                "rectangle", "sm4", "trivium", "bivium", "kreyvium"):
+        assert get(old).size > 0
+
+
+def test_model_statistics_grow_with_the_rounds():
+    one, two = IntegralSearch(get("present"), 1).statistics(), IntegralSearch(get("present"), 2).statistics()
+    assert two["clauses"] > one["clauses"] and two["variables"] > one["variables"]

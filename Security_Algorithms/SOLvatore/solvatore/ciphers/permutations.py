@@ -66,6 +66,8 @@ def keccak(size: int = 1600) -> Primitive:
         for z in range(w):
             cipher.sbox(KECCAK_CHI, [position(x, y, z) for x in range(5)])
     cipher.add_key(word(0, w))
+    # rotating every lane by one bit commutes with the round (the constant is key material here)
+    cipher.add_symmetry([position(x, y, z + 1) for y in range(5) for x in range(5) for z in range(w)])
     return cipher
 
 # ---------------------------------------------------------------------------------------------
@@ -89,6 +91,7 @@ def ascon() -> Primitive:
         cipher.sbox(ASCON_SBOX, [x[4 - k][j] for k in range(5)])       # least significant: x4
     for i, (r1, r2) in enumerate(ASCON_ROTATIONS):
         cipher.linear_rows(word_rotation_rows(64, (64 - r1, 64 - r2), keep=True), x[i])
+    cipher.add_symmetry([64 * i + (j + 1) % 64 for i in range(5) for j in range(64)])   # slices rotate together
     return cipher
 
 # ---------------------------------------------------------------------------------------------

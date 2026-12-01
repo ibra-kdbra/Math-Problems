@@ -4,7 +4,7 @@ schema: 1
 id: solvatore
 name: Solvatore
 summary: Turns a cipher's round function into SAT clauses over the bit-based division property and asks CryptoMiniSat
-  which output bits are balanced, finding integral distinguishers for 61 descriptions of ciphers, permutations and
+  which output bits are balanced, finding integral distinguishers for 67 descriptions of ciphers, permutations and
   stream ciphers.
 domain: cryptography
 languages: [Python]
@@ -12,7 +12,7 @@ build:
   system: python
   commands: [python3 -m venv .venv, .venv/bin/pip install -r requirements.txt]
   requires:
-    pip: [pycryptosat, pytest]
+    pip: [pycryptosat, pytest, ruff]
 run: {command: .venv/bin/python -m solvatore scan present -r 9, gui: false, headless: timeout 120 .venv/bin/python
     -m solvatore balanced present -r 9 -c 1}
 test: {command: .venv/bin/python -m pytest tests}

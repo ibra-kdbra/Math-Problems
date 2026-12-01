@@ -125,3 +125,54 @@ def grain128a() -> Primitive:
         positions = list(register)
         cipher.permute({p: positions[(i - 1) % 128] for i, p in enumerate(positions)})
     return cipher
+
+
+ACORN_LINEAR = ((289, 235, 230), (230, 196, 193), (193, 160, 154), (154, 111, 107), (107, 66, 61), (61, 23, 0))
+
+
+def _acorn_step(cipher: Primitive) -> None:
+    """The register update of one ACORN step, up to (excluding) the entry of the message bit."""
+
+    def maj(target: int, x: int, y: int, z: int) -> None:
+        cipher.and_xor(target, x, y)
+        cipher.and_xor(target, x, z)
+        cipher.and_xor(target, y, z)
+
+    for target, first, second in ACORN_LINEAR:
+        cipher.xor(target, first, second)
+    (ks, f) = cipher.scratch(2)
+    cipher.xor(ks, 12, 154)
+    maj(ks, 235, 61, 193)
+    cipher.and_xor(ks, 230, 111)                     # ch = x y + x z + z
+    cipher.and_xor(ks, 230, 66)
+    cipher.xor(ks, 66)
+    cipher.xor(f, 107, 196)
+    maj(f, 244, 23, 160)
+    cipher.xor(f, ks, consume=True)
+    cipher.xor(f, 0, consume=True)
+    cipher.permute({j: (j - 1) % 293 for j in range(293)})
+    cipher.xor(292, f, consume=True)
+
+
+def acorn() -> Primitive:
+    """One step of ACORN v3 on S_0..S_292 (S_j at position j) with the message/key bit entering
+    as key material at S_292. In order: the six linear updates S_t ^= S_a ^ S_b (all on old values),
+    ks = S_12 + S_154 + maj(S_235, S_61, S_193) + ch(S_230, S_111, S_66), the feedback
+    f = S_0 + NOT S_107 + maj(S_244, S_23, S_160) + ca S_196 + cb ks, and the shift S_j <- S_{j+1},
+    S_292 <- f + m. maj(x, y, z) = xy + xz + yz and ch(x, y, z) = xy + (x + 1) z. The constants
+    ca and cb are 1 during the initialisation, which is what this description models."""
+    cipher = Primitive("ACORN", 293)
+    _acorn_step(cipher)
+    cipher.add_key([292])
+    return cipher
+
+
+def acorn_iv() -> Primitive:
+    """The ACORN step of the phase that loads the IV: like :func:`acorn`, but the message bit is the
+    first bit of a 128-bit IV register at positions 293..420 (IV_0 at 293), which is consumed and
+    shifts down by one place, so that the IV bits can be made active."""
+    cipher = Primitive("ACORN-IV", 293 + 128)
+    _acorn_step(cipher)
+    cipher.xor(292, 293, consume=True)
+    cipher.permute({293 + k: 293 + (k - 1) % 128 for k in range(128)})
+    return cipher

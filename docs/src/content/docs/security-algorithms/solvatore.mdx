@@ -11,7 +11,7 @@ import { GroupName, TextBlock, Aside, Steps, Card, CardGrid } from '../../../com
 </div>
 
 <TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
-Solvatore searches for **integral distinguishers**. A primitive is described as a list of bit operations; Solvatore turns the description into a SAT problem for the bit-based division property and asks CryptoMiniSat which output bits are balanced. The catalogue holds 61 descriptions, from PRESENT, SKINNY and AES to ChaCha, Keccak-f and Trivium.
+Solvatore searches for **integral distinguishers**. A primitive is described as a list of bit operations; Solvatore turns the description into a SAT problem for the bit-based division property and asks CryptoMiniSat which output bits are balanced. The catalogue holds 67 descriptions, from PRESENT, SKINNY, QARMA and AES to ChaCha, Keccak-f, ACORN and Trivium.
 </TextBlock>
 
 ## Integral distinguishers
@@ -24,15 +24,15 @@ Take a set of inputs in which some *active* bits take all values and the others 
   </Card>
 
   <Card title="SAT solving" icon="seti:python">
-    One incremental CryptoMiniSat model per primitive and round count, queried through `pycryptosat` with assumptions.
+    A fresh, pre-simplified CryptoMiniSat instance per question (two to five times faster than assumptions), an incremental solver for single trail queries, and symmetry and multi-process scans.
   </Card>
 
-  <Card title="61 descriptions" icon="pencil">
-    SPN, Feistel and ARX block ciphers, sponge permutations and stream ciphers, most of them checked against published test vectors.
+  <Card title="67 descriptions" icon="pencil">
+    SPN, Feistel and ARX block ciphers, sponge permutations and stream ciphers, most of them checked against published test vectors; `list` and `info` show family, reference and how each was checked.
   </Card>
 
   <Card title="Command line and library" icon="add-document">
-    `python -m solvatore balanced | scan | rounds | grow`, or the `IntegralSearch` class from Python.
+    `python -m solvatore list | info | balanced | reach | scan | rounds | grow` with `--json`, report files, progress and ETA, or the `IntegralSearch` class from Python.
   </Card>
 </CardGrid>
 
@@ -56,27 +56,45 @@ Take a set of inputs in which some *active* bits take all values and the others 
 3. **Scan and search**:
 
    ```bash
-   .venv/bin/python -m solvatore scan present -r 9                # every choice of one constant bit (1 min)
-   .venv/bin/python -m solvatore rounds hight -m 22               # longest distinguisher: 18 rounds (16 s)
+   .venv/bin/python -m solvatore scan present -r 9 -j 0           # every choice of one constant bit, all cores
+   .venv/bin/python -m solvatore rounds hight -m 22               # longest distinguisher: 18 rounds
    .venv/bin/python -m solvatore grow hight -r 16 -s 0 -b 2 -l 3  # fix more input bits while bits stay balanced
    ```
 
-4. **Run the tests** (about 1.5 minutes; `SOLVATORE_SLOW=1` adds the full PRESENT scan):
+4. **Run the tests** (a few minutes; `SOLVATORE_SLOW=1` adds the full PRESENT scan and the slow Simon32 checks):
 
    ```bash
    .venv/bin/python -m pytest tests
+   .venv/bin/ruff check .
    ```
 </Steps>
 
 | Command | Options | What it does |
 | --- | --- | --- |
-| `list` | | the catalogue |
+| `list` | `--family`, `--kind`, `--json` | the catalogue with state size and family |
+| `info NAME` | `--json` | reference, how the description is checked, operations, symmetries, model size |
 | `balanced NAME -r R` | `-c BITS` constant or `-a BITS` active bits | balanced bits after `R` rounds |
-| `scan NAME -r R` | `-k K` constant bits, `-p BITS` positions | every distinguisher with `K` constant bits |
-| `rounds NAME` | `-m MAX`, `-k K` | the most rounds with a distinguisher |
+| `reach NAME -r R` | `--start BITS --end BITS` | is there a division trail between two vectors? |
+| `scan NAME -r R` | `-k K`, `-p BITS`, `-j N`, `--no-symmetry`, `--progress` | every distinguisher with `K` constant bits |
+| `rounds NAME` | `-m MAX`, `-k K`, `-j N` | the most rounds with a distinguisher |
 | `grow NAME -r R` | `-s BITS`, `-b BEAM`, `-l LEVELS` | add constant bits while some bit stays balanced |
 
-Bit lists are written `0-3,7,10-12`. With one constant bit the tool finds 9 rounds for PRESENT (and none over 10 rounds), 10 for SKINNY-64, 9 for GIFT-64 and RECTANGLE, 18 for HIGHT and 13 for Simon32.
+Bit lists are written `0-3,7,10-12`. All commands except `list` and `info` also take `--json` (one JSON object per line) and `-o FILE` (a JSON report, replaced atomically). With one constant bit the tool finds 9 rounds for PRESENT (and none over 10 rounds), 10 for SKINNY-64, 9 for GIFT-64 and RECTANGLE, 18 for HIGHT, 16 for TWINE, 14 for Simeck32, 6 for QARMA-64 and 13 for Simon32. Inputs are validated: at most 1000 rounds, bit positions inside the state, at most 5 million choices of constant bits per scan.
+
+## Speed
+
+CPU time of the same questions before and after the changes (a shared machine with load above 20):
+
+| Question | Incremental solver, no symmetry | Now | Speed-up |
+| --- | --- | --- | --- |
+| PRESENT, 9 rounds, constant bit 1 | 3.79 s | 0.83 s | 4.6x |
+| PRESENT, 9 rounds, constant bits 0-7 | 42.1 s | 11.9 s | 3.5x |
+| `scan present -r 9` | 69.6 s | 24.2 s | 2.9x |
+| Simon32, 13 rounds, constant bit 16 | 3.4 s | 2.0 s | 1.7x |
+| Simon32, scan of all 32 constant bits, 12 rounds | 82.7 s | 1.5 s | 55x |
+| `rounds simon32 -m 16` | 164.8 s | 4.7 s | 35x |
+
+The fresh solver (CryptoMiniSat simplifies the instance with the input vector as unit clauses before searching) gives the factor 2 to 5; the larger gain on Simon32 comes from symmetry: rotating both words of the state commutes with the round, so the 32 positions of the constant bit fall into 2 orbits and only 2 questions are asked. Keccak-f and Ascon have the same kind of symmetry.
 
 ## How it works
 
@@ -88,7 +106,11 @@ $$
 
 The input set has $D_{\{k\}}$ with $k_i = 1$ for the active bits. A *division trail* follows one vector through the rounds, each step allowed by a rule: COPY $a \to (b_1, \dots, b_m)$ with $a = \sum b_j$, XOR with $b = \sum a_j$, AND with $b = a_1 \lor a_2$, key and constant additions unchanged, and for an S-box every pair $(u, v)$ such that the algebraic normal form of $\prod_{v_i = 1} S(x)_i$ has a monomial $x^w$ with $w \succeq u$ (minimal $v$ only). Output bit $i$ is balanced when no trail ends in the unit vector $e_i$.
 
-Every bit of every intermediate state becomes a Boolean variable and every rule a set of clauses; an S-box table becomes one clause per cube of a cover of the excluded pairs (35 clauses for PRESENT's S-box, 280 for AES's). A query fixes the input and output vectors through solver assumptions, and *unsatisfiable* means *balanced*. To find all balanced bits of one input set, Solvatore repeatedly asks for a trail to any still-unexplained unit vector: each answer removes one unbalanced bit, and the first unsatisfiable answer proves all remaining bits balanced at once.
+Every bit of every intermediate state becomes a Boolean variable and every rule a set of clauses, stored per round; an S-box table becomes one clause per cube of a cover of the excluded pairs (35 clauses for PRESENT's S-box, 280 for AES's). A query fixes the input vector (as unit clauses in a fresh solver, or as assumptions on the incremental one) and constrains the output, and *unsatisfiable* means *balanced*. To find all balanced bits of one input set, Solvatore repeatedly asks for a trail to any still-unexplained unit vector: each answer removes one unbalanced bit, and the first unsatisfiable answer proves all remaining bits balanced at once.
+
+<Aside type="caution" title="Simon32: 13 rounds, not 14">
+The model equals the two-subset bit-based division property round by round (a test compares it with the exact transitions of a small Simon-like round), and finds 13 rounds for Simon32 with one constant bit in the left word. The literature reports a 14-round integral distinguisher. An exhaustive computation over the $2^{31}$ inputs with random keys confirms that one exists (with input bit 20 constant, output bits 3, 5, 10, 12 and 25 XOR to zero after 14 rounds), but its cancellations are not visible to the two-subset rules. A bit the model calls balanced is balanced; a bit it calls unbalanced may still be balanced.
+</Aside>
 
 ## Describing a primitive
 
@@ -106,7 +128,7 @@ search = IntegralSearch(present, rounds=9)
 print(search.balanced_bits(search.active_bits([1])))  # [0, 4, 8, 12]
 ```
 
-A `Primitive` also offers `xor`, `and_xor`, `modular_add`, `modular_subtract`, `linear` (binary matrices), `rotate_left`, `swap`, scratch bits for Feistel functions and `add_key(..., modular=True)`. The same description runs on concrete bits (`evaluate`), so the tests compare each one with published test vectors: PRESENT, GIFT, SKINNY, LED, PRINCE, AES, Simon, Simeck, Speck, TWINE, LBlock, DES, SM4, Skipjack, BelT, HIGHT, LEA, ChaCha20, Salsa20, Keccak-f[1600] (through SHA3-256), Ascon and Gimli. RECTANGLE, Midori64, MANTIS, PHOTON, SPONGENT, NORX, Chaskey, Trivium, Bivium, Kreyvium and Grain-128a are compared with independent implementations of their round functions.
+A `Primitive` also offers `xor`, `and_xor`, `modular_add`, `modular_subtract`, `linear` (binary matrices), `rotate_left`, `swap`, scratch bits for Feistel functions and `add_key(..., modular=True)`. `add_symmetry` declares a bit permutation that commutes with the round, which lets scans try one input set per orbit. The same description runs on concrete bits (`evaluate`), so the tests compare each one with published test vectors: PRESENT, GIFT, SKINNY, LED, PRINCE, AES, QARMA-64, Simon, Simeck, Speck, TWINE, LBlock, DES, SM4, Skipjack, BelT, HIGHT, LEA, ChaCha20, Salsa20, Keccak-f[1600] (through SHA3-256), Ascon and Gimli. RECTANGLE, Midori64, MANTIS, PHOTON, SPONGENT, NORX, Chaskey, Trivium, Bivium, Kreyvium, Grain-128a and ACORN are compared with independent implementations of their round functions. The script-style interface `solvatore.compat` (`CipherDescription`, `Solvatore`) names bits `s0` ... `sN` and writes permutations in cycle notation.
 
 <Aside type="note">
 The tests also check the model itself: for small toy primitives that use every kind of operation, every bit the SAT model calls balanced must XOR to zero over the whole input set for random keys.
@@ -118,5 +140,6 @@ The tests also check the model itself: for small toy primitives that use every k
 - Y. Todo and M. Morii, *Bit-Based Division Property and Application to Simon Family*, FSE 2016.
 - Z. Xiang, W. Zhang, Z. Bao and D. Lin, *Applying MILP Method to Searching Integral Distinguishers Based on Division Property for 6 Lightweight Block Ciphers*, ASIACRYPT 2016.
 - L. Sun, W. Wang and M. Wang, *Automatic Search of Bit-Based Division Property for ARX Ciphers and Word-Based Division Property*, ASIACRYPT 2017.
+- R. Avanzi, *The QARMA Block Cipher Family*, IACR Transactions on Symmetric Cryptology 2017(1).
 
 The source is in [Security_Algorithms/SOLvatore](https://github.com/ibra-kdbra/Math-Problems/tree/main/Security_Algorithms/SOLvatore).

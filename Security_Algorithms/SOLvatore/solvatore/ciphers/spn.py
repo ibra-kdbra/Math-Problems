@@ -9,7 +9,15 @@ first (most significant) are converted by the tests.
 
 from __future__ import annotations
 
-from ..layers import apply_columns, binary_rows, cell_mapping, gf_inverse, gf_matrix_power, serial_matrix
+from ..layers import (
+    apply_columns,
+    binary_rows,
+    cell_mapping,
+    gf_inverse,
+    gf_matrix_power,
+    rotation_circulant_rows,
+    serial_matrix,
+)
 from ..primitive import Primitive
 
 # ---------------------------------------------------------------------------------------------
@@ -326,5 +334,46 @@ def prince_round() -> Primitive:
     cipher.sbox_layer(PRINCE_SBOX, 4)
     cipher.linear_rows(_prince_m_prime_rows(), range(64))
     cipher.permute(_prince_nibbles(PRINCE_SHIFT_ROWS))
+    cipher.add_key()
+    return cipher
+
+
+# ---------------------------------------------------------------------------------------------
+# QARMA-64
+# ---------------------------------------------------------------------------------------------
+
+QARMA_SBOXES = {
+    0: (0, 14, 2, 10, 9, 15, 8, 11, 6, 4, 3, 7, 13, 12, 1, 5),
+    1: (10, 13, 14, 6, 15, 7, 3, 5, 9, 8, 0, 12, 11, 1, 2, 4),
+    2: (11, 6, 8, 15, 12, 0, 9, 14, 3, 7, 4, 5, 13, 2, 1, 10),
+}
+QARMA_TAU = (0, 11, 6, 13, 10, 1, 12, 7, 5, 14, 3, 8, 15, 4, 9, 2)   # new cell i = old cell tau[i]
+QARMA_MIX = (0, 1, 2, 1)       # M = Q = circ(0, rho, rho^2, rho); rho rotates a cell left by one bit
+
+
+def qarma(sigma: int = 1) -> Primitive:
+    """One full forward round of QARMA-64 with the S-box sigma_0, sigma_1 or sigma_2: AddRoundTweakey
+    (key, tweak and constant material), ShuffleCells tau, MixColumns with M = circ(0, rho, rho^2, rho)
+    and SubCells. Cell ``j`` is the ``j``-th nibble printed (cell 0 is the most significant) at
+    positions 4j..4j+3, the cells form a 4x4 matrix row by row. The short first round of the cipher
+    (without shuffle and mix) and the central reflector are not part of the iterated round."""
+    if sigma not in QARMA_SBOXES:
+        raise ValueError("QARMA has the S-boxes sigma_0, sigma_1 and sigma_2")
+    cipher = Primitive(f"QARMA-64-sigma{sigma}", 64)
+    cipher.add_key()
+    cipher.permute(cell_mapping(QARMA_TAU, 4))
+    apply_columns(cipher, rotation_circulant_rows(QARMA_MIX, 4), ROW_MAJOR_COLUMNS, 4)
+    cipher.sbox_layer(QARMA_SBOXES[sigma], 4)
+    return cipher
+
+
+def toy() -> Primitive:
+    """A 16-bit example cipher for the documentation and the tests: SubCells (PRESENT S-box on the
+    four nibbles), a nibble shuffle (new nibble i = old nibble ``[0, 2, 1, 3][i]``), MixColumn
+    (every nibble becomes the XOR of the other three) and a key addition."""
+    cipher = Primitive("Toy", 16)
+    cipher.sbox_layer(PRESENT_SBOX, 4)
+    cipher.permute(cell_mapping([0, 2, 1, 3], 4))
+    apply_columns(cipher, binary_rows(ALMOST_MDS, 4, None), [[0, 1, 2, 3]], 4)
     cipher.add_key()
     return cipher

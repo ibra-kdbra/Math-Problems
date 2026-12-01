@@ -15,8 +15,8 @@ largest cube that avoids the allowed pairs.
 
 from __future__ import annotations
 
-from functools import lru_cache
-from typing import Sequence
+from collections.abc import Sequence
+from functools import cache
 
 
 def anf(truth_table: Sequence[int]) -> list[int]:
@@ -59,7 +59,7 @@ def _minimal(vectors: list[int]) -> list[int]:
     return sorted(kept)
 
 
-@lru_cache(maxsize=None)
+@cache
 def division_table(table: tuple[int, ...], in_bits: int, out_bits: int) -> dict[int, list[int]]:
     """For every input vector ``u`` the minimal output vectors ``v`` it propagates to."""
     if len(table) != 1 << in_bits:
@@ -86,7 +86,7 @@ def _cube_points(mask: int, value: int, width: int) -> int:
     return points
 
 
-@lru_cache(maxsize=None)
+@cache
 def forbidden_cubes(table: tuple[int, ...], in_bits: int, out_bits: int) -> tuple[tuple[int, int], ...]:
     """Cubes ``(mask, value)`` that together cover exactly the points outside the division trail
     table. A point ``p`` lies in a cube when ``p & mask == value``; the clause for the cube says

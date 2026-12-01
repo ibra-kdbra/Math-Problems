@@ -1,3 +1,4 @@
-# Python 3.12 or 3.13. pycryptosat brings the CryptoMiniSat SAT solver; pytest runs tests/.
+# Python 3.12 or 3.13. pycryptosat brings the CryptoMiniSat SAT solver; pytest runs tests/; ruff checks the code.
 pycryptosat==5.18.0
 pytest==9.1.1
+ruff==0.17.6

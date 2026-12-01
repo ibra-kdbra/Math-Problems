@@ -8,8 +8,8 @@ leading term (``0x13`` is x^4 + x + 1, ``0x11B`` is the AES polynomial).
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from itertools import combinations
-from typing import Sequence
 
 from .primitive import Primitive
 
@@ -75,7 +75,7 @@ def gf_determinant(matrix: Sequence[Sequence[int]], modulus: int) -> int:
         for i in range(column + 1, n):
             if rows[i][column]:
                 factor = gf_multiply(rows[i][column], inverse, modulus)
-                rows[i] = [x ^ gf_multiply(factor, y, modulus) for x, y in zip(rows[i], rows[column])]
+                rows[i] = [x ^ gf_multiply(factor, y, modulus) for x, y in zip(rows[i], rows[column], strict=False)]
     return determinant
 
 
@@ -96,7 +96,7 @@ def binary_rows(matrix: Sequence[Sequence[int]], cell_bits: int, modulus: int | 
     ``len(matrix) * cell_bits`` bits of the column. With ``modulus=None`` the entries must be 0/1
     and mean "copy the cell" (a binary matrix on cells)."""
     rows = []
-    for i, row in enumerate(matrix):
+    for _i, row in enumerate(matrix):
         for k in range(cell_bits):              # output bit k of cell i
             mask = 0
             for j, entry in enumerate(row):
@@ -138,4 +138,22 @@ def word_rotation_rows(width: int, rotations: Sequence[int], keep: bool = False)
         for r in rotations:
             mask ^= 1 << ((i - r) % width)
         rows.append(mask)
+    return rows
+
+
+def rotation_circulant_rows(exponents: Sequence[int], cell_bits: int) -> list[int]:
+    """Rows of the map on a column of ``len(exponents)`` cells given by the circulant matrix whose
+    first row holds ``rho^e`` for each exponent ``e`` (``0`` means a zero entry) and where ``rho``
+    rotates a ``cell_bits``-bit cell left by one bit. Entry ``(i, j)`` is
+    ``exponents[(j - i) % len(exponents)]``."""
+    n = len(exponents)
+    rows = []
+    for i in range(n):
+        for k in range(cell_bits):              # output bit k of cell i
+            mask = 0
+            for j in range(n):
+                e = exponents[(j - i) % n]
+                if e:
+                    mask |= 1 << (cell_bits * j + (k - e) % cell_bits)
+            rows.append(mask)
     return rows

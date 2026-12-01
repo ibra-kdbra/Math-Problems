@@ -3,21 +3,27 @@ primitive and distinguishers with as few active bits as possible."""
 
 from __future__ import annotations
 
-from typing import Callable, Iterable
+from collections.abc import Callable, Iterable
 
+from . import parallel
 from .primitive import Primitive
 from .search import Distinguisher, IntegralSearch
 
 
 def longest_distinguisher(primitive: Primitive, max_rounds: int, constant_count: int = 1,
-                          progress: Callable[[int, Distinguisher | None], None] | None = None) -> Distinguisher | None:
+                          progress: Callable[[int, Distinguisher | None], None] | None = None,
+                          symmetry: bool = True, jobs: int = 1) -> Distinguisher | None:
     """Increase the number of rounds until no input with ``constant_count`` constant bits has a
     balanced output bit; return the distinguisher found for the last round count that had one
-    (None when even one round has none)."""
-    search = IntegralSearch(primitive, max_rounds)
+    (None when even one round has none). With ``jobs > 1`` every round count is searched on that
+    many processes."""
+    search = IntegralSearch(primitive, max_rounds) if jobs <= 1 else None
     best = None
     for rounds in range(1, max_rounds + 1):
-        found = search.find_distinguisher(rounds, constant_count)
+        if search is None:
+            found = next(parallel.scan(primitive, rounds, constant_count, None, jobs, symmetry), None)
+        else:
+            found = search.find_distinguisher(rounds, constant_count, symmetry=symmetry)
         if progress is not None:
             progress(rounds, found)
         if found is None:

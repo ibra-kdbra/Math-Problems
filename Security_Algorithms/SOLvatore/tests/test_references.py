@@ -69,7 +69,7 @@ def photon100_reference(value):
         column = [grid[r][c] for r in range(d)]
         for _ in range(d):
             last = 0
-            for z, x in zip(row, column):
+            for z, x in zip(row, column, strict=False):
                 last ^= gf_multiply(z, x, 0x13)
             column = column[1:] + [last]
         for r in range(d):
@@ -115,10 +115,14 @@ def norx_reference(value, w):
     h = lambda x, y: (x ^ y) ^ (((x & y) << 1) & mask)
     s = words(value, 16, w)
     for a, b, c, d in arx.CHACHA_COLUMNS + arx.CHACHA_DIAGONALS:
-        s[a] = h(s[a], s[b]); s[d] = ror(s[a] ^ s[d], r0)
-        s[c] = h(s[c], s[d]); s[b] = ror(s[b] ^ s[c], r1)
-        s[a] = h(s[a], s[b]); s[d] = ror(s[a] ^ s[d], r2)
-        s[c] = h(s[c], s[d]); s[b] = ror(s[b] ^ s[c], r3)
+        s[a] = h(s[a], s[b])
+        s[d] = ror(s[a] ^ s[d], r0)
+        s[c] = h(s[c], s[d])
+        s[b] = ror(s[b] ^ s[c], r1)
+        s[a] = h(s[a], s[b])
+        s[d] = ror(s[a] ^ s[d], r2)
+        s[c] = h(s[c], s[d])
+        s[b] = ror(s[b] ^ s[c], r3)
     return join(s, w)
 
 
@@ -126,10 +130,20 @@ def chaskey_reference(value):
     m = 0xFFFFFFFF
     rol = lambda x, r: ((x << r) | (x >> (32 - r))) & m
     v0, v1, v2, v3 = words(value, 4, 32)
-    v0 = (v0 + v1) & m; v1 = rol(v1, 5); v1 ^= v0; v0 = rol(v0, 16)
-    v2 = (v2 + v3) & m; v3 = rol(v3, 8); v3 ^= v2
-    v0 = (v0 + v3) & m; v3 = rol(v3, 13); v3 ^= v0
-    v2 = (v2 + v1) & m; v1 = rol(v1, 7); v1 ^= v2; v2 = rol(v2, 16)
+    v0 = (v0 + v1) & m
+    v1 = rol(v1, 5)
+    v1 ^= v0
+    v0 = rol(v0, 16)
+    v2 = (v2 + v3) & m
+    v3 = rol(v3, 8)
+    v3 ^= v2
+    v0 = (v0 + v3) & m
+    v3 = rol(v3, 13)
+    v3 ^= v0
+    v2 = (v2 + v1) & m
+    v1 = rol(v1, 7)
+    v1 ^= v2
+    v2 = rol(v2, 16)
     return join([v0, v1, v2, v3], 32)
 
 

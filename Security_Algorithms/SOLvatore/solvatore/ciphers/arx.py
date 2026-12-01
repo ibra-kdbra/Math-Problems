@@ -237,5 +237,6 @@ def belt() -> Primitive:
     g(d, 5)
     cipher.xor_word(c, temp, consume=True)
     # a <-> b, c <-> d, b <-> c: (a, b, c, d) <- (b, d, a, c)
-    cipher.permute({p: q for source, target in ((b, a), (d, b), (a, c), (c, d)) for p, q in zip(source, target)})
+    moves = ((b, a), (d, b), (a, c), (c, d))
+    cipher.permute({p: q for source, target in moves for p, q in zip(source, target, strict=False)})
     return cipher

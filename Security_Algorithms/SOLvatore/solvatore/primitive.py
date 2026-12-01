@@ -24,9 +24,9 @@ Conventions:
 
 from __future__ import annotations
 
+import random
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
-from typing import Iterable, Sequence
-
 
 # --------------------------------------------------------------------------------------------
 # Operations. Positions refer to state bits (< size) or scratch bits (>= size).
@@ -153,6 +153,7 @@ class Primitive:
         self.size = size
         self.scratch_size = 0
         self.operations: list[Operation] = []
+        self.symmetries: list[tuple[int, ...]] = []
 
     # -- allocation ------------------------------------------------------------------------
 
@@ -299,6 +300,32 @@ class Primitive:
         positions = self._check(positions)
         if value:
             self.operations.append(AddConstant(positions, value))
+
+    # -- symmetries --------------------------------------------------------------------------
+
+    def add_symmetry(self, mapping: Sequence[int], trials: int = 16) -> None:
+        """Declare that the round commutes with the bit permutation ``mapping`` (bit ``i`` moves
+        to ``mapping[i]``) when keys and constants are ignored, as for the simultaneous rotation
+        of all words of Simon or all lanes of Keccak. The division property of the round is then
+        invariant too, and searches over input sets may try one set per orbit. The declaration is
+        checked on ``trials`` pseudo-random states."""
+        mapping = tuple(int(m) for m in mapping)
+        if sorted(mapping) != list(range(self.size)):
+            raise ValueError(f"{self.name}: a symmetry must permute the {self.size} state bits")
+        rng = random.Random(0x5EED)
+        for _ in range(trials):
+            state = [rng.getrandbits(1) for _ in range(self.size)]
+            moved = [0] * self.size
+            for i, bit in enumerate(state):
+                moved[mapping[i]] = bit
+            image = self.evaluate_round(moved)
+            expected = [0] * self.size
+            for i, bit in enumerate(self.evaluate_round(state)):
+                expected[mapping[i]] = bit
+            if image != expected:
+                raise ValueError(f"{self.name}: the round does not commute with the given permutation")
+        if mapping != tuple(range(self.size)) and mapping not in self.symmetries:
+            self.symmetries.append(mapping)
 
     # -- checks and concrete evaluation ------------------------------------------------------
 

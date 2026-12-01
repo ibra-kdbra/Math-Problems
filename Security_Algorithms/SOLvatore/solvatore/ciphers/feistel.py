@@ -6,8 +6,8 @@ most significant) is stored as the integer it denotes: ``W_{k-1}`` in the lowest
 
 from __future__ import annotations
 
-from ..primitive import Primitive, word
 from ..layers import word_rotation_rows
+from ..primitive import Primitive, word
 
 # ---------------------------------------------------------------------------------------------
 # Simon and Simeck
@@ -27,6 +27,8 @@ def _feistel_and_rotate(name: str, n: int, and_rotations: tuple[int, int], xor_r
         cipher.xor(right[i], left[(i - xor_rotation) % n])
     cipher.add_key(right)
     cipher.swap(left, right)
+    # rotating both words together commutes with the round
+    cipher.add_symmetry([(i + 1) % n if i < n else n + (i - n + 1) % n for i in range(2 * n)])
     return cipher
 
 
@@ -256,5 +258,5 @@ def skipjack(rule: str = "A") -> Primitive:
         _skipjack_g(cipher, w1)
         new_order = (w4, w1, w2, w3)
     destination = (w1, w2, w3, w4)
-    cipher.permute({old[k]: new[k] for old, new in zip(new_order, destination) for k in range(16)})
+    cipher.permute({old[k]: new[k] for old, new in zip(new_order, destination, strict=False) for k in range(16)})
     return cipher

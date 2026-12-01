@@ -130,7 +130,7 @@ def toy_arx() -> Primitive:
     cipher.and_xor(c[0], a[1], b[2])
     cipher.xor_word(c, b)
     cipher.add_key(a)
-    cipher.permute({p: q for p, q in zip(a + b + c, b + c + a)})
+    cipher.permute({p: q for p, q in zip(a + b + c, b + c + a, strict=False)})
     return cipher
 
 
@@ -174,3 +174,24 @@ def test_balanced_bits_are_balanced_for_random_keys(build, rounds):
             assert all(not total >> b & 1 for b in balanced), (active, balanced, bin(total))
             checked += len(balanced)
     assert checked > 0
+
+
+def test_incremental_and_fresh_solvers_agree():
+    for name, rounds, constant in (("simon32", 9, 16), ("present", 5, 1), ("toy", 3, 0), ("speck32", 4, 3)):
+        search = IntegralSearch(get(name), rounds)
+        active = search.active_bits([constant])
+        assert search.balanced_bits(active, rounds, fresh=True) == search.balanced_bits(active, rounds, fresh=False)
+        # a mixture of both kinds of queries on one object stays consistent
+        assert search.balanced_bits(active, rounds) == search.balanced_bits(active, rounds, fresh=False)
+
+
+def test_and_with_a_known_zero_bit_cannot_swallow_a_one():
+    """target ^= a & s with the scratch bit s zero: the product is the zero function, so a division
+    value 1 at a must stay in a (it cannot vanish into the AND)."""
+    cipher = Primitive("zero-and", 2)
+    scratch = cipher.scratch(1)[0]
+    cipher.and_xor(1, 0, scratch)
+    search = IntegralSearch(cipher, 1)
+    assert search.trail_exists([0], [0], 1)
+    assert not search.trail_exists([0], [], 1)
+    assert not search.trail_exists([0], [1], 1)
