@@ -54,10 +54,11 @@ int bi_modinv(bigint *r, const bigint *a, const bigint *m);
 
 /* r = base^exp mod m for an odd modulus m > 1 (Montgomery arithmetic); returns -1 otherwise.
  * bi_modexp scans the exponent bit by bit and multiplies only for 1 bits: use it for public
- * exponents. bi_modexp_secret is a Montgomery ladder that performs one multiplication and one
- * squaring for every bit position up to the size of the modulus (or of exp, if longer), swapping
- * operands with masks instead of branches: its sequence of operations and memory accesses does not
- * depend on the exponent's value. */
+ * exponents. bi_modexp_secret processes the exponent in fixed 4-bit windows from a table of the
+ * first 16 powers of the base: for every window it performs four squarings and one multiplication,
+ * for as many windows as the modulus (or exp, if longer) has bits, and fetches the table entry by
+ * reading all 16 of them under masks. Its sequence of operations and memory accesses therefore does
+ * not depend on the exponent's value. */
 int bi_modexp(bigint *r, const bigint *base, const bigint *exp, const bigint *m);
 int bi_modexp_secret(bigint *r, const bigint *base, const bigint *exp, const bigint *m);
 

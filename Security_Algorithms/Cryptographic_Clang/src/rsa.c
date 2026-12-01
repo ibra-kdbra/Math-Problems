@@ -153,11 +153,111 @@ int rsa_public_raw(const rsa_public_key *key, bigint *out, const bigint *in)
     return bi_modexp(out, in, &key->e, &key->n);
 }
 
+int rsa_mod_exp(bigint *r, const bigint *base, const bigint *exp, const bigint *m)
+{
+    return bi_modexp_secret(r, base, exp, m);
+}
+
+/* A random r in [2, n) with its inverse modulo n (r shares a factor with n only with negligible
+ * probability, in which case another r is drawn). */
+static int blinding_factor(const bigint *n, bigint *r, bigint *r_inv)
+{
+    for (int attempt = 0; attempt < 64; attempt++) {
+        if (bi_random_bits(r, bi_bits(n)) != 0)
+            return -1;
+        if (bi_cmp_u32(r, 2) < 0 || bi_cmp(r, n) >= 0)
+            continue;
+        if (bi_modinv(r_inv, r, n) == 0)
+            return 0;
+    }
+    return -1;
+}
+
+/* The key's CRT components are usable when p q = n and all five are present. */
+static int have_crt_parameters(const rsa_private_key *key)
+{
+    if (bi_is_zero(&key->p) || bi_is_zero(&key->q) || bi_is_zero(&key->dp) || bi_is_zero(&key->dq) ||
+        bi_is_zero(&key->qinv))
+        return 0;
+    bigint product;
+    bi_init(&product);
+    bi_mul(&product, &key->p, &key->q);
+    const int consistent = bi_cmp(&product, &key->n) == 0;
+    bi_free(&product);
+    return consistent;
+}
+
+/* y = x^d mod n by the Chinese remainder theorem (Garner's formula, RFC 8017 5.1.2):
+ *   m1 = x^dp mod p,  m2 = x^dq mod q,  h = qinv (m1 - m2) mod p,  y = m2 + h q. */
+static int private_crt(const rsa_private_key *key, bigint *y, const bigint *x)
+{
+    bigint m1, m2, m2p, h;
+    bi_init(&m1);
+    bi_init(&m2);
+    bi_init(&m2p);
+    bi_init(&h);
+    int status = bi_modexp_secret(&m1, x, &key->dp, &key->p);
+    if (status == 0)
+        status = bi_modexp_secret(&m2, x, &key->dq, &key->q);
+    if (status == 0) {
+        bi_mod(&m2p, &m2, &key->p);
+        if (bi_cmp(&m1, &m2p) < 0)
+            bi_add(&m1, &m1, &key->p);
+        bi_sub(&h, &m1, &m2p); /* (m1 - m2) mod p, in [0, p) */
+        bi_mulmod(&h, &h, &key->qinv, &key->p);
+        bi_mul(&h, &h, &key->q);
+        bi_add(y, &m2, &h);
+    }
+    bi_free(&m1);
+    bi_free(&m2);
+    bi_free(&m2p);
+    bi_free(&h);
+    return status;
+}
+
 int rsa_private_raw(const rsa_private_key *key, bigint *out, const bigint *in)
 {
     if (bi_cmp(in, &key->n) >= 0 || bi_is_zero(&key->d))
         return -1;
-    return bi_modexp_secret(out, in, &key->d, &key->n);
+    const int blind = !bi_is_zero(&key->e);
+    int status = 0;
+    bigint r, r_inv, x, y, check;
+    bi_init(&r);
+    bi_init(&r_inv);
+    bi_init(&x);
+    bi_init(&y);
+    bi_init(&check);
+
+    /* x = in * r^e mod n, so that x^d = in^d * r mod n */
+    bi_copy(&x, in);
+    if (blind) {
+        if (blinding_factor(&key->n, &r, &r_inv) != 0) {
+            status = -1;
+        } else {
+            status = bi_modexp(&check, &r, &key->e, &key->n);
+            if (status == 0)
+                status = bi_mulmod(&x, in, &check, &key->n);
+        }
+    }
+    if (status == 0)
+        status = have_crt_parameters(key) ? private_crt(key, &y, &x) : bi_modexp_secret(&y, &x, &key->d, &key->n);
+    if (status == 0 && blind)
+        status = bi_mulmod(&y, &y, &r_inv, &key->n);
+    /* never release a result that is not a correct e-th root of the input: a fault in the CRT
+     * computation would otherwise reveal a prime factor of n (Boneh, DeMillo and Lipton) */
+    if (status == 0 && blind) {
+        status = bi_modexp(&check, &y, &key->e, &key->n);
+        if (status == 0 && bi_cmp(&check, in) != 0)
+            status = -1;
+    }
+    if (status == 0)
+        bi_copy(out, &y);
+    bi_free(&r);
+    bi_free(&r_inv);
+    bi_free(&x);
+    bi_free(&y);
+    bi_free(&check);
+    return status;
 }
 
 /* ---------------------------------------------------------------------------------------------

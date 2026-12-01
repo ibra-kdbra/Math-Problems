@@ -617,16 +617,21 @@ int bi_modexp(bigint *r, const bigint *base, const bigint *exp, const bigint *m)
     return 0;
 }
 
-/* Exchanges a and b when bit is 1, leaves them when it is 0, touching the same memory either way. */
-static void cswap(uint32_t *a, uint32_t *b, size_t n, uint32_t bit)
+/* Copies table[index] (of `count` entries of n limbs) into out, reading every entry: each entry is
+ * ANDed with a mask that is all ones only for the wanted index, so the memory accesses do not depend
+ * on the index. */
+static void table_select(uint32_t *out, const uint32_t *table, size_t count, size_t n, uint32_t index)
 {
-    const uint32_t mask = 0u - bit;
-    for (size_t i = 0; i < n; i++) {
-        const uint32_t t = mask & (a[i] ^ b[i]);
-        a[i] ^= t;
-        b[i] ^= t;
+    memset(out, 0, n * sizeof *out);
+    for (size_t entry = 0; entry < count; entry++) {
+        const uint32_t mask = ct_mask_eq((uint32_t)entry, index);
+        for (size_t i = 0; i < n; i++)
+            out[i] |= table[entry * n + i] & mask;
     }
 }
+
+#define WINDOW_BITS 4
+#define WINDOW_SIZE (1u << WINDOW_BITS)
 
 int bi_modexp_secret(bigint *r, const bigint *base, const bigint *exp, const bigint *m)
 {
@@ -640,25 +645,33 @@ int bi_modexp_secret(bigint *r, const bigint *base, const bigint *exp, const big
     if (exp->len > 0)
         memcpy(e, exp->limb, exp->len * sizeof *e);
 
-    /* Montgomery ladder, invariant r1 = r0 * base: for bit 0 (r0, r1) = (r0^2, r0 r1), for bit 1
-     * (r0, r1) = (r0 r1, r1^2). The swaps turn the second case into the first. */
-    uint32_t *r0 = alloc_limbs(n), *r1 = alloc_limbs(n);
-    memcpy(r0, ctx.one, n * sizeof *r0);
-    mont_enter(&ctx, m, base, r1);
-    for (size_t i = e_limbs * LIMB_BITS; i-- > 0;) {
-        const uint32_t bit = e[i / LIMB_BITS] >> (i % LIMB_BITS) & 1;
-        cswap(r0, r1, n, bit);
-        mont_mul(&ctx, r1, r0, r1);
-        mont_mul(&ctx, r0, r0, r0);
-        cswap(r0, r1, n, bit);
+    /* Fixed 4-bit windows, most significant first: acc = acc^16, then acc = acc * base^window.
+     * base^0 .. base^15 are precomputed, and the factor for each window is picked by scanning the
+     * whole table, so that neither the sequence of operations nor the memory accessed depends on the
+     * exponent: a window of zeros multiplies by 1 like any other multiplies by its power. */
+    uint32_t *table = alloc_limbs(WINDOW_SIZE * n), *acc = alloc_limbs(n), *factor = alloc_limbs(n);
+    memcpy(table, ctx.one, n * sizeof *table);
+    mont_enter(&ctx, m, base, table + n);
+    for (size_t i = 2; i < WINDOW_SIZE; i++)
+        mont_mul(&ctx, table + i * n, table + (i - 1) * n, table + n);
+
+    memcpy(acc, ctx.one, n * sizeof *acc);
+    for (size_t w = e_limbs * (LIMB_BITS / WINDOW_BITS); w-- > 0;) {
+        for (int k = 0; k < WINDOW_BITS; k++)
+            mont_mul(&ctx, acc, acc, acc);
+        const size_t shift = (w % (LIMB_BITS / WINDOW_BITS)) * WINDOW_BITS;
+        const uint32_t window = e[w / (LIMB_BITS / WINDOW_BITS)] >> shift & (WINDOW_SIZE - 1);
+        table_select(factor, table, WINDOW_SIZE, n, window);
+        mont_mul(&ctx, acc, acc, factor);
     }
     bigint result;
     bi_init(&result);
-    mont_leave(&ctx, &result, r0);
+    mont_leave(&ctx, &result, acc);
     take(r, &result);
-    free_limbs(e, e_limbs);
-    free_limbs(r0, n);
-    free_limbs(r1, n);
+    free_limbs(e, e_limbs); /* free_limbs wipes what it frees */
+    free_limbs(table, WINDOW_SIZE * n);
+    free_limbs(acc, n);
+    free_limbs(factor, n);
     mont_free(&ctx);
     return 0;
 }

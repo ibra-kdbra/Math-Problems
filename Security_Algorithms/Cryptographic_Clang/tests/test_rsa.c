@@ -9,33 +9,9 @@
  * the SHA-256 of `openssl rsa -in key.pem -traditional` (the PKCS#1 form). */
 #include "../src/rsa.h"
 #include "../src/sha256.h"
+#include "../src/sign.h"
+#include "test_key.h"
 #include "testing.h"
-
-static const char *KEY_N =
-    "a6f006449a207d23525df1f153ad04bb9ca9b7ef049e20ee8b4dde2616227e5d545a72bf409dcfe848680a318c469b57"
-    "85f9a845e7e14efde36d7fd7454539dbfe62b35291cbb83afafd5d87c32afc7cbe594f9a5bcc876ad3d2e50d7ff2f19e"
-    "10a76ed612b869fc83b9e8a6dc37f8f85fe170a7e1af50ed3849f166aa036b6a41d7f4f2b2161b06d031564ea55a1262"
-    "11f0cbbe576105d209e2649e33449ba5bf62de623e6e2b967f337d4b8ed2c03bec3811cf4c0cd79c3912c601a54109f7"
-    "048b8857c2d4fab212df90222fe8d67cc6133367920612230bba0b555f72044a2af253fffd1f28b2585fb1d871b45c05"
-    "6fe0c8590e0d39c28bc6041b7f00739b";
-
-static const char *KEY_D =
-    "2a617955e5432641d7615e51040b42ce568187deb86f64b0ead0c3fb2b576a794b370336a6b2e9db70b66910172abdb9"
-    "449c132a5c2a0921cfa136f971ee9737d0a7421b4e4447eb41591d6ba012c3b2efa840db513ee58a2b68b919ea47c52b"
-    "79d2e802951218663112fb8b9110ecb631b14c2672d74d564c1a099d24c0657e55620817e6a34c4cf11feaf1eccfc6c3"
-    "166fbf616deae5e38eda63bcc3f3ad41cb98178d961386c7ad335d8e9ed3555f0b5e6583e011d4af3aee6c26a02d3ba8"
-    "3730bcb56841e85ef981ba90f13a1b5da9da38ac6e536e0cd5fabd9d98f7de5e571df72c4a91f39c1d0fd1ecca359cf2"
-    "e053f074385058c6af49f80f08aa9be1";
-
-static const char *KEY_P =
-    "d4e9cb08b9e83b84a5feecc25db310b770d3e4c359881e7b2eb04947e482dd4b7f1fa9279a54546134683bcab7fd636a"
-    "e8d7b947a5b9474186aa5ae4f0319e5b9e725861fdb412197d88a9405b19e2358ba1071415a03bde021a6c32bacd4226"
-    "e3af1b9b6f640c7c17e309733f9fc99e0f9755bfadfd4d90f76b183f98b13683";
-
-static const char *KEY_Q =
-    "c8b86956866c8b08777c3c488d6b50472efe787ccd779a46dfa89ab042fea7c5f9552962edb15296cfd70f9ede20996e"
-    "edb0a649f4d52af8d06ab5b0890e9f6fe7547d036338398bc8a08a566edf50f846e929fa32c2a471b82c915fe72ed0df"
-    "f4826c65246c152215d6311c2b5d9be7b5da976e8eebafa5bf0ed474c4b60309";
 
 static const char *SIG_ABC =
     "252adcd0851d60c64353b5ae34e54903fe3cf4c27c2e9ae79109887fc4c796d3e22b4a6f562c66e6a559f56714e5b127"
@@ -85,31 +61,6 @@ static const char *RAW_OUTPUT =
     "d37400abade1c1ea091511452257f8aa";
 
 static const char *FOX = "The quick brown fox jumps over the lazy dog";
-
-static void load_test_key(rsa_private_key *key, int with_primes)
-{
-    rsa_private_init(key);
-    bi_from_hex(&key->n, KEY_N);
-    bi_set_u32(&key->e, RSA_PUBLIC_EXPONENT);
-    bi_from_hex(&key->d, KEY_D);
-    if (with_primes) {
-        bigint one, p1, q1;
-        bi_init(&one);
-        bi_init(&p1);
-        bi_init(&q1);
-        bi_set_u32(&one, 1);
-        bi_from_hex(&key->p, KEY_P);
-        bi_from_hex(&key->q, KEY_Q);
-        bi_sub(&p1, &key->p, &one);
-        bi_sub(&q1, &key->q, &one);
-        bi_mod(&key->dp, &key->d, &p1);
-        bi_mod(&key->dq, &key->d, &q1);
-        bi_modinv(&key->qinv, &key->q, &key->p);
-        bi_free(&one);
-        bi_free(&p1);
-        bi_free(&q1);
-    }
-}
 
 static void known_signatures(void)
 {
@@ -191,6 +142,103 @@ static void raw_rsa(void)
     bi_free(&back);
     bi_free(&expected);
     rsa_private_free(&key);
+    rsa_public_free(&pub);
+}
+
+/* The private operation with the CRT parameters, with blinding and with the final check. */
+static void crt_and_blinding(void)
+{
+    rsa_private_key plain, crt;
+    rsa_public_key pub;
+    load_test_key(&plain, 0);
+    load_test_key(&crt, 1);
+    rsa_public_init(&pub);
+    rsa_public_from_private(&pub, &crt);
+    uint8_t sig[RSA_MAX_BYTES], expected[256];
+
+    int len = rsa_sign_sha256(&crt, "abc", 3, sig, sizeof sig);
+    check(len == 256 && equals_hex(sig, 256, SIG_ABC), "signing through the CRT path equals OpenSSL's signature");
+    len = rsa_sign_sha256(&crt, FOX, strlen(FOX), sig, sizeof sig);
+    check(len == 256 && equals_hex(sig, 256, SIG_FOX), "the same for the fox sentence");
+    unhex(SIG_ABC, expected, sizeof expected);
+    len = sign(&crt, "abc", 3, sig, sizeof sig);
+    check(len == 256 && memcmp(sig, expected, 256) == 0 && verify(&pub, "abc", 3, sig, 256) == 1 &&
+              verify(&pub, "abd", 3, sig, 256) == 0,
+          "sign() and verify() are the SHA-256 PKCS#1 v1.5 functions");
+
+    /* the edge values: 0, 1 and n - 1 (d is odd, so (n-1)^d = n-1) are fixed points */
+    bigint x, a, b, one;
+    bi_init(&x);
+    bi_init(&a);
+    bi_init(&b);
+    bi_init(&one);
+    bi_set_u32(&one, 1);
+    int edges = 1;
+    for (int which = 0; which < 3; which++) {
+        if (which == 0)
+            bi_set_u32(&x, 0);
+        else if (which == 1)
+            bi_set_u32(&x, 1);
+        else
+            bi_sub(&x, &crt.n, &one);
+        edges &= rsa_private_raw(&crt, &a, &x) == 0 && bi_cmp(&a, &x) == 0;
+    }
+    check(edges, "0, 1 and n-1 come back unchanged");
+
+    /* random inputs: CRT and plain exponentiation agree, and so does a repeated call (blinding
+     * draws a new random factor each time but the result is a function of the input) */
+    int agree = 1;
+    for (int i = 0; i < 6; i++) {
+        bi_random_bits(&x, 2040);
+        bi_add(&x, &x, &one);
+        const int s1 = rsa_private_raw(&crt, &a, &x), s2 = rsa_private_raw(&plain, &b, &x);
+        agree &= s1 == 0 && s2 == 0 && bi_cmp(&a, &b) == 0;
+        rsa_private_raw(&crt, &b, &x);
+        agree &= bi_cmp(&a, &b) == 0;
+        /* and the result really is x^d: raising it to e gives x back */
+        rsa_public_raw(&pub, &b, &a);
+        agree &= bi_cmp(&b, &x) == 0;
+    }
+    check(agree, "CRT, plain and repeated private operations agree on random inputs");
+
+    /* rsa_mod_exp is the secret-exponent exponentiation */
+    bigint r1, r2;
+    bi_init(&r1);
+    bi_init(&r2);
+    bi_set_u32(&x, 12345);
+    check(rsa_mod_exp(&r1, &x, &crt.d, &crt.n) == 0 && bi_modexp_secret(&r2, &x, &crt.d, &crt.n) == 0 &&
+              bi_cmp(&r1, &r2) == 0 && rsa_mod_exp(&r1, &x, &crt.d, &one) == -1,
+          "rsa_mod_exp equals bi_modexp_secret and refuses a modulus of 1");
+    bi_free(&r1);
+    bi_free(&r2);
+
+    /* a fault in the CRT computation must not produce output: damage dp and the result is refused */
+    bi_set_u32(&x, 424242);
+    bi_set_u32(&b, 0);
+    bi_add(&crt.dp, &crt.dp, &one);
+    check(rsa_private_raw(&crt, &a, &x) == -1 && bi_is_zero(&b) && rsa_sign_sha256(&crt, "abc", 3, sig, sizeof sig) == -1,
+          "a corrupted CRT parameter makes the private operation fail instead of leaking a factor");
+    /* p q != n: the CRT parameters are ignored and the plain exponent is used */
+    bi_sub(&crt.dp, &crt.dp, &one);
+    bi_add(&crt.q, &crt.q, &one);
+    check(rsa_sign_sha256(&crt, "abc", 3, sig, sizeof sig) == 256 && equals_hex(sig, 256, SIG_ABC),
+          "inconsistent p and q are ignored");
+
+    /* a key with only n and d (no e) still works: it just cannot be blinded or checked */
+    rsa_private_key bare;
+    rsa_private_init(&bare);
+    bi_copy(&bare.n, &plain.n);
+    bi_copy(&bare.d, &plain.d);
+    check(rsa_sign_sha256(&bare, "abc", 3, sig, sizeof sig) == 256 && equals_hex(sig, 256, SIG_ABC),
+          "a key with n and d only signs");
+    rsa_private_free(&bare);
+
+    bi_free(&x);
+    bi_free(&a);
+    bi_free(&b);
+    bi_free(&one);
+    rsa_private_free(&plain);
+    rsa_private_free(&crt);
     rsa_public_free(&pub);
 }
 
@@ -282,6 +330,7 @@ int main(void)
 {
     known_signatures();
     raw_rsa();
+    crt_and_blinding();
     pem_export();
     generated_key(512);
     generated_key(1024);

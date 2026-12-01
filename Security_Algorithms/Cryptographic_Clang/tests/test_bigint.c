@@ -123,7 +123,7 @@ static void known_values(void)
     check(bi_modexp(&r, &q, &e, &b) == 0 && equals_dec(&r, "72793530130567510867467520046118781094"),
           "0xdeadbeefcafebabe1234567890^65537 mod (2^127 - 1)");
     check(bi_modexp_secret(&r, &q, &e, &b) == 0 && equals_dec(&r, "72793530130567510867467520046118781094"),
-          "the same with the Montgomery ladder");
+          "the same with the fixed-window exponentiation");
     bi_set_u32(&b, 100);
     check(bi_modexp(&r, &q, &e, &b) == -1 && bi_modexp_secret(&r, &q, &e, &b) == -1,
           "even moduli are refused by the Montgomery code");
@@ -248,7 +248,7 @@ static void exponentiation(void)
     bi_init(&inv);
     bi_init(&one);
     bi_set_u32(&one, 1);
-    int bad_exp = 0, bad_ladder = 0, bad_inverse = 0;
+    int bad_exp = 0, bad_secret = 0, bad_inverse = 0;
     for (int k = 0; k < 300; k++) {
         random_number(&m, 1 + k % 17);
         if (!bi_is_odd(&m))
@@ -261,7 +261,7 @@ static void exponentiation(void)
         bi_modexp(&y, &base, &exp, &m);
         bad_exp += bi_cmp(&x, &y) != 0;
         bi_modexp_secret(&y, &base, &exp, &m);
-        bad_ladder += bi_cmp(&x, &y) != 0;
+        bad_secret += bi_cmp(&x, &y) != 0;
 
         bi_gcd(&g, &base, &m); /* a a^-1 = 1 (mod m) whenever gcd(a, m) = 1 */
         if (bi_cmp_u32(&g, 1) == 0) {
@@ -273,7 +273,7 @@ static void exponentiation(void)
         }
     }
     check(bad_exp == 0, "300 random odd moduli: Montgomery square-and-multiply = plain square-and-multiply (%d wrong)", bad_exp);
-    check(bad_ladder == 0, "300 random odd moduli: Montgomery ladder = plain square-and-multiply (%d wrong)", bad_ladder);
+    check(bad_secret == 0, "300 random odd moduli: fixed-window = plain square-and-multiply (%d wrong)", bad_secret);
     check(bad_inverse == 0, "300 random odd moduli: a * a^-1 = 1, or no inverse when gcd > 1 (%d wrong)", bad_inverse);
 
     /* Fermat's little theorem for the Mersenne prime 2^521 - 1: 3^(p - 1) = 1 */

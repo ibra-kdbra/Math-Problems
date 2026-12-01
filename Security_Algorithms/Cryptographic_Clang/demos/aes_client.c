@@ -2,7 +2,11 @@
  * aes_client: AES on single blocks, AES-128-CBC with PKCS#7 padding on a paragraph of text, and an
  * AES-CMAC tag over the ciphertext (encrypt-then-MAC).
  *
- * usage: aes_client [-m MESSAGE] */
+ * usage: aes_client [-m MESSAGE] [-i IVHEX] [-h]
+ *   -m MESSAGE  the text to encrypt (default: a paragraph about AES)
+ *   -i IVHEX    the CBC initialisation vector as 32 hex digits, for reproducible output; by default a
+ *               fresh random IV is used. Never reuse an IV with the same key for real data.
+ *   -h          show this text */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -27,6 +31,19 @@ static void print_hex(const char *label, const uint8_t *data, size_t len)
         printf("%02x", data[i]);
     }
     putchar('\n');
+}
+
+/* exactly 2 * len hexadecimal digits */
+static int is_hex_string(const char *text, size_t len)
+{
+    if (strlen(text) != 2 * len)
+        return 0;
+    for (size_t i = 0; i < 2 * len; i++) {
+        const char c = text[i];
+        if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')))
+            return 0;
+    }
+    return 1;
 }
 
 static int parse_hex(const char *hex, uint8_t *out, size_t len)
@@ -77,11 +94,24 @@ static int single_blocks(void)
 int main(int argc, char **argv)
 {
     const char *message = DEFAULT_MESSAGE;
+    const char *iv_hex = NULL;
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "-m") == 0 && i + 1 < argc) {
             message = argv[++i];
+        } else if (strcmp(argv[i], "-i") == 0 && i + 1 < argc) {
+            iv_hex = argv[++i];
+            if (!is_hex_string(iv_hex, 16)) {
+                fprintf(stderr, "aes_client: the IV must be 32 hexadecimal digits\n");
+                return 2;
+            }
+        } else if (strcmp(argv[i], "-h") == 0 || strcmp(argv[i], "--help") == 0) {
+            puts("usage: aes_client [-m MESSAGE] [-i IVHEX] [-h]\n"
+                 "  -m MESSAGE  the text to encrypt (default: a paragraph about AES)\n"
+                 "  -i IVHEX    the CBC initialisation vector as 32 hex digits (default: a fresh random one)\n"
+                 "  -h          show this text");
+            return 0;
         } else {
-            fprintf(stderr, "usage: aes_client [-m MESSAGE]\n");
+            fprintf(stderr, "usage: aes_client [-m MESSAGE] [-i IVHEX] [-h]\n");
             return 2;
         }
     }
@@ -91,8 +121,10 @@ int main(int argc, char **argv)
     uint8_t enc_key[16], mac_key[16], iv[16];
     parse_hex("2b7e151628aed2a6abf7158809cf4f3c", enc_key, 16);
     parse_hex("000102030405060708090a0b0c0d0e0f", mac_key, 16);
-    if (random_bytes(iv, sizeof iv) != 0) {
-        fprintf(stderr, "aes_client: cannot read /dev/urandom\n");
+    if (iv_hex != NULL) {
+        parse_hex(iv_hex, iv, sizeof iv);
+    } else if (random_bytes(iv, sizeof iv) != 0) {
+        fprintf(stderr, "aes_client: cannot read the system random source\n");
         return 1;
     }
 
@@ -106,7 +138,7 @@ int main(int argc, char **argv)
     const int decrypted = aes_cbc_decrypt(enc_key, 16, iv, cipher, cipher_len, back, &back_len) == 0 &&
                           back_len == len && memcmp(back, message, len) == 0;
 
-    printf("\n2. AES-128-CBC with PKCS#7 padding (fresh random IV)\n");
+    printf("\n2. AES-128-CBC with PKCS#7 padding (%s IV)\n", iv_hex != NULL ? "given" : "fresh random");
     printf("  %-12s\"%s\" (%zu bytes)\n", "plaintext", message, len);
     print_hex("key", enc_key, 16);
     print_hex("IV", iv, 16);

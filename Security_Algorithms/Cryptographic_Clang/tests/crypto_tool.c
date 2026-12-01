@@ -7,12 +7,16 @@
  *   crypto_tool cmac KEYHEX FILE              hex AES-CMAC
  *   crypto_tool cbc-encrypt KEYHEX IVHEX IN OUT
  *   crypto_tool cbc-decrypt KEYHEX IVHEX IN OUT
+ *   crypto_tool oaep-encrypt NHEX EHEX LABELHEX IN OUT          RSA-OAEP (SHA-256), random seed
+ *   crypto_tool oaep-decrypt NHEX EHEX DHEX LABELHEX IN OUT [PHEX QHEX]    with p and q: through the CRT
  *
  * Batch operations (byte strings and numbers in hex, "-" for an empty byte string):
  *   sha256 M | hmac K M | cmac K M | cbcenc K IV M | cbcdec K IV C
  *   add A B | sub A B | mul A B | div A B | shl A BITS | shr A BITS | gcd A B | modinv A M
  *   modexp B E M | modexps B E M | prime N | dec A | fromdec DIGITS
- *   sign N D M | verify N E M S | keygen BITS
+ *   sign N D M | signcrt N D P Q M | verify N E M S | keygen BITS
+ *   oaepenc N E M LABEL SEED | oaepdec N E D C LABEL | oaepdeccrt N E D P Q C LABEL | mgf1 SEED LENGTH
+ *   textenc M N E | textdec C N D          (decimal strings in and out; errors are named)
  * Results are hex (div: "q r"; dec: decimal; prime and verify: 1 or 0), or "error" / "none". */
 #define _POSIX_C_SOURCE 200809L /* getline */
 #include <stdio.h>
@@ -23,6 +27,7 @@
 #include "../src/cbc.h"
 #include "../src/cmac.h"
 #include "../src/hmac.h"
+#include "../src/oaep.h"
 #include "../src/rsa.h"
 #include "../src/sha256.h"
 
@@ -245,6 +250,98 @@ static void run(char **words, int count)
         }
         rsa_private_free(&key);
         rsa_public_free(&pub);
+    } else if (strcmp(op, "signcrt") == 0 || strcmp(op, "oaepdeccrt") == 0 || strcmp(op, "oaepdec") == 0) {
+        /* private key operations on keys with and without the CRT parameters */
+        const int crt = op[strlen(op) - 1] == 't';
+        const int signing = op[0] == 's';
+        NEED(signing ? 5 : (crt ? 7 : 5));
+        rsa_private_key key;
+        rsa_private_init(&key);
+        bi_from_hex(&key.n, words[1]);
+        if (signing) {
+            bi_set_u32(&key.e, RSA_PUBLIC_EXPONENT);
+            bi_from_hex(&key.d, words[2]);
+            bi_from_hex(&key.p, words[3]);
+            bi_from_hex(&key.q, words[4]);
+        } else {
+            bi_from_hex(&key.e, words[2]);
+            bi_from_hex(&key.d, words[3]);
+            if (crt) {
+                bi_from_hex(&key.p, words[4]);
+                bi_from_hex(&key.q, words[5]);
+            }
+        }
+        if (crt || signing) {
+            bigint one, p1, q1;
+            bi_init(&one);
+            bi_init(&p1);
+            bi_init(&q1);
+            bi_set_u32(&one, 1);
+            bi_sub(&p1, &key.p, &one);
+            bi_sub(&q1, &key.q, &one);
+            bi_mod(&key.dp, &key.d, &p1);
+            bi_mod(&key.dq, &key.d, &q1);
+            bi_modinv(&key.qinv, &key.q, &key.p);
+            bi_free(&one);
+            bi_free(&p1);
+            bi_free(&q1);
+        }
+        if (signing) {
+            parse_bytes(words[5], &a, &alen);
+            uint8_t sig[RSA_MAX_BYTES];
+            const int len = rsa_sign_sha256(&key, a, alen, sig, sizeof sig);
+            if (len > 0)
+                print_bytes(sig, (size_t)len);
+            else
+                puts("error");
+        } else {
+            const int base = crt ? 6 : 4;
+            parse_bytes(words[base], &a, &alen);
+            parse_bytes(words[base + 1], &b, &blen);
+            uint8_t out[RSA_MAX_BYTES];
+            const int len = rsa_oaep_decrypt(&key, a, alen, b, blen, out, sizeof out);
+            if (len >= 0)
+                print_bytes(out, (size_t)len);
+            else
+                puts("error");
+        }
+        rsa_private_free(&key);
+    } else if (strcmp(op, "oaepenc") == 0) {
+        NEED(5);
+        rsa_public_key pub;
+        rsa_public_init(&pub);
+        bi_from_hex(&pub.n, words[1]);
+        bi_from_hex(&pub.e, words[2]);
+        parse_bytes(words[3], &a, &alen);
+        parse_bytes(words[4], &b, &blen);
+        parse_bytes(words[5], &c, &clen);
+        uint8_t out[RSA_MAX_BYTES];
+        const int len = clen == SHA256_DIGEST_SIZE
+                            ? rsa_oaep_encrypt_with_seed(&pub, a, alen, b, blen, c, out, sizeof out)
+                            : -1;
+        if (len > 0)
+            print_bytes(out, (size_t)len);
+        else
+            puts("error");
+        rsa_public_free(&pub);
+    } else if (strcmp(op, "mgf1") == 0) {
+        NEED(2);
+        parse_bytes(words[1], &a, &alen);
+        const size_t length = (size_t)strtoul(words[2], NULL, 10);
+        uint8_t *mask = malloc(length + 1);
+        rsa_mgf1_sha256(a, alen, mask, length);
+        print_bytes(mask, length);
+        free(mask);
+    } else if (strcmp(op, "textenc") == 0 || strcmp(op, "textdec") == 0) {
+        NEED(3);
+        char *result = NULL;
+        const int status = op[4] == 'e' ? rsa_encrypt(words[1], words[2], words[3], &result)
+                                         : rsa_decrypt(words[1], words[2], words[3], &result);
+        if (status == 0)
+            puts(result);
+        else
+            puts(status == RSA_TEXTBOOK_TOO_LARGE ? "too-large" : "error");
+        free(result);
     } else if (strcmp(op, "keygen") == 0) {
         NEED(1);
         rsa_private_key key;
@@ -280,9 +377,9 @@ static int batch(void)
     char *line = NULL;
     size_t cap = 0;
     while (getline(&line, &cap, stdin) != -1) {
-        char *words[8];
+        char *words[10];
         int count = 0;
-        for (char *word = strtok(line, " \t\r\n"); word != NULL && count < 8; word = strtok(NULL, " \t\r\n"))
+        for (char *word = strtok(line, " \t\r\n"); word != NULL && count < 10; word = strtok(NULL, " \t\r\n"))
             words[count++] = word;
         if (count > 0)
             run(words, count);
@@ -339,8 +436,55 @@ int main(int argc, char **argv)
         free(iv);
         return written ? 0 : 1;
     }
+    if ((argc == 7 && strcmp(argv[1], "oaep-encrypt") == 0) ||
+        ((argc == 8 || argc == 10) && strcmp(argv[1], "oaep-decrypt") == 0)) {
+        const int encrypting = argv[1][5] == 'e';
+        const int label_at = encrypting ? 4 : 5;
+        uint8_t *data = read_file(argv[label_at + 1], &len), *label = NULL;
+        size_t label_len = 0;
+        rsa_private_key priv;
+        rsa_public_key pub;
+        rsa_private_init(&priv);
+        rsa_public_init(&pub);
+        int ok = data != NULL && parse_bytes(argv[label_at], &label, &label_len) == 0 &&
+                 bi_from_hex(&pub.n, argv[2]) == 0 && bi_from_hex(&pub.e, argv[3]) == 0;
+        uint8_t out[RSA_MAX_BYTES];
+        int out_len = -1;
+        if (ok && encrypting) {
+            out_len = rsa_oaep_encrypt(&pub, data, len, label, label_len, out, sizeof out);
+        } else if (ok) {
+            bi_copy(&priv.n, &pub.n);
+            bi_copy(&priv.e, &pub.e);
+            ok = bi_from_hex(&priv.d, argv[4]) == 0;
+            if (ok && argc == 10) {
+                bigint one, p1, q1;
+                bi_init(&one);
+                bi_init(&p1);
+                bi_init(&q1);
+                bi_set_u32(&one, 1);
+                ok = bi_from_hex(&priv.p, argv[8]) == 0 && bi_from_hex(&priv.q, argv[9]) == 0;
+                bi_sub(&p1, &priv.p, &one);
+                bi_sub(&q1, &priv.q, &one);
+                bi_mod(&priv.dp, &priv.d, &p1);
+                bi_mod(&priv.dq, &priv.d, &q1);
+                bi_modinv(&priv.qinv, &priv.q, &priv.p);
+                bi_free(&one);
+                bi_free(&p1);
+                bi_free(&q1);
+            }
+            if (ok)
+                out_len = rsa_oaep_decrypt(&priv, data, len, label, label_len, out, sizeof out);
+        }
+        const int written = ok && out_len >= 0 && write_file(argv[label_at + 2], out, (size_t)out_len) == 0;
+        free(data);
+        free(label);
+        rsa_private_free(&priv);
+        rsa_public_free(&pub);
+        return written ? 0 : 1;
+    }
     fputs("usage: crypto_tool batch | sha256 FILE | hmac KEYHEX FILE | cmac KEYHEX FILE |\n"
-          "       cbc-encrypt KEYHEX IVHEX IN OUT | cbc-decrypt KEYHEX IVHEX IN OUT\n",
+          "       cbc-encrypt KEYHEX IVHEX IN OUT | cbc-decrypt KEYHEX IVHEX IN OUT |\n"
+          "       oaep-encrypt NHEX EHEX LABELHEX IN OUT | oaep-decrypt NHEX EHEX DHEX LABELHEX IN OUT [PHEX QHEX]\n",
           stderr);
     return 2;
 }

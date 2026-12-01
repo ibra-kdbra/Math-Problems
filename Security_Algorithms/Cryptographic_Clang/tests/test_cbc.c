@@ -3,6 +3,7 @@
  * 0 to 100 with exactly sized heap buffers (so AddressSanitizer catches any overrun), in-place use,
  * and rejection of bad lengths and bad padding. */
 #include "../src/cbc.h"
+#include "aes_reference.h"
 #include "testing.h"
 
 static const char *SP800_PLAIN = "6bc1bee22e409f96e93d7e117393172a ae2d8a571e03ac9c9eb76fac45af8e51"
@@ -55,7 +56,8 @@ static void check_round_trips(void)
 
 static void check_in_place(void)
 {
-    uint8_t key[16] = {1, 2, 3}, iv[16] = {9}, buf[48];
+    const uint8_t key[16] = {1, 2, 3}, iv[16] = {9};
+    uint8_t buf[48];
     const char *text = "thirty-three bytes of plain text!";
     memcpy(buf, text, 33);
     size_t len = 0;
@@ -68,7 +70,8 @@ static void check_in_place(void)
 /* encrypts one raw last block (no padding added) so that the decryptor sees exactly `last` */
 static int decrypts(const uint8_t last[16])
 {
-    uint8_t key[16] = {0x42}, iv[16] = {0}, block[16], out[16];
+    const uint8_t key[16] = {0x42}, iv[16] = {0};
+    uint8_t block[16], out[16];
     aes_key k;
     aes_set_key(&k, key, 16);
     aes_encrypt_block(&k, last, block); /* IV zero: C = AES(P) */
@@ -100,7 +103,8 @@ static void check_padding(void)
 
 static void check_bad_input(void)
 {
-    uint8_t key[16] = {0}, iv[16] = {0}, buf[32] = {0}, out[32];
+    const uint8_t key[16] = {0}, iv[16] = {0}, buf[32] = {0};
+    uint8_t out[32];
     size_t len;
     check(aes_cbc_decrypt(key, 16, iv, buf, 0, out, &len) == -1, "an empty ciphertext is rejected");
     check(aes_cbc_decrypt(key, 16, iv, buf, 15, out, &len) == -1 &&
@@ -108,6 +112,48 @@ static void check_bad_input(void)
           "ciphertexts of 15 and 17 bytes are rejected");
     check(aes_cbc_encrypt(key, 20, iv, buf, 16, out) == -1 && aes_cbc_decrypt(key, 20, iv, buf, 16, out, &len) == -1,
           "a 20-byte key is rejected");
+}
+
+/* Messages of 1 to 21 blocks plus padding, against CBC built from the reference block cipher: the
+ * four-block batches of the decryption must give the same plaintext as one block at a time, with the
+ * chaining across batch boundaries, also when decrypting in place. */
+static void against_reference(void)
+{
+    int enc_ok = 1, dec_ok = 1, inplace_ok = 1;
+    for (size_t len = 0; len <= 21 * 16; len += 7) {
+        uint8_t key[32], iv[16], msg[21 * 16 + 16], expected[21 * 16 + 16], got[21 * 16 + 16], back[21 * 16 + 16];
+        for (size_t i = 0; i < sizeof msg; i++)
+            msg[i] = (uint8_t)(i * 31 + len);
+        for (size_t i = 0; i < sizeof key; i++)
+            key[i] = (uint8_t)(i * 17 + len);
+        for (size_t i = 0; i < sizeof iv; i++)
+            iv[i] = (uint8_t)(i * 5 + 3);
+        const size_t key_len = len % 3 == 0 ? 16 : (len % 3 == 1 ? 24 : 32);
+        const size_t total = AES_CBC_OUTPUT_LEN(len);
+
+        aes_key slow;
+        ref_aes_set_key(&slow, key, key_len);
+        uint8_t chain[16], block[16];
+        memcpy(chain, iv, 16);
+        for (size_t done = 0; done < total; done += 16) {
+            for (size_t i = 0; i < 16; i++)
+                block[i] = (uint8_t)((done + i < len ? msg[done + i] : total - len) ^ chain[i]);
+            ref_aes_encrypt_block(&slow, block, chain);
+            memcpy(expected + done, chain, 16);
+        }
+        ref_aes_wipe_key(&slow);
+
+        enc_ok &= aes_cbc_encrypt(key, key_len, iv, msg, len, got) == 0 && memcmp(got, expected, total) == 0;
+        size_t out_len = 0;
+        dec_ok &= aes_cbc_decrypt(key, key_len, iv, expected, total, back, &out_len) == 0 && out_len == len &&
+                  memcmp(back, msg, len) == 0;
+        memcpy(back, expected, total);
+        inplace_ok &= aes_cbc_decrypt(key, key_len, iv, back, total, back, &out_len) == 0 && out_len == len &&
+                      memcmp(back, msg, len) == 0;
+    }
+    check(enc_ok, "CBC encryption of 0 to 336 bytes equals CBC over the reference block cipher");
+    check(dec_ok, "CBC decryption (four blocks at a time) equals the plaintext, across batch boundaries");
+    check(inplace_ok, "the same decrypting in place");
 }
 
 int main(void)
@@ -123,6 +169,7 @@ int main(void)
                 "39f23369a9d9bacfa530e26304231461 b2eb05e2c39be9fcda6c19078c6a9d1b");
     check_round_trips();
     check_in_place();
+    against_reference();
     check_padding();
     check_bad_input();
     return finish("AES-CBC");

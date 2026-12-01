@@ -1,7 +1,9 @@
 /* SPDX-License-Identifier: MIT
  * AES block cipher: FIPS-197 appendix C (one block per key size), appendix A (key expansion) and the
- * ECB vectors of NIST SP 800-38A F.1, encryption and decryption. */
+ * ECB vectors of NIST SP 800-38A F.1, encryption and decryption. The bitsliced implementation is
+ * also compared with the byte-at-a-time reference of aes_reference.h on random keys and blocks. */
 #include "../src/aes.h"
+#include "aes_reference.h"
 #include "testing.h"
 
 static const char *SP800_PLAIN = "6bc1bee22e409f96e93d7e117393172a ae2d8a571e03ac9c9eb76fac45af8e51"
@@ -35,6 +37,96 @@ static void check_last_round_key(const char *name, const char *key_hex, const ch
     aes_set_key(&k, key, key_len);
     check(equals_hex(k.round_keys + 16 * k.rounds, 16, last_hex), "%s: last round key, %u rounds", name,
           k.rounds);
+}
+
+/* xorshift64*: a repeatable stream of "random" bytes */
+static uint64_t rng_state = 0x9E3779B97F4A7C15ull;
+
+static void random_fill(uint8_t *p, size_t n)
+{
+    for (size_t i = 0; i < n; i++) {
+        rng_state ^= rng_state >> 12;
+        rng_state ^= rng_state << 25;
+        rng_state ^= rng_state >> 27;
+        p[i] = (uint8_t)((rng_state * 0x2545F4914F6CDD1Dull) >> 56);
+    }
+}
+
+static void against_reference(void)
+{
+    int keys_ok = 1, single_ok = 1, batch_ok = 1, inplace_ok = 1;
+    static const size_t key_lengths[] = {16, 24, 32};
+    for (size_t kl = 0; kl < 3; kl++) {
+        for (int trial = 0; trial < 150; trial++) {
+            uint8_t key[32], in[16 * 9], expected[16 * 9], got[16 * 9], copy[16 * 9];
+            aes_key fast, slow;
+            random_fill(key, sizeof key);
+            if (trial == 0)
+                memset(key, 0, sizeof key);
+            else if (trial == 1)
+                memset(key, 0xFF, sizeof key);
+            aes_set_key(&fast, key, key_lengths[kl]);
+            ref_aes_set_key(&slow, key, key_lengths[kl]);
+            keys_ok &= fast.rounds == slow.rounds && memcmp(fast.round_keys, slow.round_keys, 16 * (fast.rounds + 1)) == 0;
+
+            random_fill(in, sizeof in);
+            if (trial == 2)
+                memset(in, 0, sizeof in);
+            for (size_t b = 0; b < 9; b++) {
+                ref_aes_encrypt_block(&slow, in + 16 * b, expected + 16 * b);
+                aes_encrypt_block(&fast, in + 16 * b, got + 16 * b);
+            }
+            single_ok &= memcmp(expected, got, sizeof got) == 0;
+            for (size_t b = 0; b < 9; b++) {
+                ref_aes_decrypt_block(&slow, in + 16 * b, expected + 16 * b);
+                aes_decrypt_block(&fast, in + 16 * b, got + 16 * b);
+            }
+            single_ok &= memcmp(expected, got, sizeof got) == 0;
+
+            /* batches of every size, the blocks independent of each other and of their position */
+            for (size_t n = 0; n <= 9; n++) {
+                for (size_t b = 0; b < n; b++)
+                    ref_aes_encrypt_block(&slow, in + 16 * b, expected + 16 * b);
+                memset(got, 0xA5, sizeof got);
+                aes_encrypt_blocks(&fast, in, got, n);
+                batch_ok &= memcmp(expected, got, 16 * n) == 0 && (n == 9 || got[16 * n] == 0xA5);
+                for (size_t b = 0; b < n; b++)
+                    ref_aes_decrypt_block(&slow, in + 16 * b, expected + 16 * b);
+                aes_decrypt_blocks(&fast, in, got, n);
+                batch_ok &= memcmp(expected, got, 16 * n) == 0;
+                /* in place */
+                memcpy(copy, in, sizeof copy);
+                aes_encrypt_blocks(&fast, copy, copy, n);
+                aes_decrypt_blocks(&fast, copy, copy, n);
+                inplace_ok &= memcmp(copy, in, sizeof copy) == 0;
+            }
+            aes_wipe_key(&fast);
+            ref_aes_wipe_key(&slow);
+        }
+    }
+    check(keys_ok, "450 random keys (128, 192, 256 bits): the key schedule equals the reference");
+    check(single_ok, "450 keys x 9 random blocks: encryption and decryption equal the reference");
+    check(batch_ok, "batches of 0 to 9 blocks equal the reference block by block and write nothing beyond them");
+    check(inplace_ok, "batch encryption and decryption in place restore the input");
+
+    /* every byte value through SubBytes: the first round of an all-equal block depends only on S(b) */
+    int sbox_ok = 1;
+    const uint8_t key[16] = {0};
+    uint8_t block[16], a[16], b[16];
+    aes_key fast, slow;
+    aes_set_key(&fast, key, 16);
+    ref_aes_set_key(&slow, key, 16);
+    for (unsigned v = 0; v < 256; v++) {
+        memset(block, (int)v, sizeof block);
+        aes_encrypt_block(&fast, block, a);
+        ref_aes_encrypt_block(&slow, block, b);
+        sbox_ok &= memcmp(a, b, 16) == 0;
+        aes_decrypt_block(&fast, block, a);
+        ref_aes_decrypt_block(&slow, block, b);
+        sbox_ok &= memcmp(a, b, 16) == 0;
+    }
+    check(sbox_ok, "all 256 byte values in every position: equal to the reference in both directions");
+    aes_wipe_key(&fast);
 }
 
 int main(void)
@@ -92,5 +184,6 @@ int main(void)
     check(aes_set_key(&k, key, 0) == -1 && aes_set_key(&k, key, 15) == -1 && aes_set_key(&k, key, 20) == -1 &&
               aes_set_key(&k, key, 33) == -1,
           "key lengths other than 16, 24 and 32 bytes are rejected");
+    against_reference();
     return finish("AES");
 }

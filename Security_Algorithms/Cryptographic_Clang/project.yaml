@@ -4,13 +4,17 @@ schema: 1
 id: cryptographic-clang
 name: Cryptography in C
 summary: Readable C11 implementations of AES (CBC with PKCS#7, CMAC), SHA-256, HMAC-SHA-256, big integers with Montgomery
-  exponentiation and RSA (key generation, PKCS#1 v1.5 signatures, PEM export), checked against the standards, Python and OpenSSL.
+  exponentiation and RSA (key generation, CRT with blinding, PKCS#1 v1.5 signatures, OAEP encryption, textbook RSA on
+  decimal strings, PEM export), checked against the standards, Python and OpenSSL.
 domain: cryptography
 languages: [C]
 build:
   system: make
   commands: [make]
-run: {command: ./aes_client, gui: false, headless: ./aes_client && ./signature_client}
+  requires:
+    # for `make test`: the OpenSSL interoperability tests and the differential tests against Python
+    apt: [openssl, python3]
+run: {command: ./aes_client, gui: false, headless: ./aes_client && ./signature_client -b 1024}
 test: {command: make test}
 license: MIT
 upstream: null

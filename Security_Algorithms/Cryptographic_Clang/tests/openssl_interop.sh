@@ -1,6 +1,7 @@
 #!/bin/sh
 # Interoperability with the openssl command-line tool (OpenSSL 3): SHA-256, HMAC-SHA-256, AES-CMAC and
-# AES-CBC on random files of several sizes, then an RSA key and signature made by signature_client.
+# AES-CBC on random files of several sizes, then an RSA key, signature and OAEP encryption made with
+# signature_client and crypto_tool, and OpenSSL's OAEP ciphertexts decrypted here.
 # usage: openssl_interop.sh CRYPTO_TOOL SIGNATURE_CLIENT     (skipped when openssl is not installed)
 set -u
 tool=$1
@@ -66,6 +67,36 @@ if "$client" -b 1024 -m "interoperability test message" -o "$rsa" > "$dir/client
     openssl pkey -in "$rsa/private.pem" -pubout -out "$dir/derived.pem" && cmp -s "$dir/derived.pem" "$rsa/public.pem" &&
         v=1 || v=0
     report "$v" "the exported public key equals the one openssl derives from the private key"
+
+    # RSA-OAEP with SHA-256 in both directions. The key numbers come from the DER of the PKCS#1 file:
+    # asn1parse lists version, n, e, d, p, q, dp, dq and qinv as INTEGERs.
+    ints=$(openssl asn1parse -in "$rsa/private.pem" | sed -n 's/.*INTEGER *:\([0-9A-Fa-f]*\)$/\1/p')
+    n=$(echo "$ints" | sed -n 2p) e=$(echo "$ints" | sed -n 3p) d=$(echo "$ints" | sed -n 4p)
+    p=$(echo "$ints" | sed -n 5p) q=$(echo "$ints" | sed -n 6p)
+    ours_to_theirs=1 theirs_to_ours=1 crt_ok=1
+    for size in 0 1 20 61; do
+        head -c "$size" /dev/urandom > "$dir/oaep.msg"
+        for label in - 6c6162656c; do
+            label_opt="-pkeyopt rsa_oaep_label:$label"
+            [ "$label" = "-" ] && label_opt=""
+            # shellcheck disable=SC2086
+            "$tool" oaep-encrypt "$n" "$e" "$label" "$dir/oaep.msg" "$dir/oaep.ct" &&
+                openssl pkeyutl -decrypt -inkey "$rsa/private.pem" -pkeyopt rsa_padding_mode:oaep \
+                    -pkeyopt rsa_oaep_md:sha256 -pkeyopt rsa_mgf1_md:sha256 $label_opt -in "$dir/oaep.ct" \
+                    -out "$dir/oaep.back" 2> /dev/null && cmp -s "$dir/oaep.back" "$dir/oaep.msg" || ours_to_theirs=0
+            # shellcheck disable=SC2086
+            openssl pkeyutl -encrypt -pubin -inkey "$rsa/public.pem" -pkeyopt rsa_padding_mode:oaep \
+                -pkeyopt rsa_oaep_md:sha256 -pkeyopt rsa_mgf1_md:sha256 $label_opt -in "$dir/oaep.msg" \
+                -out "$dir/oaep.ct2" 2> /dev/null || theirs_to_ours=0
+            "$tool" oaep-decrypt "$n" "$e" "$d" "$label" "$dir/oaep.ct2" "$dir/oaep.back2" &&
+                cmp -s "$dir/oaep.back2" "$dir/oaep.msg" || theirs_to_ours=0
+            "$tool" oaep-decrypt "$n" "$e" "$d" "$label" "$dir/oaep.ct2" "$dir/oaep.back3" "$p" "$q" &&
+                cmp -s "$dir/oaep.back3" "$dir/oaep.msg" || crt_ok=0
+        done
+    done
+    report $ours_to_theirs "openssl pkeyutl decrypts the RSA-OAEP ciphertexts made here (SHA-256, with and without a label)"
+    report $theirs_to_ours "RSA-OAEP ciphertexts made by openssl pkeyutl decrypt here"
+    report $crt_ok "the same through the CRT path (p and q given)"
 else
     report 0 "signature_client -o"
     cat "$dir/client.log"

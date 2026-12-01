@@ -2,8 +2,9 @@
 """Differential tests of the C library against Python.
 
 Always: SHA-256 against hashlib, HMAC-SHA-256 against hmac, big-integer arithmetic against Python's
-integers, Miller-Rabin against a deterministic Python test, and RSA key generation and
-PKCS#1 v1.5 signatures against a direct Python implementation of RFC 8017.
+integers, Miller-Rabin against a deterministic Python test, and RSA key generation, PKCS#1 v1.5
+signatures (with and without the CRT parameters), RSA-OAEP and textbook RSA on decimal strings
+against direct Python implementations of RFC 8017.
 When the `cryptography` package is installed (pip install -r tests/requirements.txt): AES-CBC with
 PKCS#7, AES-CMAC and RSA signatures against it as well.
 
@@ -94,6 +95,24 @@ def pkcs1_sign(n, d, message):
     return pow(int.from_bytes(em, "big"), d, n).to_bytes(k, "big")
 
 
+def mgf1(seed, length):
+    """MGF1 with SHA-256 (RFC 8017, B.2.1)."""
+    out = b"".join(hashlib.sha256(seed + counter.to_bytes(4, "big")).digest()
+                   for counter in range((length + 31) // 32))
+    return out[:length]
+
+
+def oaep_encrypt(n, e, message, label, seed):
+    """RSAES-OAEP encryption with SHA-256, written out from RFC 8017 section 7.1.1."""
+    k = (n.bit_length() + 7) // 8
+    lhash = hashlib.sha256(label).digest()
+    db = lhash + b"\x00" * (k - len(message) - 66) + b"\x01" + message
+    masked_db = bytes(a ^ b for a, b in zip(db, mgf1(seed, len(db))))
+    masked_seed = bytes(a ^ b for a, b in zip(seed, mgf1(masked_db, 32)))
+    em = b"\x00" + masked_seed + masked_db
+    return pow(int.from_bytes(em, "big"), e, n).to_bytes(k, "big")
+
+
 def check_hashes(tool, rng):
     messages = [rng.randbytes(rng.choice([0, 1, 55, 56, 63, 64, 65, rng.randrange(300), 1000]))
                 for _ in range(300)]
@@ -177,6 +196,78 @@ def check_rsa(tool, rng):
     report(wrong == 0, f"{len(lines)} PKCS#1 v1.5 signatures and verifications equal a Python RFC 8017 "
                        f"implementation ({wrong} wrong)")
 
+    # the same signatures through the CRT path (p and q given), which must agree bit for bit
+    lines, expected = [], []
+    for n, e, d, p, q in ([int(x, 16) for x in key] for key in keys):
+        for _ in range(10):
+            message = rng.randbytes(rng.randrange(100))
+            lines.append(f"signcrt {n:x} {d:x} {p:x} {q:x} {h(message)}")
+            expected.append(pkcs1_sign(n, d, message).hex())
+    out = tool.run(lines)
+    wrong = sum(o != x for o, x in zip(out, expected))
+    report(wrong == 0, f"{len(lines)} signatures through the CRT path with blinding equal the Python ones "
+                       f"({wrong} wrong)")
+    return [[int(x, 16) for x in key] for key in keys]
+
+
+def check_oaep(tool, rng, keys):
+    lines, expected = [], []
+    for n, e, d, p, q in keys:
+        k = (n.bit_length() + 7) // 8
+        if k < 66:
+            continue  # a 512-bit modulus cannot hold the OAEP padding
+        for _ in range(12):
+            message = rng.randbytes(rng.choice([0, 1, 16, rng.randrange(k - 65)]))
+            label = rng.randbytes(rng.choice([0, 0, 1, 20]))
+            seed = rng.randbytes(32)
+            cipher = oaep_encrypt(n, e, message, label, seed)
+            lines.append(f"oaepenc {n:x} {e:x} {h(message)} {h(label)} {seed.hex()}")
+            expected.append(cipher.hex())
+            lines.append(f"oaepdec {n:x} {e:x} {d:x} {cipher.hex()} {h(label)}")
+            expected.append(h(message))
+            lines.append(f"oaepdeccrt {n:x} {e:x} {d:x} {p:x} {q:x} {cipher.hex()} {h(label)}")
+            expected.append(h(message))
+            flipped = bytearray(cipher)
+            flipped[rng.randrange(k)] ^= 1 << rng.randrange(8)
+            lines.append(f"oaepdec {n:x} {e:x} {d:x} {bytes(flipped).hex()} {h(label)}")
+            expected.append("error")
+            lines.append(f"oaepdec {n:x} {e:x} {d:x} {cipher.hex()} {label.hex() + '00'}")
+            expected.append("error")
+        too_long = rng.randbytes(k - 65)
+        lines.append(f"oaepenc {n:x} {e:x} {too_long.hex()} - {rng.randbytes(32).hex()}")
+        expected.append("error")
+    for length in (0, 1, 31, 32, 33, 100):
+        seed = rng.randbytes(rng.randrange(1, 40))
+        lines.append(f"mgf1 {seed.hex()} {length}")
+        expected.append(h(mgf1(seed, length)))
+    out = tool.run(lines)
+    wrong = [(l, o, x) for l, o, x in zip(lines, out, expected) if o != x]
+    report(not wrong, f"{len(lines)} RSA-OAEP encryptions (given seeds), decryptions with and without the CRT "
+                      f"parameters, damaged ciphertexts and MGF1 masks equal a Python RFC 8017 implementation "
+                      f"({len(wrong)} wrong)")
+    for l, o, x in wrong[:3]:
+        print(f"     {l[:100]}\n     got      {o[:80]}\n     expected {x[:80]}")
+
+
+def check_textbook(tool, rng, keys):
+    lines, expected = [], []
+    for n, e, d, _, _ in keys:
+        for _ in range(8):
+            m = rng.randrange(n)
+            c = pow(m, e, n)
+            lines += [f"textenc {m} {n} {e}", f"textdec {c} {n} {d}"]
+            expected += [str(c), str(m)]
+        lines += [f"textenc {n} {n} {e}", f"textenc {n + 5} {n} {e}", f"textenc 5 {n} 0", f"textenc 5 {n + 1} {e}"]
+        expected += ["too-large", "too-large", "error", "error"]
+    for n, e, d in ((3233, 17, 2753), (2 ** 127 - 1, 65537, pow(65537, -1, 2 ** 127 - 2))):
+        m = rng.randrange(n)
+        lines += [f"textenc {m} {n} {e}", f"textdec {pow(m, e, n)} {n} {d}"]
+        expected += [str(pow(m, e, n)), str(m)]
+    out = tool.run(lines)
+    wrong = sum(o != x for o, x in zip(out, expected))
+    report(wrong == 0, f"{len(lines)} textbook RSA operations on decimal strings equal Python's pow() and "
+                       f"refuse bad input ({wrong} wrong)")
+
 
 def check_with_cryptography(tool, rng):
     try:
@@ -218,10 +309,29 @@ def check_with_cryptography(tool, rng):
             signature = key.sign(message, rsa_padding.PKCS1v15(), hashes.SHA256())
             lines += [f"sign {n:x} {d:x} {h(message)}", f"verify {n:x} 10001 {h(message)} {signature.hex()}"]
             expected += [signature.hex(), "1"]
+    # OAEP: ciphertexts made by OpenSSL (through the package) decrypt here, in both key forms
+    for bits in (1024, 2048, 3072):
+        key = rsa.generate_private_key(public_exponent=65537, key_size=bits)
+        numbers = key.private_numbers()
+        n, e, d, p, q = numbers.public_numbers.n, 65537, numbers.d, numbers.p, numbers.q
+        for _ in range(3):
+            message = rng.randbytes(rng.randrange(bits // 8 - 66))
+            label = rng.choice([b"", b"label"])
+            oaep = rsa_padding.OAEP(mgf=rsa_padding.MGF1(hashes.SHA256()), algorithm=hashes.SHA256(),
+                                    label=label or None)
+            cipher = key.public_key().encrypt(message, oaep)
+            lines += [f"oaepdec {n:x} {e:x} {d:x} {cipher.hex()} {h(label)}",
+                      f"oaepdeccrt {n:x} {e:x} {d:x} {p:x} {q:x} {cipher.hex()} {h(label)}"]
+            expected += [h(message), h(message)]
+            # and ours decrypts in OpenSSL
+            ours = tool.run([f"oaepenc {n:x} {e:x} {h(message)} {h(label)} {rng.randbytes(32).hex()}"])[0]
+            lines.append("sha256 -")  # keeps the line counts of lines and expected equal
+            expected.append(hashlib.sha256(b"").hexdigest() if key.decrypt(bytes.fromhex(ours), oaep) == message
+                            else "OpenSSL could not decrypt")
     out = tool.run(lines)
     wrong = sum(o != x for o, x in zip(out, expected))
-    report(wrong == 0, f"RSA signatures with keys from the cryptography package (1024 to 3072 bits) are "
-                       f"identical, and verify ({wrong} wrong)")
+    report(wrong == 0, f"RSA signatures and OAEP ciphertexts with keys from the cryptography package (1024 to "
+                       f"3072 bits) are identical, verify and decrypt, in both directions ({wrong} wrong)")
 
 
 def main():
@@ -233,7 +343,9 @@ def main():
     tool = Tool(args.tool)
     check_hashes(tool, rng)
     check_bigint(tool, rng)
-    check_rsa(tool, rng)
+    keys = check_rsa(tool, rng)
+    check_oaep(tool, rng, keys)
+    check_textbook(tool, rng, keys)
     check_with_cryptography(tool, rng)
     print("differential tests: " + ("all passed" if failures == 0 else f"{failures} failed"))
     return 1 if failures else 0
