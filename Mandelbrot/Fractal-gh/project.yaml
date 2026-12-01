@@ -10,8 +10,8 @@ languages: [JavaScript, HTML, CSS]
 build: {system: static}
 run: {command: python3 -m http.server 8000, gui: true, headless: null}
 test: {command: node --test tests/fractal.test.js tests/smoke.test.js}
-license: GPL-3.0-only
-upstream: {url: 'https://github.com/rafgraph/fractal', author: Rafael Pedicini}
+license: MIT
+upstream: null
 concepts: [mandelbrot-set, escape-time-algorithm, complex-numbers, colour-mapping]
 related: [mandelbrot-coloring, mandelbrot-explorer, buddhabrot]
 docs: mandelbrot/fractal-gh

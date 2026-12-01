@@ -1,77 +1,57 @@
-<!DOCTYPE html>
-<html>
-  <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width">
-    <title>Mandelbrot Fractal</title>
-    <meta name="description" content="Mandelbrot fractal generator that draws the fractal and allows you to zoom in and explore the fractal. Code and color algorithm by Rafael Pedicini">
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Mandelbrot Fractal</title>
+  <meta name="description" content="Explore the Mandelbrot set in your browser: click or tap to zoom, fullscreen, no installation.">
+  <meta name="theme-color" content="#041a08">
+  <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <main id="launch-page">
+    <h1>Mandelbrot Fractal</h1>
+    <p class="lead">
+      The Mandelbrot set holds every complex number <i>c</i> for which the orbit of 0 under
+      <i>z</i>&nbsp;&rarr;&nbsp;<i>z</i><sup>2</sup>&nbsp;+&nbsp;<i>c</i> stays bounded.
+      Points outside are coloured by how many steps they take to escape.
+    </p>
 
-    <style>html{background-color: #C0C0C0;}</style>
+    <button id="launch-fractal" class="launch" type="button">Launch Fractal</button>
+    <p class="escape-times">
+      Higher maximum escape time (finer detail, slower):
+      <button type="button" data-escape-time="448">448</button>
+      <button type="button" data-escape-time="896">896</button>
+      <button type="button" data-escape-time="1792">1792</button>
+    </p>
 
-    <link rel="icon" type="image/svg+xml" href="favicon/green-grid.svg">
-    <link rel="alternate icon" type="image/png" href="favicon/green-grid-144-168-192-512x512.png">
-    <link rel="apple-touch-icon" href="favicon/green-grid-144-168-192-180x180.png">
-    <link rel="manifest" href="favicon/site.webmanifest">
-    <meta name="theme-color" content="#000000">
+    <table class="controls">
+      <caption>Controls</caption>
+      <thead>
+        <tr><th scope="col">Action</th><th scope="col">Mouse and keyboard</th><th scope="col">Touch</th></tr>
+      </thead>
+      <tbody>
+        <tr><th scope="row">Zoom in 5&times;</th><td>click the point</td><td>tap with 1 finger</td></tr>
+        <tr><th scope="row">Zoom out 5&times;</th><td>Alt (Option) + click</td><td>tap with 2 fingers</td></tr>
+        <tr><th scope="row">Whole set again</th><td>Shift + click</td><td>tap with 3 fingers</td></tr>
+        <tr><th scope="row">Back to this page</th><td>Esc</td><td>tap with 4 fingers</td></tr>
+      </tbody>
+    </table>
+    <p class="note">
+      The place you zoomed to is kept when you come back here, so you can relaunch it with a
+      different maximum escape time.
+    </p>
+  </main>
 
-    <link type="text/css" rel="stylesheet" href="app/app.css" media="screen" charset="utf-8">
+  <div id="stage" hidden>
+    <canvas id="fractal-canvas" aria-label="The Mandelbrot set"></canvas>
+    <div id="drawing" role="status" hidden>Drawing&hellip;</div>
+  </div>
 
-  </head>
-  <body>
-
-    <div id="launch-page">
-
-      <img src="./imgs/clear-green-only-64colors-2000px.png" id="fractal-background" />
-
-      <main class="clear-fix">
-        <a id="launch-fractal">
-          <div id="fractal-title">Mandelbrot Fractal</div>
-          <div id="launch-text" class="link">Launch Fractal</div>
-        </a>
-        <a
-          id="credit-line"
-          href="https://github.com/rafgraph/fractal"
-          target="_blank"
-          >Code and color algorithm by <span class="link">Rafael Pedicini</span>
-        </a>
-      </main>
-
-      <div id="launch-detailed-fractal">
-        launch higher escape time fractal -
-        <a id="448-escape-time" class="link">448</a>
-         -
-        <a id="896-escape-time" class="link">896</a>
-         -
-        <a id="1792-escape-time" class="link">1792</a>
-         - slow!
-      </div>
-    </div>
-
-    <div id="fractal-graphics">
-      <canvas id="fractal-canvas"></canvas>
-      <div id="loading-fractal">
-        <div id="loading-frac-text">
-          <div id="loading-frac-title">loading fractal...</div>
-          <div id="zoom-in-info">click to zoom in</div>
-          <div id="zoom-out-info">option-click to zoom out</div>
-          <div id="reset-info">shift-click to reset</div>
-          <div id="exit-info">esc key to exit</div>
-        </div>
-      </div>
-    </div>
-
-    <script type="text/javascript" src="app/fractal.js"></script>
-    <script type="text/javascript" src="app/app.js"></script>
-    <script type="text/javascript">
-      (function() {
-        'use strict';
-        function startApp(){
-          window.mandelbrotFractal.runningApp = new mandelbrotFractal.App();
-          document.removeEventListener("DOMContentLoaded", startApp);
-        }
-        document.addEventListener("DOMContentLoaded", startApp);
-      }())
-    </script>
-
-  </body>
+  <script src="js/mandelbrot.js"></script>
+  <script src="js/viewer.js"></script>
+</body>
 </html>

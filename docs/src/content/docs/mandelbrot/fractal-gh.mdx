@@ -3,14 +3,14 @@ title: Mandelbrot Fractal (web)
 description: A browser app in plain JavaScript (no libraries or build step) that draws the Mandelbrot set on a canvas and lets you zoom in and explore it, with fullscreen and multi-touch support.
 ---
 
-import { Album, ControlsTable, GroupName, NumberWrapper, TextBlock } from '../../../components/components'
-import { fractalghSamples} from '../../../data/albumImages.ts'
+import { Album, ControlsTable, GroupName, TextBlock } from '../../../components/components'
+import { fractalghSamples } from '../../../data/albumImages.ts'
 
 export const fractalControls = [
-  { key: 'Launch Fractal', description: 'Open the fractal in fullscreen (448, 896 or 1792 for a higher maximum escape time)' },
-  { key: 'Click / 1-finger tap', description: 'Zoom in 5x on that point' },
-  { key: 'Option-click / 2-finger tap', description: 'Zoom out 5x (from the clicked point, or the centre for a tap)' },
-  { key: 'Shift-click / 3-finger tap', description: 'Back to the starting view' },
+  { key: 'Launch Fractal', description: 'Open the fractal fullscreen (448, 896 or 1792 for a higher maximum escape time)' },
+  { key: 'Click / 1-finger tap', description: 'Zoom in 5x, centred on that point' },
+  { key: 'Alt-click / 2-finger tap', description: 'Zoom out 5x (centred on the clicked point, or about the centre for a tap)' },
+  { key: 'Shift-click / 3-finger tap', description: 'Show the whole set again' },
   { key: 'Esc / 4-finger tap', description: 'Leave fullscreen and return to the launch page' },
 ];
 
@@ -20,17 +20,10 @@ export const fractalControls = [
 </div>
 
 <TextBlock size="lg" maxWidth="3xl" isProse invertInDark>
-JavaScript app that draws the Mandelbrot fractal and allows you to zoom in and explore the fractal (no libraries or build step). 
-Launches in fullscreen mode for maximum impact on desktop, and has a responsive mobile compatible design with 
-a multi-touch interface on mobile devices.
+A browser app that draws the Mandelbrot set on a canvas and lets you dive into it with clicks or taps. It is plain HTML, CSS and JavaScript with no libraries and no build step. The picture opens fullscreen on desktop, and on phones and tablets the number of fingers in a tap picks the action.
 </TextBlock>
 
-<Album title="Fractals Album" images={fractalghSamples} columns={2} />
-
-<TextBlock size="lg" maxWidth="3xl" isProse invertInDark>
-The coloring algorithm adjusts to the number of colors needed (i.e. the maximum escape time for the Mandelbrot set generation). 
-See below for more info on the coloring algorithm.
-</TextBlock>
+<Album title="Launch page and views of the set" images={fractalghSamples} columns={2} />
 
 ## Run Locally
 
@@ -43,194 +36,86 @@ python3 -m http.server 8000
 ```
 
 <TextBlock size="sm" maxWidth="3xl" isProse invertInDark>
-All paths in the page are relative, so the app also works from a sub-folder of a web site or straight from disk (`index.html`).
+All paths in the page are relative, so the app also works from a sub-folder of a web site or straight from disk (`index.html`). On static hosts such as GitHub Pages, `404.html` walks up a missing URL and sends the browser to the nearest folder that holds the app.
 </TextBlock>
 
 ## Controls
 
 <ControlsTable controls={fractalControls} />
 
+<TextBlock size="sm" maxWidth="3xl" isProse invertInDark>
+The maximum escape time is 224 by default. The view is kept when you go back to the launch page, so you can relaunch the same place with a higher maximum escape time for more detail.
+</TextBlock>
+
 ## The Maths
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-Each canvas pixel is a point $c = x + iy$ of the complex plane, with the largest imaginary part at the top. The app iterates
+Each canvas pixel is a point $c = x + iy$ of the complex plane, with the largest imaginary part at the top. Starting from $z_0 = 0$ the app iterates
 
 $$
 z_{n+1} = z_n^2 + c
 $$
 
-starting from $z = c$ and counts the steps while $|z| < 2$, up to the maximum escape time (224 by default). Points that reach the maximum are taken to be in the set and drawn dark green, escape times of 2 or less are black, and the rest are coloured by the algorithm below. The default view, $-2.1 \le x \le 0.8$ and $-1.2 \le y \le 1.2$, is widened along one axis to match the canvas aspect ratio, and every zoom keeps that ratio.
+and records the escape time
+
+$$
+n(c) = \min\bigl(M,\ \min\{\, n \ge 1 : |z_n| > 2 \,\}\bigr)
+$$
+
+where $M$ is the maximum escape time. Once $|z_n| > 2$ (with $|c| \le 2$), $|z_{n+1}| \ge |z_n|^2 - |c| > |z_n|$ and the orbit runs off to infinity; a point with $|c| > 2$ escapes at the first step. The test is written $x_n^2 + y_n^2 > 4$ and the squares are reused in the next step. Points with $n(c) = M$ are taken to be in the set and drawn dark green.
 </TextBlock>
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-<NumberWrapper content={`By default the maximum escape time is 224, but you can select 448, 896, or 1792 via the higher escape time links on the launch page. Note that if you zoom in on the fractal and exit back to the launch page, and then select a different escape time, it will launch and redraw the fractal in the same place that you had zoomed in on, just with a different maximum escape time (and different coloring). The code is split into two independent parts: app.js and fractal.js. The app handles all the setup and user interaction, and communicates these to the fractal using the fractal's api. The fractal just calculates and draws itself based on the settings it receives from the app.`} />
+Points of the main cardioid (the image of $|w| \le 1$ under $w \mapsto w/2 - w^2/4$) and of the period-2 disc $|c + 1| \le \tfrac14$ never escape. With $q = (x - \tfrac14)^2 + y^2$ they satisfy $q\,(q + x - \tfrac14) \le \tfrac14 y^2$ or $(x + 1)^2 + y^2 \le \tfrac{1}{16}$, so they are recognised without iterating, which saves the full $M$ steps on a large share of most views.
 </TextBlock>
 
-## Fractal API
-<TextBlock size="lg" maxWidth="3xl" isProse invertInDark>
-fractal.js is designed to work independently from app.js and can easily be integrated into any project. 
-It provides an api through its update function, which takes an options object that instructs
-the fractal how to adjust itself before it re-renders.
+<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
+The default view, $-2.1 \le x \le 0.8$ and $-1.2 \le y \le 1.2$, is widened about its centre along one axis to match the shape of the canvas, so the set is never stretched. The canvas has one pixel per device pixel and each pixel is sampled at its centre.
 </TextBlock>
 
-```js
-// create fractal object, send it an HTML canvas element
-// on which it will draw itself
-var fractal = new Fractal(fractalCanvasElement);
+### Colouring
 
-// tell the fractal to update itself based on the options sent
-// it will only redraw itself if necessary
-fractal.update(options);
-```
+<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
+The palette is a path along the edges of the RGB colour cube that visits all eight corners:
 
-```js
-// fractal api as an options object
-// all keys are optional
-var options = {
+$$
+\text{black} \to \text{green} \to \text{cyan} \to \text{blue} \to \text{magenta} \to \text{red} \to \text{yellow} \to \text{white}
+$$
 
-  // set size of canvas
-  // set pixel width of canvas
-  pxWidth: number, // e.g. 2880
-
-  // set pixel height of canvas
-  pxHeight: number, // e.g. 1800
-
-
-  // reset to default settings (coordinates, max escape time, and
-  // starting options - does not reset canvas size)
-  defaults: true,
-
-  // reset to default cartesian coordinates (shows the whole fractal)
-  resetToDefaultCords: true,
-
-  // draw the fractal at these specific cartesian coordinates
-  cords: {  
-    xCartMin: number, // e.g. -2.1
-    xCartMax: number, // e.g. 0.8,
-    yCartMin: number, // e.g. -1.2,
-    yCartMax: number // e.g. 1.2
-  },
-
-  // set the maximum escape time
-  // numbers < 14 will be converted to 14
-  // numbers > 1792 will be converted to 1792
-  maxEscapeTime: number, // e.g. 224
-
-  // pixel coordinates on canvas of point to zoom in on
-  zoomInPxPoint: {
-    xPx: number, // e.g. 100
-    yPx: number // e.g. 100
-  },
-
-  // pixel coordinates on canvas of point to zoom out from
-  zoomOutPxPoint: {
-    xPx: number, // e.g. 100
-    yPx: number // e.g. 100
-  },
-
-  // pixel coordinates of rectangle on canvas to zoom in on
-  zoomInPxBox: {
-    xPxMin: number, // e.g. 50
-    xPxMax: number, // e.g. 100
-    yPxMin: number, // e.g. 50
-    yPxMax: number // e.g. 100
-  },
-
-  // set the current options as the starting options
-  // the fractal resets to its starting options when told to reset
-  setAsStartingOptions: bool, // e.g. true
-
-  // reset cartesian coordinates to starting cartesian coordinates
-  resetCords: bool, // e.g. true
-
-  // reset the max escape time to the starting max escape time
-  resetMaxEscapeTime: bool, // e.g. true
-
-  // draw with distortion if the ratio of canvas width/height doesn't
-  // match the ratio of cartesian coordinates width/height
-  // by default (if this is omitted or false) the cartesian coordinates are
-  // adjusted to match the ratio of the canvas width/height to avoid distortion
-  distortion: bool // e.g. true
-}
-```
-
-### Coloring Algorithm
-<TextBlock size="lg" maxWidth="3xl" isProse invertInDark>
-<NumberWrapper content={`Start with 2 of the 3 red, green and blue values fixed at either 0 or 255, 
-then increase the other R, G or B value in a given number of increments based on the number of colors needed, 
-repeat this for seven cases and you get a maximum of 1792 colors (7*256). Note that white repeats 3 times, at the end of cases 2, 4 and 6.
-`}/>
+Neighbouring corners differ in a single channel (as bit patterns the corners form a Gray code), so each of the 7 segments ramps one channel. The escape times $1, \dots, M - 1$ are spread evenly over the path: with $s = M/7$ escape times per segment, escape time $n$ lies in segment $\lfloor n/s \rfloor$ at level $\lfloor 256\,(n \bmod s)/s \rfloor$ of that segment's channel. A segment has at most 256 levels, so $M$ is at most $7 \cdot 256 = 1792$; it is at least 14 and rounded down to a multiple of 7. A larger $M$ spreads the same path over more escape times, so changing it changes the colouring as well as the detail.
 </TextBlock>
 
-<TextBlock size="sm" weight="medium" textAlign="center" tag="Case" maxWidth="xl" isProse invertInDark>
-The seven case are:  
-case 0: R=0, B=0, increase green from 0 to 255  
-case 1: R=0 G=255, increase blue from 0 to 255  
-case 2: G=255, B=255, increase red form 0 to 255  
-case 3: G=0, B=255, increase red from 0 to 255  
-case 4: R=255, B=255, increase green from 0 to 255  
-case 5: R=255, B=0, increase green from 0 to 255  
-case 6: R=255, G=255, increase blue from 0 to 255
+## Renderer API
+
+<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
+The page is split into `js/mandelbrot.js`, the renderer, which touches no DOM while it loads, and `js/viewer.js`, which handles the launch page, fullscreen and input and talks to the renderer only through `update()`.
 </TextBlock>
 
 ```js
-Fractal.prototype.rgbNum = function(escapeTime){
-  if (escapeTime <= 2) {
-    //pin all escape times less than 3 to black
-    return [0, 0, 0];
-  } else if (escapeTime === this.maxEscapeTime) {
-    //normally this would be white, but that's too much white, so override
-    return [0, 25, 0];
-  }
-
-  var redNum;
-  var greenNum;
-  var blueNum;
-  var rgbIncrements = Math.floor(((this.maxEscapeTime) / 7));
-  var caseNum = Math.floor(escapeTime / rgbIncrements);
-  var remainNum = escapeTime % rgbIncrements;
-
-  switch (caseNum) {
-    case 0:
-      redNum = 0;
-      greenNum = Math.floor(256 / rgbIncrements) * remainNum;
-      blueNum = 0;
-      break;
-    case 1:
-      redNum = 0;
-      greenNum = 255;
-      blueNum = Math.floor(256 / rgbIncrements) * remainNum;
-      break;
-    case 2:
-      redNum = Math.floor(256 / rgbIncrements) * remainNum;
-      greenNum = 255;
-      blueNum = 255;
-      break;
-    case 3:
-      redNum = Math.floor(256 / rgbIncrements) * remainNum;
-      greenNum = 0;
-      blueNum = 255;
-      break;
-    case 4:
-      redNum = 255;
-      greenNum = Math.floor(256 / rgbIncrements) * remainNum;
-      blueNum = 255;
-      break;
-    case 5:
-      redNum = 255;
-      greenNum = Math.floor(256 / rgbIncrements) * remainNum;
-      blueNum = 0;
-      break;
-    case 6:
-      redNum = 255;
-      greenNum = 255;
-      blueNum = Math.floor(256 / rgbIncrements) * remainNum;
-      break;
-  }
-
-  return [redNum, greenNum, blueNum];
-};
+const fractal = new mandelbrot.Fractal(canvas); // window.mandelbrot.Fractal
+fractal.update({ pxWidth: 1600, pxHeight: 1000, maxEscapeTime: 448 }); // true if it redrew
 ```
+
+<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
+`update(options)` applies the options it is given, in the order of the table, and redraws once if anything changed. Every option is optional.
+</TextBlock>
+
+| Option | Effect |
+| --- | --- |
+| `distortion: bool` | `true` shows rectangles as given even if their shape differs from the canvas; `false` (default) widens them to fit |
+| `pxWidth`, `pxHeight` | Resize the canvas, refitting the last requested rectangle |
+| `defaults: true` | Default view and maximum escape time, which also become the starting options |
+| `resetToDefaultCords: true` | Default view |
+| `resetCords: true`, `resetMaxEscapeTime: true` | Back to the starting view / maximum escape time |
+| `cords: {xCartMin, xCartMax, yCartMin, yCartMax}` | Show this rectangle of the plane |
+| `maxEscapeTime: number` | Set $M$ (clamped to 14-1792, rounded down to a multiple of 7) |
+| `zoomInPxPoint` / `zoomOutPxPoint: {xPx, yPx}` | Zoom in / out 5x, centred on the plane point under that canvas position |
+| `zoomInPxBox: {xPxMin, xPxMax, yPxMin, yPxMax}` | Show the plane rectangle under that canvas box |
+| `setAsStartingOptions: true` | Remember the current view and $M$ as the starting options |
+
+<TextBlock size="sm" maxWidth="3xl" isProse invertInDark>
+A draw runs on the main thread. The viewer shows a "Drawing…" sign first, merges requests made before the draw starts, and ignores clicks made while the page was busy. In headless Chromium a 2880 × 1800 canvas takes about 0.2 s at $M = 224$ and 0.7 s at $M = 1792$.
+</TextBlock>
 
 ## Tests
 
@@ -239,9 +124,5 @@ node --test tests/fractal.test.js tests/smoke.test.js
 ```
 
 <TextBlock size="sm" maxWidth="3xl" isProse invertInDark>
-The unit tests run `app/fractal.js` in Node and check escape times of known points (0, -1, -1.5, 1/4 and i are in the set), the escape-time limits, the colours and the pixel-to-plane mapping. The smoke test serves the app under a sub-path and drives it in headless Chromium with Playwright; it is skipped when Playwright is not installed.
+The unit tests run `js/mandelbrot.js` in Node and check escape times of known points (0, −1, −1.5, −1.75, −2, 1/4, $i$ and a period-3 centre are inside; $c = 1$ escapes after 3 steps) and of 500 points against an independent loop, the limits on $M$, the palette, the pixel mapping and aspect fitting, point and box zooms, resets and resizing, and the orientation of the drawn image. The smoke test serves the app under a sub-path and drives it in headless Chromium with Playwright: clicks, Alt- and Shift-clicks, 1- to 4-finger taps, relaunching, Esc and the 404 redirect, with an empty console. It is skipped when Playwright is not installed.
 </TextBlock>
-
-## Credits
-
-The app and its colouring algorithm are [rafgraph/fractal](https://github.com/rafgraph/fractal) by Rafael Pedicini, licensed under GPL-3.0, with small fixes in this repository (relative paths, the imaginary axis pointing up, tests).

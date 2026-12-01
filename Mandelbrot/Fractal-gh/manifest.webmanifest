@@ -1,0 +1,15 @@
+{
+  "name": "Mandelbrot Fractal",
+  "short_name": "Mandelbrot",
+  "description": "Explore the Mandelbrot set: click or tap to zoom.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "background_color": "#010802",
+  "theme_color": "#041a08",
+  "icons": [
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "icons/icon-180.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

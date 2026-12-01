@@ -1,0 +1,169 @@
+:root {
+  color-scheme: dark;
+  --ink: #e6f5e8;
+  --muted: #9fc3a5;
+  --accent: #3ddc62;
+  --accent-ink: #021006;
+  --panel: rgba(6, 30, 12, 0.78);
+  --line: rgba(61, 220, 98, 0.28);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+  background: #010802;
+  color: var(--ink);
+  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+body {
+  background:
+    radial-gradient(ellipse at 70% 30%, rgba(0, 120, 40, 0.35), transparent 60%),
+    radial-gradient(ellipse at 20% 80%, rgba(0, 70, 90, 0.3), transparent 55%),
+    #010802;
+  background-attachment: fixed;
+}
+
+/* --- launch page ------------------------------------------------------------------------- */
+
+#launch-page {
+  max-width: 44rem;
+  margin: 0 auto;
+  padding: max(2rem, env(safe-area-inset-top)) 1.25rem 3rem;
+  text-align: center;
+}
+
+h1 {
+  margin: 1rem 0 0.5rem;
+  font-size: clamp(2rem, 7vw, 3.25rem);
+  letter-spacing: 0.02em;
+  color: var(--accent);
+}
+
+.lead {
+  color: var(--muted);
+  margin: 0 auto 2rem;
+  max-width: 36rem;
+}
+
+button {
+  font: inherit;
+  cursor: pointer;
+  border-radius: 999px;
+  border: 1px solid var(--accent);
+  background: transparent;
+  color: var(--ink);
+  padding: 0.25rem 0.9rem;
+  margin: 0.15rem;
+}
+
+button:hover,
+button:focus-visible {
+  background: rgba(61, 220, 98, 0.15);
+  outline: none;
+}
+
+button.launch {
+  font-size: 1.35rem;
+  font-weight: 600;
+  padding: 0.8rem 2.4rem;
+  background: var(--accent);
+  color: var(--accent-ink);
+  box-shadow: 0 0 2rem rgba(61, 220, 98, 0.35);
+}
+
+button.launch:hover,
+button.launch:focus-visible {
+  background: #63ef83;
+}
+
+.escape-times {
+  color: var(--muted);
+  margin: 1.25rem 0 2.5rem;
+}
+
+table.controls {
+  margin: 0 auto;
+  border-collapse: collapse;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  overflow: hidden;
+  text-align: left;
+  font-size: 0.95rem;
+}
+
+table.controls caption {
+  font-weight: 600;
+  padding-bottom: 0.5rem;
+  color: var(--accent);
+}
+
+table.controls th,
+table.controls td {
+  padding: 0.45rem 0.9rem;
+  border-top: 1px solid var(--line);
+}
+
+table.controls thead th {
+  border-top: none;
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.note {
+  color: var(--muted);
+  font-size: 0.9rem;
+  margin-top: 1.5rem;
+}
+
+/* --- the fractal ---------------------------------------------------------------------------- */
+
+body.exploring {
+  overflow: hidden;
+}
+
+#stage {
+  position: fixed;
+  inset: 0;
+  background: #000;
+}
+
+#fractal-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+#drawing {
+  position: absolute;
+  left: 50%;
+  bottom: max(1.5rem, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  padding: 0.35rem 1.1rem;
+  border-radius: 999px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  pointer-events: none;
+}
+
+@media (max-width: 30rem) {
+  table.controls th,
+  table.controls td {
+    padding: 0.4rem 0.5rem;
+  }
+}

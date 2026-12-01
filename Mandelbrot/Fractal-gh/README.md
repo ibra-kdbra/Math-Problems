@@ -1,14 +1,10 @@
 # Mandelbrot Fractal Generator
 
-JavaScript app that draws the Mandelbrot fractal and allows you to zoom in and explore the fractal (no libraries or build step: plain HTML, CSS and JavaScript). Launches in fullscreen mode for maximum impact on desktop, and has a responsive mobile compatible design with a multi-touch interface on mobile devices.
+A browser app that draws the Mandelbrot set on a canvas and lets you dive into it with clicks or
+taps. It is plain HTML, CSS and JavaScript with no libraries and no build step. The picture opens
+fullscreen on desktop, and on phones and tablets the number of fingers in a tap picks the action.
 
-![fractal-screenshot-from-iphone6-1](./screenshots/fractal-1.jpg)
-
-The coloring algorithm adjusts to the number of colors needed (i.e. the maximum escape time for the Mandelbrot set generation). See below for more info on the coloring algorithm.
-
-By default the maximum escape time is 224, but you can select 448, 896, or 1792 via the higher escape time links on the launch page. Note that if you zoom in on the fractal and exit back to the launch page, and then select a different escape time, it will launch and redraw the fractal in the same place that you had zoomed in on, just with a different maximum escape time (and different coloring).
-
-The code is split into two independent parts: app.js and fractal.js. The app handles all the setup and user interaction, and communicates these to the fractal using the fractal's api. The fractal just calculates and draws itself based on the settings it receives from the app.
+<img src="screenshots/whole-set.jpg" alt="The whole Mandelbrot set" width="600">
 
 ## Run locally
 
@@ -20,27 +16,93 @@ python3 -m http.server 8000
 ```
 
 All paths in the page are relative, so it also works from a sub-folder of a web site, and opening
-`index.html` directly from disk works too. `404.html` is for static hosts such as GitHub Pages: it sends
-a missing URL back to the nearest folder that holds the app.
+`index.html` straight from disk works too. `404.html` is for static hosts such as GitHub Pages,
+which serve it for every missing URL: it walks up the missing path and sends the browser to the
+nearest folder that holds the app.
 
 ## Controls
 
 | Action | Mouse and keyboard | Touch |
 | --- | --- | --- |
-| Launch | "Launch Fractal" (or 448 / 896 / 1792 for a higher escape time) | tap |
-| Zoom in 5x on a point | click | tap with 1 finger |
-| Zoom out 5x | option-click (alt-click) on a point | tap with 2 fingers (zooms out from the centre) |
-| Reset to the starting view | shift-click | tap with 3 fingers |
-| Back to the launch page | Esc (leaves fullscreen) | tap with 4 fingers |
+| Launch | "Launch Fractal", or 448 / 896 / 1792 for a higher maximum escape time | tap |
+| Zoom in 5x, centred on a point | click | tap with 1 finger |
+| Zoom out 5x | Alt-click (Option-click), centred on the point | tap with 2 fingers (about the centre) |
+| Whole set again | Shift-click | tap with 3 fingers |
+| Back to the launch page | Esc (also leaves fullscreen) | tap with 4 fingers |
 
-## The maths
+The launch buttons set the maximum escape time (224 by default). The view is kept when you go
+back to the launch page, so you can relaunch the same place with more detail.
 
-Each pixel is a point c = x + iy of the complex plane; the top of the canvas shows the largest
-imaginary part. The escape time counts the steps of z<sub>n+1</sub> = z<sub>n</sub><sup>2</sup> + c,
-starting from z = c, while |z| < 2, up to the maximum escape time. Points that reach the maximum are
-taken to be in the set and drawn dark green; escape times of 2 or less are drawn black and the rest
-with the colouring algorithm below. The default view, x from -2.1 to 0.8 and y from -1.2 to 1.2, is
-widened along one axis to match the canvas aspect ratio.
+## The mathematics
+
+**Escape time.** Each pixel is a point $c = x + iy$ of the complex plane, with the imaginary axis
+pointing up. Starting from $z_0 = 0$ the app iterates
+
+$$z_{n+1} = z_n^2 + c$$
+
+and records the escape time $n(c) = \min(M, \min\{n \ge 1 : |z_n| > 2\})$, where $M$ is the
+maximum escape time. Once $|z_n| > 2$ (with $|c| \le 2$) we have
+$|z_{n+1}| \ge |z_n|^2 - |c| > |z_n|$, so the orbit runs off to infinity; a point with $|c| > 2$
+escapes at the first step. The test is written $x_n^2 + y_n^2 > 4$, and the squares are reused in
+the next step. Points with $n(c) = M$ are taken to be in the set and drawn dark green.
+
+**Skipping the big components.** Points of the main cardioid (the image of $|w| \le 1$ under
+$w \mapsto w/2 - w^2/4$) and of the period-2 disc $|c + 1| \le \tfrac14$ never escape. With
+$q = (x - \tfrac14)^2 + y^2$ they satisfy $q\,(q + x - \tfrac14) \le \tfrac14 y^2$ or
+$(x + 1)^2 + y^2 \le \tfrac1{16}$, so they get $n = M$ without iterating.
+
+**Colours.** The palette is a path along the edges of the RGB colour cube that visits all eight
+corners, black → green → cyan → blue → magenta → red → yellow → white. Neighbouring corners differ
+in one channel (the corners form a Gray code), so each of the 7 segments ramps a single channel.
+The escape times $1 \dots M - 1$ are spread evenly over the path: with $s = M/7$ steps per segment,
+escape time $n$ lies in segment $\lfloor n/s \rfloor$ at level $\lfloor 256\,(n \bmod s)/s \rfloor$
+of that channel. A segment has at most 256 levels, which is why $M$ is limited to
+$7 \cdot 256 = 1792$; it is at least 14 and rounded down to a multiple of 7. A larger $M$ therefore
+spreads the same colours over more escape times, so the colouring changes with it.
+
+**View.** The default view, $-2.1 \le x \le 0.8$ and $-1.2 \le y \le 1.2$, is widened about its
+centre along one axis to match the shape of the canvas, so the set is never stretched. The canvas
+has one pixel per device pixel, and every pixel is sampled at its centre.
+
+## Code
+
+| File | Contents |
+| --- | --- |
+| `index.html`, `css/style.css` | the launch page and the fullscreen stage |
+| `js/mandelbrot.js` | the renderer: `Fractal` with its `update(options)` API (no DOM access when it loads) |
+| `js/viewer.js` | launch page, fullscreen, mouse and touch input, the "Drawing…" sign |
+| `404.html` | sends missing URLs back to the app |
+| `manifest.webmanifest`, `icons/` | web app manifest and icons (the icon is the main cardioid, the period-2 disc and two period-3 bulbs) |
+
+A draw runs on the main thread; the viewer shows the "Drawing…" sign first, merges requests made
+before the draw starts, and ignores clicks made while the page was busy. In headless Chromium a
+2880 x 1800 canvas takes about 0.2 s at $M = 224$ and 0.7 s at $M = 1792$.
+
+### Renderer API
+
+```js
+const fractal = new mandelbrot.Fractal(canvas); // window.mandelbrot.Fractal
+fractal.update({ pxWidth: 1600, pxHeight: 1000, maxEscapeTime: 448 }); // true if it redrew
+```
+
+`update(options)` applies the options it is given, in the order below, and redraws once if
+anything changed. Every option is optional.
+
+| Option | Effect |
+| --- | --- |
+| `distortion: bool` | `true` shows rectangles as given, even if their shape differs from the canvas; `false` (default) widens them to fit |
+| `pxWidth`, `pxHeight` | resize the canvas, refitting the last requested rectangle |
+| `defaults: true` | default view and maximum escape time, which also become the starting options |
+| `resetToDefaultCords: true` | default view |
+| `resetCords: true`, `resetMaxEscapeTime: true` | back to the starting view / maximum escape time |
+| `cords: {xCartMin, xCartMax, yCartMin, yCartMax}` | show this rectangle of the plane |
+| `maxEscapeTime: number` | set $M$ (clamped to 14-1792, rounded down to a multiple of 7) |
+| `zoomInPxPoint: {xPx, yPx}` / `zoomOutPxPoint: {xPx, yPx}` | zoom in / out 5x, centred on the plane point under that canvas position |
+| `zoomInPxBox: {xPxMin, xPxMax, yPxMin, yPxMax}` | show the plane rectangle under that canvas box |
+| `setAsStartingOptions: true` | remember the current view and $M$ as the starting options |
+
+The renderer also exposes `cords` (the rectangle shown), `maxEscapeTime`, `escapeTime(x, y)`,
+`colour(n)`, `pixelToX(px)` and `pixelToY(py)`.
 
 ## Tests
 
@@ -48,204 +110,22 @@ widened along one axis to match the canvas aspect ratio.
 node --test tests/fractal.test.js tests/smoke.test.js
 ```
 
-`tests/fractal.test.js` checks the escape times, colours and coordinate mapping of `app/fractal.js` in
-Node (version 20 or newer, no packages needed). `tests/smoke.test.js` serves the app under a sub-path and
-drives it in headless Chromium through [Playwright](https://playwright.dev/) (icons and manifest load,
-the canvas is drawn, a click near the top zooms into Im(c) > 0, no console output or errors, a missing
-URL leads back to the app); it is skipped when the `playwright` package is not installed.
+`tests/fractal.test.js` runs `js/mandelbrot.js` in Node 20 or newer (no packages): escape times of
+known points (0, -1, -1.5, -1.75, -2, 1/4, $i$ and a period-3 centre are inside; 1 escapes after 3
+steps, 2 after 2, 3 after 1) and of 500 points against an independent loop, the limits on $M$, the
+palette (bytes, one channel changing at a time, the cube corners in order, distinct colours), the
+pixel mapping, the aspect fitting, point and box zooms, starting options and resets, resizing, the
+orientation of the drawn image, and that `update()` redraws only on a change and logs nothing.
+`tests/smoke.test.js` serves the app under a sub-path and drives it in headless Chromium through
+[Playwright](https://playwright.dev/): icons and manifest load, the canvas is drawn, clicks, Alt- and
+Shift-clicks and 1- to 4-finger taps do what the table above says, relaunching keeps the place, Esc
+returns to the launch page, the console stays empty, and a missing URL leads back to the app. It is
+skipped when the `playwright` package is not installed.
 
 ## Screenshots
 
-Captured photos:
+<img src="screenshots/launch-page.jpg" alt="The launch page" width="600">
 
-<img src="./screenshots/fractal-1.jpg" alt="fractal-screenshot-from-iphone6-1" width="667px"/>
-<br><br>
+<img src="screenshots/seahorse-spiral.jpg" alt="A spiral in the seahorse valley, maximum escape time 1792" width="600">
 
-<img src="./screenshots/fractal-2.jpg" alt="fractal-screenshot-from-iphone6-2" width="667px"/>
-<br><br>
-
-<img src="./screenshots/fractal-3.jpg" alt="fractal-screenshot-from-iphone6-3" width="667px"/>
-<br><br>
-
-<img src="./screenshots/fractal-4.jpg" alt="fractal-screenshot-from-iphone6-4" width="667px"/>
-<br><br>
-
-<img src="./screenshots/fractal-5.jpg" alt="fractal-screenshot-from-iphone6-5" width="667px"/>
-<br><br>
-
-<img src="./screenshots/fractal-6.jpg" alt="fractal-screenshot-from-iphone6-6" width="667px"/>
-<br><br>
-
-<img src="./screenshots/fractal-7.jpg" alt="fractal-screenshot-from-iphone6-7" width="667px"/>
-<br><br>
-
-<img src="./screenshots/fractal-8.jpg" alt="fractal-screenshot-from-iphone6-8" width="667px"/>
-<br><br>
-
-<img src="./screenshots/fractal-9.jpg" alt="fractal-screenshot-from-iphone6-9" width="667px"/>
-
-## Fractal API
-
-fractal.js is designed to work independently from app.js and can easily be integrated into any project. It provides an api through its update function, which takes an options object that instructs the fractal how to adjust itself before it re-renders.
-
-```js
-// create fractal object, send it an HTML canvas element
-// on which it will draw itself
-var fractal = new Fractal(fractalCanvasElement);
-
-// tell the fractal to update itself based on the options sent
-// it will only redraw itself if necessary
-fractal.update(options);
-```
-
-```js
-// fractal api as an options object
-// all keys are optional
-var options = {
-
-  // set size of canvas
-  // set pixel width of canvas
-  pxWidth: number, // e.g. 2880
-
-  // set pixel height of canvas
-  pxHeight: number, // e.g. 1800
-
-
-  // reset to default settings (coordinates, max escape time, and
-  // starting options - does not reset canvas size)
-  defaults: true,
-
-  // reset to default cartesian coordinates (shows the whole fractal)
-  resetToDefaultCords: true,
-
-  // draw the fractal at these specific cartesian coordinates
-  cords: {  
-    xCartMin: number, // e.g. -2.1
-    xCartMax: number, // e.g. 0.8,
-    yCartMin: number, // e.g. -1.2,
-    yCartMax: number // e.g. 1.2
-  },
-
-  // set the maximum escape time
-  // numbers < 14 will be converted to 14
-  // numbers > 1792 will be converted to 1792
-  maxEscapeTime: number, // e.g. 224
-
-  // pixel coordinates on canvas of point to zoom in on
-  zoomInPxPoint: {
-    xPx: number, // e.g. 100
-    yPx: number // e.g. 100
-  },
-
-  // pixel coordinates on canvas of point to zoom out from
-  zoomOutPxPoint: {
-    xPx: number, // e.g. 100
-    yPx: number // e.g. 100
-  },
-
-  // pixel coordinates of rectangle on canvas to zoom in on
-  zoomInPxBox: {
-    xPxMin: number, // e.g. 50
-    xPxMax: number, // e.g. 100
-    yPxMin: number, // e.g. 50
-    yPxMax: number // e.g. 100
-  },
-
-  // set the current options as the starting options
-  // the fractal resets to its starting options when told to reset
-  setAsStartingOptions: bool, // e.g. true
-
-  // reset cartesian coordinates to starting cartesian coordinates
-  resetCords: bool, // e.g. true
-
-  // reset the max escape time to the starting max escape time
-  resetMaxEscapeTime: bool, // e.g. true
-
-  // draw with distortion if the ratio of canvas width/height doesn't
-  // match the ratio of cartesian coordinates width/height
-  // by default (if this is omitted or false) the cartesian coordinates are
-  // adjusted to match the ratio of the canvas width/height to avoid distortion
-  distortion: bool // e.g. true
-
-}
-```
-
-## Coloring Algorithm
-
-Start with 2 of the 3 red, green and blue values fixed at either 0 or 255, then increase the other R, G or B value in a given number of increments based on the number of colors needed, repeat this for seven cases and you get a maximum of 1792 colors (7*256). Note that white repeats 3 times, at the end of cases 2, 4 and 6.
-
-The seven case are:  
-case 0: R=0, B=0, increase green from 0 to 255  
-case 1: R=0 G=255, increase blue from 0 to 255  
-case 2: G=255, B=255, increase red form 0 to 255  
-case 3: G=0, B=255, increase red from 0 to 255  
-case 4: R=255, B=255, increase green from 0 to 255  
-case 5: R=255, B=0, increase green from 0 to 255  
-case 6: R=255, G=255, increase blue from 0 to 255
-
-```js
-Fractal.prototype.rgbNum = function(escapeTime){
-  if (escapeTime <= 2) {
-    //pin all escape times less than 3 to black
-    return [0, 0, 0];
-  } else if (escapeTime === this.maxEscapeTime) {
-    //normally this would be white, but that's too much white, so override
-    return [0, 25, 0];
-  }
-
-  var redNum;
-  var greenNum;
-  var blueNum;
-  var rgbIncrements = Math.floor(((this.maxEscapeTime) / 7));
-  var caseNum = Math.floor(escapeTime / rgbIncrements);
-  var remainNum = escapeTime % rgbIncrements;
-
-  switch (caseNum) {
-    case 0:
-      redNum = 0;
-      greenNum = Math.floor(256 / rgbIncrements) * remainNum;
-      blueNum = 0;
-      break;
-    case 1:
-      redNum = 0;
-      greenNum = 255;
-      blueNum = Math.floor(256 / rgbIncrements) * remainNum;
-      break;
-    case 2:
-      redNum = Math.floor(256 / rgbIncrements) * remainNum;
-      greenNum = 255;
-      blueNum = 255;
-      break;
-    case 3:
-      redNum = Math.floor(256 / rgbIncrements) * remainNum;
-      greenNum = 0;
-      blueNum = 255;
-      break;
-    case 4:
-      redNum = 255;
-      greenNum = Math.floor(256 / rgbIncrements) * remainNum;
-      blueNum = 255;
-      break;
-    case 5:
-      redNum = 255;
-      greenNum = Math.floor(256 / rgbIncrements) * remainNum;
-      blueNum = 0;
-      break;
-    case 6:
-      redNum = 255;
-      greenNum = 255;
-      blueNum = Math.floor(256 / rgbIncrements) * remainNum;
-      break;
-  }
-
-  return [redNum, greenNum, blueNum];
-};
-```
-
-## Origin and licence
-
-This app is [rafgraph/fractal](https://github.com/rafgraph/fractal) by Rafael Pedicini, licensed under the
-GNU General Public License v3.0 ([`LICENSE`](LICENSE)), which applies to this directory. Local changes:
-relative favicon and manifest paths, a `404.html` that works under any path, the imaginary axis pointing
-up (the image was drawn as its complex conjugate), draw logging behind a `debug` flag in `app/fractal.js`,
-small HTML fixes and the tests in `tests/`.
+<img src="screenshots/triple-spiral.jpg" alt="Spirals near the period-3 bulb, maximum escape time 1792" width="600">

@@ -1,30 +1,38 @@
-<!DOCTYPE html>
-<html>
-  <head>
-    <meta charset="utf-8">
-    <title>404</title>
-  </head>
-  <body>
-    <script type="text/javascript">
-      // A static host (e.g. GitHub Pages) shows this page for any missing URL. Go back to the
-      // app: the nearest parent folder of the requested path that holds app/fractal.js, so this
-      // works wherever the app is hosted, not only at the root of a domain.
-      (function() {
-        'use strict';
-        var folders = window.location.pathname.split('/').slice(0, -1);
-        function tryFolder() {
-          if (folders.length === 0) {
-            window.location.replace(window.location.origin + '/');
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Page not found</title>
+  <meta name="robots" content="noindex">
+  <style>
+    body { margin: 0; padding: 3rem 1.25rem; background: #010802; color: #e6f5e8;
+           font: 16px/1.5 system-ui, sans-serif; text-align: center; }
+    a { color: #3ddc62; }
+  </style>
+  <script>
+    // Static hosts answer every missing URL with this page, wherever the app is installed, so
+    // links inside it cannot be relative. Walk up the missing path, folder by folder, and go to
+    // the nearest one that serves the app (recognised by its renderer script).
+    (async function findApp() {
+      const folders = location.pathname.split('/').slice(0, -1);
+      for (let depth = folders.length; depth >= 1; depth--) {
+        const folder = folders.slice(0, depth).join('/') + '/';
+        try {
+          const response = await fetch(folder + 'js/mandelbrot.js', { method: 'HEAD', cache: 'no-store' });
+          if (response.ok) {
+            location.replace(folder + location.search + location.hash);
             return;
           }
-          var folder = folders.join('/') + '/';
-          var next = function() { folders.pop(); tryFolder(); };
-          fetch(folder + 'app/fractal.js', { method: 'HEAD' }).then(function(response) {
-            if (response.ok) window.location.replace(folder); else next();
-          }, next);
+        } catch {
+          break; // offline or not served over http(s)
         }
-        tryFolder();
-      }());
-    </script>
-  </body>
+      }
+    })();
+  </script>
+</head>
+<body>
+  <h1>Page not found</h1>
+  <p>Looking for the Mandelbrot fractal&hellip; if nothing happens, go to the <a href="/">start page</a>.</p>
+</body>
 </html>
