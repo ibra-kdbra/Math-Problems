@@ -77,6 +77,12 @@ if (!canRenderMermaid) {
 export default defineConfig({
   site: SITE,
   trailingSlash: 'ignore',
+  // The Mandelbrot section was published under a misspelt slug; keep the old URLs working.
+  redirects: {
+    '/mandlebrot/coloring': '/mandelbrot/coloring/',
+    '/mandlebrot/fractal-gh': '/mandelbrot/fractal-gh/',
+    '/mandlebrot/mandelbrot-explorer': '/mandelbrot/mandelbrot-explorer/',
+  },
   build: { format: 'directory' },
   i18n: { defaultLocale: 'en', locales: ['en'], routing: { prefixDefaultLocale: false } },
   markdown: {

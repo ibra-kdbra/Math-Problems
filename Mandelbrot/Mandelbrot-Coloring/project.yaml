@@ -20,5 +20,5 @@ vendored:
 - {path: data/font.ttf, name: Roboto Mono, license: Apache-2.0}
 concepts: [mandelbrot-set, escape-time-algorithm, colour-mapping, colour-spaces]
 related: [fractal-gh, mandelbrot-explorer, buddhabrot]
-docs: mandlebrot/coloring
+docs: mandelbrot/coloring
 status: working

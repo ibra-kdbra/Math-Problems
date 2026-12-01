@@ -89,10 +89,10 @@ running down the picture, which turns the figure upright.
 
 ## Sample output
 
-![Sample output 0](../../docs/public/imgs/buddhabrot_computation/sample_0.jpg)
-![Sample output 1](../../docs/public/imgs/buddhabrot_computation/sample_1.jpg)
-![Sample output 2](../../docs/public/imgs/buddhabrot_computation/sample_2.jpg)
-![Sample output 3](../../docs/public/imgs/buddhabrot_computation/sample_3.jpg)
+![Sample output 0](../../docs/src/assets/imgs/buddhabrot_computation/sample_0.jpg)
+![Sample output 1](../../docs/src/assets/imgs/buddhabrot_computation/sample_1.jpg)
+![Sample output 2](../../docs/src/assets/imgs/buddhabrot_computation/sample_2.jpg)
+![Sample output 3](../../docs/src/assets/imgs/buddhabrot_computation/sample_3.jpg)
 
 ## Credits
 

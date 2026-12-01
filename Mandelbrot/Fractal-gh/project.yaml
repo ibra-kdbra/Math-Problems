@@ -14,6 +14,6 @@ license: GPL-3.0-only
 upstream: {url: 'https://github.com/rafgraph/fractal', author: Rafael Pedicini}
 concepts: [mandelbrot-set, escape-time-algorithm, complex-numbers, colour-mapping]
 related: [mandelbrot-coloring, mandelbrot-explorer, buddhabrot]
-docs: mandlebrot/fractal-gh
+docs: mandelbrot/fractal-gh
 status: working
 ci: {toolchains: [node]}

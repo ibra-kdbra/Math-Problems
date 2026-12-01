@@ -20,5 +20,5 @@ license: GPL-3.0-only
 upstream: {url: 'https://github.com/rosslh/Mandelbrot-set-explorer', author: Ross Hill}
 concepts: [mandelbrot-set, escape-time-algorithm, colour-mapping, complex-numbers]
 related: [fractal-gh, mandelbrot-coloring, buddhabrot]
-docs: mandlebrot/mandelbrot-explorer
+docs: mandelbrot/mandelbrot-explorer
 status: working
