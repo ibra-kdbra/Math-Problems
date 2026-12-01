@@ -1,60 +1,64 @@
-CC=gcc
-CFLAGS=-c -Wall
+# Educational cryptography in C: AES (ECB block, CBC, CMAC), SHA-256, HMAC-SHA256 and RSA.
+#
+#   make              build the demos aes_client and signature_client
+#   make test         build and run the known-answer and unit tests under AddressSanitizer and
+#                     UndefinedBehaviorSanitizer (SANITIZE=0 builds them without sanitizers)
+#   make clean        remove everything the build creates
 
-all: aes signature
+CC = gcc
+CFLAGS = -std=c11 -O2 -Wall -Wextra
+DEPFLAGS = -MMD -MP
 
-aes: aes.o aes_client.o aes_cbc.o aes_cmac.o
-	$(CC) aes_client.o aes.o aes_cbc.o aes_cmac.o -o aes_client
+SANITIZE ?= 1
+ifeq ($(SANITIZE),1)
+  SANITIZE_FLAGS = -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer
+else ifeq ($(SANITIZE),0)
+  SANITIZE_FLAGS =
+else
+  SANITIZE_FLAGS = $(SANITIZE)
+endif
+TEST_CFLAGS = -std=c11 -g -O1 -Wall -Wextra $(SANITIZE_FLAGS)
 
-aes.o: aes.c aes.h
-	$(CC) $(CFLAGS) aes.c
+AES_OBJS = aes_client.o aes.o aes_cbc.o aes_cmac.o
+SIGNATURE_OBJS = signature_client.o sha256.o hmac.o bignum.o rsa.o sign.o
 
-aes_client.o: aes_client.c
-	$(CC) $(CFLAGS) aes_client.c
+# each test program and the library sources it is linked with
+TESTS = test_aes test_aes_cbc test_mac test_sha256 test_bignum bignum_test test_rsa
+test_aes_SRCS = aes.c
+test_aes_cbc_SRCS = aes.c aes_cbc.c
+test_mac_SRCS = aes.c aes_cmac.c hmac.c sha256.c
+test_sha256_SRCS = sha256.c
+test_bignum_SRCS = bignum.c
+bignum_test_SRCS = bignum.c
+test_rsa_SRCS = bignum.c rsa.c sign.c sha256.c
 
-aes_cbc.o: aes_cbc.c aes_cbc.h
-	$(CC) $(CFLAGS) aes_cbc.c
+LIB_SRCS = aes.c aes_cbc.c aes_cmac.c sha256.c hmac.c bignum.c rsa.c sign.c
+HEADERS = $(wildcard *.h)
 
-SANITIZE ?= -fsanitize=address,undefined -fno-omit-frame-pointer
+.PHONY: all aes signature test clean
 
-test: aes.c aes.h aes_cbc.c aes_cbc.h aes_cmac.c aes_cmac.h hmac.c hmac.h sha256.c sha256.h bignum.c bignum.h test_aes_cbc.c test_mac.c test_bignum.c
-	$(CC) -std=c11 -g -Wall -Wextra $(SANITIZE) test_aes_cbc.c aes.c aes_cbc.c -o test_aes_cbc
-	$(CC) -std=c11 -g -Wall -Wextra -Wno-pointer-sign $(SANITIZE) test_mac.c aes.c aes_cmac.c hmac.c sha256.c -o test_mac
-	$(CC) -std=c11 -g -Wall -Wextra -Wno-pointer-sign $(SANITIZE) test_bignum.c bignum.c -o test_bignum
-	./test_aes_cbc
-	./test_mac
-	./test_bignum
+all: aes_client signature_client
 
-.PHONY: all test clean
+# old target names
+aes: aes_client
+signature: signature_client
+
+aes_client: $(AES_OBJS)
+	$(CC) $(LDFLAGS) $^ -o $@
+
+signature_client: $(SIGNATURE_OBJS)
+	$(CC) $(LDFLAGS) $^ -o $@
+
+%.o: %.c
+	$(CC) $(CFLAGS) $(DEPFLAGS) -c $< -o $@
+
+$(TESTS): %: %.c $(LIB_SRCS) $(HEADERS) Makefile
+	$(CC) $(TEST_CFLAGS) $< $($@_SRCS) -o $@
+
+test: $(TESTS)
+	@set -e; for t in $(TESTS); do echo "== $$t"; ./$$t; done
 
 clean:
-	rm *.o
-	rm aes_client
-	rm signature_client
+	rm -f *.o *.d aes_client signature_client $(TESTS)
 
-aes_cmac.o: aes_cmac.c aes_cmac.h
-	$(CC) $(CFLAGS) aes_cmac.c
-
-signature: sha256.o signature_client.o hmac.o bignum.o rsa.o sign.o
-	$(CC) sha256.o signature_client.o hmac.o rsa.o bignum.o sign.o -o signature_client
-
-sha256.o: sha256.h sha256.c
-	$(CC) $(CFLAGS) sha256.c
-
-hmac.o: hmac.c hmac.h
-	$(CC) $(CFLAGS) hmac.c
-
-bignum.o: bignum.c bignum.h
-	$(CC) $(CFLAGS) bignum.c
-
-signature_client.o: signature_client.c
-	$(CC) $(CFLAGS) signature_client.c
-
-bignum_test: bignum_test.c bignum.o
-	$(CC) bignum_test.c bignum.o -o bignum_test
-
-ras.o: rsa.c rsa.h
-	$(CC) $(CFLAGS) rsa.c
-
-sign.o: sign.c sign.h
-	$(CC) $(CFLAGS) sign.c
+-include $(wildcard *.d)

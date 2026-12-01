@@ -1,19 +1,22 @@
 #include "aes.h"
 #include "aes_cmac.h"
+#include "secure_zero.h"
 #include <string.h>
 #include <stdlib.h>
 #include <stdio.h>
 
 // #define DEBUG
 
+#ifdef DEBUG
 static void print_block(uint8_t *ptr);
-static void left_shift(uint8_t *dest, uint8_t *src);
-static void gen_subkey(aes_ctx_t *aes_ctx, uint8_t *key, uint8_t *subkey_1, uint8_t *subkey_2);
-static void block_xor_triple(uint8_t *a, uint8_t *b, uint8_t *c);
+#endif
+static void left_shift(uint8_t *dest, const uint8_t *src);
+static void gen_subkey(aes_ctx_t *aes_ctx, uint8_t *subkey_1, uint8_t *subkey_2);
+static void block_xor_triple(const uint8_t *a, const uint8_t *b, uint8_t *c);
 static void add_padding(uint8_t *block, int len);
 
 // AES-CMAC (RFC 4493, NIST SP 800-38B) with a 128-bit key.
-void aes_cmac(uint8_t *input, unsigned long length, uint8_t *key, uint8_t *mac_value)
+void aes_cmac(const uint8_t *input, unsigned long length, const uint8_t *key, uint8_t *mac_value)
 {
     uint8_t subkey_1[AES_BLOCKSIZE];
     uint8_t subkey_2[AES_BLOCKSIZE];
@@ -24,7 +27,12 @@ void aes_cmac(uint8_t *input, unsigned long length, uint8_t *key, uint8_t *mac_v
     aes_ctx_t *aes_ctx;
 
     aes_ctx = AES_ctx_alloc(key, 16);
-    gen_subkey(aes_ctx, key, subkey_1, subkey_2);
+    if (aes_ctx == NULL)
+    {
+        fprintf(stderr, "aes_cmac: out of memory\n");
+        abort();
+    }
+    gen_subkey(aes_ctx, subkey_1, subkey_2);
 
     // An empty message is treated as one incomplete block.
     const int last_is_complete = blocks > 0 && length % AES_BLOCKSIZE == 0;
@@ -55,8 +63,14 @@ void aes_cmac(uint8_t *input, unsigned long length, uint8_t *key, uint8_t *mac_v
     block_xor_triple(last, x, x);
     AES_encrypt(aes_ctx, x, x);
 
-    free(aes_ctx);
+    AES_ctx_free(aes_ctx);
     memcpy(mac_value, x, AES_BLOCKSIZE);
+
+    // the subkeys are derived from the key; x and last are intermediate chaining values
+    secure_zero(subkey_1, sizeof subkey_1);
+    secure_zero(subkey_2, sizeof subkey_2);
+    secure_zero(x, sizeof x);
+    secure_zero(last, sizeof last);
 }
 
 //put 0x80, 0x00, 0x00 after the first len bytes of block
@@ -68,27 +82,27 @@ static void add_padding(uint8_t *block, int len)
     block[len] = 0x80;
 }
 
-static void block_xor_triple(uint8_t *a, uint8_t *b, uint8_t *c)
+static void block_xor_triple(const uint8_t *a, const uint8_t *b, uint8_t *c)
 {
     int i;
     for(i = 0; i < AES_BLOCKSIZE; i++)
         c[i] = a[i] ^ b[i];
 }
 
-static void gen_subkey(aes_ctx_t *aes_ctx, uint8_t *key, uint8_t *subkey_1, uint8_t *subkey_2)
+static void gen_subkey(aes_ctx_t *aes_ctx, uint8_t *subkey_1, uint8_t *subkey_2)
 {
-    uint8_t zeros[16] = {};
+    uint8_t zeros[16] = {0};
     uint8_t L[16];
 
     AES_encrypt(aes_ctx, zeros, L);
 
+    // doubling in GF(2^128); the conditional XOR with 0x87 uses a mask instead of a branch on key bits
     left_shift(subkey_1, L);
-    if(L[0] & 0x80)
-        subkey_1[15] ^= 0x87;
+    subkey_1[15] ^= 0x87 & (uint8_t)(0u - (L[0] >> 7));
 
     left_shift(subkey_2, subkey_1);
-    if(subkey_1[0] & 0x80)
-        subkey_2[15] ^= 0x87;
+    subkey_2[15] ^= 0x87 & (uint8_t)(0u - (subkey_1[0] >> 7));
+    secure_zero(L, sizeof L);
 
 #ifdef DEBUG
     puts("K1:");
@@ -98,7 +112,7 @@ static void gen_subkey(aes_ctx_t *aes_ctx, uint8_t *key, uint8_t *subkey_1, uint
 #endif
 }
 
-static void left_shift(uint8_t *dest, uint8_t *src)
+static void left_shift(uint8_t *dest, const uint8_t *src)
 {
     int i;
     uint8_t overflow = 0;
@@ -113,6 +127,7 @@ static void left_shift(uint8_t *dest, uint8_t *src)
     // print_block(dest);
 }
 
+#ifdef DEBUG
 static void print_block(uint8_t *ptr)
 {
     int i;
@@ -120,3 +135,4 @@ static void print_block(uint8_t *ptr)
         printf("%2.2x ", ptr[i]);
     printf("\n");
 }
+#endif

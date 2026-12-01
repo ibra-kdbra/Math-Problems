@@ -1,8 +1,10 @@
 #include "sha256.h"
+#include "hmac.h"
+#include "secure_zero.h"
 #include <stdio.h>
 
 
-void hmac_sha256(uint8_t *data, unsigned long length, uint8_t *key, unsigned int keylen, uint8_t *mac_value)
+void hmac_sha256(const void *data, size_t length, const void *key, size_t keylen, uint8_t *mac_value)
 {
     uint8_t ikey[SHA256_BLOCK_SIZE], okey[SHA256_BLOCK_SIZE];
     uint8_t hash[SHA256_HASH_LEN];
@@ -41,4 +43,10 @@ void hmac_sha256(uint8_t *data, unsigned long length, uint8_t *key, unsigned int
     sha256_update(&ctx, okey, SHA256_BLOCK_SIZE);
     sha256_update(&ctx, hash, SHA256_HASH_LEN);
     sha256_finish(&ctx, mac_value);
+
+    /* the pads and the hash state are derived from the key */
+    secure_zero(ikey, sizeof ikey);
+    secure_zero(okey, sizeof okey);
+    secure_zero(hash, sizeof hash);
+    secure_zero(&ctx, sizeof ctx);
 }

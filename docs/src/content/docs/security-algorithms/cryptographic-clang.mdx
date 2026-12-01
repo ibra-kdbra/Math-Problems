@@ -12,7 +12,7 @@ import { GroupName, TextBlock } from '../../../components/components'
 </div>
 
 <TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
-A collection of fundamental cryptographic algorithms implemented in C for educational and demonstration purposes.
+A collection of fundamental cryptographic algorithms implemented in C for educational and demonstration purposes, checked against the published test vectors.
 </TextBlock>
 
 ## Implemented Algorithms
@@ -21,19 +21,23 @@ The library includes implementations for several widely-used cryptographic primi
 
 <CardGrid>
   <Card title="AES" icon="seti:c">
-    Advanced Encryption Standard with support for CBC mode.
+    AES-128/192/256 (FIPS-197) and CBC mode with PKCS#7 padding (NIST SP 800-38A).
+  </Card>
+
+  <Card title="CMAC" icon="seti:c">
+    AES-CMAC message authentication code with a 128-bit key (RFC 4493).
   </Card>
 
   <Card title="SHA256" icon="seti:c">
-    Secure Hash Algorithm 256-bit for data integrity.
+    Secure Hash Algorithm 256-bit (FIPS 180-4).
   </Card>
 
   <Card title="HMAC" icon="seti:c">
-    Hash-based Message Authentication Code using SHA256.
+    Hash-based Message Authentication Code using SHA256 (RFC 2104, RFC 4231).
   </Card>
 
   <Card title="RSA" icon="seti:c">
-    Asymmetric encryption and digital signatures using large number arithmetic.
+    Key generation, RSASSA-PKCS1-v1_5 signatures with SHA-256, and unpadded textbook RSA for teaching.
   </Card>
 </CardGrid>
 
@@ -49,25 +53,40 @@ The library includes implementations for several widely-used cryptographic primi
 - `hmac.c`: Keyed-hash message authentication.
 
 ### Public Key Cryptography
-- `rsa.c`: RSA key generation and encryption.
-- `bignum.c`: Custom big integer library for handling large primes and modular exponentiation.
+- `bignum.c`: Custom unsigned big integer library (addition, subtraction, multiplication, Knuth division, decimal and byte conversion).
+- `rsa.c`: RSA key generation, modular exponentiation (`rsa_mod_exp`, a Montgomery ladder) and textbook RSA.
+- `sign.c`: RSASSA-PKCS1-v1_5 signatures with SHA-256; they verify with `openssl dgst -sha256 -verify`.
 
 ## Building and Usage
 
-The project includes a `Makefile` for easy compilation of the source files and demonstration clients.
+The project includes a `Makefile` for the demonstration clients and the tests. It needs a C11 compiler and `make`.
 
 <Steps>
-1. **Compile the library**
+1. **Compile the demos**
    ```bash
    make
    ```
 
-2. **Run Demonstration**
-   Execute the compiled clients (e.g., `aes_client` or `signature_client`) to see the algorithms in action.
+2. **Run the demonstrations**
+   ```bash
+   ./aes_client
+   ./signature_client
+   ```
+   `signature_client` generates a fresh 2048-bit key first, which takes about 15-30 seconds.
+
+3. **Run the tests**
+   ```bash
+   make test
+   ```
+   Known-answer tests from FIPS-197, SP 800-38A, RFC 4493, FIPS 180-4 and RFC 4231, bignum checks against Python, and RSA signatures compared with OpenSSL, all under AddressSanitizer and UBSan (`make test SANITIZE=0` turns the sanitizers off).
 </Steps>
 
+<Aside type="caution" title="Textbook RSA">
+`rsa_encrypt` and `rsa_decrypt` are unpadded RSA, kept to show the arithmetic. Unpadded RSA is deterministic and malleable and is not a secure encryption scheme; use `sign()`/`verify()` for signatures.
+</Aside>
+
 <Aside type="danger" title="Educational Use Only">
-These implementations are intended for demonstration and learning purposes. They are not audited for security and should not be used in production environments where security is critical.
+These implementations are intended for demonstration and learning purposes and are not audited. AES table lookups and the RSA exponent loop avoid secret-dependent memory accesses and branches, and key material is wiped before it is freed, but the big-integer arithmetic is not constant time, there is no RSA blinding, and CBC without a MAC is malleable. The README lists the remaining limitations.
 </Aside>
 
 <Aside type="note">

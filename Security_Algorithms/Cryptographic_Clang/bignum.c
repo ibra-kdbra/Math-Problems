@@ -1,4 +1,5 @@
 #include "bignum.h"
+#include "secure_zero.h"
 
 //initial capacity for a bignum structure.
 #define BIGNUM_DEFAULT_CAPACITY 20
@@ -21,24 +22,55 @@ static uint32_t DATA8[1] = {8};
 static uint32_t DATA9[1] = {9};
 static uint32_t DATA10[1] = {10};
 
-bignum NUMS[11] = {{1, 1, DATA0},{1, 1, DATA1},{1, 1, DATA2},
+static bignum NUMS[11] = {{1, 1, DATA0},{1, 1, DATA1},{1, 1, DATA2},
                    {1, 1, DATA3},{1, 1, DATA4},{1, 1, DATA5},
                    {1, 1, DATA6},{1, 1, DATA7},{1, 1, DATA8},
                    {1, 1, DATA9},{1, 1, DATA10}};
 
-//allocate memory and initialize a bignum, return a pointer
-bignum * bignum_alloc()
+static void out_of_memory(void)
+{
+	fprintf(stderr, "bignum: out of memory\n");
+	abort();
+}
+
+//allocate memory and initialize a bignum, return a pointer (aborts if memory runs out)
+bignum * bignum_alloc(void)
 {
 	bignum* b = malloc(sizeof(bignum));
+	if(b == NULL)
+		out_of_memory();
 	b->length = 0;
 	b->capacity = BIGNUM_DEFAULT_CAPACITY;
 	b->data = calloc(BIGNUM_DEFAULT_CAPACITY, sizeof(uint32_t));
+	if(b->data == NULL)
+		out_of_memory();
 	return b;
 }
 
-//Free memory used by a bignum.
+/* Make room for at least `capacity` limbs. The old limbs are wiped before they are released, since
+   a bignum may hold a private exponent or a prime; the first `length` limbs are kept. */
+static void bignum_reserve(bignum *b, int capacity)
+{
+	uint32_t *data;
+	if(capacity <= b->capacity)
+		return;
+	data = calloc((size_t)capacity, sizeof(uint32_t));
+	if(data == NULL)
+		out_of_memory();
+	if(b->length > 0)
+		memcpy(data, b->data, (size_t)b->length * sizeof(uint32_t));
+	secure_zero(b->data, (size_t)b->capacity * sizeof(uint32_t));
+	free(b->data);
+	b->data = data;
+	b->capacity = capacity;
+}
+
+//Free memory used by a bignum, wiping its limbs first.
 void bignum_free(bignum* b)
 {
+	if(b == NULL)
+		return;
+	secure_zero(b->data, (size_t)b->capacity * sizeof(uint32_t));
 	free(b->data);
 	free(b);
 }
@@ -125,12 +157,9 @@ static void secure_random_bytes(void *buf, size_t len)
 //generate a random number of given bytes (from the OS CSPRNG, never rand())
 void bignum_random(int bytes, bignum *result)
 {
+    result->length = 0;
+    bignum_reserve(result, bytes / 4);
     result->length = bytes / 4;
-    if(result->capacity < bytes / 4)
-    {
-        result->capacity = bytes / 4;
-        result->data = realloc(result->data, sizeof(uint32_t) * result->capacity);
-    }
     secure_random_bytes(result->data, sizeof(uint32_t) * (size_t)(bytes / 4));
     // keep the representation normalised: no leading zero limbs
     while(result->length > 1 && result->data[result->length - 1] == 0)
@@ -157,11 +186,7 @@ void bignum_add(bignum* result, bignum* b1, bignum* b2) {
 	uint64_t sum, carry = 0;
 	int i;
 	int n = MAX(b1->length, b2->length);
-	if(n + 1 > result->capacity)
-	{
-		result->capacity = n + 1;
-		result->data = realloc(result->data, result->capacity * sizeof(uint32_t));
-	}
+	bignum_reserve(result, n + 1);
 	/* Add limb by limb in 64 bits so the carry is exact, also when a limb is 0xFFFFFFFF. */
 	for(i = 0; i < n; i++)
 	{
@@ -180,27 +205,31 @@ void bignum_add(bignum* result, bignum* b1, bignum* b2) {
 		result->length = n;
 }
 
-//inplace substract
-void bignum_isubtract(bignum* source, bignum* sub)
+//inplace substract; returns 0, or -1 (and sets source to 0) if sub > source
+int bignum_isubtract(bignum* source, bignum* sub)
 {
+	int status;
 	bignum* temp = bignum_alloc();
-	bignum_subtract(temp, source, sub);
+	status = bignum_subtract(temp, source, sub);
 	bignum_copy(temp, source);
 	bignum_free(temp);
+	return status;
 }
 
-//result = b1-b2
-void bignum_subtract(bignum* result, bignum* b1, bignum* b2)
+//result = b1-b2. Bignums are unsigned: if b1 < b2 the result is set to 0 and -1 is returned.
+int bignum_subtract(bignum* result, bignum* b1, bignum* b2)
 {
 	int length, i;
-	uint32_t carry, diff, temp;
+	uint32_t carry, diff;
+
+	if(bignum_isless(b1, b2))
+	{
+		bignum_fromint(result, 0);
+		return -1;
+	}
 
     length = carry = 0;
-	if(b1->length > result->capacity)
-    {
-		result->capacity = b1->length;
-		result->data = realloc(result->data, result->capacity * sizeof(uint32_t));
-	}
+	bignum_reserve(result, b1->length);
 
 	/* Subtract limb by limb in 64 bits so the borrow is exact, also when a limb of b2 is 0xFFFFFFFF
 	 * (carry + 0xFFFFFFFF used to wrap to 0 in 32 bits and lose the borrow). Requires b1 >= b2. */
@@ -214,8 +243,8 @@ void bignum_subtract(bignum* result, bignum* b1, bignum* b2)
 		if(result->data[i] != 0)
             length = i + 1;
 	}
-	(void)temp;
 	result->length = length;
+	return 0;
 }
 
 void bignum_imultiply(bignum* source, bignum* mult)
@@ -231,11 +260,7 @@ void bignum_multiply(bignum* result, bignum* b1, bignum* b2)
 	int i, j, k;
 	uint32_t carry, temp;
 	uint64_t prod; //intermediate product
-	if(b1->length + b2->length > result->capacity)
-    {
-		result->capacity = b1->length + b2->length;
-		result->data = realloc(result->data, result->capacity * sizeof(uint32_t));
-	}
+	bignum_reserve(result, b1->length + b2->length);
 	for(i = 0; i < b1->length + b2->length; i++)
         result->data[i] = 0;
 
@@ -294,7 +319,7 @@ void bignum_mod(bignum* source, bignum *div, bignum* remainder)
 }
 
 //source = source/div. remainder = source - source/div
-void bignum_idivider(bignum* source, bignum* div, bignum* rem)
+static void bignum_idivider(bignum* source, bignum* div, bignum* rem)
 {
 	bignum *q = bignum_alloc();
 	bignum_divide(q, rem, source, div);
@@ -321,6 +346,9 @@ static void divide_limbs(const uint32_t *u, int m, const uint32_t *v, int n, uin
 	uint32_t *un = malloc((size_t)(m + 1) * sizeof(uint32_t));
 	uint32_t *vn = malloc((size_t)n * sizeof(uint32_t));
 	int i, j;
+
+	if(un == NULL || vn == NULL)
+		out_of_memory();
 
 	/* D1: normalise so that the divisor's top limb has its high bit set. */
 	const int s = __builtin_clz(v[n - 1]);
@@ -380,6 +408,8 @@ static void divide_limbs(const uint32_t *u, int m, const uint32_t *v, int n, uin
 		r[i] = (uint32_t)((un[i] >> s) | (s ? (uint64_t)un[i + 1] << (32 - s) : 0));
 	r[n - 1] = un[n - 1] >> s;
 
+	secure_zero(un, (size_t)(m + 1) * sizeof(uint32_t));
+	secure_zero(vn, (size_t)n * sizeof(uint32_t));
 	free(un);
 	free(vn);
 }
@@ -391,11 +421,8 @@ static void bignum_set_limbs(bignum *b, const uint32_t *limbs, int len)
 		len--;
 	if(len < 1)
 		len = 1;
-	if(b->capacity < len)
-	{
-		b->capacity = len;
-		b->data = realloc(b->data, (size_t)len * sizeof(uint32_t));
-	}
+	b->length = 0;
+	bignum_reserve(b, len);
 	memmove(b->data, limbs, (size_t)len * sizeof(uint32_t));
 	b->length = len;
 	if(len == 1 && limbs[0] == 0)
@@ -420,6 +447,8 @@ void bignum_divide(bignum* quotient, bignum* remainder, bignum* b1, bignum* b2) 
 	const int m = b1->length, n = b2->length;
 	uint32_t *q = calloc((size_t)(m - n + 1 + 1), sizeof(uint32_t));
 	uint32_t *r = calloc((size_t)n + 1, sizeof(uint32_t));
+	if(q == NULL || r == NULL)
+		out_of_memory();
 	if(n == 1)
 	{
 		/* single-limb divisor: schoolbook division */
@@ -441,6 +470,8 @@ void bignum_divide(bignum* quotient, bignum* remainder, bignum* b1, bignum* b2) 
 		bignum_set_limbs(quotient, q, m - n + 1);
 		bignum_set_limbs(remainder, r, n);
 	}
+	secure_zero(q, (size_t)(m - n + 1 + 1) * sizeof(uint32_t));
+	secure_zero(r, ((size_t)n + 1) * sizeof(uint32_t));
 	free(q);
 	free(r);
 }
@@ -448,13 +479,12 @@ void bignum_divide(bignum* quotient, bignum* remainder, bignum* b1, bignum* b2) 
 //dest = source
 void bignum_copy(bignum* source, bignum* dest)
 {
+	if(source == dest)
+		return;
+	dest->length = 0;
+	bignum_reserve(dest, source->length);
 	dest->length = source->length;
-	if(source->capacity > dest->capacity)
-    {
-		dest->capacity = source->capacity;
-		dest->data = realloc(dest->data, dest->capacity * sizeof(uint32_t));
-	}
-	memcpy(dest->data, source->data, dest->length * sizeof(uint32_t));
+	memcpy(dest->data, source->data, (size_t)dest->length * sizeof(uint32_t));
 }
 
 //b = 0
@@ -470,27 +500,74 @@ void bignum_set_zero(bignum *b)
 void bignum_fromint(bignum* b, uint32_t num)
 {
     bignum_set_zero(b);
+	bignum_reserve(b, 1);
 	b->length = 1;
-	if(b->capacity < 1)
-    {
-		b->capacity = 1;
-		b->data = realloc(b->data, sizeof(uint32_t));
-	}
 	b->data[0] = num;
 }
 
-//load bignum from a string ended with '\0'
-void bignum_fromstring(bignum* b, char* string)
+//load bignum from a decimal string ended with '\0'. Returns 0, or -1 (and sets b to 0) if the
+//string is empty or contains anything but the digits 0-9.
+int bignum_fromstring(bignum* b, const char* string)
 {
-	int i, len = 0;
-    len = strlen(string);
-    bignum_set_zero(b);
+	size_t i, len;
+	len = strlen(string);
+	bignum_fromint(b, 0);
+	if(len == 0)
+		return -1;
+	for(i = 0; i < len; i++)
+		if(string[i] < '0' || string[i] > '9')
+			return -1;
 	for(i = 0; i < len; i++)
     {
 		if(i != 0)
             bignum_imultiply(b, &NUMS[10]);
 		bignum_iadd(b, &NUMS[string[i] - '0']);
 	}
+	return 0;
+}
+
+//load a bignum from `len` big-endian bytes (OS2IP in RFC 8017)
+void bignum_from_bytes(bignum *b, const uint8_t *bytes, size_t len)
+{
+	size_t i;
+	const int limbs = (int)((len + 3) / 4);
+	bignum_fromint(b, 0);
+	bignum_reserve(b, limbs > 0 ? limbs : 1);
+	for(i = 0; i < (size_t)b->capacity; i++)
+		b->data[i] = 0;
+	for(i = 0; i < len; i++)
+		b->data[i / 4] |= (uint32_t)bytes[len - 1 - i] << (8 * (i % 4));
+	b->length = limbs > 0 ? limbs : 1;
+	while(b->length > 1 && b->data[b->length - 1] == 0)
+		b->length--;
+}
+
+//write b as exactly `len` big-endian bytes (I2OSP in RFC 8017); returns 0, or -1 if b needs more
+int bignum_to_bytes(bignum *b, uint8_t *bytes, size_t len)
+{
+	size_t i;
+	for(i = 0; i < (size_t)b->length * 4; i++)
+	{
+		const uint8_t byte = (uint8_t)(b->data[i / 4] >> (8 * (i % 4)));
+		if(i < len)
+			bytes[len - 1 - i] = byte;
+		else if(byte != 0)
+			return -1;
+	}
+	for(; i < len; i++)
+		bytes[len - 1 - i] = 0;
+	return 0;
+}
+
+//number of significant bits in b (0 for zero)
+int bignum_bits(bignum *b)
+{
+	int len = b->length;
+	while(len > 0 && b->data[len - 1] == 0)
+		len--;
+	if(len == 0)
+		return 0;
+	return 32 * (len - 1) + (32 - __builtin_clz(b->data[len - 1]));
 }
 
 //convert bignum to a string
@@ -505,7 +582,9 @@ char * bignum_tostring(bignum* b)
 
     uint32_t tmp;
 
-    buffer = malloc(cap * sizeof(char));
+	buffer = malloc(cap * sizeof(char));
+	if(buffer == NULL)
+		out_of_memory();
 	if(bignum_iszero(b))
     {
         buffer[0] = '0';
@@ -523,8 +602,16 @@ char * bignum_tostring(bignum* b)
 			buffer[len++] = remainder->data[0] + '0';
 			if(len >= cap)
             {
+				// grow by hand instead of realloc() so that the old digits are wiped: the number
+				// may be a private exponent
+				char *bigger = malloc(2 * cap * sizeof(char));
+				if(bigger == NULL)
+					out_of_memory();
+				memcpy(bigger, buffer, (size_t)len);
+				secure_zero(buffer, (size_t)cap);
+				free(buffer);
+				buffer = bigger;
 				cap *= 2;
-				buffer = realloc(buffer, cap * sizeof(char));
 			}
 		}
         //flip around

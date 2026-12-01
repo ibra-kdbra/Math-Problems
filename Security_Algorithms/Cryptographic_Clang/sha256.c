@@ -36,12 +36,13 @@ void sha256_init(sha256_ctx_t *ctx)
     ctx->state[6] = 0x1f83d9ab; ctx->state[7] = 0x5be0cd19;
 }
 
-void sha256_update(sha256_ctx_t *ctx, uint8_t *message, uint32_t len)
+void sha256_update(sha256_ctx_t *ctx, const void *message, size_t len)
 {
-    uint32_t i;
+    const uint8_t *bytes = (const uint8_t *)message;
+    size_t i;
     for(i = 0; i < len;i ++)
     {
-        ctx->buf[ctx->buf_len] = message[i];
+        ctx->buf[ctx->buf_len] = bytes[i];
         ctx->buf_len++;
         if(ctx->buf_len == SHA256_BLOCK_SIZE)  //a chunk is ready
         {

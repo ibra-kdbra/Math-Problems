@@ -6,18 +6,20 @@
 
 #define block_copy(dest, src)  memcpy((dest), (src), AES_BLOCKSIZE)
 
-static void block_xor(uint8_t *a, uint8_t *b);
+static void block_xor(uint8_t *a, const uint8_t *b);
 
-unsigned long AES_CBC_encrypt(uint8_t *input, uint8_t *output, unsigned long length, uint8_t *key, size_t keylen, uint8_t *iv)
+unsigned long AES_CBC_encrypt(const uint8_t *input, uint8_t *output, unsigned long length, const uint8_t *key, size_t keylen, const uint8_t *iv)
 {
     aes_ctx_t *ctx;
-    uint8_t *previous_block_ciphertext = iv;
+    const uint8_t *previous_block_ciphertext = iv;
     unsigned long full_blocks = length / AES_BLOCKSIZE;
     unsigned long tail = length % AES_BLOCKSIZE;
     uint8_t pad = (uint8_t)(AES_BLOCKSIZE - tail);
     unsigned long i;
 
     ctx = AES_ctx_alloc(key, keylen);
+    if (ctx == NULL)
+        return 0;
 
     /* full blocks only: never read past the end of the input */
     for(i = 0; i < full_blocks; i++)
@@ -38,15 +40,15 @@ unsigned long AES_CBC_encrypt(uint8_t *input, uint8_t *output, unsigned long len
     block_xor(output, previous_block_ciphertext);
     AES_encrypt(ctx, output, output);
 
-    free(ctx);
+    AES_ctx_free(ctx);
 
     return AES_CBC_CIPHERTEXT_LEN(length);
 }
 
-long AES_CBC_decrypt(uint8_t *input, uint8_t *output, unsigned long length, uint8_t *key, size_t keylen, uint8_t *iv)
+long AES_CBC_decrypt(const uint8_t *input, uint8_t *output, unsigned long length, const uint8_t *key, size_t keylen, const uint8_t *iv)
 {
     aes_ctx_t *ctx;
-    uint8_t *previous_block_ciphertext = iv;
+    const uint8_t *previous_block_ciphertext = iv;
     unsigned long i;
     uint8_t pad;
 
@@ -54,6 +56,8 @@ long AES_CBC_decrypt(uint8_t *input, uint8_t *output, unsigned long length, uint
         return -1;
 
     ctx = AES_ctx_alloc(key, keylen);
+    if (ctx == NULL)
+        return -1;
 
     for(i = 0; i < length; i += AES_BLOCKSIZE)
     {
@@ -63,7 +67,7 @@ long AES_CBC_decrypt(uint8_t *input, uint8_t *output, unsigned long length, uint
         previous_block_ciphertext = input + i;
     }
 
-    free(ctx);
+    AES_ctx_free(ctx);
 
     /* check and strip the PKCS#7 padding */
     pad = output[length - 1];
@@ -77,7 +81,7 @@ long AES_CBC_decrypt(uint8_t *input, uint8_t *output, unsigned long length, uint
 }
 
 //a = a xor b
-static void block_xor(uint8_t *a, uint8_t *b)
+static void block_xor(uint8_t *a, const uint8_t *b)
 {
     int i;
     for(i = 0; i < AES_BLOCKSIZE; i++)

@@ -16,7 +16,7 @@ typedef struct {
 } sha256_ctx_t;
 
 void sha256_init(sha256_ctx_t *ctx);
-void sha256_update(sha256_ctx_t *ctx, uint8_t *message, uint32_t len);
+void sha256_update(sha256_ctx_t *ctx, const void *message, size_t len);
 void sha256_finish(sha256_ctx_t *ctx, uint8_t *hash);
 
 

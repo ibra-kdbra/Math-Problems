@@ -22,9 +22,11 @@ static uint32_t next_u32(void)  /* xorshift64*: deterministic test data */
 static void random_bignum(bignum *b, int limbs)
 {
     int i;
-    bignum_fromint(b, 0);
+    uint32_t *data = realloc(b->data, (size_t)limbs * sizeof(uint32_t));
+    if (data == NULL)
+        abort();
+    b->data = data;
     b->capacity = limbs;
-    b->data = realloc(b->data, (size_t)limbs * sizeof(uint32_t));
     for (i = 0; i < limbs; i++) {
         const uint32_t pick = next_u32() % 8;
         b->data[i] = pick == 0 ? 0xFFFFFFFFu : pick == 1 ? 0 : pick == 2 ? 1 : next_u32();
@@ -68,6 +70,29 @@ int main(void)
     bignum_divide(q, r, a, b);
     check_string("10^40 / 7", q, "1428571428571428571428571428571428571428");
     check_string("10^40 % 7", r, "4");
+
+    /* invalid decimal input is rejected (it used to index a table with c - '0') */
+    {
+        const int bad_input = bignum_fromstring(a, "12a") != -1 || !bignum_iszero(a) ||
+                              bignum_fromstring(a, "") != -1 || bignum_fromstring(a, "-5") != -1 ||
+                              bignum_fromstring(a, " 1") != -1 || bignum_fromstring(a, "0123") != 0;
+        printf("%s bignum_fromstring rejects \"12a\", \"\", \"-5\" and \" 1\"\n", bad_input ? "FAIL" : "ok  ");
+        failures += bad_input;
+        check_string("bignum_fromstring(\"0123\")", a, "123");
+    }
+
+    /* unsigned subtraction reports a negative result instead of wrapping */
+    bignum_fromstring(a, "1221323213871983878");
+    bignum_fromstring(b, "9821231821382178271832173765453");
+    {
+        const int status = bignum_subtract(t, a, b);
+        printf("%s a - b with a < b returns -1 (got %d)\n", status == -1 ? "ok  " : "FAIL", status);
+        failures += status != -1;
+        check_string("a - b with a < b leaves", t, "0");
+        const int ok_status = bignum_subtract(t, b, a);
+        failures += ok_status != 0;
+        check_string("b - a", t, "9821231821380956948618301781575");
+    }
 
     /* identities on random operands */
     int bad_add = 0, bad_div = 0;

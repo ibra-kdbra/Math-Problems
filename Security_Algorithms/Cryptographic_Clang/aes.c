@@ -4,6 +4,7 @@
 #include <stdlib.h>
 
 #include "aes.h"
+#include "secure_zero.h"
 
 // #define DEBUG_ENCRYPT
 // #define DEBUG_DECRYPT
@@ -90,12 +91,17 @@ static uint8_t multiply(uint8_t a, uint8_t b);
 
 //for key_expansion
 static void key_expansion_core(uint8_t *word, int iteration);
-static void rotate(uint8_t *word);
+static inline void rotate(uint8_t *word);
+
+//S-box lookups that do not depend on the secret index for their memory accesses
+static uint8_t ct_lookup(const uint8_t table[256], uint8_t x);
 
 //for debugging
+#if defined(DEBUG_ENCRYPT) || defined(DEBUG_DECRYPT)
 static void print_hex(uint8_t *ptr, int len);
+#endif
 
-void AES_encrypt(aes_ctx_t *ctx, uint8_t *in, uint8_t *out)
+void AES_encrypt(aes_ctx_t *ctx, const uint8_t *in, uint8_t *out)
 {
     int i;
     int current_round;  //increasing
@@ -147,7 +153,7 @@ void AES_encrypt(aes_ctx_t *ctx, uint8_t *in, uint8_t *out)
 
 }
 
-void AES_decrypt(aes_ctx_t *ctx, uint8_t *in, uint8_t *out)
+void AES_decrypt(aes_ctx_t *ctx, const uint8_t *in, uint8_t *out)
 {
     int i;
     int current_round;  //decreasing
@@ -187,7 +193,7 @@ void AES_decrypt(aes_ctx_t *ctx, uint8_t *in, uint8_t *out)
 }
 
 
-aes_ctx_t * AES_ctx_alloc(uint8_t *key, size_t keylen)
+aes_ctx_t * AES_ctx_alloc(const uint8_t *key, size_t keylen)
 {
     aes_ctx_t *ctx;
     int rounds;
@@ -222,6 +228,30 @@ aes_ctx_t * AES_ctx_alloc(uint8_t *key, size_t keylen)
     return ctx;
 }
 
+void AES_ctx_free(aes_ctx_t *ctx)
+{
+    if(ctx == NULL)
+        return;
+    // round keys and the last state are key material
+    secure_zero(ctx, sizeof(aes_ctx_t) + (size_t)(ctx->rounds + 1) * AES_BLOCKSIZE);
+    free(ctx);
+}
+
+/* Returns table[x] after reading every entry of the table and keeping the right one with a mask, so
+   neither the memory access pattern (cache timing) nor any branch depends on the secret byte x. */
+static uint8_t ct_lookup(const uint8_t table[256], uint8_t x)
+{
+    uint8_t result = 0;
+    uint32_t i;
+    for(i = 0; i < 256; i++)
+    {
+        const uint32_t diff = i ^ x;                         // 0 only for i == x
+        const uint8_t mask = (uint8_t)((diff - 1) >> 24);     // 0xff if diff == 0, else 0
+        result |= table[i] & mask;
+    }
+    return result;
+}
+
 static void key_expansion(aes_ctx_t *ctx, int current_key_size, int required_key_size)
 {
     int iteration = 1;
@@ -241,7 +271,7 @@ static void key_expansion(aes_ctx_t *ctx, int current_key_size, int required_key
         if(ctx->keylen==32 && ((current_key_size % ctx->keylen) == 16))
         {
             for(i = 0; i < 4; i++)
-                t[i] = sbox[t[i]];
+                t[i] = ct_lookup(sbox, t[i]);
         }
 
         for(i = 0; i < 4; i++)
@@ -253,7 +283,7 @@ static void key_expansion(aes_ctx_t *ctx, int current_key_size, int required_key
 }
 
 //rotate(0x12345678) -> 0x34567812
-static void inline rotate(uint8_t *word)
+static inline void rotate(uint8_t *word)
 {
     uint8_t c;
     c = word[0];
@@ -269,7 +299,7 @@ static void key_expansion_core(uint8_t *word, int iteration)
     int i;
     rotate(word);
     for (i = 0; i < 4; ++i)
-        word[i] = sbox[word[i]];
+        word[i] = ct_lookup(sbox, word[i]);
     word[0] ^= rcon[iteration];
 }
 
@@ -279,7 +309,7 @@ static void sub_bytes(aes_ctx_t *ctx)
 
     for(i = 0; i < 4; i++)
         for(j = 0; j < 4; j++)
-        ctx->state[i][j] = sbox[ctx->state[i][j]];
+        ctx->state[i][j] = ct_lookup(sbox, ctx->state[i][j]);
 }
 
 static void inv_sub_bytes(aes_ctx_t *ctx)
@@ -288,7 +318,7 @@ static void inv_sub_bytes(aes_ctx_t *ctx)
 
     for(i = 0; i < 4; i++)
         for(j = 0; j < 4; j++)
-        ctx->state[i][j] = inv_sbox[ctx->state[i][j]];
+        ctx->state[i][j] = ct_lookup(inv_sbox, ctx->state[i][j]);
 }
 
 //ShiftRows for encryption
@@ -390,7 +420,7 @@ static void add_roundkey(aes_ctx_t *ctx, int current_round)
 
 #define xtime(x)   ((x<<1) ^ (((x>>7) & 1) * 0x1b))
 
-//multiply in GF(2^8)
+//multiply in GF(2^8), without branches on either operand
 static uint8_t multiply(uint8_t a, uint8_t b) {
    int i;
 
@@ -399,14 +429,14 @@ static uint8_t multiply(uint8_t a, uint8_t b) {
 
    for (i = 0 ; i < 8 ; i++)
    {
-      if (a % 2 == 1)
-        c ^= d;
-      a /= 2;
+      c ^= d & (uint8_t)(0u - (a & 1u));
+      a >>= 1;
       d = xtime(d);
    }
    return c;
 }
 
+#if defined(DEBUG_ENCRYPT) || defined(DEBUG_DECRYPT)
 static void print_hex(uint8_t *ptr, int len)
 {
     int i;
@@ -418,3 +448,4 @@ static void print_hex(uint8_t *ptr, int len)
     }
     printf("\n");
 }
+#endif

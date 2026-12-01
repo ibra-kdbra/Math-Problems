@@ -13,7 +13,7 @@ happy just to look at the stars. He can say to himself, \"Somewhere, my \
 flower is there...\" But if the sheep eats the flower, in one moment all his \
 stars will be darkened... And you think that is not important!";
 
-static void print_hex(uint8_t *ptr, int len)
+static void print_hex(const uint8_t *ptr, int len)
 {
     int i;
     for(i = 0; i < len; i++)
@@ -21,9 +21,9 @@ static void print_hex(uint8_t *ptr, int len)
     printf("\n");
 }
 
-void aes_128_test()
+void aes_128_test(void)
 {
-    uint8_t key[16] = {};
+    uint8_t key[16] = {0};
     uint8_t plaintext[16] = "helloworld~";
     uint8_t ciphertext[16];
     uint8_t decrypted[16];
@@ -33,7 +33,7 @@ void aes_128_test()
 
     AES_encrypt(ctx, plaintext, ciphertext);
     AES_decrypt(ctx, ciphertext, decrypted);
-    free(ctx);
+    AES_ctx_free(ctx);
 
     puts("\n*********AES-128*********");
     printf("plaintext: %s\n", plaintext);
@@ -42,9 +42,9 @@ void aes_128_test()
     printf("decrypted: %s\n", decrypted);
 }
 
-void aes_256_test()
+void aes_256_test(void)
 {
-    uint8_t key[32] = {};
+    uint8_t key[32] = {0};
     uint8_t plaintext[16] = "I'm plaintext";
     uint8_t ciphertext[16];
     uint8_t decrypted[16];
@@ -54,7 +54,7 @@ void aes_256_test()
 
     AES_encrypt(ctx, plaintext, ciphertext);
     AES_decrypt(ctx, ciphertext, decrypted);
-    free(ctx);
+    AES_ctx_free(ctx);
 
     puts("\n*********AES-256**********");
     printf("plaintext: %s\n", plaintext);
@@ -63,9 +63,9 @@ void aes_256_test()
     printf("decrypted: %s\n", decrypted);
 }
 
-void aes_128_cbc_test()
+void aes_128_cbc_test(void)
 {
-    uint8_t *plaintext = teststring;
+    const uint8_t *plaintext = (const uint8_t *)teststring;
     uint8_t ciphertext[512], decrypted[512];
     uint8_t key[16] = "secretkey";
     uint8_t iv[16] = "initialvec";
@@ -73,7 +73,7 @@ void aes_128_cbc_test()
     unsigned long plaintext_len;
 
     puts("\n*********AES-128-CBC**********");
-    plaintext_len = strlen(plaintext);
+    plaintext_len = strlen(teststring);
 
     ciphertext_len = AES_CBC_encrypt(plaintext, ciphertext, plaintext_len, key, 16, iv);
     printf("key:\n");
@@ -81,7 +81,7 @@ void aes_128_cbc_test()
     printf("iv:\n");
     print_hex(iv, 16);
 
-    printf("plaintext: %lu bytes\n%s\n", plaintext_len, plaintext);
+    printf("plaintext: %lu bytes\n%s\n", plaintext_len, teststring);
     printf("ciphertext: %lu bytes\n", ciphertext_len);
     print_hex(ciphertext, ciphertext_len);
 
@@ -95,24 +95,24 @@ void aes_128_cbc_test()
     printf("decrypted: %ld bytes\n%s\n", decrypted_len, decrypted);
 }
 
-void aes_cmac_test()
+void aes_cmac_test(void)
 {
     uint8_t key[16] = "secretkey";
     uint8_t mac[16];
-    uint8_t *input = teststring;
 
     puts("\n*********AES-CMAC**********");
-    aes_cmac(input, strlen(input), key, mac);
-    printf("message:\n%s\n", input);
+    aes_cmac((const uint8_t *)teststring, strlen(teststring), key, mac);
+    printf("message:\n%s\n", teststring);
     printf("key: %s\n", key);
     printf("CMAC result:\n");
     print_hex(mac, 16);
 }
 
-int main()
+int main(void)
 {
     aes_128_test();
-    // aes_256_test();
+    aes_256_test();
     aes_128_cbc_test();
     aes_cmac_test();
+    return 0;
 }
