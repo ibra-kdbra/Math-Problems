@@ -3,8 +3,9 @@
 schema: 1
 id: sorting-visualization
 name: Sorting Algorithms Visualization
-summary: A Qt Widgets app that animates bubble, recursive bubble, cocktail, gnome, quick and heap sort on shuffled
-  columns, highlighting each step and counting comparisons and swaps; the algorithms are plain C++ templates tested
+summary: A Qt Widgets app that animates bubble, recursive bubble, cocktail, gnome, quick, heap, insertion, selection,
+  shell and comb sort on columns in several initial orders, with pause and single-step, a speed slider, fading
+  highlights and counters for comparisons, swaps and array accesses; the algorithms are plain C++ templates tested
   without Qt.
 domain: discrete-maths
 languages: [C++]
@@ -12,7 +13,7 @@ build:
   system: cmake
   commands: [cmake -S . -B build -DCMAKE_BUILD_TYPE=Release, cmake --build build]
   requires:
-    apt: [qt6-base-dev]
+    apt: [qt6-base-dev, cmake, g++]
 run: {command: ./build/SortingVisualization, gui: true, headless: timeout 10 xvfb-run -a ./build/SortingVisualization
     --start}
 test: {command: ctest --test-dir build --output-on-failure}

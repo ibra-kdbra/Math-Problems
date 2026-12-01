@@ -10,6 +10,7 @@
 // observer hears about it.
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <optional>
@@ -19,21 +20,34 @@
 
 namespace sortvis {
 
-enum class Algorithm { Bubble, RecursiveBubble, Cocktail, Gnome, Quick, Heap };
+enum class Algorithm { Bubble, RecursiveBubble, Cocktail, Gnome, Quick, Heap, Insertion, Selection, Shell, Comb };
 
 struct AlgorithmInfo {
     Algorithm algorithm;
-    std::string_view title;   // shown in the window
-    std::string_view option;  // accepted by --algorithm
+    std::string_view title;    // shown in the window
+    std::string_view option;   // accepted by --algorithm
+    std::string_view summary;  // one line under the list: how many comparisons it makes
 };
 
-inline constexpr std::array<AlgorithmInfo, 6> kAlgorithms{{
-    {Algorithm::Bubble, "Bubble Sort", "bubble"},
-    {Algorithm::RecursiveBubble, "Recursive Bubble Sort", "recursive-bubble"},
-    {Algorithm::Cocktail, "Cocktail Sort", "cocktail"},
-    {Algorithm::Gnome, "Gnome Sort", "gnome"},
-    {Algorithm::Quick, "Quick Sort", "quick"},
-    {Algorithm::Heap, "Heap Sort", "heap"},
+inline constexpr std::array<AlgorithmInfo, 10> kAlgorithms{{
+    {Algorithm::Bubble, "Bubble Sort", "bubble", "Always n(n-1) comparisons; swaps = inversions."},
+    {Algorithm::RecursiveBubble, "Recursive Bubble Sort", "recursive-bubble",
+     "Always n(n-1)/2 comparisons; swaps = inversions."},
+    {Algorithm::Cocktail, "Cocktail Sort", "cocktail",
+     "Bubble passes in both directions; n-1 comparisons on sorted input, O(n^2) otherwise."},
+    {Algorithm::Gnome, "Gnome Sort", "gnome",
+     "Walks right, steps back after each swap; at most 2 inv + n-1 comparisons."},
+    {Algorithm::Quick, "Quick Sort", "quick",
+     "Lomuto partition around the last column: about 1.39 n log2 n comparisons on average, n(n-1)/2 on sorted input."},
+    {Algorithm::Heap, "Heap Sort", "heap", "Builds a max-heap, then moves the maximum to the end: at most 2n log2 n + 2n comparisons."},
+    {Algorithm::Insertion, "Insertion Sort", "insertion",
+     "Moves each column left into place: inv + n-1 comparisons at most; swaps = inversions."},
+    {Algorithm::Selection, "Selection Sort", "selection",
+     "Always n(n-1)/2 comparisons but at most n-1 swaps: one per column."},
+    {Algorithm::Shell, "Shell Sort", "shell",
+     "Insertion sort over shrinking gaps (701, 301, 132, 57, 23, 10, 4, 1): far fewer swaps than insertion sort."},
+    {Algorithm::Comb, "Comb Sort", "comb",
+     "Bubble passes over a gap that shrinks by the factor 1.3 until it reaches 1."},
 }};
 
 inline std::optional<Algorithm> algorithmFromOption(std::string_view option)
@@ -44,6 +58,34 @@ inline std::optional<Algorithm> algorithmFromOption(std::string_view option)
     return std::nullopt;
 }
 
+// How the columns are arranged before the sort.
+enum class Order { Random, Reversed, NearlySorted, FewUnique, Sorted };
+
+struct OrderInfo {
+    Order order;
+    std::string_view title;   // shown in the window
+    std::string_view option;  // accepted by --order
+};
+
+inline constexpr std::array<OrderInfo, 5> kOrders{{
+    {Order::Random, "Random", "random"},
+    {Order::Reversed, "Reversed", "reversed"},
+    {Order::NearlySorted, "Nearly sorted", "nearly-sorted"},
+    {Order::FewUnique, "Few unique heights", "few-unique"},
+    {Order::Sorted, "Already sorted", "sorted"},
+}};
+
+inline std::optional<Order> orderFromOption(std::string_view option)
+{
+    for (const OrderInfo& info : kOrders)
+        if (info.option == option)
+            return info.order;
+    return std::nullopt;
+}
+
+// Number of distinct heights of Order::FewUnique (fewer when there are fewer columns).
+inline constexpr std::size_t kFewUniqueLevels = 5;
+
 // Heights of n columns forming a staircase: column k (1-based) is k/n of `top`. Each height is
 // computed from its index (never by repeated addition), so there are always exactly n distinct
 // heights and the last one is exactly `top`.
@@ -52,6 +94,41 @@ inline std::vector<double> rampHeights(std::size_t n, double top = 1.0)
     std::vector<double> heights(n);
     for (std::size_t k = 1; k <= n; ++k)
         heights[k - 1] = top * (static_cast<double>(k) / static_cast<double>(n));
+    return heights;
+}
+
+// The column heights in the requested order. All orders use the staircase heights of rampHeights,
+// except FewUnique, which has kFewUniqueLevels equally spaced heights (each used about n/5 times).
+// `rng` is any UniformRandomBitGenerator.
+template <typename Rng>
+std::vector<double> makeColumns(Order order, std::size_t n, Rng& rng)
+{
+    std::vector<double> heights = rampHeights(n);
+    switch (order) {
+    case Order::Random:
+        std::shuffle(heights.begin(), heights.end(), rng);
+        break;
+    case Order::Reversed:
+        std::reverse(heights.begin(), heights.end());
+        break;
+    case Order::NearlySorted:
+        // About one column in ten is displaced by up to four places.
+        for (std::size_t k = 0; k < n / 10 + (n > 1 ? 1 : 0); ++k) {
+            const std::size_t i = static_cast<std::size_t>(rng() % n);
+            const std::size_t j = std::min(n - 1, i + 1 + static_cast<std::size_t>(rng() % 4));
+            std::swap(heights[i], heights[j]);
+        }
+        break;
+    case Order::FewUnique: {
+        const std::size_t levels = std::min(n, kFewUniqueLevels);
+        for (std::size_t k = 0; k < n; ++k)
+            heights[k] = static_cast<double>(k * levels / n + 1) / static_cast<double>(levels);
+        std::shuffle(heights.begin(), heights.end(), rng);
+        break;
+    }
+    case Order::Sorted:
+        break;
+    }
     return heights;
 }
 
@@ -226,6 +303,74 @@ void heap(P& p)
     }
 }
 
+// Moves each column to the left until its left neighbour is not larger. Every exchange removes one
+// inversion; the walk stops at the left edge without a further comparison.
+template <typename P>
+void insertion(P& p)
+{
+    for (std::size_t i = 1; i < p.size(); ++i)
+        for (std::size_t j = i; j > 0 && p.less(j, j - 1); --j)
+            p.exchange(j - 1, j);
+}
+
+// Finds the smallest of the unsorted columns with n-1-i comparisons and exchanges it to the front.
+template <typename P>
+void selection(P& p)
+{
+    for (std::size_t i = 0; i + 1 < p.size(); ++i) {
+        std::size_t smallest = i;
+        for (std::size_t j = i + 1; j < p.size(); ++j)
+            if (p.less(j, smallest))
+                smallest = j;
+        if (smallest != i)
+            p.exchange(i, smallest);
+    }
+}
+
+// Insertion sort over the columns a gap apart, for a shrinking sequence of gaps. The gaps are
+// Ciura's empirically good sequence 1, 4, 10, 23, 57, 132, 301, 701, continued by 2.25 times the
+// previous gap for more than 1000 columns.
+inline std::vector<std::size_t> shellGaps(std::size_t n)
+{
+    std::vector<std::size_t> gaps = {1, 4, 10, 23, 57, 132, 301, 701};
+    while (gaps.back() * 9 / 4 < n)
+        gaps.push_back(gaps.back() * 9 / 4);
+    std::vector<std::size_t> used;
+    for (auto it = gaps.rbegin(); it != gaps.rend(); ++it)
+        if (*it < n || *it == 1)
+            used.push_back(*it);
+    return used;
+}
+
+template <typename P>
+void shell(P& p)
+{
+    for (const std::size_t gap : shellGaps(p.size()))
+        for (std::size_t i = gap; i < p.size(); ++i)
+            for (std::size_t j = i; j >= gap && p.less(j, j - gap); j -= gap)
+                p.exchange(j - gap, j);
+}
+
+// Bubble passes comparing columns a gap apart; the gap shrinks by 1.3 per pass, down to 1, and the
+// sort ends after a pass with gap 1 that exchanges nothing.
+template <typename P>
+void comb(P& p)
+{
+    const std::size_t n = p.size();
+    std::size_t gap = n;
+    bool exchanged = true;
+    while (gap > 1 || exchanged) {
+        gap = std::max<std::size_t>(1, gap * 10 / 13);
+        exchanged = false;
+        for (std::size_t i = 0; i + gap < n; ++i) {
+            if (p.less(i + gap, i)) {
+                p.exchange(i, i + gap);
+                exchanged = true;
+            }
+        }
+    }
+}
+
 }  // namespace detail
 
 // Sorts `values` in ascending order with the chosen algorithm, reporting every step to `observer`.
@@ -251,6 +396,18 @@ void sortWith(Algorithm algorithm, std::vector<T>& values, Observer& observer)
         break;
     case Algorithm::Heap:
         detail::heap(p);
+        break;
+    case Algorithm::Insertion:
+        detail::insertion(p);
+        break;
+    case Algorithm::Selection:
+        detail::selection(p);
+        break;
+    case Algorithm::Shell:
+        detail::shell(p);
+        break;
+    case Algorithm::Comb:
+        detail::comb(p);
         break;
     }
 }

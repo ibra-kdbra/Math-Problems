@@ -1,1 +1,10 @@
 build/
+# qmake output
+Makefile
+.qmake.stash
+*.o
+moc_*.cpp
+moc_*.h
+ui_*.h
+qrc_*.cpp
+/SortingVisualization

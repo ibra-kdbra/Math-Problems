@@ -11,10 +11,14 @@ public:
     void compared(std::size_t i, std::size_t j)
     {
         worker_.publish(i, j, false);
-        worker_.pause();
+        worker_.pause(false);
     }
 
-    void swapped(std::size_t i, std::size_t j) { worker_.publish(i, j, true); }
+    void swapped(std::size_t i, std::size_t j)
+    {
+        worker_.publish(i, j, true);
+        worker_.pause(true);
+    }
 
 private:
     SortWorker& worker_;
@@ -44,6 +48,33 @@ void SortWorker::stop()
         stopRequested_ = true;
     }
     wake_.notify_all();
+}
+
+void SortWorker::setPaused(bool paused)
+{
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        paused_ = paused;
+        if (!paused)
+            stepCredits_ = 0;
+    }
+    wake_.notify_all();
+}
+
+void SortWorker::step()
+{
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (stepCredits_ < 1)
+            ++stepCredits_;
+    }
+    wake_.notify_all();
+}
+
+bool SortWorker::paused() const
+{
+    std::lock_guard<std::mutex> lock(mutex_);
+    return paused_;
 }
 
 SortWorker::Snapshot SortWorker::snapshot() const
@@ -79,12 +110,17 @@ void SortWorker::publish(std::size_t i, std::size_t j, bool swap)
         throw Stopped{};
 }
 
-void SortWorker::pause()
+void SortWorker::pause(bool afterExchange)
 {
     const int delay = delayMs_.load();
     std::unique_lock<std::mutex> lock(mutex_);
-    if (delay > 0)
-        wake_.wait_for(lock, std::chrono::milliseconds(delay), [this] { return stopRequested_; });
+    if (paused_) {
+        wake_.wait(lock, [this] { return stopRequested_ || !paused_ || stepCredits_ > 0; });
+        if (paused_ && stepCredits_ > 0 && !stopRequested_)
+            --stepCredits_;
+    } else if (!afterExchange && delay > 0) {
+        wake_.wait_for(lock, std::chrono::milliseconds(delay), [this] { return stopRequested_ || paused_; });
+    }
     if (stopRequested_)
         throw Stopped{};
 }

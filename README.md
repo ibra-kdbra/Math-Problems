@@ -123,7 +123,7 @@ explains the task runner and the manifests.
 | Project | What it is | Stack | Docs |
 | --- | --- | --- | --- |
 | **Quine-McCluskey Minimiser**<br>[`Unique_Algorithms/Quine-McCluskey`](Unique_Algorithms/Quine-McCluskey) | Minimises Boolean functions: merges minterms and don't-cares into prime implicants, picks the essential ones and searches for minimum sum-of-products covers. | Python · pip | [page](https://docs-math.vercel.app/unique-algorithms/quine-mccluskey/) |
-| **Sorting Algorithms Visualization**<br>[`Sorting_algorithms_Visualization`](Sorting_algorithms_Visualization) | A Qt Widgets app that animates bubble, recursive bubble, cocktail, gnome, quick and heap sort on shuffled columns, highlighting each step and counting comparisons and swaps; the algorithms are plain C++ templates tested without Qt. | C++ · CMake | [page](https://docs-math.vercel.app/sorting-algorithms/sorting-visualization/) |
+| **Sorting Algorithms Visualization**<br>[`Sorting_algorithms_Visualization`](Sorting_algorithms_Visualization) | A Qt Widgets app that animates bubble, recursive bubble, cocktail, gnome, quick, heap, insertion, selection, shell and comb sort on columns in several initial orders, with pause and single-step, a speed slider, fading highlights and counters for comparisons, swaps and array accesses; the algorithms are plain C++ templates tested without Qt. | C++ · CMake | [page](https://docs-math.vercel.app/sorting-algorithms/sorting-visualization/) |
 
 ### Calculus and symbolic computation
 

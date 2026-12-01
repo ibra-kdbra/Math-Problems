@@ -11,6 +11,17 @@ set(CMAKE_AUTOMOC ON)
 
 option(SORTVIS_TESTS "Build the tests" ON)
 set(SORTVIS_QT "" CACHE STRING "Qt major version (6 or 5); empty uses Qt 6 when it is installed, else Qt 5")
+# SORTING_QT_VERSION is accepted as another name for SORTVIS_QT.
+set(SORTING_QT_VERSION "" CACHE STRING "Same as SORTVIS_QT")
+if(SORTING_QT_VERSION)
+  if(SORTVIS_QT AND NOT SORTVIS_QT STREQUAL SORTING_QT_VERSION)
+    message(FATAL_ERROR "SORTVIS_QT=${SORTVIS_QT} and SORTING_QT_VERSION=${SORTING_QT_VERSION} disagree: set only one")
+  endif()
+  set(SORTVIS_QT "${SORTING_QT_VERSION}")
+endif()
+if(SORTVIS_QT AND NOT SORTVIS_QT MATCHES "^[56]$")
+  message(FATAL_ERROR "SORTVIS_QT must be 5 or 6, not '${SORTVIS_QT}'")
+endif()
 
 set(qt_components Widgets)
 if(SORTVIS_TESTS)
@@ -71,4 +82,8 @@ if(SORTVIS_TESTS)
   target_compile_options(window_test PRIVATE ${warnings})
   add_test(NAME window_test COMMAND window_test)
   set_tests_properties(window_test PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 300)
+
+  # The test programs also build under the names they had before: sorting_algorithms_test and widget_test.
+  add_custom_target(sorting_algorithms_test DEPENDS algorithms_test)
+  add_custom_target(widget_test DEPENDS window_test)
 endif()

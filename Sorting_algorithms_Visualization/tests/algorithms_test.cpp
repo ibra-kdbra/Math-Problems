@@ -1,4 +1,4 @@
-// Properties of the six algorithms and of the column heights, checked without Qt.
+// Properties of the ten algorithms, of the initial orders and of the column heights, checked without Qt.
 //
 // A recording observer keeps its own copy of the input and applies every reported exchange to it,
 // so the test also proves that the steps the window animates lead exactly to the sorted result.
@@ -85,7 +85,8 @@ std::string nameOf(sortvis::Algorithm algorithm)
 bool isAdjacentExchangeSort(sortvis::Algorithm a)
 {
     using sortvis::Algorithm;
-    return a == Algorithm::Bubble || a == Algorithm::RecursiveBubble || a == Algorithm::Cocktail || a == Algorithm::Gnome;
+    return a == Algorithm::Bubble || a == Algorithm::RecursiveBubble || a == Algorithm::Cocktail || a == Algorithm::Gnome ||
+           a == Algorithm::Insertion;
 }
 
 template <typename T>
@@ -113,6 +114,12 @@ Recorder<T> runChecked(sortvis::Algorithm algorithm, const std::vector<T>& input
         check(recorder.swaps == inversions(input), tag + "an adjacent exchange must remove exactly one inversion");
     if (algorithm == sortvis::Algorithm::Gnome && n > 0)
         check(recorder.comparisons <= 2 * recorder.swaps + n - 1, tag + "gnome sort made more than 2 inv + n - 1 comparisons");
+    if (algorithm == sortvis::Algorithm::Insertion && n > 0)
+        check(recorder.comparisons <= recorder.swaps + n - 1, tag + "insertion sort made more than inv + n - 1 comparisons");
+    if (algorithm == sortvis::Algorithm::Selection) {
+        check(recorder.comparisons == n * (n == 0 ? 0 : n - 1) / 2, tag + "selection sort must compare n(n-1)/2 times");
+        check(recorder.swaps + (n > 0 ? 1 : 0) <= n, tag + "selection sort made more than n-1 exchanges");
+    }
     if (algorithm == sortvis::Algorithm::Heap && n > 1) {
         const double bound = 2.0 * n * std::log2(static_cast<double>(n)) + 2.0 * n;
         check(recorder.comparisons <= bound, tag + "heap sort made more than 2n log2 n + 2n comparisons");
@@ -157,7 +164,8 @@ void testAllInputs()
     for (const auto& info : sortvis::kAlgorithms) {
         for (const auto& [label, input] : inputs) {
             Recorder<double> r = runChecked(info.algorithm, input, label);
-            if (label == "ascending" && (info.algorithm == sortvis::Algorithm::Cocktail || info.algorithm == sortvis::Algorithm::Gnome))
+            if (label == "ascending" && (info.algorithm == sortvis::Algorithm::Cocktail || info.algorithm == sortvis::Algorithm::Gnome ||
+                                         info.algorithm == sortvis::Algorithm::Insertion))
                 check(r.comparisons == input.size() - 1 && r.swaps == 0, nameOf(info.algorithm) + ": sorted input must take one pass");
             if (label == "ascending" && info.algorithm == sortvis::Algorithm::Quick) {
                 const std::uint64_t n = input.size();
@@ -174,6 +182,39 @@ void testAllInputs()
     std::vector<int> ints = {9, -3, 7, 7, 0, 12, -3, 5};
     for (const auto& info : sortvis::kAlgorithms)
         runChecked(info.algorithm, ints, "integers");
+}
+
+// Shell sort makes far fewer exchanges than insertion sort on a long shuffled row, and comb sort
+// is close to n log n comparisons.
+void testNewAlgorithmsAgainstTheirReferences()
+{
+    std::mt19937 rng(31337u);
+    std::vector<double> v = sortvis::makeColumns(sortvis::Order::Random, 500, rng);
+    Recorder<double> insertion = runChecked(sortvis::Algorithm::Insertion, v, "500 shuffled");
+    Recorder<double> shell = runChecked(sortvis::Algorithm::Shell, v, "500 shuffled");
+    Recorder<double> comb = runChecked(sortvis::Algorithm::Comb, v, "500 shuffled");
+    check(insertion.swaps == inversions(v), "insertion sort: swaps must equal the inversions");
+    check(shell.swaps * 4 < insertion.swaps, "shell sort should need under a quarter of the exchanges of insertion sort");
+    check(comb.comparisons < 25.0 * 500, "comb sort made far more than O(n log n) comparisons");
+    check(shell.comparisons < 25.0 * 500, "shell sort made far more than O(n log n) comparisons");
+
+    // The gap sequence: decreasing, ends with 1, every gap below n, extended beyond 701 for big inputs.
+    for (std::size_t n : {2u, 5u, 11u, 100u, 701u, 702u, 2000u, 100000u}) {
+        const std::vector<std::size_t> gaps = sortvis::detail::shellGaps(n);
+        bool ok = !gaps.empty() && gaps.back() == 1 && std::is_sorted(gaps.rbegin(), gaps.rend());
+        for (std::size_t g : gaps)
+            ok = ok && (g < n || g == 1);
+        if (n > 5000)
+            ok = ok && gaps.front() > 701;
+        check(ok, "shell gaps for n = " + std::to_string(n));
+    }
+    check(sortvis::detail::shellGaps(100) == std::vector<std::size_t>({57, 23, 10, 4, 1}), "shell gaps for 100 columns");
+
+    // Selection sort on a reversed row: n/2 exchanges, the rest of the columns are already placed.
+    std::vector<double> reversed = ascending(100);
+    std::reverse(reversed.begin(), reversed.end());
+    Recorder<double> selection = runChecked(sortvis::Algorithm::Selection, reversed, "100 reversed");
+    check(selection.swaps == 50, "selection sort of a reversed row exchanges n/2 pairs");
 }
 
 void testDeepInputs()
@@ -197,6 +238,7 @@ void testAverageCounts()
     std::mt19937 rng(99u);
     double inversionSum = 0.0;
     double quickSum = 0.0;
+    double selectionSwapSum = 0.0;
     for (int t = 0; t < trials; ++t) {
         std::vector<double> v = sortvis::rampHeights(n);
         std::shuffle(v.begin(), v.end(), rng);
@@ -205,6 +247,13 @@ void testAverageCounts()
         r.replay = v;
         sortvis::sortWith(sortvis::Algorithm::Quick, v, r);
         quickSum += static_cast<double>(r.comparisons);
+
+        std::vector<double> w = sortvis::rampHeights(n);
+        std::shuffle(w.begin(), w.end(), rng);
+        Recorder<double> selection;
+        selection.replay = w;
+        sortvis::sortWith(sortvis::Algorithm::Selection, w, selection);
+        selectionSwapSum += static_cast<double>(selection.swaps);
     }
     double harmonic = 0.0;
     for (std::size_t k = 1; k <= n; ++k)
@@ -213,6 +262,11 @@ void testAverageCounts()
     const double expectedQuick = 2.0 * (n + 1) * harmonic - 4.0 * n;
     const double meanInversions = inversionSum / trials;
     const double meanQuick = quickSum / trials;
+    // Selection sort exchanges unless the smallest of m columns is already first (probability 1/m):
+    // sum over m = 2..n of (1 - 1/m) = n - H(n) exchanges.
+    const double meanSelectionSwaps = selectionSwapSum / trials;
+    check(std::fabs(meanSelectionSwaps / (n - harmonic) - 1.0) < 0.01,
+          "mean selection sort exchanges " + std::to_string(meanSelectionSwaps) + ", expected " + std::to_string(n - harmonic));
     check(std::fabs(meanInversions / expectedInversions - 1.0) < 0.03,
           "mean inversions " + std::to_string(meanInversions) + ", expected " + std::to_string(expectedInversions));
     check(std::fabs(meanQuick / expectedQuick - 1.0) < 0.03,
@@ -244,6 +298,59 @@ void testAbandonedSortIsAPermutation()
     }
 }
 
+template <typename T>
+std::size_t distinctCount(const std::vector<T>& v)
+{
+    return std::set<T>(v.begin(), v.end()).size();
+}
+
+void testInitialOrders()
+{
+    std::mt19937 rng(5u);
+    for (std::size_t n : {0u, 1u, 2u, 3u, 7u, 100u, 500u}) {
+        const std::vector<double> ramp = sortvis::rampHeights(n);
+        const std::string tag = " with " + std::to_string(n) + " columns";
+        std::vector<double> sorted = sortvis::makeColumns(sortvis::Order::Sorted, n, rng);
+        check(sorted == ramp, "Order::Sorted is the staircase" + tag);
+        std::vector<double> reversed = sortvis::makeColumns(sortvis::Order::Reversed, n, rng);
+        check(std::is_sorted(reversed.rbegin(), reversed.rend()) && reversed.size() == n, "Order::Reversed descends" + tag);
+        check(std::is_permutation(reversed.begin(), reversed.end(), ramp.begin(), ramp.end()), "Order::Reversed is a permutation" + tag);
+        std::vector<double> random = sortvis::makeColumns(sortvis::Order::Random, n, rng);
+        check(std::is_permutation(random.begin(), random.end(), ramp.begin(), ramp.end()), "Order::Random is a permutation" + tag);
+        if (n >= 10)
+            check(!std::is_sorted(random.begin(), random.end()), "Order::Random is shuffled" + tag);
+        std::vector<double> nearly = sortvis::makeColumns(sortvis::Order::NearlySorted, n, rng);
+        check(std::is_permutation(nearly.begin(), nearly.end(), ramp.begin(), ramp.end()), "Order::NearlySorted is a permutation" + tag);
+        if (n >= 100) {
+            check(!std::is_sorted(nearly.begin(), nearly.end()), "Order::NearlySorted is not sorted" + tag);
+            // Few inversions: at most about 4 per displaced column.
+            check(inversions(nearly) <= 4 * (n / 10 + 1), "Order::NearlySorted has few inversions" + tag);
+        }
+        std::vector<double> few = sortvis::makeColumns(sortvis::Order::FewUnique, n, rng);
+        check(few.size() == n, "Order::FewUnique has n columns" + tag);
+        check(distinctCount(few) == std::min<std::size_t>(n, sortvis::kFewUniqueLevels), "Order::FewUnique has 5 distinct heights" + tag);
+        check(n == 0 || *std::max_element(few.begin(), few.end()) == 1.0, "Order::FewUnique reaches the top" + tag);
+    }
+    // The same seed gives the same shuffle.
+    std::mt19937 a(77u), b(77u);
+    check(sortvis::makeColumns(sortvis::Order::Random, 300, a) == sortvis::makeColumns(sortvis::Order::Random, 300, b),
+          "equal seeds must give equal orders");
+
+    std::set<std::string> options;
+    for (const auto& info : sortvis::kOrders) {
+        options.insert(std::string(info.option));
+        const auto found = sortvis::orderFromOption(info.option);
+        check(found && *found == info.order, "order option '" + std::string(info.option) + "' does not round-trip");
+    }
+    check(options.size() == sortvis::kOrders.size(), "order option names must be unique");
+    check(!sortvis::orderFromOption("bogus"), "an unknown order name must be rejected");
+
+    // Every algorithm sorts every order.
+    for (const auto& algorithm : sortvis::kAlgorithms)
+        for (const auto& order : sortvis::kOrders)
+            runChecked(algorithm.algorithm, sortvis::makeColumns(order.order, 150, rng), std::string(order.title) + " order");
+}
+
 void testRampHeights()
 {
     int wrong = 0;
@@ -271,6 +378,8 @@ void testAlgorithmTable()
     }
     check(options.size() == sortvis::kAlgorithms.size(), "algorithm option names must be unique");
     check(!sortvis::algorithmFromOption("bogo"), "an unknown option name must be rejected");
+    for (const auto& info : sortvis::kAlgorithms)
+        check(!info.title.empty() && !info.summary.empty(), "every algorithm has a title and a summary");
 }
 
 }  // namespace
@@ -278,9 +387,11 @@ void testAlgorithmTable()
 int main()
 {
     testAllInputs();
+    testNewAlgorithmsAgainstTheirReferences();
     testDeepInputs();
     testAverageCounts();
     testAbandonedSortIsAPermutation();
+    testInitialOrders();
     testRampHeights();
     testAlgorithmTable();
     std::printf("%d of %d checks failed\n", failures, checks);

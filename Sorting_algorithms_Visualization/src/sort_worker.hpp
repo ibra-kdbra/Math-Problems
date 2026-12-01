@@ -6,6 +6,9 @@
 // frame, so the GUI thread never touches the vector the algorithm is sorting and no event queue
 // fills up with one message per step.
 //
+// Pausing is cooperative too: while paused, the worker waits after every comparison and every
+// exchange; step() lets it perform exactly one more of them.
+//
 // Cancellation is cooperative: stop() sets a flag and wakes the waiting thread; the observer then
 // throws at the next step, the sort unwinds and run() returns.
 #pragma once
@@ -41,6 +44,11 @@ public:
     void setDelay(int milliseconds);
     // Thread-safe; returns at once. Use wait() to join.
     void stop();
+    // Thread-safe. While paused the sort stops after the current step (a comparison or an exchange).
+    void setPaused(bool paused);
+    // Thread-safe. Lets a paused sort perform one step; remembered when called before the sort waits.
+    void step();
+    bool paused() const;
 
     Snapshot snapshot() const;
     bool completed() const { return completed_.load(); }  // true when the sort ran to the end
@@ -53,7 +61,9 @@ private:
     class Pacer;
 
     void publish(std::size_t i, std::size_t j, bool swap);
-    void pause();
+    // Called after every step: waits while paused (consuming one step credit), else after a
+    // comparison for the delay.
+    void pause(bool afterExchange);
 
     const sortvis::Algorithm algorithm_;
     std::vector<double> working_;  // owned by the worker thread while it runs
@@ -61,6 +71,8 @@ private:
     mutable std::mutex mutex_;
     std::condition_variable wake_;
     bool stopRequested_ = false;  // guarded by mutex_
+    bool paused_ = false;         // guarded by mutex_
+    int stepCredits_ = 0;         // guarded by mutex_
     Snapshot published_;          // guarded by mutex_
 
     std::atomic<int> delayMs_;
