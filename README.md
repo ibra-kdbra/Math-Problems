@@ -27,8 +27,8 @@
       <td align="center"><img src=".github/readme/particle-life.jpg" width="400" alt="Particle Life simulation with its control panel"/><br/><b>Particle Life</b><br/><i>Witness emergent artificial life governed by simple physics.</i></td>
     </tr>
     <tr>
-      <td align="center"><img src=".github/readme/mandelbrot-coloring.jpg" width="300" alt="Mandelbrot set with smooth colouring"/><br/><b>Mandelbrot Set</b><br/><i>Explore the infinite depths of fractal geometry.</i></td>
-      <td align="center"><img src=".github/readme/sorting-visualization.jpg" width="400" alt="Gnome sort halfway through sorting 100 bars"/><br/><b>Sorting Visualization</b><br/><i>Observe the mechanical elegance of algorithmic data sorting.</i></td>
+      <td align="center"><img src=".github/readme/mandelbrot-coloring.jpg" width="300" alt="A seahorse-valley spiral of the Mandelbrot set in the fire colour scheme"/><br/><b>Mandelbrot Set</b><br/><i>Explore the infinite depths of fractal geometry.</i></td>
+      <td align="center"><img src=".github/readme/sorting-visualization.jpg" width="400" alt="Shell sort on 120 nearly sorted columns, coloured by height"/><br/><b>Sorting Visualization</b><br/><i>Observe the mechanical elegance of algorithmic data sorting.</i></td>
     </tr>
   </table>
 </div>
