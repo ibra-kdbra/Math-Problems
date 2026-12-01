@@ -3,13 +3,13 @@
 schema: 1
 id: fractal-gh
 name: Mandelbrot Fractal Generator (web)
-summary: A dependency-free browser app that draws the Mandelbrot set on a canvas with escape-time iteration and
-  a palette sized to the maximum escape time, with fullscreen and multi-touch zoom.
+summary: A dependency-free browser app that draws the Mandelbrot set in Web Workers, coarse pass first, with smooth
+  colouring, several colour schemes, drag, wheel, box and pinch zoom, shareable links and fullscreen.
 domain: fractals
 languages: [JavaScript, HTML, CSS]
 build: {system: static}
 run: {command: python3 -m http.server 8000, gui: true, headless: null}
-test: {command: node --test tests/fractal.test.js tests/smoke.test.js}
+test: {command: node --test tests/*.test.js}
 license: MIT
 upstream: null
 concepts: [mandelbrot-set, escape-time-algorithm, complex-numbers, colour-mapping]

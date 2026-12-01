@@ -1,4 +1,4 @@
-// Unit tests of js/mandelbrot.js in Node (no browser): node --test tests/fractal.test.js
+// Unit tests of js/mandelbrot.js (with js/engine.js) in Node, no browser: node --test tests/fractal.test.js
 'use strict';
 
 const assert = require('node:assert/strict');
@@ -16,9 +16,13 @@ function loadFractal() {
       this.data = new Uint8ClampedArray(width * height * 4);
     }
   }
-  const context = { window: {}, ImageData, console };
-  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'js', 'mandelbrot.js'), 'utf8'), context);
-  return context.window.mandelbrot.Fractal;
+  const context = { ImageData, console };
+  context.window = context;
+  vm.createContext(context);
+  for (const file of ['engine.js', 'mandelbrot.js']) {
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', file), 'utf8'), context, { filename: file });
+  }
+  return context.mandelbrot.Fractal;
 }
 
 const Fractal = loadFractal();
@@ -26,7 +30,9 @@ const Fractal = loadFractal();
 function makeFractal(width = 800, height = 600) {
   const drawn = [];
   const canvas = { width, height, getContext: () => ({ putImageData: (image) => drawn.push(image) }) };
-  return { fractal: new Fractal(canvas), canvas, drawn };
+  const fractal = new Fractal(canvas);
+  fractal.smooth = false; // integer escape times unless a test asks for smooth colours
+  return { fractal, canvas, drawn };
 }
 
 // colour() as a plain array of this realm (the renderer runs in its own vm context)
@@ -77,7 +83,7 @@ test('maximum escape time is clamped to [14, 1792] and rounded down to a multipl
   }
 });
 
-test('colours are bytes; black for 0, dark green inside', () => {
+test('colours are bytes; black up to 2, dark green inside', () => {
   const { fractal } = makeFractal();
   for (const max of [14, 224, 448, 896, 1792]) {
     fractal.setMaxEscapeTime(max);
@@ -86,8 +92,9 @@ test('colours are bytes; black for 0, dark green inside', () => {
       assert.equal(c.length, 3);
       for (const channel of c) assert.ok(Number.isInteger(channel) && channel >= 0 && channel <= 255, `${max}/${n}`);
     }
-    assert.deepEqual(rgb(fractal, 0), [0, 0, 0]);
-    assert.deepEqual(rgb(fractal, max), [0, 28, 0]);
+    for (const n of [0, 1, 2]) assert.deepEqual(rgb(fractal, n), [0, 0, 0], `escape time ${n}`);
+    assert.notDeepEqual(rgb(fractal, 3), [0, 0, 0]);
+    assert.deepEqual(rgb(fractal, max), [0, 25, 0]);
   }
 });
 
@@ -97,8 +104,9 @@ test('the palette walks the edges of the RGB cube: one channel changes at a time
     fractal.setMaxEscapeTime(max);
     const span = max / 7;
     const seen = new Set();
-    let previous = rgb(fractal, 0);
-    for (let n = 1; n < max; n++) {
+    let previous = rgb(fractal, 3);
+    seen.add(previous.join());
+    for (let n = 4; n < max; n++) {
       const colour = rgb(fractal, n);
       const changed = colour.map((v, i) => Math.abs(v - previous[i])).filter((d) => d > 0);
       // with 256 escape times per segment a ramp ends on the next corner, which the following
@@ -108,7 +116,7 @@ test('the palette walks the edges of the RGB cube: one channel changes at a time
       seen.add(colour.join());
       previous = colour;
     }
-    assert.equal(seen.size, span === 256 ? max - 7 : max - 1, `${max}: distinct colours`);
+    assert.equal(seen.size, span === 256 ? max - 9 : max - 3, `${max}: distinct colours`);
   }
   // segment starts are the cube corners in Gray-code order
   fractal.setMaxEscapeTime(224);
@@ -232,4 +240,91 @@ test('update() redraws only when something changed, and does not log', () => {
   }
   assert.equal(drawn.length, 1);
   assert.deepEqual(logged, []);
+});
+
+test('the renderer is also available as the plain global Fractal', () => {
+  const context = { ImageData: class { constructor(w, h) { this.width = w; this.height = h; this.data = new Uint8ClampedArray(w * h * 4); } }, console };
+  context.window = context;
+  vm.createContext(context);
+  for (const file of ['engine.js', 'mandelbrot.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', file), 'utf8'), context);
+  assert.equal(vm.runInContext('Fractal === window.mandelbrot.Fractal', context), true);
+  assert.equal(typeof vm.runInContext('new Fractal({ width: 8, height: 8, getContext: () => ({}) }).update', context), 'function');
+});
+
+test('smooth colouring interpolates the palette; palettes can be switched', () => {
+  const { fractal, drawn } = makeFractal(60, 40);
+  fractal.smooth = true;
+  const a = rgb(fractal, 60);
+  const b = rgb(fractal, 61);
+  const mid = rgb(fractal, 60.5);
+  assert.deepEqual(mid, a.map((v, i) => Math.round((v + b[i]) / 2)));
+  fractal.update({ palette: 'fire' });
+  assert.equal(fractal.paletteName, 'fire');
+  assert.notDeepEqual(rgb(fractal, 60), a);
+  fractal.update({ palette: 'no such palette' });
+  assert.equal(fractal.paletteName, 'cube');
+  assert.ok(drawn.length >= 1);
+  // smooth on or off changes the picture, so it redraws
+  const before = drawn.length;
+  assert.equal(fractal.update({ smooth: false }), true);
+  assert.equal(fractal.update({ smooth: false }), false);
+  assert.ok(drawn.length > before);
+});
+
+test('smooth escape times are continuous while integer ones are not', () => {
+  const { fractal } = makeFractal();
+  fractal.setMaxEscapeTime(448);
+  assert.equal(fractal.smoothEscapeTime(0, 0), 448);
+  assert.ok(Math.abs(fractal.smoothEscapeTime(0.4, 0.2) - fractal.escapeTime(0.4, 0.2)) < 5);
+});
+
+test('zoom limits: the view never gets finer than double precision allows, nor wider than 100', () => {
+  const { fractal } = makeFractal(800, 600);
+  fractal.update({ cords: { xCartMin: -0.7436, xCartMax: -0.7436 + 1e-13, yCartMin: 0.1318, yCartMax: 0.1318 + 1e-13 } });
+  assert.equal(fractal.atZoomLimit, true);
+  const pitch = fractal.viewWidth / 800;
+  assert.ok(pitch >= 16 * Number.EPSILON && pitch < 1e-13, `pixel pitch ${pitch}`);
+  assert.ok(Math.abs(fractal.centre.x - (-0.7436 + 0.5e-13)) < 1e-12);
+  fractal.update({ cords: { xCartMin: -1000, xCartMax: 1000, yCartMin: -1000, yCartMax: 1000 } });
+  assert.ok(fractal.viewWidth <= 100 * (1 + 1e-12));
+  assert.equal(fractal.atZoomLimit, false);
+  fractal.update({ resetToDefaultCords: true });
+  assert.ok(Math.abs(fractal.magnification - 1) < 1e-12, 'the default view has magnification 1');
+  fractal.update({ zoomInPxPoint: { xPx: 400, yPx: 300 } });
+  assert.ok(Math.abs(fractal.magnification - 5) < 1e-9);
+  const limits = fractal.zoomLimits();
+  assert.ok(limits.minWidth > 0 && limits.maxWidth === 100);
+});
+
+test('the centre of the view stays within 4 of the origin', () => {
+  const { fractal } = makeFractal(800, 600);
+  fractal.update({ cords: { xCartMin: 50, xCartMax: 53, yCartMin: -60, yCartMax: -58 } });
+  assert.ok(Math.abs(fractal.centre.x) <= 4 + 1e-12 && Math.abs(fractal.centre.y) <= 4 + 1e-12, JSON.stringify(fractal.centre));
+});
+
+test('bad option values are ignored or clamped, never turned into a broken canvas', () => {
+  const { fractal, canvas } = makeFractal(80, 60);
+  const home = { ...fractal.cords };
+  for (const cords of [{ xCartMin: NaN, xCartMax: 1, yCartMin: 0, yCartMax: 1 }, { xCartMin: 1, xCartMax: -1, yCartMin: 0, yCartMax: 1 },
+    { xCartMin: 0, xCartMax: Infinity, yCartMin: 0, yCartMax: 1 }, { xCartMin: 'a', xCartMax: 1, yCartMin: 0, yCartMax: 1 }, { xCartMin: 0, xCartMax: 0, yCartMin: 0, yCartMax: 0 }]) {
+    assert.equal(fractal.update({ cords }), false, JSON.stringify(cords));
+    assert.deepEqual({ ...fractal.cords }, home);
+  }
+  fractal.update({ pxWidth: 'wide', pxHeight: NaN });
+  assert.deepEqual([canvas.width, canvas.height], [80, 60]);
+  fractal.update({ pxWidth: 50000, pxHeight: 1 });
+  assert.deepEqual([canvas.width, canvas.height], [8192, 1]);
+  assert.throws(() => fractal.update({ pxWidth: 8192, pxHeight: 8192 }), { name: 'RangeError' });
+  assert.equal(fractal.update({ maxEscapeTime: 'abc' }), false, 'not a number: the default, which is already set');
+});
+
+test('values and recolour: a new palette repaints without new samples', () => {
+  const { fractal, drawn } = makeFractal(40, 30);
+  fractal.update({ maxEscapeTime: 448 });
+  const samples = fractal.values;
+  const count = drawn.length;
+  assert.equal(fractal.valuesReady, true);
+  assert.equal(fractal.update({ palette: 'ice' }), true);
+  assert.equal(fractal.values, samples);
+  assert.equal(drawn.length, count + 1);
 });
