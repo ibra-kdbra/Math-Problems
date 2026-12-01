@@ -64,7 +64,7 @@ explains the task runner and the manifests.
 | --- | --- | --- | --- |
 | **Chaos Equations**<br>[`Math_Chaos/Chaos-Equations`](Math_Chaos/Chaos-Equations) | Iterates random two-dimensional quadratic maps whose coefficients are -1, 0 or 1 while sweeping a time parameter, drawing each iterate as a coloured point; equations are shared as six-letter codes. | C++ · CMake | [page](https://docs-math.vercel.app/math-chaos/chaos-equations/) |
 | **Chaos Theory Visuals**<br>[`Math_Chaos/Theories_Visuals`](Math_Chaos/Theories_Visuals) | Matplotlib scripts that integrate the Lorenz system (Euler, odeint, solve_ivp) and plot its projections, and draw the bifurcation diagram of the logistic map. | Python · pip | [page](https://docs-math.vercel.app/math-chaos/theories-visuals/) |
-| **Lorenz Attractor**<br>[`Math_Chaos/Lorenz-Attractor`](Math_Chaos/Lorenz-Attractor) | Integrates the Lorenz system and animates the trajectory in 3D with OpenGL, with presets, mouse rotation and keys to change sigma, rho, beta, the time step and the solver. | C++ · Make | [page](https://docs-math.vercel.app/math-chaos/lorenz-attractor/) |
+| **Lorenz Attractor**<br>[`Math_Chaos/Lorenz-Attractor`](Math_Chaos/Lorenz-Attractor) | Integrates the Lorenz system with six Runge-Kutta methods (Euler to adaptive RKF45) and animates the trajectory in 3D with OpenGL and GLUT, with presets, mouse rotation and keys to change sigma, rho, beta, the time step and the solver. | C++ · Make | [page](https://docs-math.vercel.app/math-chaos/lorenz-attractor/) |
 
 ### Fractal geometry
 
@@ -86,14 +86,14 @@ explains the task runner and the manifests.
 | **Gravity Particles**<br>[`Math_Chaos/Gravity_Particles`](Math_Chaos/Gravity_Particles) | A raylib particle toy: 100,000 particles are pulled toward the mouse cursor with an inverse-distance acceleration, damped every frame and wrapped around the screen edges. | C++ · CMake | [page](https://docs-math.vercel.app/math-chaos/gravity-particles/) |
 | **Lenia**<br>[`Math_Chaos/Lenia`](Math_Chaos/Lenia) | Continuous cellular automata: a real-valued grid is convolved with a smooth ring-shaped kernel and updated by a growth function, producing self-organising, moving lifeforms. | JavaScript, Python (Jupyter), MATLAB · pip | [page](https://docs-math.vercel.app/math-chaos/lenia/) |
 | **Particle Life**<br>[`Math_Chaos/Particle_Life`](Math_Chaos/Particle_Life) | Thousands of particles of several types interact through an asymmetric attraction matrix with short-range repulsion and friction, producing cell-like emergent structures. | Java · Gradle | [page](https://docs-math.vercel.app/math-chaos/particle-life/) |
-| **Physarum Transport Networks**<br>[`Math_Chaos/Physarum`](Math_Chaos/Physarum) | Millions of agents sense a trail map, turn toward higher concentration, move and deposit trail, while the map diffuses and decays, forming slime-mould-like transport networks for several species. | Go · Go | [page](https://docs-math.vercel.app/math-chaos/physarum/) |
+| **Physarum Transport Networks**<br>[`Math_Chaos/Physarum`](Math_Chaos/Physarum) | Millions of agents of several species sense a trail map, turn toward stronger trail, move and deposit, while the maps diffuse and decay, forming slime-mould-like transport networks; a PNG renderer and a live OpenGL viewer. | Go · Go | [page](https://docs-math.vercel.app/math-chaos/physarum/) |
 | **Primordial Particle System**<br>[`Math_Chaos/Primordial-Particle-System`](Math_Chaos/Primordial-Particle-System) | Particles turn by alpha + beta * N * sign(R - L) from the neighbours on each side and move at constant speed, producing cell-like structures that grow and divide (Schmickl and Stefanec). | JavaScript, HTML · none (browser) | [page](https://docs-math.vercel.app/math-chaos/primordial-particle-system/) |
 
 ### Numerical methods and linear algebra
 
 | Project | What it is | Stack | Docs |
 | --- | --- | --- | --- |
-| **Sparse Matrix Math**<br>[`Sparse_Matrix`](Sparse_Matrix) | A header-only C++17 library of COO and CSR sparse matrices with preconditioned Krylov solvers (CG, BiCG, CGS, BiCGSTAB) and a Matrix Market loader. | C++ · CMake | [page](https://docs-math.vercel.app/sparse-matrix/sparse-matrix-library/) |
+| **Sparse Matrix Math**<br>[`Sparse_Matrix`](Sparse_Matrix) | A header-only C++17 library of coordinate and CSR sparse matrices with Matrix Market input/output and preconditioned Krylov solvers (CG, BiCG, CGS, BiCGStab; Jacobi, symmetric Gauss-Seidel, IC(0), ILU(0)), tested against SciPy. | C++ · CMake | [page](https://docs-math.vercel.app/sparse-matrix/sparse-matrix-library/) |
 
 ### Number theory and algebra
 
@@ -137,7 +137,7 @@ explains the task runner and the manifests.
 | Project | What it is | Stack | Docs |
 | --- | --- | --- | --- |
 | **LeaPHI**<br>[`Math_Chaos/LeaPHI`](Math_Chaos/LeaPHI) | Grows a rosette of leaves procedurally: leaf outlines are cubic Bezier curves, filled by constrained Delaunay triangulation and arranged around the centre by a divergence angle derived from the golden ratio. | C++, C · CMake | [page](https://docs-math.vercel.app/math-chaos/leaphi/) |
-| **Perlin Noise**<br>[`Math_Chaos/PerlinNoise`](Math_Chaos/PerlinNoise) | The header-only siv::PerlinNoise library (1D, 2D and 3D improved Perlin noise with octaves) and an example that writes a greyscale noise image. | C++ · Make | [page](https://docs-math.vercel.app/math-chaos/perlin-noise/) |
+| **Perlin Noise**<br>[`Math_Chaos/PerlinNoise`](Math_Chaos/PerlinNoise) | A header-only C++17 gradient-noise library (1D, 2D and 3D Perlin noise, fBm octaves, turbulence, seeding and serialisable state) and an example that writes greyscale fractal-noise images as BMP files. | C++ · Make | [page](https://docs-math.vercel.app/math-chaos/perlin-noise/) |
 
 ### Signals, coding and compression
 

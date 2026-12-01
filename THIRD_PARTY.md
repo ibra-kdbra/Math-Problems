@@ -16,21 +16,16 @@ licence file and credits the author in its README.
 | [`Math_Chaos/Chaos-Equations`](Math_Chaos/Chaos-Equations) | [HackerPoet/Chaos-Equations](https://github.com/HackerPoet/Chaos-Equations) | HackerPoet (CodeParade) | MIT |
 | [`Math_Chaos/GenePool`](Math_Chaos/GenePool) | [mbrotz/GenePool](https://github.com/mbrotz/GenePool) (`f879a07`) | Jeffrey Ventrella | MIT with the Commons Clause (no selling) |
 | [`Math_Chaos/Lenia`](Math_Chaos/Lenia) | [Chakazul/Lenia](https://github.com/Chakazul/Lenia) | Bert Wang-Chak Chan | MIT |
-| [`Math_Chaos/Lorenz-Attractor`](Math_Chaos/Lorenz-Attractor) | [MarioAriasGa/lorenz](https://github.com/MarioAriasGa/lorenz) | Mario Arias | MIT |
 | [`Math_Chaos/Particle_Life`](Math_Chaos/Particle_Life) | [tom-mohr/particle-life-app](https://github.com/tom-mohr/particle-life-app) (`v1.2.0`) | Tom Mohr | GNU GPL v3.0 |
-| [`Math_Chaos/PerlinNoise`](Math_Chaos/PerlinNoise) | [Reputeless/PerlinNoise](https://github.com/Reputeless/PerlinNoise) (`v3.0.0`) | Ryo Suzuki | MIT |
-| [`Math_Chaos/Physarum`](Math_Chaos/Physarum) | [fogleman/physarum](https://github.com/fogleman/physarum) (`704dda7`) | Michael Fogleman | MIT |
 | [`PySpace`](PySpace) | [HackerPoet/PySpace](https://github.com/HackerPoet/PySpace) | CodeParade | MIT |
 | [`Security_Algorithms/Cryptographic_Clang`](Security_Algorithms/Cryptographic_Clang) | [louk78/crypto_project](https://github.com/louk78/crypto_project) | jimzhong | MIT |
 | [`Security_Algorithms/SOLvatore`](Security_Algorithms/SOLvatore) | [kste/solvatore](https://github.com/kste/solvatore) | Zahra Eskandari, Andreas Brasen Kidmose, Stefan Kölbl, Tyge Tiessen | MIT |
 | [`Sorting_algorithms_Visualization`](Sorting_algorithms_Visualization) | [letelete/visualization-of-sorting-algorithms](https://github.com/letelete/visualization-of-sorting-algorithms) | Bruno Kawka | MIT |
-| [`Sparse_Matrix`](Sparse_Matrix) | [vasil-pashov/sparse_matrix_math](https://github.com/vasil-pashov/sparse_matrix_math) (`4961f95`) | Vasil Pashov | GNU AGPL v3.0 |
 
 Conditions to be aware of when reusing these directories:
 
 - [`Math_Chaos/GenePool`](Math_Chaos/GenePool): MIT with the Commons Clause (no selling); may be used, modified and shared, but not sold.
 - [`Math_Chaos/Particle_Life`](Math_Chaos/Particle_Life): GNU GPL v3.0; copyleft: derivative works must be distributed under the same licence.
-- [`Sparse_Matrix`](Sparse_Matrix): GNU AGPL v3.0; copyleft: derivative works must be distributed under the same licence, including when offered as a network service.
 
 ## Bundled components
 
@@ -42,4 +37,4 @@ Conditions to be aware of when reusing these directories:
 
 ## Original work (MIT)
 
-[`JPEG Encoder and Decoder`](Encoder_Decoder/image_en-decoding), [`Equa Plot`](Equations_Field/Equa_Plot), [`Mandelbrot Fractal Generator (web)`](Mandelbrot/Fractal-gh), [`Mandelbrot Coloring`](Mandelbrot/Mandelbrot-Coloring), [`Mandelbrot Set Explorer`](Mandelbrot/Mandelbrot-set-explorer), [`Buddhabrot`](Math_Chaos/Buddhabrot_Computation), [`Chaos Dotter`](Math_Chaos/Chaos_Dotter), [`Chaos Patterns`](Math_Chaos/Chaos_Patterns), [`Gravity Particles`](Math_Chaos/Gravity_Particles), [`LeaPHI`](Math_Chaos/LeaPHI), [`Primordial Particle System`](Math_Chaos/Primordial-Particle-System), [`Chaos Theory Visuals`](Math_Chaos/Theories_Visuals), [`Number Theory Explorer`](Number_Theory), [`Cryptography Performance Analysis`](Security_Algorithms/Cryptography-Analysis), [`Firefly Algorithm`](Unique_Algorithms/FireflyAlgorithm), [`Many-Objective Cooperative Bat Searching`](Unique_Algorithms/Many_Objective_Cooperative_Bat_Searching), [`Flower Pollination Algorithm`](Unique_Algorithms/Metaheuristic_Flower_Pollination), [`Path Planning`](Unique_Algorithms/Path_planning), [`Quine-McCluskey Minimiser`](Unique_Algorithms/Quine-McCluskey).
+[`JPEG Encoder and Decoder`](Encoder_Decoder/image_en-decoding), [`Equa Plot`](Equations_Field/Equa_Plot), [`Mandelbrot Fractal Generator (web)`](Mandelbrot/Fractal-gh), [`Mandelbrot Coloring`](Mandelbrot/Mandelbrot-Coloring), [`Mandelbrot Set Explorer`](Mandelbrot/Mandelbrot-set-explorer), [`Buddhabrot`](Math_Chaos/Buddhabrot_Computation), [`Chaos Dotter`](Math_Chaos/Chaos_Dotter), [`Chaos Patterns`](Math_Chaos/Chaos_Patterns), [`Gravity Particles`](Math_Chaos/Gravity_Particles), [`LeaPHI`](Math_Chaos/LeaPHI), [`Lorenz Attractor`](Math_Chaos/Lorenz-Attractor), [`Perlin Noise`](Math_Chaos/PerlinNoise), [`Physarum Transport Networks`](Math_Chaos/Physarum), [`Primordial Particle System`](Math_Chaos/Primordial-Particle-System), [`Chaos Theory Visuals`](Math_Chaos/Theories_Visuals), [`Number Theory Explorer`](Number_Theory), [`Cryptography Performance Analysis`](Security_Algorithms/Cryptography-Analysis), [`Sparse Matrix Math`](Sparse_Matrix), [`Firefly Algorithm`](Unique_Algorithms/FireflyAlgorithm), [`Many-Objective Cooperative Bat Searching`](Unique_Algorithms/Many_Objective_Cooperative_Bat_Searching), [`Flower Pollination Algorithm`](Unique_Algorithms/Metaheuristic_Flower_Pollination), [`Path Planning`](Unique_Algorithms/Path_planning), [`Quine-McCluskey Minimiser`](Unique_Algorithms/Quine-McCluskey).
