@@ -118,11 +118,3 @@ sphere converge.
   doi:10.1007/978-3-642-04944-6_14
 - X.-S. Yang, "Firefly algorithm, stochastic test functions and design optimisation",
   *Int. J. Bio-Inspired Computation* 2(2), 2010, pp. 78-84. doi:10.1504/IJBIC.2010.032124
-
-## History
-
-Earlier versions of this folder held code adapted from
-[jasonma1127/FireflyAlgorithm](https://github.com/jasonma1127/FireflyAlgorithm), which has no licence.
-This implementation was written from scratch (see
-[issue #30](https://github.com/ibra-kdbra/Math-Problems/issues/30)) and is released under the
-repository's MIT licence.

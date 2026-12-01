@@ -253,11 +253,5 @@ imgs/equa_plot.png    screenshot
   2nd ed., 2006, sections 2.4-2.5 and 4.4. Recursive-descent parsing and postfix translation.
 - IEEE 754-2019, *Standard for Floating-Point Arithmetic*. NaN and infinity semantics.
 - M. Okabe, K. Ito, *Color Universal Design*, 2008. The default curve colours.
-- Dear ImGui (Omar Cornut, MIT). The GLFW/OpenGL 3 setup follows its `example_glfw_opengl3`.
-  ImPlot (Evan Pezent, MIT). GLFW (zlib licence).
-
-## History
-
-Earlier versions of this folder held code adapted from <https://github.com/elinx/immath>, which has
-no licence. This implementation was written from scratch (see
-[issue #14](https://github.com/ibra-kdbra/Math-Problems/issues/14)).
+- Libraries fetched at build time: Dear ImGui and ImPlot (MIT) for the interface, GLFW (zlib) for
+  windows and input.

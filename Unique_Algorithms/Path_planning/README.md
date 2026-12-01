@@ -269,10 +269,3 @@ The suite checks:
   *The International Journal of Robotics Research* 5(1), 1986, pp. 90-98.
 - H. Choset, K. M. Lynch, S. Hutchinson, G. Kantor, W. Burgard, L. E. Kavraki and
   S. Thrun, *Principles of Robot Motion*, MIT Press, 2005, chapters 4 and 7.
-
-## History
-
-Earlier versions of this folder held code adapted from
-<https://github.com/siddharth17196/path-planning-algorithms>, which has no licence. This
-implementation was written from scratch (see issue #33) and is released under the
-repository's MIT licence.

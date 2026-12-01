@@ -268,12 +268,3 @@ only on `--seed`, and `--save-case FILE` keeps the case currently being decoded.
   Computers* C-23(1), 90-93, 1974.
 - Microsoft, *BITMAPINFOHEADER*, *BITMAPV4HEADER* and *BITMAPV5HEADER* structures (Win32 GDI
   documentation).
-- The video series [*Everything You Need to Know About JPEG*](https://www.youtube.com/playlist?list=PLpsTn9TA_Q8VMDyOPrDKmSJYt1DLgDZU4)
-  is a good companion to this page.
-
-## History
-
-Earlier versions of this folder held code adapted from <https://github.com/dannye/jed>, which
-has no licence. This implementation was written from scratch (see
-[issue #12](https://github.com/ibra-kdbra/Math-Problems/issues/12)). It is released under the
-repository's MIT licence.

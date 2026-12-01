@@ -8,9 +8,6 @@
 // compiled only when their text changes (expression.hpp) and sampled only
 // when the formula or the visible window changes (sampling.hpp); every other
 // frame just redraws the cached polylines.
-//
-// The GLFW / OpenGL 3 initialisation sequence follows Dear ImGui's example
-// "example_glfw_opengl3" (MIT licence, Copyright (c) 2014-2026 Omar Cornut).
 #include <array>
 #include <cmath>
 #include <cstdio>

@@ -124,15 +124,3 @@ importing the module runs nothing.
 - R. N. Mantegna, "Fast, accurate algorithm for numerical simulation of Levy stable stochastic
   processes", *Physical Review E* 49(5), 1994, pp. 4677-4683. doi:10.1103/PhysRevE.49.4677
 
-Related reading: Prof. Valdecy Pereira maintains a licensed collection of metaheuristics, including
-FPA, in [pyMetaheuristic](https://github.com/Valdecy/pyMetaheuristic) (multi-objective methods are in
-[pyMultiobjective](https://github.com/Valdecy/pyMultiobjective)). It is a good next step if you need
-many algorithms behind one interface.
-
-## History
-
-Earlier versions of this folder held code adapted from
-[Valdecy/Metaheuristic-Flower_Pollination_Algorithm](https://github.com/Valdecy/Metaheuristic-Flower_Pollination_Algorithm)
-by Prof. Valdecy Pereira, which has no licence. This implementation was written from scratch (see
-[issue #32](https://github.com/ibra-kdbra/Math-Problems/issues/32)) and is released under the
-repository's MIT licence.

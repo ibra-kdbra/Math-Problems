@@ -204,11 +204,3 @@ Not implemented:
   results", *Evolutionary Computation* 8(2), 2000, pp. 173-195 (ZDT problems).
 - K. Deb, L. Thiele, M. Laumanns, E. Zitzler, "Scalable multi-objective optimization test problems",
   *Proc. CEC 2002*, pp. 825-830 (DTLZ problems).
-
-## History
-
-Earlier versions of this folder held code adapted from
-[ashkanmradi/Many-Objective-Cooperative-Bat-Searching-Algorithm](https://github.com/ashkanmradi/Many-Objective-Cooperative-Bat-Searching-Algorithm),
-which has no licence. This implementation was written from scratch (see
-[issue #31](https://github.com/ibra-kdbra/Math-Problems/issues/31)) and is released under the
-repository's MIT licence.
