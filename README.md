@@ -137,7 +137,7 @@ explains the task runner and the manifests.
 | Project | What it is | Stack | Docs |
 | --- | --- | --- | --- |
 | **LeaPHI**<br>[`Math_Chaos/LeaPHI`](Math_Chaos/LeaPHI) | Grows a rosette of leaves procedurally: leaf outlines are cubic Bezier curves, filled by constrained Delaunay triangulation and arranged around the centre by a divergence angle derived from the golden ratio. | C++, C · CMake | [page](https://docs-math.vercel.app/math-chaos/leaphi/) |
-| **Perlin Noise**<br>[`Math_Chaos/PerlinNoise`](Math_Chaos/PerlinNoise) | A header-only C++17 gradient-noise library (1D, 2D and 3D Perlin noise, fBm octaves, turbulence, seeding and serialisable state) and an example that writes greyscale fractal-noise images as BMP files. | C++ · Make | [page](https://docs-math.vercel.app/math-chaos/perlin-noise/) |
+| **Perlin Noise**<br>[`Math_Chaos/PerlinNoise`](Math_Chaos/PerlinNoise) | A header-only C++17 gradient-noise library (1D, 2D and 3D Perlin noise, fBm octaves, turbulence, ridged noise, tileable noise, constexpr evaluation, seeding, serialisable state and the classic PerlinNoise API) and an example that writes fractal-noise images (palettes, hill shading, tiles, 3D slices) as BMP or PNG files. | C++ · Make | [page](https://docs-math.vercel.app/math-chaos/perlin-noise/) |
 
 ### Signals, coding and compression
 

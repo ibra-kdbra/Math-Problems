@@ -3,8 +3,9 @@
 schema: 1
 id: perlin-noise
 name: Perlin Noise
-summary: A header-only C++17 gradient-noise library (1D, 2D and 3D Perlin noise, fBm octaves, turbulence, seeding
-  and serialisable state) and an example that writes greyscale fractal-noise images as BMP files.
+summary: A header-only C++17 gradient-noise library (1D, 2D and 3D Perlin noise, fBm octaves, turbulence, ridged noise,
+  tileable noise, constexpr evaluation, seeding, serialisable state and the classic PerlinNoise API) and an example that
+  writes fractal-noise images (palettes, hill shading, tiles, 3D slices) as BMP or PNG files.
 domain: geometry-graphics
 languages: [C++]
 build:

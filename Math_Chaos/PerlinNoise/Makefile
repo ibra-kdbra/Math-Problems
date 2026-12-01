@@ -1,6 +1,7 @@
 # Perlin noise: header-only library, image example and tests.
 #   make            build ./example
 #   make test       build ./perlin_test, render the reference image and check everything
+#   make bench      build and run ./bench (nanoseconds per sample)
 #   make sanitize   the same tests built with AddressSanitizer and UndefinedBehaviorSanitizer
 #   make clean
 
@@ -10,10 +11,10 @@ CXXFLAGS ?= -O2
 # compare an image hash).
 FLAGS     = $(CXXFLAGS) -std=c++17 -Wall -Wextra -Wpedantic -Wshadow -Wconversion -ffp-contract=off
 
-HEADERS  := perlin_noise.hpp noise_image.hpp
+HEADERS  := perlin_noise.hpp PerlinNoise.hpp noise_image.hpp
 TEST_BMP := test_f8o8_12345.bmp
 
-.PHONY: all test sanitize clean
+.PHONY: all test bench sanitize clean
 
 all: example
 
@@ -28,9 +29,15 @@ test: example perlin_test
 	./perlin_test $(TEST_BMP)
 	@rm -f $(TEST_BMP)
 
+bench: perlin_bench
+	./perlin_bench
+
+perlin_bench: bench.cpp perlin_noise.hpp
+	$(CXX) $(FLAGS) -o $@ bench.cpp
+
 sanitize: clean
 	$(MAKE) test CXXFLAGS="-O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all"
 	$(MAKE) clean
 
 clean:
-	rm -f example perlin_test $(TEST_BMP)
+	rm -f example perlin_test perlin_bench $(TEST_BMP)
