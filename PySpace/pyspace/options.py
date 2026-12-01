@@ -11,6 +11,7 @@ from dataclasses import dataclass, field, fields, replace
 from .glsl import literal
 
 PROJECTIONS = ("perspective", "orthographic", "ods")
+TONE_MAPPINGS = ("none", "reinhard", "aces")
 
 
 @dataclass
@@ -40,6 +41,9 @@ class RenderOptions:
     shadows: float = 0.0             # soft shadows: penumbra sharpness, 0 = off (4-64)
     occlusion: float = 0.015         # ambient occlusion from the marching step count (0 = off)
     occlusion_colour: tuple[float, float, float] = (0.0, 0.0, 0.0)  # colour of occluded light
+    contact_shadows: float = 0.0     # ambient occlusion from 5 distance samples along the normal
+                                     # (0 = off, 0.5-1 typical); crisper than the step-count occlusion
+    contact_radius: float = 0.25     # reach of contact_shadows in world units
     reflections: int = 0             # number of mirror bounces (0-3)
     reflectivity: float = 0.25       # fraction of light reflected at each bounce
 
@@ -54,7 +58,8 @@ class RenderOptions:
     glow_width: float = 0.02         # angular width of the glow (radians)
 
     # --- camera effects
-    exposure: float = 1.0            # brightness multiplier before clamping
+    exposure: float = 1.0            # brightness multiplier before tone mapping
+    tone_mapping: str = "none"       # "none" (clamp), "reinhard" or "aces": roll highlights off softly
     gamma: float = 1.0               # output gamma (1 = none, 2.2 for linear lighting)
     vignette: float = 0.0            # darkening towards the corners (0-1)
     aperture: float = 0.0            # depth of field: lens radius, 0 = pinhole (0.001-0.1)
@@ -71,6 +76,8 @@ class RenderOptions:
         """The options as GLSL ``#define`` lines (names in upper case)."""
         if self.projection not in PROJECTIONS:
             raise ValueError(f"projection must be one of {PROJECTIONS}, not {self.projection!r}")
+        if self.tone_mapping not in TONE_MAPPINGS:
+            raise ValueError(f"tone_mapping must be one of {TONE_MAPPINGS}, not {self.tone_mapping!r}")
         if self.samples < 1 or self.max_steps < 1 or self.reflections < 0:
             raise ValueError("samples and max_steps must be >= 1 and reflections >= 0")
         lines = []
@@ -81,6 +88,8 @@ class RenderOptions:
                 continue
             if f.name == "projection":
                 lines.append(f"#define PROJECTION {PROJECTIONS.index(value)}")
+            elif f.name == "tone_mapping":
+                lines.append(f"#define TONE_MAPPING {TONE_MAPPINGS.index(value)}")
             elif isinstance(value, bool):
                 lines.append(f"#define {name} {int(value)}")
             elif isinstance(value, int):
@@ -91,3 +100,18 @@ class RenderOptions:
                 lines.append(f"#define {name} {literal(float(value))}")
         lines += [f"#define {k} {v}" for k, v in self.extra.items()]
         return lines
+
+
+def tone_map(colour, mode: str):
+    """The tone-mapping curve of the shader, in NumPy: maps exposed linear colour (before the
+    final clamp to 0..1 and the gamma) with ``mode`` one of ``TONE_MAPPINGS``."""
+    import numpy as np
+
+    c = np.asarray(colour, dtype=np.float64)
+    if mode == "none":
+        return c
+    if mode == "reinhard":  # extended Reinhard with white point 4
+        return c * (1.0 + c / 16.0) / (1.0 + c)
+    if mode == "aces":  # Narkowicz's fit of the ACES filmic curve
+        return (c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14)
+    raise ValueError(f"tone_mapping must be one of {TONE_MAPPINGS}, not {mode!r}")

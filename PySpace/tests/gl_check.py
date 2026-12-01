@@ -31,6 +31,9 @@ VARIANTS = {
                                                     gamma=2.2),
     "shadows, no diffuse, no specular, no occlusion": dict(shadows=16.0, diffuse=False, specular=0.0,
                                                            occlusion=0.0),
+    "tone mapping (aces), contact shadows": dict(tone_mapping="aces", contact_shadows=0.8, contact_radius=0.3,
+                                                 exposure=1.5),
+    "tone mapping (reinhard)": dict(tone_mapping="reinhard"),
 }
 
 

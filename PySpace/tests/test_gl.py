@@ -35,8 +35,8 @@ def colour_count(image):
 def test_every_example_and_render_option_compiles_and_draws(tmp_path):
     result = run_with_display([os.path.join(HERE, "gl_check.py")], tmp_path)
     assert result.returncode == 0, result.stdout + result.stderr
-    assert result.stdout.count("compiled, linked") == 14, result.stdout
-    assert result.stdout.count("variant ") == 5, result.stdout
+    assert result.stdout.count("compiled, linked") == 16, result.stdout
+    assert result.stdout.count("variant ") == 7, result.stdout
 
 
 def test_gpu_matches_the_python_evaluator(tmp_path):
@@ -77,3 +77,38 @@ def test_record_and_play_back(tmp_path):
     image = pygame.image.load(str(frames[0]))
     assert colour_count(image) > 10, "the saved frame is blank"
     assert (tmp_path / "recording.npy").is_file() and (tmp_path / "rec_vars.npy").is_file()
+
+
+def test_tone_mapping_on_the_gpu_matches_the_reference_curve(tmp_path):
+    result = run_with_display([os.path.join(HERE, "tone_check.py")], tmp_path)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert result.stdout.count(" ok") == 3, result.stdout
+
+
+def test_overlay_pieces_draw_what_they_should(tmp_path):
+    result = run_with_display([os.path.join(HERE, "overlay_check.py")], tmp_path)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert result.stdout.count(" ok") == 5, result.stdout
+
+
+def test_scene_switch_tone_mapping_help_and_stats_keys(tmp_path):
+    # F1 and H toggle the help, F3 the statistics; N and B switch scenes and T the tone mapping
+    result = run_with_display([os.path.join(HERE, "demo_check.py"), "f1", "f3", "n", "t", "b", "h", "c", "escape"],
+                              tmp_path)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "Traceback" not in result.stderr, result.stderr
+    assert result.stdout.count("Scene: ") == 2, result.stdout
+    assert "Tone mapping: reinhard" in result.stdout, result.stdout
+    image = pygame.image.load(str(tmp_path / "screenshot.png"))
+    assert image.get_size() == (640, 480)
+    assert colour_count(image) > 10
+
+
+def test_flying_with_adaptive_resolution_still_saves_full_size_frames(tmp_path):
+    # the options are accepted; --no-adaptive and a low target frame rate both render a frame
+    for extra in (["--no-adaptive"], ["--target-fps", "5"], ["--tone-mapping", "aces", "--contact-shadows", "0.6"]):
+        result = run_with_display([DEMO, "menger", "--size", "160x120", "--render", "frame.png", *extra], tmp_path)
+        assert result.returncode == 0, result.stdout + result.stderr
+        assert pygame.image.load(str(tmp_path / "frame.png")).get_size() == (160, 120)
+    result = run_with_display([DEMO, "menger", "--target-fps", "0"], tmp_path)
+    assert result.returncode == 2 and "--target-fps" in result.stdout + result.stderr

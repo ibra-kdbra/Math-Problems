@@ -9,8 +9,9 @@ or a single number or name that is used for all three components.
 
 from __future__ import annotations
 
+import functools
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -71,3 +72,24 @@ class Env:
 
     def vec(self, value: Vector) -> np.ndarray:
         return np.array([self.num(v) for v in value], dtype=np.float64)
+
+
+# --------------------------------------------------------------------------- spelling
+
+#: Keyword arguments accepted in American spelling; the names used inside the package are British.
+AMERICAN_SPELLING = {"color": "colour", "center": "centre"}
+
+
+def accept_american_spelling(init: Callable) -> Callable:
+    """Wrap a constructor so that ``color=`` and ``center=`` mean ``colour=`` and ``centre=``."""
+
+    @functools.wraps(init)
+    def wrapper(self, *args, **kwargs):
+        for american, british in AMERICAN_SPELLING.items():
+            if american in kwargs:
+                if british in kwargs:
+                    raise TypeError(f"give either {british}= or {american}=, not both")
+                kwargs[british] = kwargs.pop(american)
+        init(self, *args, **kwargs)
+
+    return wrapper

@@ -120,3 +120,13 @@ class Object:
         """RGB colour of the shape closest to ``point`` (what the shader paints there)."""
         visit, _, env = self._closest_visit(point, live)
         return visit.shape.paint(visit.orbit, env)
+
+    # ------------------------------------------------------------------ short names
+
+    def DE(self, point, live: Mapping[str, float] | None = None) -> float:  # noqa: N802
+        """Short name of ``distance``."""
+        return self.distance(point, live)
+
+    def NP(self, point, live: Mapping[str, float] | None = None) -> np.ndarray:  # noqa: N802
+        """Short name of ``nearest_point``."""
+        return self.nearest_point(point, live)

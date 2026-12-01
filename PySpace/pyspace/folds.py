@@ -22,11 +22,16 @@ import math
 import numpy as np
 
 from .glsl import Emitter, literal
-from .values import Env, Scalar, Vector, names_in, scalar, vector
+from .values import Env, Scalar, Vector, accept_american_spelling, names_in, scalar, vector
 
 
 class Fold:
     """Base class: subclasses implement ``fold``, ``unfold`` and ``glsl``."""
+
+    def __init_subclass__(cls, **kwargs):
+        super().__init_subclass__(**kwargs)
+        if "__init__" in cls.__dict__:  # center= works like centre=
+            cls.__init__ = accept_american_spelling(cls.__dict__["__init__"])
 
     def fold(self, p: np.ndarray, env: Env) -> np.ndarray:
         raise NotImplementedError

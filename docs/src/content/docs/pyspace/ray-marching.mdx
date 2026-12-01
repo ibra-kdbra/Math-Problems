@@ -14,6 +14,10 @@ export const pyspaceImages = [
   { src: '/imgs/pyspace/infinite_spheres.jpg', alt: 'infinite_spheres(): one ball repeated on a lattice, with fog' },
 ];
 
+export const qualityImages = [
+  { src: '/imgs/pyspace/tone_mapping.jpg', alt: 'The Menger sponge at exposure 2: clipped to white without tone mapping, with the ACES curve, and with the ACES curve and contact shadows', caption: 'Exposure 2: plain clamp, ACES tone mapping, ACES with contact shadows' },
+];
+
 export const pyspaceControls = [
   { key: 'Mouse', description: 'Look around' },
   { key: 'W / S, A / D', description: 'Fly forward / back, left / right (the speed is the distance to the surface)' },
@@ -23,7 +27,11 @@ export const pyspaceControls = [
   { key: 'Left / Right Shift (hold)', description: 'Change live parameters 10 times slower / faster' },
   { key: 'R', description: 'Start / stop recording the flight (recording.npy, rec_vars.npy)' },
   { key: 'P', description: 'Play the recording back, saving every frame to playback/, then quit' },
-  { key: 'C', description: 'Save screenshot.png' },
+  { key: 'C', description: 'Save screenshot.png (full resolution, without the overlay)' },
+  { key: 'F1 / H', description: 'Show or hide the help overlay' },
+  { key: 'F3', description: 'Show or hide the frame statistics' },
+  { key: 'N / B', description: 'Next / previous scene, without restarting' },
+  { key: 'T', description: 'Cycle the tone mapping: none, reinhard, aces' },
   { key: 'Esc', description: 'Quit' },
 ];
 
@@ -49,7 +57,7 @@ $$
 
 The ray hits when $\mathrm{DE} < \varepsilon(t) = \max(\texttt{min\_distance},\ \texttt{detail} \cdot 2t\tan(\text{fov}/2)/H)$, a fraction of the width of a pixel at that distance, and misses after `max_distance` or `max_steps`. Any 1-Lipschitz function that vanishes on the surface is such a bound: every exact signed distance function, and the minimum of several of them, which is how shapes are combined.
 
-The marcher lives in `pyspace/shaders/raymarch.frag`. The normal is the gradient of the estimate from central differences, lighting is Lambert plus Blinn-Phong, soft shadows march towards the sun keeping $\min_j k\,\mathrm{DE}_j / t_j$, and the number of steps a ray needed darkens the light as ambient occlusion.
+The marcher lives in `pyspace/shaders/raymarch.frag`. The normal is the gradient of the estimate from four samples at the corners of a tetrahedron, lighting is Lambert plus Blinn-Phong, soft shadows march towards the sun keeping $\min_j k\,\mathrm{DE}_j / t_j$, and the number of steps a ray needed darkens the light as ambient occlusion. Optional contact shadows measure the occlusion directly with five distance samples along the normal, and tone mapping (`reinhard` or `aces`) bends bright colours towards white instead of clipping them.
 </TextBlock>
 
 ### Points Carry Their Scale
@@ -132,8 +140,10 @@ The shader targets GLSL 1.20 (OpenGL 2.1). A probe shader writes the GPU's estim
 ## Render Options
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-`RenderOptions` (in `pyspace/options.py`) has anti-aliasing (`samples`² rays per pixel), the marching limits (`max_steps`, `max_distance`, `min_distance`, `detail`, `step_scale`), the projection (perspective with `field_of_view`, orthographic, or omni-directional stereo: two equirectangular panoramas with the eyes `eye_separation` apart), the sun (`light_direction`, `light_colour`, `sun_strength`, `sun_sharpness`), `ambient`, `diffuse`, `specular` and `shininess`, soft `shadows`, ambient `occlusion`, mirror `reflections`, `fog`, `glow`, `exposure`, `gamma`, `vignette`, depth of field (`aperture`, `focus_distance`) and `motion_blur` between the previous and the current camera. Expensive effects are off at 0. Each example sets a few of them.
+`RenderOptions` (in `pyspace/options.py`) has anti-aliasing (`samples`² rays per pixel), the marching limits (`max_steps`, `max_distance`, `min_distance`, `detail`, `step_scale`), the projection (perspective with `field_of_view`, orthographic, or omni-directional stereo: two equirectangular panoramas with the eyes `eye_separation` apart), the sun (`light_direction`, `light_colour`, `sun_strength`, `sun_sharpness`), `ambient`, `diffuse`, `specular` and `shininess`, soft `shadows`, ambient `occlusion`, `contact_shadows`, mirror `reflections`, `fog`, `glow`, `exposure`, `tone_mapping`, `gamma`, `vignette`, depth of field (`aperture`, `focus_distance`) and `motion_blur` between the previous and the current camera. Expensive effects are off at 0. Each example sets a few of them.
 </TextBlock>
+
+<Album title="Tone mapping and contact shadows" images={qualityImages} columns={1} />
 
 ## Running the Demo
 
@@ -147,7 +157,7 @@ python3 -m venv .venv
 ```
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-The scene is one of `tree_planet` (default), `mandelbox`, `menger`, `sierpinski_tetrahedron`, `snow_stadium`, `infinite_spheres`, `mausoleum`, `butterweed_hills` and `test_fractal`, each with its own starting view. `--shadows K` sets the soft-shadow sharpness (0 turns shadows off) and `--render FILE` saves one frame and exits. `./run.sh` and `Run.bat` start the demo with the project's virtual environment. On a machine without a GPU, Mesa's software renderer draws a few frames per second at 640 × 480.
+The scene is one of `tree_planet` (default), `mandelbox`, `menger`, `sierpinski_tetrahedron`, `snow_stadium`, `infinite_spheres`, `mausoleum`, `butterweed_hills` and `test_fractal`, each with its own starting view; N and B switch scenes while it runs. `--shadows K` sets the soft-shadow sharpness (0 turns shadows off), `--tone-mapping MODE` and `--contact-shadows K` turn the quality options on, `--target-fps N` and `--no-adaptive` control the adaptive resolution, and `--render FILE` saves one frame and exits. `./run.sh` and `Run.bat` start the demo with the project's virtual environment. On a machine without a GPU, Mesa's software renderer draws a few frames per second at 640 × 480.
 </TextBlock>
 
 <ControlsTable controls={pyspaceControls} />
@@ -156,8 +166,37 @@ The scene is one of `tree_planet` (default), `mandelbox`, `menger`, `sierpinski_
 `mandelbox` uses live parameter `'0'` as its scale; `test_fractal` uses all six (two rotation angles, the scale and the offset of each pass). A recording stores the camera pose of every frame (`recording.npy`, float32, N × 4 × 4) and the live parameters (`rec_vars.npy`, N × 6). Playback renders two frames per recorded frame, interpolating positions linearly and orientations by quaternion slerp, so a flight recorded at the demo's frame rate can be replayed at a larger size and higher quality and assembled into a video.
 </TextBlock>
 
+## Flying Smoothly
+
+<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
+Ray marching costs time in proportion to the number of pixels. While you fly, the demo measures the frame time and, when it is above the target (`--target-fps`, 30 by default), renders into a smaller texture and stretches it to the window. The scale is $\sqrt{t_{\text{target}} / t_{\text{full}}}$, with $t_{\text{full}}$ the frame time at full resolution estimated from the last frames, in steps of 0.05 and never below 0.25. Twenty frames after you stop, the picture is sharp again; screenshots and playback frames are always drawn at full resolution. Measured with Mesa's software renderer at 256 × 192, `tree_planet` takes 72 ms per frame at scale 1, 34 ms at 0.7, 17.5 ms at 0.5 and 9 ms at 0.35. F3 shows the scale and the frame time, F1 the help overlay; both are text drawn by PySpace on top of the picture with a font found on the system.
+</TextBlock>
+
+## Camera, Shader and Other Names
+
+<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
+`Camera` is a dictionary with upper-case option names that produces `RenderOptions`, and `Shader` compiles a scene with it:
+</TextBlock>
+
+```python
+from pyspace import Camera, Object, Sphere
+from pyspace.shader import Shader
+
+camera = Camera()
+camera["ANTIALIASING_SAMPLES"] = 2
+camera["MAX_MARCHES"] = 400
+camera["TONE_MAPPING"] = "aces"
+shader = Shader(Object(Sphere("0", colour=(1, 0.5, 0))), camera)
+shader.compile()            # needs an OpenGL context
+shader.set("0", 1.5)        # live parameter '0'
+```
+
+<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
+Names include `ANTIALIASING_SAMPLES`, `MAX_MARCHES`, `MAX_DIST`, `MIN_DIST`, `FIELD_OF_VIEW`, `EXPOSURE`, `FOG_STRENGTH`, `SHADOW_SHARPNESS` and `DEPTH_OF_FIELD_STRENGTH`; an unknown name raises `KeyError` with suggestions. Shapes and folds accept `color=` and `center=` for `colour=` and `centre=`, `Object.DE()` and `Object.NP()` are short names of `distance()` and `nearest_point()`, and the modules `pyspace.fold`, `pyspace.geo`, `pyspace.coloring`, `pyspace.object` and `pyspace.util` re-export the classes of the modules with plural names. PySpace runs on Python 3.10 or newer.
+</TextBlock>
+
 ## Tests
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-`.venv/bin/python -m pytest` runs the checks without a GPU (shape distances and exact nearest points, `unfold` undoing `fold` for every fold, 1-Lipschitz estimates, the reference constructions above, the generated GLSL, camera interpolation and recording files) and the tests marked `gl`, under `xvfb-run` when there is no display: every scene and every projection and effect compiles and draws, the GPU agrees with the Python evaluator, and the demo is driven with scripted key presses (screenshot, recording and playback).
+`.venv/bin/python -m pytest` runs the checks without a GPU (shape distances and exact nearest points, `unfold` undoing `fold` for every fold, 1-Lipschitz estimates, the reference constructions above, the generated GLSL, the camera option names, the alternative names, the resolution controller, tone-mapping curves, camera interpolation and recording files) and the tests marked `gl`, under `xvfb-run` when there is no display: every scene and every projection and effect compiles and draws, the GPU agrees with the Python evaluator and with the tone-mapping curves, the overlay pieces work on a real context, and the demo is driven with scripted key presses (screenshot, recording and playback, scene switching, help and statistics).
 </TextBlock>

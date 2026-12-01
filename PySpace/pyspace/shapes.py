@@ -19,7 +19,7 @@ import math
 import numpy as np
 
 from .glsl import Emitter
-from .values import Env, Scalar, Vector, names_in, scalar, vector
+from .values import Env, Scalar, Vector, accept_american_spelling, names_in, scalar, vector
 
 ORBIT = "orbit"
 SQRT3 = math.sqrt(3.0)
@@ -28,8 +28,18 @@ SQRT3 = math.sqrt(3.0)
 class Shape:
     """Base class: subclasses implement ``sd``, ``closest`` and ``glsl_sd``."""
 
+    def __init_subclass__(cls, **kwargs):
+        super().__init_subclass__(**kwargs)
+        if "__init__" in cls.__dict__:  # color= and center= work in every shape
+            cls.__init__ = accept_american_spelling(cls.__dict__["__init__"])
+
     def __init__(self, colour=(1.0, 1.0, 1.0)):
         self.colour: Vector | str = ORBIT if colour == ORBIT else vector(colour)
+
+    @property
+    def color(self) -> Vector | str:
+        """American spelling of ``colour``."""
+        return self.colour
 
     # --- to be provided by subclasses, all in the shape's local (folded) space
     def sd(self, x: np.ndarray, env: Env) -> float:
@@ -63,6 +73,9 @@ class Shape:
     def __repr__(self) -> str:
         args = ", ".join(f"{k}={v!r}" for k, v in vars(self).items())
         return f"{type(self).__name__}({args})"
+
+
+Shape.__init__ = accept_american_spelling(Shape.__init__)  # type: ignore[method-assign]
 
 
 def _rect_closest(d: np.ndarray, half: np.ndarray) -> np.ndarray:

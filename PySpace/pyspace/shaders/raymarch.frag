@@ -40,7 +40,7 @@ float march(vec3 ro, vec3 rd, out bool hit, out float steps, out float closest) 
             hit = true;
             break;
         }
-        closest = min(closest, d / max(t, 1e-3));
+        if (GLOW > 0.0) closest = min(closest, d / max(t, 1e-3));
         t += d * STEP_SCALE;
         steps += 1.0;
         if (t > MAX_DISTANCE) break;
@@ -48,12 +48,25 @@ float march(vec3 ro, vec3 rd, out bool hit, out float steps, out float closest) 
     return t;
 }
 
-// normal from central differences of the distance estimate
+// normal from the gradient of the distance estimate, taken at the four corners of a tetrahedron
+// (the same accuracy as central differences with six samples)
 vec3 surface_normal(vec3 x, float h) {
-    vec2 e = vec2(h, 0.0);
-    return normalize(vec3(scene_distance(x + e.xyy) - scene_distance(x - e.xyy),
-                          scene_distance(x + e.yxy) - scene_distance(x - e.yxy),
-                          scene_distance(x + e.yyx) - scene_distance(x - e.yyx)));
+    const vec2 k = vec2(1.0, -1.0);
+    return normalize(k.xyy * scene_distance(x + k.xyy * h) + k.yyx * scene_distance(x + k.yyx * h) +
+                     k.yxy * scene_distance(x + k.yxy * h) + k.xxx * scene_distance(x + k.xxx * h));
+}
+
+// Ambient occlusion from five distance samples along the normal: where the surface is nearer
+// than the sample height, light is blocked. Returns 1 (open) to 0 (closed).
+float contact_occlusion(vec3 x, vec3 n) {
+    float occluded = 0.0;
+    float weight = 1.0;
+    for (int i = 1; i <= 5; ++i) {
+        float h = CONTACT_RADIUS * float(i) / 5.0;
+        occluded += (h - scene_distance(x + n * h)) * weight;
+        weight *= 0.7;
+    }
+    return clamp(1.0 - CONTACT_SHADOWS * occluded / CONTACT_RADIUS, 0.0, 1.0);
 }
 
 // soft shadow: march towards the light, keeping the narrowest angular gap to the surface
@@ -104,7 +117,9 @@ vec3 trace(vec3 ro, vec3 rd) {
         vec3 h = normalize(l - rd);
         float highlight = lambert > 0.0 ? SPECULAR * pow(max(dot(n, h), 0.0), SHININESS) : 0.0;
 
-        vec3 colour = albedo * (AMBIENT + LIGHT_COLOUR * lambert * shade) * occluded
+        float openness = CONTACT_SHADOWS > 0.0 ? contact_occlusion(x, n) : 1.0;
+
+        vec3 colour = albedo * (AMBIENT * openness + LIGHT_COLOUR * lambert * shade * mix(1.0, openness, 0.5)) * occluded
                     + LIGHT_COLOUR * highlight * shade;
         if (FOG > 0.0) colour = mix(sky(rd), colour, exp(-FOG * t));
 
@@ -115,6 +130,17 @@ vec3 trace(vec3 ro, vec3 rd) {
         rd = reflect(rd, n);
     }
     return result;
+}
+
+// brightness curve applied to the exposed colour before clamping
+vec3 tone_map(vec3 c) {
+#if TONE_MAPPING == 1
+    return c * (1.0 + c / 16.0) / (1.0 + c);                      // extended Reinhard, white point 4
+#elif TONE_MAPPING == 2
+    return (c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14);  // Narkowicz's fit of the ACES curve
+#else
+    return c;
+#endif
 }
 
 // ------------------------------------------------------------ camera
@@ -194,7 +220,7 @@ void main() {
         camera_ray(frag, cam, lens, ro, rd);
         total += trace(ro, rd);
     }
-    vec3 colour = clamp(total / float(SAMPLES * SAMPLES) * EXPOSURE, 0.0, 1.0);
+    vec3 colour = clamp(tone_map(total / float(SAMPLES * SAMPLES) * EXPOSURE), 0.0, 1.0);
     colour = pow(colour, vec3(1.0 / GAMMA));
     vec2 centred = gl_FragCoord.xy / u_resolution - 0.5;
     colour *= 1.0 - VIGNETTE * dot(centred, centred) * 2.0;
