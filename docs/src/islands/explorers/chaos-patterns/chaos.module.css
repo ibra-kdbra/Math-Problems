@@ -1,0 +1,141 @@
+.canvas {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  outline-offset: -3px;
+  touch-action: none;
+}
+
+.canvas[data-interactive] {
+  cursor: grab;
+}
+
+.canvas[data-interactive]:active {
+  cursor: grabbing;
+}
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin-block-end: var(--space-2);
+  padding: var(--space-1);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.tab {
+  flex: 1 1 auto;
+  min-block-size: 2.25rem;
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-fg-muted);
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out);
+}
+
+.tab:hover {
+  background: var(--color-accent-soft);
+  color: var(--color-accent-strong);
+}
+
+.tab[aria-selected='true'] {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+  color: var(--color-accent-strong);
+}
+
+.tableWrap {
+  overflow-x: auto;
+}
+
+.table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-xs);
+  color: var(--color-fg);
+}
+
+.table th,
+.table td {
+  padding: var(--space-1) var(--space-2);
+  border-block-end: 1px solid var(--color-border);
+  text-align: start;
+  white-space: nowrap;
+}
+
+.table thead th {
+  color: var(--color-fg-muted);
+  font-weight: 650;
+}
+
+.table tfoot th,
+.table tfoot td {
+  border-block-end: 0;
+  font-weight: 650;
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.places {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.placeButton {
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-fg);
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  text-align: start;
+  cursor: pointer;
+}
+
+.placeButton:hover {
+  border-color: var(--color-accent-border);
+  background: var(--color-accent-soft);
+}
+
+.viewPad {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-1-5);
+}
+
+.viewPad > * {
+  inline-size: 100%;
+}
+
+.formulaStack {
+  display: grid;
+  gap: var(--space-2);
+  color: var(--color-fg);
+  font-size: var(--text-sm);
+}
+
+.formulaCaption {
+  margin: 0;
+  color: var(--color-fg-muted);
+  font-size: var(--text-xs);
+  font-weight: 650;
+}
+
+.fallbackSvg {
+  inline-size: 100%;
+  block-size: 100%;
+}

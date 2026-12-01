@@ -1,0 +1,257 @@
+.stack {
+  position: relative;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.gl,
+.top {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  display: block;
+}
+
+.top {
+  cursor: crosshair;
+  outline-offset: -3px;
+  touch-action: none;
+}
+
+.top[data-dragmode='pan']:active {
+  cursor: grabbing;
+}
+
+.top[data-dragmode='box'] {
+  cursor: zoom-in;
+}
+
+.chip {
+  display: inline-grid;
+  gap: 2px;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--stage-edge);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--stage-bg) 72%, transparent);
+  backdrop-filter: blur(8px);
+  color: var(--stage-ink);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.35;
+}
+
+.chip strong {
+  font-weight: 700;
+}
+
+.chipLevel {
+  color: var(--stage-ink-muted);
+  font-size: var(--text-2xs);
+}
+
+.chip[data-level='limit'] {
+  border-color: var(--domain-2);
+}
+
+.chip[data-level='limit'] .chipLevel {
+  color: var(--stage-ink);
+  font-weight: 600;
+}
+
+.mini {
+  position: absolute;
+  inset-block-end: var(--space-2);
+  inset-inline-end: var(--space-2);
+  inline-size: clamp(6.5rem, 26%, 11rem);
+  margin: 0;
+  border: 1px solid var(--stage-edge);
+  border-radius: var(--radius-md);
+  background: var(--stage-bg);
+  overflow: hidden;
+  box-shadow: var(--shadow-sm);
+  pointer-events: none;
+}
+
+.miniCanvas {
+  display: block;
+  inline-size: 100%;
+  aspect-ratio: 1;
+  block-size: auto;
+}
+
+.miniCaption {
+  display: grid;
+  gap: 1px;
+  padding: 2px var(--space-1-5);
+  background: color-mix(in srgb, var(--stage-bg) 85%, transparent);
+  color: var(--stage-ink);
+  font-size: var(--text-2xs);
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+
+.miniC {
+  color: var(--stage-ink-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Depth gauge: how far the zoom is from the whole set (left) to the double-precision limit (right). */
+.gauge {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.gaugeTitle {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--color-fg-muted);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+
+.gaugeBar {
+  position: relative;
+  block-size: 0.5rem;
+  border-radius: 999px;
+  background: var(--color-surface-sunken, var(--color-border));
+  overflow: hidden;
+}
+
+.gaugeFill {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--domain-3), var(--domain-1) 55%, var(--domain-2));
+}
+
+.gaugeTick {
+  position: absolute;
+  inset-block: 0;
+  inline-size: 2px;
+  background: var(--color-bg);
+  opacity: 0.8;
+}
+
+.gaugeScale {
+  display: flex;
+  justify-content: space-between;
+  color: var(--color-fg-muted);
+  font-size: var(--text-2xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.gaugeNote {
+  margin: 0;
+  color: var(--color-fg);
+  font-size: var(--text-xs);
+}
+
+.gaugeNote[data-level='limit'] {
+  color: var(--domain-2);
+  font-weight: 650;
+}
+
+.presets {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.presetButton {
+  display: grid;
+  justify-items: start;
+  gap: 2px;
+  inline-size: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-fg);
+  font-family: var(--font-sans);
+  text-align: start;
+  cursor: pointer;
+  transition: border-color var(--duration-fast) var(--ease-out), background-color var(--duration-fast) var(--ease-out);
+}
+
+.presetButton:hover {
+  border-color: var(--color-accent-border);
+  background: var(--color-accent-soft);
+}
+
+.presetName {
+  font-size: var(--text-sm);
+  font-weight: 650;
+}
+
+.presetNote {
+  color: var(--color-fg-muted);
+  font-size: var(--text-2xs);
+  line-height: 1.35;
+}
+
+.strip {
+  display: block;
+  inline-size: 100%;
+  block-size: 1.25rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
+.schemeList {
+  display: grid;
+  gap: var(--space-1-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.schemeRow {
+  display: grid;
+  grid-template-columns: 4.5rem 1fr;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-xs);
+  color: var(--color-fg-muted);
+}
+
+.schemeRow[data-active='true'] {
+  color: var(--color-fg);
+  font-weight: 650;
+}
+
+.fallbackSvg {
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.viewPad {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-1-5);
+}
+
+.viewPad > * {
+  inline-size: 100%;
+}
+
+.formulaStack {
+  display: grid;
+  gap: var(--space-2);
+  color: var(--color-fg);
+  font-size: var(--text-sm);
+}
+
+.formulaCaption {
+  margin: 0;
+  color: var(--color-fg-muted);
+  font-size: var(--text-xs);
+  font-weight: 650;
+}
