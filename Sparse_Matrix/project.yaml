@@ -3,20 +3,29 @@
 schema: 1
 id: sparse-matrix
 name: Sparse Matrix Math
-summary: A header-only C++17 library of COO and CSR sparse matrices with preconditioned Krylov solvers (CG, BiCG,
-  CGS, BiCGSTAB) and a Matrix Market loader.
+summary: A header-only C++17 library of coordinate and CSR sparse matrices with Matrix Market input/output and
+  preconditioned Krylov solvers (CG, BiCG, CGS, BiCGStab; Jacobi, symmetric Gauss-Seidel, IC(0), ILU(0)), tested
+  against SciPy.
 domain: numerical-methods
 languages: [C++]
 build:
   system: cmake
-  commands: [cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DSMM_WITH_TESTS=ON, cmake --build build]
+  commands:
+    - python3 -m venv .venv
+    - .venv/bin/pip install -q -r tests/scipy/requirements.txt
+    - cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DSMM_WITH_TESTS=ON -DSMM_SCIPY_TESTS=ON -DPython3_EXECUTABLE=$PWD/.venv/bin/python3
+    - cmake --build build -j 4
   requires:
-    apt: [libtbb-dev, doctest-dev]
-run: {command: ctest --test-dir build, gui: false, headless: ctest --test-dir build}
-test: {command: ctest --test-dir build}
-license: AGPL-3.0-only
-upstream: {url: 'https://github.com/vasil-pashov/sparse_matrix_math', author: Vasil Pashov, ref: 4961f95}
+    apt: [libtbb-dev]
+run:
+  command: build/examples/solve_mtx data/poisson2d_20.mtx --solver cg --precond ic0
+  gui: false
+  headless: build/examples/solve_mtx data/convdiff2d_20.mtx --solver bicgstab --precond ilu0
+test: {command: ctest --test-dir build --output-on-failure}
+license: MIT
+upstream: null
 concepts: [sparse-matrices, krylov-methods, preconditioning]
 related: [equa-plot, differentiator]
 docs: sparse-matrix/sparse-matrix-library
+ci: {toolchains: [python]}
 status: working

@@ -1,0 +1,13 @@
+# Package configuration for find_package(sparse_matrix_math). It provides the INTERFACE target
+# sparse_matrix_math::sparse_matrix_math, which carries the include directory, C++17 and, when the
+# library was installed with SMM_WITH_MULTITHREADING=ON, SMM_MULTITHREADING and oneTBB.
+@PACKAGE_INIT@
+
+set(sparse_matrix_math_MULTITHREADING @SMM_WITH_MULTITHREADING@)
+if(sparse_matrix_math_MULTITHREADING)
+	include(CMakeFindDependencyMacro)
+	find_dependency(TBB 2021.5 CONFIG)
+endif()
+
+include("${CMAKE_CURRENT_LIST_DIR}/sparse_matrix_mathTargets.cmake")
+check_required_components(sparse_matrix_math)
