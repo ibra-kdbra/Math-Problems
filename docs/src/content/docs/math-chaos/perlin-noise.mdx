@@ -1,82 +1,112 @@
 ---
 title: Perlin Noise
-description: A modern, header-only C++ library for generating Perlin noise.
+description: A header-only C++17 gradient-noise library with 1D, 2D and 3D Perlin noise, fractal octaves, reproducible seeding and an image generator.
 ---
 
-import { GroupName, TextBlock, Aside, Steps, Badge, Card, CardGrid } from '../../../components/components'
+import { GroupName, TextBlock, Aside, Card, CardGrid } from '../../../components/components'
 
 <div class="space-y-0">
 <GroupName>Math Chaos</GroupName>
-# Perlin Noise Generation
+# Perlin Noise
 </div>
 
 <TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
-Perlin noise is a type of gradient noise used by visual artists to increase the appearance of realism in computer graphics. This header-only C++ library provides an efficient implementation based on Ken Perlin's "Improved Noise" algorithm.
+Gradient noise is a smooth, random-looking but fully deterministic function, the usual building block of procedural terrain, clouds and organic textures. This project is a header-only C++17 library, `perlin_noise.hpp`, with noise in one, two and three dimensions, fractal sums of octaves, reproducible seeding and a state that can be saved and restored, plus a small program that renders fractal noise into greyscale BMP images.
 </TextBlock>
 
-## Key Features
+## Features
 
 <CardGrid>
-  <Card title="Multi-Dimensional" icon="random">
-    Support for 1D, 2D, and 3D noise generation.
+  <Card title="1D, 2D and 3D" icon="random">
+    `noise(x)`, `noise(x, y)` and `noise(x, y, z)`, each with its own gradient set, all zero on the integer lattice.
   </Card>
 
-  <Card title="Octave Noise" icon="bars">
-    Generate fractal noise by layering multiple octaves of Perlin noise at different frequencies and amplitudes.
+  <Card title="Octaves" icon="bars">
+    Fractal Brownian motion (`fbm`, `fbm_normalized`) and `turbulence`, with octave count, persistence and lacunarity.
   </Card>
 
-  <Card title="Header-Only" icon="seti:cpp">
-    Zero-dependency, single-header library for easy integration into any C++ project.
+  <Card title="Header-only" icon="seti:cpp">
+    One header, standard library only, for `float` or `double`.
   </Card>
 
-  <Card title="Deterministic" icon="check-circle">
-    Produces consistent results across different platforms for the same initial seed.
+  <Card title="Reproducible" icon="check-circle">
+    A seed gives the same noise on every platform; the state round-trips through 512 hex digits.
   </Card>
 </CardGrid>
 
-## Basic Usage
+## The Mathematics
 
-Integrating the library is as simple as including the header file and initializing the noise generator with a seed.
+<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
+**Lattice and hash.** Every integer lattice point gets a pseudo-random gradient. Its coordinates are hashed with a permutation $P$ of $0,\dots,255$: $h(i,j,k) = P[(P[(P[i] + j) \bmod 256] + k) \bmod 256]$. The permutation is the generator's whole state, and the noise repeats every 256 cells.
+
+**Gradients.** In 1D the gradient is one of 16 slopes evenly spaced in $[-2, 2]$; in 2D one of 8 directions 45° apart, all of length $\sqrt 2$; in 3D one of the 12 cube-edge directions such as $(1, 1, 0)$ and $(0, -1, 1)$ (the set of Ken Perlin's 2002 *Improved Noise*). Each corner $\mathbf c$ of the cell around $\mathbf p$ contributes $\mathbf g_{\mathbf c} \cdot (\mathbf p - \mathbf c)$, so the noise is 0 at every lattice point.
+
+**Fade curve.** The corner contributions are blended by multilinear interpolation with weights given by the quintic
+
+$$
+s(t) = 6t^5 - 15t^4 + 10t^3,
+$$
+
+whose first and second derivatives vanish at $t = 0$ and $t = 1$. The noise is therefore twice continuously differentiable across cell faces.
+
+**Ranges.** `noise(x)` and `noise(x, y)` lie exactly in $[-1, 1]$; `noise(x, y, z)` in $[-1.0364, 1.0364]$, the worst case over all permutations found by numerical maximisation.
+
+**Octaves.** Fractal Brownian motion sums layers of growing frequency and shrinking amplitude:
+
+$$
+\operatorname{fbm}(\mathbf p) = \sum_{k=0}^{n-1} a^k\, \operatorname{noise}(\ell^k \mathbf p),
+$$
+
+with persistence $a = 1/2$ and lacunarity $\ell = 2$ by default. `fbm_normalized` divides by $\sum_k a^k$; `turbulence` sums $a^k\,|\operatorname{noise}(\ell^k \mathbf p)|$.
+
+**Seeding.** A seed initialises `std::mt19937`, whose output is fixed by the C++ standard, and the identity permutation is shuffled by Fisher-Yates with rejection sampling, so every permutation is equally likely and results are identical everywhere. The default constructor uses the permutation published with Improved Noise and reproduces its reference value $\operatorname{noise}(3.14, 42, 7) = 0.136919958784$.
+</TextBlock>
+
+## Using the Library
 
 ```cpp
-#include "PerlinNoise.hpp"
+#include "perlin_noise.hpp"
 
 int main() {
-    const siv::PerlinNoise::seed_type seed = 123456u;
-    const siv::PerlinNoise perlin{ seed };
+    const gnoise::PerlinD perlin{123456u};             // seeded generator
 
-    // Generate a 2D noise value at (x, y)
-    double val = perlin.noise2D_01(0.5, 0.8);
+    double n = perlin.noise(0.5, 0.8);                 // one octave, in [-1, 1]
+    double h = perlin.fbm(0.5, 0.8, {4});              // 4 octaves (persistence 0.5, lacunarity 2)
+    double g = gnoise::PerlinD::to_unit(h);            // remapped and clamped to [0, 1]
 
-    // Generate 4 octaves of noise for a more complex texture
-    double octVal = perlin.octave2D_01(0.5, 0.8, 4);
+    std::string saved = perlin.to_hex();               // the state as 512 hex digits
+    auto copy = gnoise::PerlinD::from_hex(saved);      // std::optional<PerlinD>
 }
 ```
 
-## Advanced API
+<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
+- `Perlin()` uses the reference permutation; `Perlin(seed)` and `set_seed(seed)` shuffle with `std::mt19937`; `Perlin(engine)` and `shuffle(engine)` accept any random engine with at least 32 uniform bits.
+- `Octaves{count, persistence, lacunarity}` configures `fbm`, `fbm_normalized` and `turbulence`.
+- `permutation()` and `set_permutation(p)` read and replace the state; `set_permutation` rejects anything that is not a permutation.
+</TextBlock>
 
-The library offers various methods for remapping and normalizing the output noise:
+## Build and Run
 
-### Noise Range Variants
-- `noiseXD`: Returns values in the range **[-1, 1]**.
-- `noiseXD_01`: Returns values remapped to the range **[0, 1]**.
+```bash
+cd Math_Chaos/PerlinNoise
+make                            # builds ./example (C++17 compiler and make)
+./example 8 8 12345             # frequency 8, 8 octaves, seed 12345 -> f8o8_12345.bmp
+./example 8 3 23456 noise.bmp   # explicit output file
+./example                       # asks for the three numbers on standard input
+make test                       # property, reference and image tests
+make sanitize                   # the tests under AddressSanitizer and UndefinedBehaviorSanitizer
+```
 
-### Octave Control
-Octave functions allow for the creation of more detailed "cloud-like" textures by summing multiple noise layers:
-- `octaveXD(x, y, octaves, persistence)`
-- `normalizedOctaveXD_01(...)`
+<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
+The image is 512 x 512 pixels; each pixel shows $\tfrac12 + \tfrac12 \operatorname{fbm}$ (clamped to $[0, 1]$) at the pixel centre, scaled so that the frequency is the number of noise cells across the image. Frequencies are clamped to $[0.1, 64]$ and octaves to $[1, 16]$; the seed must be in $[0, 4294967295]$.
 
-## Implementation Details
-
-- **Language**: Modern C++ (C++17/20 recommended).
-- **Foundation**: Based on the 2002 "Improved Noise" implementation by Ken Perlin.
-- **Serialization**: Supports serializing and deserializing the state of the noise generator.
+The tests compare the 3D noise with an independent transcription of the 2002 algorithm, check lattice zeros, ranges, smoothness across cell faces, the 256-cell period, seeding, state round trips and an unbiased shuffle, and compare the image of `./example 8 8 12345` with a golden hash.
+</TextBlock>
 
 <Aside type="tip">
-Perlin noise is perfect for generating procedural terrains, clouds, and organic textures in games and simulations. Combine it with the [LeaPHI](/math-chaos/leaphi) project for even more complex organic patterns!
+Gradient noise is a natural way to perturb procedural shapes: combine it with [LeaPHI](/math-chaos/leaphi) for organic leaf outlines.
 </Aside>
 
 <Aside type="note">
-Header-only library [siv::PerlinNoise](https://github.com/Reputeless/PerlinNoise) v3.0.0 by Ryo Suzuki, MIT licence.
 Explore the source at [Math_Chaos/PerlinNoise](https://github.com/ibra-kdbra/Math-Problems/tree/main/Math_Chaos/PerlinNoise).
 </Aside>

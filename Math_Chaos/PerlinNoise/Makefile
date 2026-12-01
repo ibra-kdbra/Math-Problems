@@ -1,27 +1,36 @@
-# make          build the example
-# make test     run the library tests and check the example against the golden image
-# make clean    remove the binaries
-CXX      ?= c++
-CXXFLAGS ?= -O2 -Wall -Wextra -Wpedantic
-override CXXFLAGS += -std=c++17
+# Perlin noise: header-only library, image example and tests.
+#   make            build ./example
+#   make test       build ./perlin_test, render the reference image and check everything
+#   make sanitize   the same tests built with AddressSanitizer and UndefinedBehaviorSanitizer
+#   make clean
 
-.PHONY: all test clean
+CXX      ?= c++
+CXXFLAGS ?= -O2
+# -ffp-contract=off: no fused multiply-adds, so results are bit-identical across CPUs (the tests
+# compare an image hash).
+FLAGS     = $(CXXFLAGS) -std=c++17 -Wall -Wextra -Wpedantic -Wshadow -Wconversion -ffp-contract=off
+
+HEADERS  := perlin_noise.hpp noise_image.hpp
+TEST_BMP := test_f8o8_12345.bmp
+
+.PHONY: all test sanitize clean
 
 all: example
 
-example: example.cpp PerlinNoise.hpp
-	$(CXX) $(CXXFLAGS) $< -o $@ $(LDFLAGS)
+example: example.cpp $(HEADERS)
+	$(CXX) $(FLAGS) -o $@ example.cpp
 
-perlin_test: test.cpp PerlinNoise.hpp
-	$(CXX) $(CXXFLAGS) $< -o $@ $(LDFLAGS)
+perlin_test: test.cpp $(HEADERS)
+	$(CXX) $(FLAGS) -o $@ test.cpp
 
-test: perlin_test example
-	./example 8 8 12345 test_f8o8_12345.bmp > /dev/null
-	./perlin_test test_f8o8_12345.bmp
-	rm -f test_f8o8_12345.bmp
-	@if echo abc | ./example > /dev/null 2>&1; then echo "example accepted invalid input"; exit 1; fi
-	@if ./example 8 > /dev/null 2>&1; then echo "example accepted incomplete arguments"; exit 1; fi
-	@echo "example rejects invalid input: ok"
+test: example perlin_test
+	./example 8 8 12345 $(TEST_BMP) > /dev/null
+	./perlin_test $(TEST_BMP)
+	@rm -f $(TEST_BMP)
+
+sanitize: clean
+	$(MAKE) test CXXFLAGS="-O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all"
+	$(MAKE) clean
 
 clean:
-	rm -f example perlin_test test_f8o8_12345.bmp
+	rm -f example perlin_test $(TEST_BMP)

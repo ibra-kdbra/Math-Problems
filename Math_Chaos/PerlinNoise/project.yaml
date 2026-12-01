@@ -3,8 +3,8 @@
 schema: 1
 id: perlin-noise
 name: Perlin Noise
-summary: The header-only siv::PerlinNoise library (1D, 2D and 3D improved Perlin noise with octaves) and an example
-  that writes a greyscale noise image.
+summary: A header-only C++17 gradient-noise library (1D, 2D and 3D Perlin noise, fBm octaves, turbulence, seeding
+  and serialisable state) and an example that writes greyscale fractal-noise images as BMP files.
 domain: geometry-graphics
 languages: [C++]
 build:
@@ -13,7 +13,7 @@ build:
 run: {command: ./example 8 8 12345, gui: false, headless: ./example 8 8 12345}
 test: {command: make test}
 license: MIT
-upstream: {url: 'https://github.com/Reputeless/PerlinNoise', author: Ryo Suzuki, ref: v3.0.0}
+upstream: null
 concepts: [procedural-noise]
 related: [leaphi]
 docs: math-chaos/perlin-noise

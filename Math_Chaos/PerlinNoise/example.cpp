@@ -1,300 +1,114 @@
-// Demo for siv::PerlinNoise: writes a 512x512 greyscale octave-noise image as a BMP.
-// Adapted from the example of siv::PerlinNoise v3.0.0 (MIT, Copyright (C) 2013-2021 Ryo Suzuki).
+// example.cpp - writes a 512 x 512 greyscale image of 2D fractal Perlin noise as a BMP file.
 //
-//   ./example                                       interactive prompts
-//   ./example <frequency> <octaves> <seed> [out.bmp]
-# include <algorithm>
-# include <cerrno>
-# include <cstdlib>
-# include <iostream>
-# include <fstream>
-# include <sstream>
-# include <string>
-# include <vector>
-# include "PerlinNoise.hpp"
+//   ./example FREQUENCY OCTAVES SEED [OUTPUT.bmp]
+//   ./example                       (asks for the three numbers on standard input)
+//
+// SPDX-License-Identifier: MIT
 
-# pragma pack (push, 1)
-struct BMPHeader
-{
-	std::uint16_t bfType;
-	std::uint32_t bfSize;
-	std::uint16_t bfReserved1;
-	std::uint16_t bfReserved2;
-	std::uint32_t bfOffBits;
-	std::uint32_t biSize;
-	std::int32_t  biWidth;
-	std::int32_t  biHeight;
-	std::uint16_t biPlanes;
-	std::uint16_t biBitCount;
-	std::uint32_t biCompression;
-	std::uint32_t biSizeImage;
-	std::int32_t  biXPelsPerMeter;
-	std::int32_t  biYPelsPerMeter;
-	std::uint32_t biClrUsed;
-	std::uint32_t biClrImportant;
-};
-static_assert(sizeof(BMPHeader) == 54);
-# pragma pack (pop)
+#include <cerrno>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <iostream>
+#include <string>
 
-struct RGB
-{
-	double r = 0.0;
-	double g = 0.0;
-	double b = 0.0;
-	constexpr RGB() = default;
-	explicit constexpr RGB(double _rgb) noexcept
-		: r{ _rgb }, g{ _rgb }, b{ _rgb } {}
-	constexpr RGB(double _r, double _g, double _b) noexcept
-		: r{ _r }, g{ _g }, b{ _b } {}
-};
+#include "noise_image.hpp"
 
-class Image
-{
-public:
+namespace {
 
-	Image() = default;
+constexpr double kMinFrequency = 0.1;
+constexpr double kMaxFrequency = 64.0;
+constexpr long kMinOctaves = 1;
+constexpr long kMaxOctaves = 16;
 
-	Image(std::size_t width, std::size_t height)
-		: m_data(width* height)
-		, m_width{ static_cast<std::int32_t>(width) }
-		, m_height{ static_cast<std::int32_t>(height) } {}
-
-	void set(std::int32_t x, std::int32_t y, const RGB& color)
-	{
-		if (not inBounds(y, x))
-		{
-			return;
-		}
-
-		m_data[static_cast<std::size_t>(y) * m_width + x] = color;
-	}
-
-	std::int32_t width() const noexcept { return m_width; }
-
-	std::int32_t height() const noexcept { return m_height; }
-
-	bool saveBMP(const std::string& path)
-	{
-		const std::int32_t  rowSize = m_width * 3 + m_width % 4;
-		const std::uint32_t bmpsize = rowSize * m_height;
-		const BMPHeader header =
-		{
-			0x4d42,
-			static_cast<std::uint32_t>(bmpsize + sizeof(BMPHeader)),
-			0, 0, sizeof(BMPHeader), 40,
-			m_width, m_height, 1, 24,
-			0, bmpsize, 0, 0, 0, 0
-		};
-
-		if (std::ofstream ofs{ path, std::ios_base::binary })
-		{
-			ofs.write(reinterpret_cast<const char*>(&header), sizeof(header));
-
-			std::vector<std::uint8_t> line(rowSize);
-
-			for (std::int32_t y = m_height - 1; -1 < y; --y)
-			{
-				size_t pos = 0;
-
-				for (std::int32_t x = 0; x < m_width; ++x)
-				{
-					const RGB& col = m_data[static_cast<std::size_t>(y) * m_width + x];
-					line[pos++] = ToUint8(col.b);
-					line[pos++] = ToUint8(col.g);
-					line[pos++] = ToUint8(col.r);
-				}
-
-				ofs.write(reinterpret_cast<const char*>(line.data()), line.size());
-			}
-
-			ofs.close();
-			return not ofs.fail();
-		}
-		else
-		{
-			return false;
-		}
-	}
-
-private:
-
-	std::vector<RGB> m_data;
-
-	std::int32_t m_width = 0, m_height = 0;
-
-	bool inBounds(std::int32_t y, std::int32_t x) const noexcept
-	{
-		return (0 <= y) && (y < m_height) && (0 <= x) && (x < m_width);
-	}
-
-	static constexpr std::uint8_t ToUint8(double x) noexcept
-	{
-		return (x <= 0.0) ? 0 : (1.0 <= x) ? 255 : static_cast<std::uint8_t>(x * 255.0 + 0.5);
-	}
-};
-
-namespace
-{
-	void PrintUsage(std::ostream& os)
-	{
-		os << "Usage: example                                      (interactive)\n"
-			  "       example <frequency> <octaves> <seed> [out.bmp]\n"
-			  "  frequency  0.1 .. 64   (8 is a good start)\n"
-			  "  octaves    1 .. 16\n"
-			  "  seed       0 .. 4294967295\n"
-			  "Default output file: f<frequency>o<octaves>_<seed>.bmp\n";
-	}
-
-	bool ParseFrequency(const std::string& s, double& value)
-	{
-		char* end = nullptr;
-		errno = 0;
-		const double v = std::strtod(s.c_str(), &end);
-		if (s.empty() || *end != '\0' || errno != 0 || not (v == v))
-		{
-			return false;
-		}
-		value = std::clamp(v, 0.1, 64.0);
-		return true;
-	}
-
-	bool ParseOctaves(const std::string& s, std::int32_t& value)
-	{
-		char* end = nullptr;
-		errno = 0;
-		const long v = std::strtol(s.c_str(), &end, 10);
-		if (s.empty() || *end != '\0' || errno != 0)
-		{
-			return false;
-		}
-		value = static_cast<std::int32_t>(std::clamp(v, 1L, 16L));
-		return true;
-	}
-
-	bool ParseSeed(const std::string& s, std::uint32_t& value)
-	{
-		char* end = nullptr;
-		errno = 0;
-		const long long v = std::strtoll(s.c_str(), &end, 10);
-		if (s.empty() || *end != '\0' || errno != 0 || v < 0 || v > 4294967295LL)
-		{
-			return false;
-		}
-		value = static_cast<std::uint32_t>(v);
-		return true;
-	}
-
-	std::string DefaultFileName(double frequency, std::int32_t octaves, std::uint32_t seed)
-	{
-		std::stringstream ss;
-		ss << 'f' << frequency << 'o' << octaves << '_' << seed << ".bmp";
-		return ss.str();
-	}
-
-	bool Render(Image& image, double frequency, std::int32_t octaves, std::uint32_t seed, const std::string& path)
-	{
-		const siv::PerlinNoise perlin{ seed };
-		const double fx = (frequency / image.width());
-		const double fy = (frequency / image.height());
-
-		for (std::int32_t y = 0; y < image.height(); ++y)
-		{
-			for (std::int32_t x = 0; x < image.width(); ++x)
-			{
-				const RGB color(perlin.octave2D_01((x * fx), (y * fy), octaves));
-				image.set(x, y, color);
-			}
-		}
-
-		if (image.saveBMP(path))
-		{
-			std::cout << "...saved \"" << path << "\"\n";
-			return true;
-		}
-		std::cerr << "...failed to write \"" << path << "\"\n";
-		return false;
-	}
-
-	// Reads one whitespace-separated token; false on end of input.
-	bool Prompt(const char* label, std::string& token)
-	{
-		std::cout << label << std::flush;
-		return static_cast<bool>(std::cin >> token);
-	}
+void usage() {
+    std::cerr << "usage: example FREQUENCY OCTAVES SEED [OUTPUT.bmp]\n"
+                 "  FREQUENCY  noise cells across the image, " << kMinFrequency << " to " << kMaxFrequency << "\n"
+                 "  OCTAVES    number of fBm layers, " << kMinOctaves << " to " << kMaxOctaves << "\n"
+                 "  SEED       0 to 4294967295\n"
+                 "  OUTPUT     default f<FREQUENCY>o<OCTAVES>_<SEED>.bmp\n"
+                 "Without arguments the three numbers are read from standard input.\n";
 }
 
-int main(int argc, char* argv[])
-{
-	Image image{ 512, 512 };
+// Whole-string conversions: trailing junk, empty strings and overflow are errors.
+bool parse_double(const std::string& text, double& out) {
+    if (text.empty()) return false;
+    char* end = nullptr;
+    errno = 0;
+    out = std::strtod(text.c_str(), &end);
+    return errno == 0 && *end == '\0' && out == out; // rejects NaN
+}
 
-	if (argc > 1)
-	{
-		const std::string first = argv[1];
-		if (first == "-h" || first == "--help")
-		{
-			PrintUsage(std::cout);
-			return 0;
-		}
+bool parse_long(const std::string& text, long long& out) {
+    if (text.empty()) return false;
+    char* end = nullptr;
+    errno = 0;
+    out = std::strtoll(text.c_str(), &end, 10);
+    return errno == 0 && *end == '\0';
+}
 
-		double frequency = 0;
-		std::int32_t octaves = 0;
-		std::uint32_t seed = 0;
-		if ((argc != 4 && argc != 5)
-			|| not ParseFrequency(argv[1], frequency)
-			|| not ParseOctaves(argv[2], octaves)
-			|| not ParseSeed(argv[3], seed))
-		{
-			PrintUsage(std::cerr);
-			return 1;
-		}
+std::string default_name(double frequency, int octaves, std::uint32_t seed) {
+    char buffer[96];
+    std::snprintf(buffer, sizeof buffer, "f%go%d_%lu.bmp", frequency, octaves, static_cast<unsigned long>(seed));
+    return buffer;
+}
 
-		const std::string path = (argc == 5) ? argv[4] : DefaultFileName(frequency, octaves, seed);
-		return Render(image, frequency, octaves, seed, path) ? 0 : 1;
-	}
+} // namespace
 
-	std::cout << "---------------------------------\n";
-	std::cout << "* frequency [0.1 .. 8.0 .. 64.0] \n";
-	std::cout << "* octaves   [1 .. 8 .. 16]       \n";
-	std::cout << "* seed      [0 .. 2^32-1]        \n";
-	std::cout << "---------------------------------\n";
+int main(int argc, char* argv[]) {
+    std::string freq_text, octave_text, seed_text, output;
+    if (argc == 1) {
+        std::cout << "frequency (" << kMinFrequency << " to " << kMaxFrequency << "): " << std::flush;
+        std::cin >> freq_text;
+        std::cout << "octaves (" << kMinOctaves << " to " << kMaxOctaves << "): " << std::flush;
+        std::cin >> octave_text;
+        std::cout << "seed (0 to 4294967295): " << std::flush;
+        std::cin >> seed_text;
+    } else if (argc == 4 || argc == 5) {
+        freq_text = argv[1];
+        octave_text = argv[2];
+        seed_text = argv[3];
+        if (argc == 5) output = argv[4];
+    } else {
+        usage();
+        return 1;
+    }
 
-	for (;;)
-	{
-		std::string token;
-		double frequency = 0;
-		std::int32_t octaves = 0;
-		std::uint32_t seed = 0;
+    double frequency = 0;
+    long long octaves = 0;
+    long long seed = 0;
+    if (!parse_double(freq_text, frequency) || !parse_long(octave_text, octaves) || !parse_long(seed_text, seed)) {
+        std::cerr << "example: FREQUENCY must be a number and OCTAVES and SEED integers\n";
+        usage();
+        return 1;
+    }
+    if (seed < 0 || seed > 4294967295LL) {
+        std::cerr << "example: SEED must be in [0, 4294967295]\n";
+        return 1;
+    }
+    // Out-of-range frequencies and octave counts are clamped rather than rejected.
+    if (frequency < kMinFrequency || frequency > kMaxFrequency) {
+        frequency = frequency < kMinFrequency ? kMinFrequency : kMaxFrequency;
+        std::cerr << "example: frequency clamped to " << frequency << '\n';
+    }
+    if (octaves < kMinOctaves || octaves > kMaxOctaves) {
+        octaves = octaves < kMinOctaves ? kMinOctaves : kMaxOctaves;
+        std::cerr << "example: octaves clamped to " << octaves << '\n';
+    }
 
-		if (not Prompt("double frequency = ", token) || not ParseFrequency(token, frequency))
-		{
-			std::cerr << "\nerror: expected a number for the frequency\n";
-			return 1;
-		}
+    noise_image::Settings settings;
+    settings.frequency = frequency;
+    settings.octaves = static_cast<int>(octaves);
+    settings.seed = static_cast<std::uint32_t>(seed);
+    if (output.empty()) output = default_name(settings.frequency, settings.octaves, settings.seed);
 
-		if (not Prompt("int32 octaves    = ", token) || not ParseOctaves(token, octaves))
-		{
-			std::cerr << "\nerror: expected an integer for the octaves\n";
-			return 1;
-		}
-
-		if (not Prompt("uint32 seed      = ", token) || not ParseSeed(token, seed))
-		{
-			std::cerr << "\nerror: expected an integer in [0, 4294967295] for the seed\n";
-			return 1;
-		}
-
-		if (not Render(image, frequency, octaves, seed, DefaultFileName(frequency, octaves, seed)))
-		{
-			return 1;
-		}
-
-		std::string answer;
-		if (not Prompt("continue? [y/n] >", answer) || answer != "y")
-		{
-			std::cout << '\n';
-			break;
-		}
-		std::cout << '\n';
-	}
-	return 0;
+    std::cout << "frequency = " << settings.frequency << ", octaves = " << settings.octaves
+              << ", seed = " << settings.seed << '\n';
+    const auto grey = noise_image::render(settings);
+    if (!noise_image::write_bmp(output, settings.size, settings.size, grey)) {
+        std::cerr << "example: could not write " << output << '\n';
+        return 1;
+    }
+    std::cout << "wrote " << output << " (" << settings.size << " x " << settings.size << ")\n";
+    return 0;
 }
