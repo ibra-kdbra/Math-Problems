@@ -13,7 +13,7 @@ build:
   requires:
     apt: [libgl1-mesa-dev, xorg-dev, libgl1-mesa-dri]
 run: {command: go run ./cmd/physarum, gui: false, headless: timeout 20 xvfb-run -a go run ./cmd/viewer -preset dunes}
-test: {command: go test ./...}
+test: {command: go vet ./... && go test -race ./...}
 license: MIT
 upstream: {url: 'https://github.com/fogleman/physarum', author: Michael Fogleman, ref: 704dda7}
 concepts: [agent-based-models, diffusion, self-organisation]
