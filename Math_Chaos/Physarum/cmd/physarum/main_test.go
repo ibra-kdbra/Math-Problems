@@ -8,8 +8,10 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/ibra-kdbra/Math-Problems/Math_Chaos/Physarum/sim"
 )
@@ -20,12 +22,13 @@ func TestParseDefaults(t *testing.T) {
 		t.Fatal(err)
 	}
 	if o.width != 1024 || o.height != 1024 || o.agents != 1<<22 || o.iterations != 400 || o.count != 1 ||
-		o.outDir != "." || !o.autoLevel || o.seed == 0 || len(set) != 0 {
+		o.outDir != "." || !o.autoLevel || o.seed == 0 || len(set) != 0 || o.names != "timestamp" || o.glow != 0 {
 		t.Errorf("defaults: %+v (set %v)", o, set)
 	}
 	for _, bad := range [][]string{
 		{"-iters", "0"}, {"-count", "-1"}, {"-frames", "-2"}, {"-species", "9"},
-		{"-preset", "network", "-config", "x.json"}, {"stray"},
+		{"-preset", "network", "-config", "x.json"}, {"stray"}, {"-names", "other"}, {"-table", "other"}, {"-glow", "9"}, {"-glow", "-1"},
+		{"-palette", "no-such"}, {"-tone", "no-such"}, {"-preset", "no-such"},
 	} {
 		if _, _, err := parse(bad, io.Discard); err == nil {
 			t.Errorf("%v accepted", bad)
@@ -55,7 +58,7 @@ func small(dir string, extra ...string) []string {
 func TestRenderAndReproduce(t *testing.T) {
 	dir := t.TempDir()
 	var out bytes.Buffer
-	if err := run(small(dir, "-seed", "77", "-species", "2"), &out); err != nil {
+	if err := run(small(dir, "-seed", "77", "-species", "2", "-names", "seed"), &out); err != nil {
 		t.Fatal(err)
 	}
 	pngPath := filepath.Join(dir, "physarum-77.png")
@@ -86,7 +89,7 @@ func TestRenderAndReproduce(t *testing.T) {
 	}
 
 	again := t.TempDir()
-	if err := run([]string{"-config", filepath.Join(dir, "physarum-77.json"), "-iters", "15", "-out", again, "-q"}, io.Discard); err != nil {
+	if err := run([]string{"-config", filepath.Join(dir, "physarum-77.json"), "-iters", "15", "-out", again, "-q", "-names", "seed"}, io.Discard); err != nil {
 		t.Fatal(err)
 	}
 	second, err := os.ReadFile(filepath.Join(again, "physarum-77.png"))
@@ -100,7 +103,7 @@ func TestRenderAndReproduce(t *testing.T) {
 
 func TestPresetCountAndFrames(t *testing.T) {
 	dir := t.TempDir()
-	if err := run(small(dir, "-preset", "maze", "-seed", "5", "-count", "2", "-frames", "5"), io.Discard); err != nil {
+	if err := run(small(dir, "-preset", "maze", "-seed", "5", "-count", "2", "-frames", "5", "-names", "seed"), io.Discard); err != nil {
 		t.Fatal(err)
 	}
 	for _, name := range []string{
@@ -125,5 +128,127 @@ func TestErrorsAreReported(t *testing.T) {
 	os.WriteFile(bad, []byte(`{"width": 64}`), 0o644)
 	if err := run([]string{"-config", bad, "-out", dir}, io.Discard); err == nil {
 		t.Error("an invalid configuration file was not reported")
+	}
+}
+
+// By default an image is out<unix time>.png with out<unix time>.json beside it; a second image
+// written in the same second gets a numbered name instead of overwriting the first.
+func TestTimestampNames(t *testing.T) {
+	dir := t.TempDir()
+	var out bytes.Buffer
+	if err := run(small(dir, "-count", "3", "-seed", "9"), &out); err != nil {
+		t.Fatal(err)
+	}
+	pattern := regexp.MustCompile(`^out\d+(-\d+)?\.(png|json)$`)
+	entries, _ := os.ReadDir(dir)
+	var pngs int
+	for _, e := range entries {
+		if !pattern.MatchString(e.Name()) {
+			t.Errorf("unexpected file %s", e.Name())
+		}
+		if strings.HasSuffix(e.Name(), ".png") {
+			pngs++
+		}
+	}
+	if pngs != 3 || len(entries) != 6 {
+		t.Errorf("%d PNGs and %d files, want 3 and 6 (names must not collide)", pngs, len(entries))
+	}
+	for _, line := range strings.Fields(out.String()) {
+		if _, err := os.Stat(line); err != nil {
+			t.Errorf("printed name %s: %v", line, err)
+		}
+	}
+	// outputBase never returns an existing name.
+	cfg := sim.RandomModel(1, 64, 48, 100, 1)
+	now := time.Unix(1700000000, 0)
+	o := options{outDir: dir, names: "timestamp"}
+	first := outputBase(o, cfg, now)
+	if first != filepath.Join(dir, "out1700000000") {
+		t.Errorf("first name %s", first)
+	}
+	os.WriteFile(first+".png", nil, 0o644)
+	if second := outputBase(o, cfg, now); second != filepath.Join(dir, "out1700000000-2") {
+		t.Errorf("second name %s", second)
+	}
+	if got := outputBase(options{outDir: dir, names: "seed", preset: "dunes"}, cfg, now); got != filepath.Join(dir, "physarum-dunes-1") {
+		t.Errorf("seed name %s", got)
+	}
+}
+
+// The five classic preset names work from the command line, take their default palette, and the
+// style flags change the picture.
+func TestPresetNamesAndStyle(t *testing.T) {
+	dir := t.TempDir()
+	for _, name := range []string{"cool", "cyclones", "dot-grid", "dunes", "untitled"} {
+		if err := run(small(dir, "-preset", name, "-seed", "3", "-names", "seed"), io.Discard); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if _, err := os.Stat(filepath.Join(dir, "physarum-"+name+"-3.png")); err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	read := func(args ...string) []byte {
+		d := t.TempDir()
+		a := append(small(d, "-preset", "network", "-seed", "4", "-names", "seed"), args...)
+		if err := run(a, io.Discard); err != nil {
+			t.Fatal(err)
+		}
+		data, err := os.ReadFile(filepath.Join(d, "physarum-network-4.png"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return data
+	}
+	base := read()
+	for _, extra := range [][]string{{"-palette", "ember"}, {"-tone", "filmic"}, {"-tone", "log"}, {"-glow", "1.5"}} {
+		if bytes.Equal(base, read(extra...)) {
+			t.Errorf("%v did not change the image", extra)
+		}
+	}
+	if !bytes.Equal(read("-palette", "ember"), read("-palette", "EMBER")) {
+		t.Error("palette names are not case-insensitive")
+	}
+	if !bytes.Equal(read("-palette", "ember", "-tone", "gamma"), read("-palette", "ember")) {
+		t.Error("gamma is not the default tone of the network preset")
+	}
+}
+
+func TestSummary(t *testing.T) {
+	text := summary(sim.RandomModel(3, 64, 64, 100, 3))
+	if len(regexp.MustCompile(`(?m)^  species \d:`).FindAllString(text, -1)) != 3 || !strings.Contains(text, "attraction table") {
+		t.Errorf("summary:\n%s", text)
+	}
+}
+
+// -table gaussian draws the attraction table of random models from normal distributions, and the
+// JSON file records it; presets are not affected.
+func TestTableFlag(t *testing.T) {
+	read := func(args ...string) sim.Config {
+		d := t.TempDir()
+		if err := run(small(d, append([]string{"-seed", "21", "-species", "3", "-names", "seed"}, args...)...), io.Discard); err != nil {
+			t.Fatal(err)
+		}
+		data, err := os.ReadFile(filepath.Join(d, "physarum-21.json"))
+		if err != nil {
+			data, err = os.ReadFile(filepath.Join(d, "physarum-network-21.json"))
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		var cfg sim.Config
+		if err := json.Unmarshal(data, &cfg); err != nil {
+			t.Fatal(err)
+		}
+		return cfg
+	}
+	uniform, gauss := read(), read("-table", "gaussian")
+	if !reflect.DeepEqual(uniform.Species, gauss.Species) || reflect.DeepEqual(uniform.Coupling, gauss.Coupling) {
+		t.Error("-table gaussian should change only the coupling table")
+	}
+	if uniform.Coupling[0][0] != 1 || gauss.Coupling[0][0] == 1 {
+		t.Errorf("diagonals: uniform %v, gaussian %v", uniform.Coupling[0][0], gauss.Coupling[0][0])
+	}
+	if p := read("-preset", "network", "-table", "gaussian"); !reflect.DeepEqual(p.Coupling, [][]float64{{1}}) {
+		t.Errorf("a preset's table was replaced: %v", p.Coupling)
 	}
 }

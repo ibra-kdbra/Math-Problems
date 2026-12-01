@@ -4,7 +4,8 @@ schema: 1
 id: physarum
 name: Physarum Transport Networks
 summary: Millions of agents of several species sense a trail map, turn toward stronger trail, move and deposit, while
-  the maps diffuse and decay, forming slime-mould-like transport networks; a PNG renderer and a live OpenGL viewer.
+  the maps diffuse and decay, forming slime-mould-like transport networks; thirteen presets, named palettes and tone
+  curves, a PNG renderer and a live OpenGL viewer with a help overlay and a mouse brush.
 domain: complex-systems
 languages: [Go]
 build:

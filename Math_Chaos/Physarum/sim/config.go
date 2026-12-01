@@ -140,6 +140,44 @@ func RandomCoupling(rng *rand.Rand, k int) [][]float64 {
 	return table
 }
 
+// Coupling tables for random models.
+const (
+	TableUniform  = "uniform"  // diagonal 1, off-diagonal uniform in [-1, 0.25] (the default)
+	TableGaussian = "gaussian" // diagonal N(1, 0.25), off-diagonal N(-1, 0.25): every species follows itself and mostly avoids the others
+)
+
+// GaussianCoupling draws a k x k table with normally distributed entries: N(1, 0.25) on the
+// diagonal (own trail) and N(-1, 0.25) elsewhere (other species' trails).
+func GaussianCoupling(rng *rand.Rand, k int) [][]float64 {
+	table := make([][]float64, k)
+	for i := range table {
+		table[i] = make([]float64, k)
+		for j := range table[i] {
+			mean := -1.0
+			if i == j {
+				mean = 1
+			}
+			table[i][j] = mean + 0.25*rng.NormFloat64()
+		}
+	}
+	return table
+}
+
+// WithTable returns a copy of a randomly drawn model whose coupling table is replaced by one of
+// the named kind, drawn from the model's seed: TableUniform keeps the table, TableGaussian draws a
+// Gaussian one. An unknown kind is an error.
+func (c Config) WithTable(kind string) (Config, error) {
+	switch kind {
+	case "", TableUniform:
+		return c, nil
+	case TableGaussian:
+		c = c.Clone()
+		c.Coupling = GaussianCoupling(rand.New(rand.NewPCG(c.Seed, 0x6a55)), len(c.Species))
+		return c, nil
+	}
+	return c, fmt.Errorf("unknown table %q (use %q or %q)", kind, TableUniform, TableGaussian)
+}
+
 // RandomModel draws a model with the given number of species (2 to 5 at random when species
 // is 0) on a width x height grid.
 func RandomModel(seed uint64, width, height, agents, species int) Config {

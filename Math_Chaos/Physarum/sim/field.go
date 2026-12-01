@@ -62,8 +62,16 @@ func boxRows(src, dst []float32, w, y0, y1, r int, scale float32) {
 		}
 		for x := 0; x < w; x++ {
 			out[x] = float32(sum * m)
-			// Slide the window one cell to the right.
-			sum += float64(row[(x+r+1)%w]) - float64(row[((x-r)%w+w)%w])
+			// Slide the window one cell to the right. 2r+1 <= w, so one conditional shift
+			// brings each index back into range (no division in the loop).
+			in, gone := x+r+1, x-r
+			if in >= w {
+				in -= w
+			}
+			if gone < 0 {
+				gone += w
+			}
+			sum += float64(row[in]) - float64(row[gone])
 		}
 	}
 }

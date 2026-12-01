@@ -102,26 +102,41 @@ func (w *World) FixedLevels() []Levels {
 	return levels
 }
 
-// Render draws the trails into an image of the grid's size. Each species contributes its
-// colour with weight t^0.7, t being its trail value rescaled by its levels and clamped to [0, 1]:
-// pixel = background + sum_s weight_s (colour_s - background).
+// Render draws the trails with the default tone curve (gamma 0.7) and no glow; see RenderStyle.
 func (w *World) Render(p Palette, levels []Levels, img *image.NRGBA) *image.NRGBA {
+	return w.RenderStyle(Style{Palette: p, Levels: levels}, img)
+}
+
+// RenderStyle draws the trails into an image of the grid's size. Each species contributes its
+// colour with weight f(t), t being its trail value rescaled by its levels and clamped to [0, 1]
+// and f the tone curve (t^0.7 by default):
+//
+//	pixel = background + sum_s f(t_s) (colour_s - background).
+//
+// With the filmic tone f is the identity and the sum is passed through an S-shaped curve instead.
+// A glow, if requested, is added last. The image is reused when it has the right size.
+func (w *World) RenderStyle(st Style, img *image.NRGBA) *image.NRGBA {
 	if img == nil || img.Rect.Dx() != w.w || img.Rect.Dy() != w.h {
 		img = image.NewNRGBA(image.Rect(0, 0, w.w, w.h))
 	}
 	k := len(w.trails)
-	// Brightness curve as a lookup table over 1024 levels.
+	levels := st.Levels
+	if levels == nil {
+		levels = w.AutoLevels()
+	}
+	// The brightness curve as a lookup table over 1024 levels.
 	const steps = 1024
 	var curve [steps + 1]float32
 	for i := range curve {
-		curve[i] = float32(math.Pow(float64(i)/steps, 0.7))
+		curve[i] = float32(st.Tone.curve(float64(i) / steps))
 	}
-	bg := p.Background
+	bg := st.Palette.Background
 	delta := make([]RGB, k)
 	for s := range k {
-		c := p.Colors[s%len(p.Colors)]
+		c := st.Palette.Colors[s%len(st.Palette.Colors)]
 		delta[s] = RGB{c.R - bg.R, c.G - bg.G, c.B - bg.B}
 	}
+	film := st.Tone == ToneFilmic
 	bands := w.rowBands()
 	w.parallel(len(bands), func(b int) {
 		for y := bands[b][0]; y < bands[b][1]; y++ {
@@ -138,6 +153,9 @@ func (w *World) Render(p Palette, levels []Levels, img *image.NRGBA) *image.NRGB
 					g += v * delta[s].G
 					bl += v * delta[s].B
 				}
+				if film {
+					r, g, bl = filmic(filmicExposure*r), filmic(filmicExposure*g), filmic(filmicExposure*bl)
+				}
 				row[4*x] = toByte(r)
 				row[4*x+1] = toByte(g)
 				row[4*x+2] = toByte(bl)
@@ -145,6 +163,7 @@ func (w *World) Render(p Palette, levels []Levels, img *image.NRGBA) *image.NRGB
 			}
 		}
 	})
+	ApplyGlow(img, st.Glow, GlowRadius(w.w, w.h))
 	return img
 }
 

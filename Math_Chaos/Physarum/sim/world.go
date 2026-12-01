@@ -98,6 +98,10 @@ func (w *World) Species() int { return len(w.cfg.Species) }
 // Trail returns the trail map of species s (shared, not a copy).
 func (w *World) Trail(s int) Field { return w.trails[s] }
 
+// MeanTrail returns the mean value that the trail of species s reaches in the steady state
+// (agents x decay / (1 - decay) per cell on average): a natural unit for painting trail.
+func (w *World) MeanTrail(s int) float32 { return 1 / w.scale[s] }
+
 // SpeciesRange returns the agent indices [lo, hi) of species s.
 func (w *World) SpeciesRange(s int) (lo, hi int) { return w.first[s], w.first[s+1] }
 
@@ -243,34 +247,70 @@ func (w *World) combine() {
 }
 
 // moveChunk senses, steers and moves the agents of one chunk.
+//
+// This is the hot loop (about two thirds of a step), so it avoids calls and divisions: the sensor
+// positions are brought back onto the torus with one conditional shift (a sensor is less than half
+// a grid away), the three samples index the slice directly, and the turn is decided by comparisons
+// whose outcome is combined without a data-dependent branch where possible. The decision is exactly
+// Steer's.
 func (w *World) moveChunk(c *chunk) {
 	rule := w.rules[c.species]
-	field := w.sensed[c.species]
-	fw, fh := float32(w.w), float32(w.h)
-	for i := c.lo; i < c.hi; i++ {
-		x, y, dx, dy := w.PosX[i], w.PosY[i], w.HeadX[i], w.HeadY[i]
+	field := w.sensed[c.species].V
+	width, height := w.w, w.h
+	fw, fh := float32(width), float32(height)
+	posX, posY, headX, headY := w.PosX[c.lo:c.hi], w.PosY[c.lo:c.hi], w.HeadX[c.lo:c.hi], w.HeadY[c.lo:c.hi]
+	headY = headY[:len(posX)]
+	headX = headX[:len(posX)]
+	posY = posY[:len(posX)]
+	for i := range posX {
+		x, y, dx, dy := posX[i], posY[i], headX[i], headY[i]
 
 		// Side sensor directions: the heading rotated by +/- the sensor angle.
 		lx, ly := dx*rule.cosSensor-dy*rule.sinSensor, dx*rule.sinSensor+dy*rule.cosSensor
 		rx, ry := dx*rule.cosSensor+dy*rule.sinSensor, -dx*rule.sinSensor+dy*rule.cosSensor
-		front := field.At(x+rule.reach*dx, y+rule.reach*dy)
-		left := field.At(x+rule.reach*lx, y+rule.reach*ly)
-		right := field.At(x+rule.reach*rx, y+rule.reach*ry)
+		front := field[torus(y+rule.reach*dy, fh, height)*width+torus(x+rule.reach*dx, fw, width)]
+		left := field[torus(y+rule.reach*ly, fh, height)*width+torus(x+rule.reach*lx, fw, width)]
+		right := field[torus(y+rule.reach*ry, fh, height)*width+torus(x+rule.reach*rx, fw, width)]
 
-		switch Steer(front, left, right, c.rng.coin) {
-		case TurnLeft:
+		// Steer(front, left, right, coin), inlined: +1 turn left, -1 turn right, 0 straight.
+		var turn int
+		if front > left && front > right {
+			turn = 0
+		} else if front < left && front < right {
+			turn = 2*int(c.rng.next()>>63) - 1 // the coin of Steer: heads (1) turns left
+		} else if left > right {
+			turn = 1
+		} else if right > left {
+			turn = -1
+		}
+		switch turn {
+		case 1:
 			dx, dy = dx*rule.cosTurn-dy*rule.sinTurn, dx*rule.sinTurn+dy*rule.cosTurn
-		case TurnRight:
+		case -1:
 			dx, dy = dx*rule.cosTurn+dy*rule.sinTurn, -dx*rule.sinTurn+dy*rule.cosTurn
 		}
 		// One Newton step towards |d| = 1 stops rounding errors from accumulating.
 		f := 1.5 - 0.5*(dx*dx+dy*dy)
 		dx, dy = dx*f, dy*f
 
-		w.PosX[i] = wrap(x+rule.step*dx, fw)
-		w.PosY[i] = wrap(y+rule.step*dy, fh)
-		w.HeadX[i], w.HeadY[i] = dx, dy
+		posX[i] = wrap(x+rule.step*dx, fw)
+		posY[i] = wrap(y+rule.step*dy, fh)
+		headX[i], headY[i] = dx, dy
 	}
+}
+
+// torus returns the cell of a coordinate that lies less than one grid size outside [0, size).
+func torus(v, size float32, n int) int {
+	if v < 0 {
+		v += size
+	} else if v >= size {
+		v -= size
+	}
+	i := int(v)
+	if uint(i) >= uint(n) { // v rounded up to exactly size, or an out-of-range coordinate
+		i = 0
+	}
+	return i
 }
 
 // deposit adds one unit per agent of species s to its trail. Agents of one species are
@@ -354,3 +394,48 @@ func (r *xorshift) next() uint64 {
 }
 
 func (r *xorshift) coin() bool { return r.next()>>63 == 1 }
+
+// Paint adds trail of species s inside the disc of the given radius (in cells) around (x, y), as
+// if `amount` units per cell had been deposited at its centre, falling off linearly to 0 at the
+// rim. It is how a pointer attracts the agents of a species. The disc wraps around the torus;
+// the species and a positive radius are checked, anything else is ignored.
+func (w *World) Paint(x, y, radius float64, s int, amount float32) {
+	if s < 0 || s >= len(w.trails) || !(radius > 0) || !(amount > 0) || !finite(x) || !finite(y) {
+		return
+	}
+	radius = math.Min(radius, float64(min(w.w, w.h))/2)
+	trail := w.trails[s].V
+	w.eachInDisc(x, y, radius, func(i int, falloff float64) { trail[i] += amount * float32(falloff) })
+}
+
+// Erase removes trail of every species inside the disc around (x, y), most at the centre and
+// nothing at the rim: agents are no longer drawn to what was there, so it acts as a repeller.
+func (w *World) Erase(x, y, radius float64) {
+	if !(radius > 0) || !finite(x) || !finite(y) {
+		return
+	}
+	radius = math.Min(radius, float64(min(w.w, w.h))/2)
+	w.eachInDisc(x, y, radius, func(i int, falloff float64) {
+		keep := float32(1 - falloff)
+		for s := range w.trails {
+			w.trails[s].V[i] *= keep
+		}
+	})
+}
+
+// eachInDisc calls fn with the index of every cell whose centre lies within radius of (x, y),
+// with the linear falloff 1 - d/radius, wrapping around the torus.
+func (w *World) eachInDisc(x, y, radius float64, fn func(i int, falloff float64)) {
+	r := int(math.Ceil(radius))
+	cx, cy := int(math.Floor(x)), int(math.Floor(y))
+	for dy := -r; dy <= r; dy++ {
+		for dx := -r; dx <= r; dx++ {
+			d := math.Hypot(float64(cx+dx)+0.5-x, float64(cy+dy)+0.5-y)
+			if d >= radius {
+				continue
+			}
+			col, row := ((cx+dx)%w.w+w.w)%w.w, ((cy+dy)%w.h+w.h)%w.h
+			fn(row*w.w+col, 1-d/radius)
+		}
+	}
+}

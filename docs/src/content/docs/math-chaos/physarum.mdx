@@ -1,9 +1,15 @@
 ---
 title: Physarum
-description: Multi-species agent-based simulation of Physarum slime-mould transport networks in Go, with a PNG renderer and a live OpenGL viewer.
+description: Multi-species agent-based simulation of Physarum slime-mould transport networks in Go, with thirteen presets, palettes and tone curves, a PNG renderer and a live OpenGL viewer with a help overlay and a mouse brush.
 ---
 
-import { GroupName, TextBlock, Aside, Steps, Card, CardGrid } from '../../../components/components'
+import { GroupName, TextBlock, Aside, Steps, Card, CardGrid, Album } from '../../../components/components'
+
+export const physarumImages = [
+  { src: '/imgs/physarum/gallery.jpg', alt: 'The thirteen presets with their default palettes', caption: 'The thirteen presets' },
+  { src: '/imgs/physarum/header.jpg', alt: 'Three species of agents weaving their trails', caption: 'weave, three species' },
+  { src: '/imgs/physarum/viewer.jpg', alt: 'The viewer with its status line and the help overlay', caption: 'The viewer with the help overlay (H)' }
+];
 
 <div class="space-y-0">
 <GroupName>Math Chaos</GroupName>
@@ -13,6 +19,8 @@ import { GroupName, TextBlock, Aside, Steps, Card, CardGrid } from '../../../com
 <TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
 An agent-based model of the slime mould *Physarum polycephalum*: millions of simple agents follow, reinforce and abandon chemical trails, and branching transport networks emerge without any agent knowing about them. In this Go implementation several species share the world, each attracted to its own trail and attracted to or repelled by the others, which produces interleaved networks, labyrinths, rings and swirls.
 </TextBlock>
+
+<Album title="Physarum renders" images={physarumImages} columns={3} />
 
 ## The Model
 
@@ -33,9 +41,21 @@ The feedback loop is the whole mechanism: agents turn towards trail, trail attra
 ### Random models and presets
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-A random model has 2 to 5 species. For a 1024-cell grid each draws a sensor angle and a turn angle in 10° to 80°, a sensor distance in 4 to 32 cells, a step in 0.5 to 2.5 cells and a decay in 0.80 to 0.97 (distances scale with the grid). Off-diagonal attraction weights are uniform in $[-1, 0.25]$, so most species repel each other.
+A random model has 2 to 5 species. For a 1024-cell grid each draws a sensor angle and a turn angle in 10° to 80°, a sensor distance in 4 to 32 cells, a step in 0.5 to 2.5 cells and a decay in 0.80 to 0.97 (distances scale with the grid). Off-diagonal attraction weights are uniform in $[-1, 0.25]$, so most species repel each other (`-table gaussian` draws the table from normal distributions instead: $\mathcal N(1, 0.25^2)$ on the diagonal, $\mathcal N(-1, 0.25^2)$ elsewhere).
 
-Eight presets show typical regimes: `network`, `veins`, `maze` and `spots` (one species), `whirlpools` and `bloom` (two), `weave` (three in a cycle) and `tangle` (four).
+Thirteen presets show typical regimes. One species: `network`, `veins`, `maze` and `spots`. Two: `whirlpools`, `bloom`, `cool` (fine blue filaments), `dot-grid` (a lattice of dots in two colours), `dunes` (broad streams flowing around each other) and `untitled` (gold loops over blue haze). Three: `weave` and `cyclones` (huge interlocking swirls). Four: `tangle`. A preset also names the palette and tone curve it looks best in.
+
+### Colour
+
+Each species gets a colour from a random palette, or from one of nine named palettes (`aurora`, `black-gold`, `cool`, `ember`, `mono`, `neon`, `ocean`, `paper`, `sunset`); a named palette is a ramp of anchor colours, and species $s$ of $k$ takes the colour at position $s/(k-1)$ along it. A cell's colour is the background plus $\sum_s f(t_s)\,(\text{colour}_s - \text{background})$, with $t_s \in [0, 1]$ the species' trail rescaled by its percentile levels and $f$ one of five tone curves:
+
+- `gamma`: $f(t) = t^{0.7}$ (default), which lifts dim trails;
+- `linear`: $f(t) = t$;
+- `soft`: $f(t) = 3t^2 - 2t^3$, with deeper blacks;
+- `log`: $f(t) = \ln(1 + 8t) / \ln 9$, which shows even the faintest trails;
+- `filmic`: an S-shaped curve applied to each channel of the summed colour, so overlapping species roll off to white instead of clipping.
+
+An optional glow adds a blurred copy of the image back onto it, a soft halo around the brightest strands.
 </TextBlock>
 
 ## Features
@@ -54,7 +74,11 @@ Eight presets show typical regimes: `network`, `veins`, `maze` and `spots` (one 
   </Card>
 
   <Card title="Live viewer" icon="eye">
-    An OpenGL window (GLFW) that draws every step, with keys for new models and palettes.
+    An OpenGL window (GLFW) that draws every step, with a help overlay (H), keys to switch presets, palettes and tone curves, pause and single steps, and a mouse brush that draws and erases trail.
+  </Card>
+
+  <Card title="Looks" icon="star">
+    Thirteen presets, nine named palettes, five tone curves (gamma, linear, soft, log, filmic) and an optional glow.
   </Card>
 </CardGrid>
 
@@ -76,11 +100,12 @@ Eight presets show typical regimes: `network`, `veins`, `maze` and `spots` (one 
 2. **Render images**
    ```bash
    go run ./cmd/physarum                          # one random model
-   go run ./cmd/physarum -preset weave -seed 3    # a preset
+   go run ./cmd/physarum -preset dunes -seed 3    # a preset
    go run ./cmd/physarum -count 0                 # random models until Ctrl-C
-   go run ./cmd/physarum -config physarum-3.json  # render a saved configuration again
+   go run ./cmd/physarum -preset cool -palette ember -tone filmic -glow 1
+   go run ./cmd/physarum -config out1767225600.json   # render a saved configuration again
    ```
-   Each image `physarum-SEED.png` is written with `physarum-SEED.json`, its complete configuration. A default image (1024x1024, 4,194,304 agents, 400 steps) takes about 30 seconds on four cores. Flags: `-width`, `-height`, `-agents`, `-iters`, `-species`, `-preset`, `-config`, `-seed`, `-count`, `-out`, `-frames` (save every n-th step for animations), `-autolevel` and `-q`.
+   Each image `out<unix time>.png` is written with `out<unix time>.json`, its complete configuration (`-names seed` gives `physarum-SEED.png` instead). A default image (1024x1024, 4,194,304 agents, 400 steps) takes about 30 seconds on four cores. Flags: `-width`, `-height`, `-agents`, `-iters`, `-species`, `-preset`, `-table`, `-config`, `-seed`, `-count`, `-out`, `-names`, `-frames` (save every n-th step for animations), `-palette`, `-tone`, `-glow`, `-autolevel` and `-q`.
 
 3. **Or watch it live**
    ```bash
@@ -88,7 +113,7 @@ Eight presets show typical regimes: `network`, `veins`, `maze` and `spots` (one 
    go run ./cmd/viewer -preset whirlpools
    go run ./cmd/viewer -h        # flags, presets and keys
    ```
-   The viewer opens a 512x512 window with 1,048,576 agents and prints each model's configuration in the terminal.
+   The viewer opens a 512x512 window with 1,048,576 agents and prints each model's configuration in the terminal. Press **H** in the window for the key list.
 </Steps>
 
 ### Viewer keys
@@ -97,11 +122,18 @@ Eight presets show typical regimes: `network`, `veins`, `maze` and `spots` (one 
 | ----- | ------ |
 | Space | New model (new random species, or the same preset with a new seed) and a new palette |
 | R     | Restart the current model from new random positions |
-| P     | New random palette |
-| O     | Shuffle the palette colours between the species |
+| N, Right / B, Left | Next / previous preset |
+| 0 to 9 | Random species / the preset with that number |
+| Enter, `.` | Pause or resume; `.` steps once while paused |
+| P, C, O | New random palette, next named palette, shuffle the colours |
+| T, G | Next tone curve, glow on/off |
 | A     | Auto-level on/off: per-species percentile brightness or fixed levels |
+| I     | Status line on/off |
+| H, F1, ? | Help overlay |
 | S     | Save the current frame as a PNG |
 | Esc, Q | Quit |
+
+The mouse draws trail of the brush species with the left button (its agents are drawn to it), erases the trail of all species with the right button (a repeller), changes the brush size with the wheel and chooses the brush species with Tab.
 
 ### Tests
 
@@ -111,18 +143,18 @@ go test ./sim ./cmd/physarum           # without cgo
 ```
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-The tests check the steering rule, wrap-around at the edges, the box filters against a naive implementation, conservation of the trail total, straight-line motion when turning is impossible, that self-attraction concentrates the trail, identical results for different numbers of goroutines, configuration validation, every preset, and that a saved JSON configuration reproduces its image byte for byte.
+The tests check the steering rule, that the optimised agent loop matches a plain reference implementation, wrap-around at the edges, the box filters against a naive implementation, conservation of the trail total, straight-line motion when turning is impossible, that self-attraction concentrates the trail, identical results for different numbers of goroutines, configuration validation, every preset, the named palettes, tone curves, glow and mouse brush, the viewer's help text and pointer mapping, the output file names, and that a saved JSON configuration reproduces its image byte for byte.
 </TextBlock>
 
 ## Architecture
 
-- **`sim/`**: the simulation: configuration, random models and presets (`config.go`, `presets.go`), trail maps and box filters (`field.go`), agents and the step (`world.go`), palettes, levels and PNG output (`render.go`).
+- **`sim/`**: the simulation: configuration, random models and presets (`config.go`, `presets.go`), trail maps and box filters (`field.go`), agents, the step and the brush (`world.go`), palettes, tone curves and glow (`style.go`), levels, rendering and PNG output (`render.go`).
 - **`cmd/physarum/`**: headless renderer writing PNG and JSON files.
-- **`cmd/viewer/`**: interactive OpenGL viewer.
-- **`images/`**: a sample render and a gallery of the presets.
+- **`cmd/viewer/`**: interactive OpenGL viewer, with its own bitmap font for the overlays (`font.go`, `glyphs.go`) and the key list (`ui.go`).
+- **`images/`**: a sample render, a gallery of the presets and a viewer screenshot.
 
 <Aside type="tip">
-Headings are stored as unit vectors and turned with precomputed rotation matrices, so a step needs no trigonometric functions; each chunk of 16,384 agents has its own random number generator, which makes a run depend only on its seed.
+On a 1024-cell grid the dot lattice of `dot-grid` and the streams of `dunes` need several hundred steps to settle, so the 400-step default of the renderer shows them still forming; the viewer shows the whole development. Headings are stored as unit vectors and turned with precomputed rotation matrices, so a step needs no trigonometric functions; each chunk of 16,384 agents has its own random number generator, which makes a run depend only on its seed.
 </Aside>
 
 <Aside type="note">
