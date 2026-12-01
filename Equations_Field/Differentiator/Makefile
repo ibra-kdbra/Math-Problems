@@ -1,112 +1,112 @@
-# Equation differentiator and article generator.
+# Differentiator
 #
-#   make                       release build (-O2) into build/release/
-#   make BUILD=debug           debug build (-O0, ASan/UBSan, strict warnings) into build/debug/
-#   make test                  build the tests with BUILD=debug and run them
-#   make run ARGS="simple.math -D3"
-#                              run the program in build/ (the files in assets/ are copied there)
-#   make clean                 remove build/
+#   make                  release build (-O2): build/release/differentiator
+#   make BUILD=debug      -O0 with AddressSanitizer and UBSan: build/debug/differentiator
+#   make test             unit tests under ASan/UBSan, agreement with SymPy, article compilation
+#   make run ARGS="..."   copy assets/ into build/ and run the release build there
+#   make clean            remove build/
 #
-# Every object file depends on its source and on the headers it includes (-MMD -MP), so editing any
-# file rebuilds exactly the objects that use it. Objects live in build/<BUILD>/obj/, never in the source tree.
+# SKIP_SYMPY=1 leaves out the SymPy comparison (it creates build/venv and installs SymPy with pip).
 
-CXX ?= g++
-BUILD ?= release
+BUILD    ?= release
+CXX      ?= g++
+PYTHON   ?= python3
+ARGS     ?= simple.math
 
-ifeq ($(filter $(BUILD),release debug),)
-$(error BUILD must be release or debug, not '$(BUILD)')
-endif
-
-BLD_FOLDER = build
-OUT_DIR = $(BLD_FOLDER)/$(BUILD)
-OBJ_DIR = $(OUT_DIR)/obj
-ASSET_FOLDER = assets
-
-PROGRAM = $(OUT_DIR)/differentiator
-
-COMMON_FLAGS = -I./ -std=c++2a -Wall -Wextra -MMD -MP
-
-RELEASE_FLAGS = -O2 -DNDEBUG
-
-DEBUG_FLAGS = -D _DEBUG -ggdb3 -O0 -Weffc++\
--Waggressive-loop-optimizations -Wc++14-compat -Wmissing-declarations\
--Wcast-align -Wchar-subscripts -Wconditionally-supported\
--Wconversion -Wctor-dtor-privacy -Wempty-body -Wfloat-equal -Wformat-nonliteral\
--Wformat-security -Wformat-signedness -Wformat=2 -Winline -Wlogical-op\
--Wnon-virtual-dtor -Wopenmp-simd -Woverloaded-virtual -Wpacked -Wpointer-arith\
--Winit-self -Wredundant-decls -Wshadow -Wsign-conversion -Wsign-promo\
--Wstrict-null-sentinel -Wstrict-overflow=2 -Wsuggest-attribute=noreturn\
--Wsuggest-final-methods -Wsuggest-final-types -Wsuggest-override -Wswitch-default\
--Wswitch-enum -Wsync-nand -Wundef -Wunreachable-code -Wunused -Wuseless-cast\
--Wvariadic-macros -Wno-literal-suffix -Wno-missing-field-initializers\
--Wno-narrowing -Wno-old-style-cast -Wno-varargs -Wstack-protector\
--fcheck-new\
--fsized-deallocation -fstack-protector -fstrict-overflow -flto-odr-type-merging\
--fno-omit-frame-pointer -fPIE -fsanitize=address,bool,${strip \
-}bounds,enum,float-cast-overflow,float-divide-by-zero,${strip \
-}integer-divide-by-zero,leak,nonnull-attribute,null,object-size,return,${strip \
-}returns-nonnull-attribute,shift,signed-integer-overflow,undefined,${strip \
-}unreachable,vla-bound,vptr\
--pie -Wlarger-than=65536 -Wstack-usage=8192
+WARNINGS := -Wall -Wextra -Wpedantic -Wshadow -Wnon-virtual-dtor -Wold-style-cast -Wcast-align \
+            -Wunused -Woverloaded-virtual -Wdouble-promotion -Wformat=2
+BASE     := -std=c++20 $(WARNINGS) -MMD -MP
+SANITIZE := -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all
 
 ifeq ($(BUILD),debug)
-CXXFLAGS += $(COMMON_FLAGS) $(DEBUG_FLAGS)
+  MODE_FLAGS := -O0 -g $(SANITIZE)
+  MODE_LINK  := $(SANITIZE)
+else ifeq ($(BUILD),release)
+  MODE_FLAGS := -O2
+  MODE_LINK  :=
 else
-CXXFLAGS += $(COMMON_FLAGS) $(RELEASE_FLAGS)
+  $(error BUILD must be release or debug)
 endif
 
-LIB_SOURCES = lib/util/argparser.cpp lib/util/dbg/logger.cpp lib/util/dbg/debug.cpp\
-	lib/alloc_tracker/alloc_tracker.cpp lib/file_helper.cpp lib/bin_tree.cpp lib/grammar.cpp lib/util/util.cpp
-# The article generator is shared by the program and the tests
-ARTICLE_SOURCES = src/utils/artigen.cpp
-MAIN_SOURCES = src/main.cpp src/utils/main_utils.cpp
-TEST_SOURCES = $(wildcard test/*_test.cpp)
+SOURCES  := $(wildcard src/*.cpp)
+LIBRARY  := $(filter-out src/main.cpp,$(SOURCES))
+TESTS    := $(patsubst test/%.cpp,%,$(wildcard test/*_test.cpp))
 
-LIB_OBJECTS = $(LIB_SOURCES:%.cpp=$(OBJ_DIR)/%.o) $(ARTICLE_SOURCES:%.cpp=$(OBJ_DIR)/%.o)
-MAIN_OBJECTS = $(MAIN_SOURCES:%.cpp=$(OBJ_DIR)/%.o)
-TEST_OBJECTS = $(TEST_SOURCES:%.cpp=$(OBJ_DIR)/%.o)
-TEST_PROGRAMS = $(TEST_SOURCES:test/%.cpp=$(OUT_DIR)/%)
+OUT      := build/$(BUILD)
+OBJECTS  := $(patsubst src/%.cpp,$(OUT)/obj/%.o,$(SOURCES))
+PROGRAM  := $(OUT)/differentiator
 
-.PHONY: all asset run test run-tests clean rmbld rm install-deps
+# The tests always use sanitized objects of their own.
+TEST_OUT     := build/test
+TEST_FLAGS   := $(BASE) -O1 -g $(SANITIZE) -Isrc
+TEST_LIBRARY := $(patsubst src/%.cpp,$(TEST_OUT)/obj/%.o,$(LIBRARY))
+TEST_BINS    := $(addprefix $(TEST_OUT)/,$(TESTS))
+DEBUG_PROGRAM := build/debug/differentiator
 
-all: asset $(PROGRAM)
+.PHONY: all run test unit-tests sympy-check article-check clean FORCE
 
-$(PROGRAM): $(MAIN_OBJECTS) $(LIB_OBJECTS)
-	@mkdir -p $(@D)
-	$(CXX) $^ $(CXXFLAGS) -o $@
+all: $(PROGRAM)
 
-$(OBJ_DIR)/%.o: %.cpp
-	@mkdir -p $(@D)
-	$(CXX) $(CXXFLAGS) -c $< -o $@
+$(PROGRAM): $(OBJECTS)
+	$(CXX) $(MODE_LINK) $^ -o $@
 
-$(OUT_DIR)/%_test: $(OBJ_DIR)/test/%_test.o $(LIB_OBJECTS)
-	@mkdir -p $(@D)
-	$(CXX) $^ $(CXXFLAGS) -o $@
+$(OUT)/obj/%.o: src/%.cpp | $(OUT)/obj
+	$(CXX) $(BASE) $(MODE_FLAGS) -c $< -o $@
 
-asset:
-	@mkdir -p $(BLD_FOLDER)
-	cp -r $(ASSET_FOLDER)/. $(BLD_FOLDER)
+$(OUT)/obj $(TEST_OUT)/obj:
+	mkdir -p $@
 
-run: all
-	cd $(BLD_FOLDER) && exec ./$(BUILD)/differentiator $(ARGS)
+run: $(PROGRAM)
+	cp assets/*.math build/
+	cd build && ./$(BUILD)/differentiator $(ARGS)
 
-# The tests always run with the sanitizers of the debug build
-test:
-	$(MAKE) BUILD=debug run-tests
+# ---------------------------------------------------------------------------------------------
+# Tests
+# ---------------------------------------------------------------------------------------------
 
-run-tests: $(TEST_PROGRAMS)
-	@set -e; for t in $(TEST_PROGRAMS); do echo "== $$t"; ./$$t; done
+test: unit-tests sympy-check article-check
+
+unit-tests: $(TEST_BINS)
+	@set -e; for t in $(TEST_BINS); do echo "== $$t"; ./$$t; done
+
+$(TEST_OUT)/%_test: $(TEST_OUT)/obj/%_test.o $(TEST_LIBRARY)
+	$(CXX) $(SANITIZE) $^ -o $@
+
+$(TEST_OUT)/obj/%.o: src/%.cpp | $(TEST_OUT)/obj
+	$(CXX) $(TEST_FLAGS) -c $< -o $@
+
+$(TEST_OUT)/obj/%_test.o: test/%_test.cpp | $(TEST_OUT)/obj
+	$(CXX) $(TEST_FLAGS) -c $< -o $@
+
+ifneq ($(BUILD),debug)
+$(DEBUG_PROGRAM): FORCE
+	$(MAKE) --no-print-directory BUILD=debug
+endif
+
+FORCE:
+
+build/venv/ready: test/requirements.txt
+	$(PYTHON) -m venv build/venv
+	build/venv/bin/pip install --quiet --disable-pip-version-check -r test/requirements.txt
+	touch $@
+
+ifeq ($(SKIP_SYMPY),1)
+sympy-check:
+	@echo "SymPy comparison skipped (SKIP_SYMPY=1)"
+else
+sympy-check: $(DEBUG_PROGRAM) build/venv/ready
+	build/venv/bin/python test/sympy_check.py $(DEBUG_PROGRAM)
+endif
+
+# Compiles one article with pdflatex when it is installed.
+article-check: $(DEBUG_PROGRAM)
+	@if command -v pdflatex >/dev/null 2>&1; then \
+	    rm -rf $(TEST_OUT)/article && \
+	    ./$(DEBUG_PROGRAM) assets/trig.math -D3 -S4 -P1 -o $(TEST_OUT)/article >/dev/null && \
+	    test -s $(TEST_OUT)/article/main.pdf && echo "article-check: $(TEST_OUT)/article/main.pdf compiled"; \
+	else echo "article-check: pdflatex is not installed, compilation not checked"; fi
 
 clean:
-	rm -rf $(BLD_FOLDER)
+	rm -rf build
 
-# Kept for compatibility: both remove the build folder only
-rmbld: clean
-rm: clean
-
-# System packages needed to render the outputs: graphviz for the tree pictures in the log,
-# TeX Live with pgfplots to compile the generated article
-install-deps:
-	sudo apt-get install -y graphviz texlive-latex-base texlive-latex-extra texlive-pictures
-
--include $(LIB_OBJECTS:.o=.d) $(MAIN_OBJECTS:.o=.d) $(TEST_OBJECTS:.o=.d)
+-include $(wildcard build/*/obj/*.d)

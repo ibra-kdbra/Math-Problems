@@ -1,1 +1,2 @@
+# A cubic: the Taylor expansion at 0 is the polynomial itself.
 (x - 3)^2 * (7 - x) + x^2

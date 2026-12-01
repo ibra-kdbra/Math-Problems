@@ -3,17 +3,21 @@
 schema: 1
 id: differentiator
 name: Differentiator
-summary: Parses an expression into a tree, differentiates it symbolically with simplification, and writes a LaTeX
-  article with successive derivatives, a Taylor expansion and the tangent line.
+summary: Parses a formula into an expression tree, differentiates and simplifies it symbolically, computes Taylor
+  coefficients with power-series arithmetic and writes a LaTeX article with the derivatives, the expansion, the
+  tangent line and a graph.
 domain: calculus
 languages: [C++]
 build:
   system: make
   commands: [make]
-run: {command: make run ARGS=simple.math, gui: false, headless: make run ARGS=simple.math}
+  requires:
+    other: ['Python 3 with venv and network access to PyPI for the SymPy comparison in make test (SKIP_SYMPY=1 skips it)',
+      'optional: texlive-latex-base, texlive-latex-recommended and texlive-pictures to compile the article']
+run: {command: make run ARGS=simple.math, gui: false, headless: make run ARGS="simple.math --no-pdf"}
 test: {command: make test}
 license: MIT
-upstream: {url: 'https://github.com/Sigmarik/differentiator', author: Ilya Kudryashov}
+upstream: null
 concepts: [symbolic-differentiation, taylor-series, expression-parsing]
 related: [equa-plot]
 docs: equations-field/differentiator
