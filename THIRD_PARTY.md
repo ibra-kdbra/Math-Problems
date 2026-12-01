@@ -13,9 +13,6 @@ licence file and credits the author in its README.
 | --- | --- | --- | --- |
 | [`Encoder_Decoder/dnslib`](Encoder_Decoder/dnslib) | [mnezerka/dnslib](https://github.com/mnezerka/dnslib) | Michal Nezerka | University of Illinois/NCSA |
 | [`Equations_Field/Differentiator`](Equations_Field/Differentiator) | [Sigmarik/differentiator](https://github.com/Sigmarik/differentiator) | Ilya Kudryashov | MIT |
-| [`Mandelbrot/Fractal-gh`](Mandelbrot/Fractal-gh) | [rafgraph/fractal](https://github.com/rafgraph/fractal) | Rafael Pedicini | GNU GPL v3.0 |
-| [`Mandelbrot/Mandelbrot-Coloring`](Mandelbrot/Mandelbrot-Coloring) | [ChrisThrasher/mandelbrot](https://github.com/ChrisThrasher/mandelbrot) | Chris Thrasher | MIT |
-| [`Mandelbrot/Mandelbrot-set-explorer`](Mandelbrot/Mandelbrot-set-explorer) | [rosslh/Mandelbrot-set-explorer](https://github.com/rosslh/Mandelbrot-set-explorer) | Ross Hill | GNU GPL v3.0 |
 | [`Math_Chaos/Chaos-Equations`](Math_Chaos/Chaos-Equations) | [HackerPoet/Chaos-Equations](https://github.com/HackerPoet/Chaos-Equations) | HackerPoet (CodeParade) | MIT |
 | [`Math_Chaos/GenePool`](Math_Chaos/GenePool) | [mbrotz/GenePool](https://github.com/mbrotz/GenePool) (`f879a07`) | Jeffrey Ventrella | MIT with the Commons Clause (no selling) |
 | [`Math_Chaos/Lenia`](Math_Chaos/Lenia) | [Chakazul/Lenia](https://github.com/Chakazul/Lenia) | Bert Wang-Chak Chan | MIT |
@@ -31,8 +28,6 @@ licence file and credits the author in its README.
 
 Conditions to be aware of when reusing these directories:
 
-- [`Mandelbrot/Fractal-gh`](Mandelbrot/Fractal-gh): GNU GPL v3.0; copyleft: derivative works must be distributed under the same licence.
-- [`Mandelbrot/Mandelbrot-set-explorer`](Mandelbrot/Mandelbrot-set-explorer): GNU GPL v3.0; copyleft: derivative works must be distributed under the same licence.
 - [`Math_Chaos/GenePool`](Math_Chaos/GenePool): MIT with the Commons Clause (no selling); may be used, modified and shared, but not sold.
 - [`Math_Chaos/Particle_Life`](Math_Chaos/Particle_Life): GNU GPL v3.0; copyleft: derivative works must be distributed under the same licence.
 - [`Sparse_Matrix`](Sparse_Matrix): GNU AGPL v3.0; copyleft: derivative works must be distributed under the same licence, including when offered as a network service.
@@ -41,11 +36,10 @@ Conditions to be aware of when reusing these directories:
 
 | Directory | Component | Licence |
 | --- | --- | --- |
-| [`Mandelbrot/Mandelbrot-Coloring/data/font.ttf`](Mandelbrot/Mandelbrot-Coloring/data/font.ttf) | Roboto Mono | Apache 2.0 |
 | [`Math_Chaos/Chaos-Equations/Roboto-Regular.ttf`](Math_Chaos/Chaos-Equations/Roboto-Regular.ttf) | Roboto | Apache 2.0 |
 | [`Math_Chaos/Lenia/JavaScript/libs/MersenneTwister19937.js`](Math_Chaos/Lenia/JavaScript/libs/MersenneTwister19937.js) | Mersenne Twister MT19937 (JavaScript port) | BSD-3-Clause |
 | [`Math_Chaos/Lenia/JavaScript/libs/jsgif`](Math_Chaos/Lenia/JavaScript/libs/jsgif) | [jsgif (GIFEncoder, LZWEncoder, NeuQuant)](https://github.com/antimatter15/jsgif) | unresolved |
 
 ## Original work (MIT)
 
-[`JPEG Encoder and Decoder`](Encoder_Decoder/image_en-decoding), [`Equa Plot`](Equations_Field/Equa_Plot), [`Buddhabrot`](Math_Chaos/Buddhabrot_Computation), [`Chaos Dotter`](Math_Chaos/Chaos_Dotter), [`Chaos Patterns`](Math_Chaos/Chaos_Patterns), [`Gravity Particles`](Math_Chaos/Gravity_Particles), [`LeaPHI`](Math_Chaos/LeaPHI), [`Primordial Particle System`](Math_Chaos/Primordial-Particle-System), [`Chaos Theory Visuals`](Math_Chaos/Theories_Visuals), [`Number Theory Explorer`](Number_Theory), [`Cryptography Performance Analysis`](Security_Algorithms/Cryptography-Analysis), [`Firefly Algorithm`](Unique_Algorithms/FireflyAlgorithm), [`Many-Objective Cooperative Bat Searching`](Unique_Algorithms/Many_Objective_Cooperative_Bat_Searching), [`Flower Pollination Algorithm`](Unique_Algorithms/Metaheuristic_Flower_Pollination), [`Path Planning`](Unique_Algorithms/Path_planning), [`Quine-McCluskey Minimiser`](Unique_Algorithms/Quine-McCluskey).
+[`JPEG Encoder and Decoder`](Encoder_Decoder/image_en-decoding), [`Equa Plot`](Equations_Field/Equa_Plot), [`Mandelbrot Fractal Generator (web)`](Mandelbrot/Fractal-gh), [`Mandelbrot Coloring`](Mandelbrot/Mandelbrot-Coloring), [`Mandelbrot Set Explorer`](Mandelbrot/Mandelbrot-set-explorer), [`Buddhabrot`](Math_Chaos/Buddhabrot_Computation), [`Chaos Dotter`](Math_Chaos/Chaos_Dotter), [`Chaos Patterns`](Math_Chaos/Chaos_Patterns), [`Gravity Particles`](Math_Chaos/Gravity_Particles), [`LeaPHI`](Math_Chaos/LeaPHI), [`Primordial Particle System`](Math_Chaos/Primordial-Particle-System), [`Chaos Theory Visuals`](Math_Chaos/Theories_Visuals), [`Number Theory Explorer`](Number_Theory), [`Cryptography Performance Analysis`](Security_Algorithms/Cryptography-Analysis), [`Firefly Algorithm`](Unique_Algorithms/FireflyAlgorithm), [`Many-Objective Cooperative Bat Searching`](Unique_Algorithms/Many_Objective_Cooperative_Bat_Searching), [`Flower Pollination Algorithm`](Unique_Algorithms/Metaheuristic_Flower_Pollination), [`Path Planning`](Unique_Algorithms/Path_planning), [`Quine-McCluskey Minimiser`](Unique_Algorithms/Quine-McCluskey).
