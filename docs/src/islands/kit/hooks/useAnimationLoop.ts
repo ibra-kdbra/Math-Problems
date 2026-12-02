@@ -35,6 +35,10 @@ export function useAnimationLoop(callback: (frame: Frame) => void, options: Anim
   const active = running && (target ? inView : true) && visible;
   const latest = useRef(callback);
   latest.current = callback;
+  // Updated during render, so a frame that was already scheduled when the loop was paused (before
+  // the effect cleanup cancels it) does not advance the simulation.
+  const activeRef = useRef(active);
+  activeRef.current = active;
   const [ticking, setTicking] = useState(false);
 
   useEffect(() => {
@@ -49,6 +53,7 @@ export function useAnimationLoop(callback: (frame: Frame) => void, options: Anim
     let index = 0;
     const minGap = fps ? 1000 / fps - 1 : 0;
     const tick = (now: number) => {
+      if (!activeRef.current) return;
       raf = requestAnimationFrame(tick);
       if (last === 0) {
         last = now;
