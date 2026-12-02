@@ -21,7 +21,7 @@ export const appImages = [
 </div>
 
 <TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
-In Lenia every cell holds a number between 0 and 1, looks at a smooth ring-shaped neighbourhood many cells wide, and changes by small steps. Under the right rules the field organises itself into creatures that keep their shape while they glide, circle, rotate or pulse. The model runs in the browser, in NumPy and in Octave, with 63 creatures found by random search, including the classic patterns of Conway's Game of Life, which is a Lenia rule too.
+Every cell holds a number in $[0, 1]$, sees a smooth ring-shaped neighbourhood and changes in small steps. Under the right rules the field organises itself into creatures that glide, circle, rotate or pulse. Conway's Game of Life is a Lenia rule too.
 </TextBlock>
 
 <Album images={appImages} />
@@ -29,108 +29,66 @@ In Lenia every cell holds a number between 0 and 1, looks at a smooth ring-shape
 ## The mathematics
 
 <TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
-The world is a grid $A$ of values in $[0, 1]$ that wraps at its edges. One step convolves it with a kernel $K$ and applies a growth map $G$:
+The world is a wrapping grid $A$. One step convolves it with a kernel $K$ and applies a growth map $G$:
 
 $$
 U = K * A, \qquad A \leftarrow \operatorname{clip}\big(A + \Delta t\, G(U),\ 0,\ 1\big)
 $$
 
-This is an Euler step of $\partial A / \partial t = G(K * A)$. The kernel radius $R$ sets the spatial resolution and $T = 1/\Delta t$ the temporal one: a creature enlarged $k$ times behaves the same under radius $kR$.
-</TextBlock>
+The kernel radius $R$ sets the spatial resolution and $T = 1/\Delta t$ the temporal one.
 
-### The kernel
-
-<TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
-Let $r = |d| / R$ be the distance of an offset $d$ in units of $R$. The interval $[0, 1)$ is cut into $B$ equal rings with heights $\beta_1, \dots, \beta_B$, and each ring holds a copy of a core function $c$:
+With $r = |d| / R$, the interval $[0, 1)$ is cut into $B$ equal rings of heights $\beta_1, \dots, \beta_B$, each holding a core function $c$:
 
 $$
 K_s(r) = \beta_i\, c\big(Br - (i - 1)\big) \quad \text{for } \tfrac{i-1}{B} \le r < \tfrac{i}{B}, \qquad
 K(d) = \frac{K_s(|d|/R)}{\sum_{d'} K_s(|d'|/R)}
 $$
 
-Cores vanish at $r = 0$ and $r = 1$ and equal 1 at $r = 1/2$: polynomial $(4r(1-r))^4$, exponential $\exp\big(4 - 1/(r(1-r))\big)$, or rectangle (1 on $[1/4, 3/4]$). A fourth kernel, life, is the $3 \times 3$ Moore neighbourhood with weight 1 for the eight neighbours and $1/2$ for the cell. Since $K$ sums to 1, the potential $U$ is a weighted average of the neighbourhood.
-</TextBlock>
+The cores are polynomial $(4r(1-r))^4$, exponential $\exp\big(4 - 1/(r(1-r))\big)$ and rectangle (1 on $[1/4, 3/4]$). A fourth kernel, life, is the $3 \times 3$ Moore neighbourhood with weight 1 for the eight neighbours and $1/2$ for the cell.
 
-### The growth map
-
-<TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
-$G$ is $+1$ when the potential $U$ is near $\mu$ and $-1$ when it is far; $\sigma$ sets the width of the band:
+The growth map is $+1$ when the potential $U$ is near $\mu$ and $-1$ when far, with width $\sigma$:
 
 $$
 G_{\text{poly}}(u) = 2\max\Big(0,\ 1 - \frac{(u-\mu)^2}{9\sigma^2}\Big)^4 - 1, \qquad
 G_{\text{gauss}}(u) = 2e^{-(u-\mu)^2/2\sigma^2} - 1
 $$
 
-The rectangle map is $+1$ for $|u - \mu| \le \sigma$ and $-1$ otherwise. The polynomial map is exactly $-1$ beyond $3\sigma$ from $\mu$.
+The rectangle map is $+1$ for $|u - \mu| \le \sigma$ and $-1$ otherwise.
+
+With the Moore kernel, $\mu = 3/8.5$, $\sigma = 0.75/8.5$, the rectangle map and $\Delta t = 1$, the update is exactly one generation of Conway's rule; the tests check it.
 </TextBlock>
 
-### Game of Life as a Lenia rule
+## How it works
 
-<TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
-With the Moore kernel, a cell with $n$ live neighbours has potential $u = (n + A/2)/8.5$. The rectangle map with $\mu = 3/8.5$ and $\sigma = 0.75/8.5$ is $+1$ exactly when $n + A/2 \in [2.25, 3.75]$: $n = 3$ for a dead cell, $n = 2, 3$ for a live one. With $\Delta t = 1$ the clipped update is one generation of Conway's rule, and the tests check it against ordinary neighbour counting.
-</TextBlock>
-
-### Making it fast
-
-<TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
-**FFT.** On a torus the convolution is circular, so $K * A = \mathcal{F}^{-1}(\mathcal{F}K \cdot \mathcal{F}A)$. The kernel is centred on cell $(0, 0)$ and symmetric, so its transform is real and computed once per rule. A step then costs two transforms, $O(N \log N)$ for $N$ cells instead of $O(NR^2)$. The browser has its own radix-2 FFT.
-
-**Windowed steps.** Cells more than $R$ from every non-zero cell have potential 0 and growth $G(0)$; when $G(0) \le 0$ they stay 0. Only a window around the pattern (the shortest arc of rows and columns that holds it, which may straddle the edge, plus a margin $R$) needs the transform. A circular convolution in a window of at least span $+\, 2R$ cells equals the linear one, so the result matches the full step up to rounding. A creature in a 256 × 256 world runs about 20 times faster this way, in 512 × 512 about 40 times. A full world such as a soup uses the full transform.
-</TextBlock>
-
-### Measurements
-
-<TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
-The mass is $m = \sum A$. The centre of mass on the torus is a circular mean: row $y$ of $H$ becomes the angle $2\pi y / H$, and the centre row is
-
-$$
-\frac{H}{2\pi}\arg \sum_y \Big(\sum_x A_{yx}\Big) e^{2\pi i y / H},
-$$
-
-and likewise for columns. The rotation rate follows the angular moment $Z_m = \sum A\, r\, e^{im\theta} / \sum A$, whose argument advances by $m\alpha$ when the pattern turns by $\alpha$.
-
-All 19 statistics are the same in the page, the package and the Octave script: step, time, mass, mass change rate, peak, area, mass density, growth area, growth density, centre row and column, speed, heading, turning rate, rotation rate, radius of gyration, mass asymmetry, skewness and kurtosis.
+<TextBlock size="base" maxWidth="3xl" isProse={true} invertInDark={true}>
+1. Build the kernel once per rule and transform it. It is real because it is symmetric.
+2. Each step: $K * A = \mathcal{F}^{-1}(\mathcal{F}K \cdot \mathcal{F}A)$, costing $O(N \log N)$ rather than $O(NR^2)$.
+3. Apply $G$, scale by $\Delta t$, add and clip.
+4. Cells farther than $R$ from every non-zero cell stay 0 when $G(0) \le 0$, so only a window around the pattern (span plus margin $R$) is transformed, about 20 times faster in a 256 × 256 world.
+5. Measure mass, centre of mass (a circular mean on the torus), speed, heading, rotation and 15 more statistics, 19 in all, identical in the page, the package and the Octave script.
 </TextBlock>
 
 ## Creatures
 
-<TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
-`creatures.json` (format `lenia-creatures/1`) stores each creature's rule, size, cells (base64 bytes, value = byte / 255), kind, family, speed and the search run that found it. `python -m lenia discover` fills a disc with random values under a fixed rule, runs 1500 steps, splits the rest into connected patterns and runs each alone for 2000 steps. A pattern is kept when its mass varies by less than 15 % over the last 400 steps, it stays in one piece and its radius of gyration stays below $1.6R$.
-
-The kind comes from nine snapshots 50 steps apart:
+<TextBlock size="base" maxWidth="3xl" isProse={true} invertInDark={true}>
+`creatures.json` (format `lenia-creatures/1`) stores 63 creatures: rule, size, cells (base64 bytes, value = byte / 255), kind, family and speed. `python -m lenia discover` fills a disc with random values, runs 1500 steps, splits the result into patterns and runs each alone for 2000 steps. A pattern is kept when its mass varies by less than 15 % over the last 400 steps, it stays in one piece and its radius of gyration stays below $1.6R$.
 
 | Kind | Count | Behaviour |
 |---|---|---|
-| Glider | 26 | centre of mass travels faster than $0.01R$ per unit time, mostly in one direction |
+| Glider | 26 | travels faster than $0.01R$ per unit time, mostly in one direction |
 | Orbiter | 11 | travels as fast but circles round a point |
 | Rotator | 5 | stays in place and turns steadily |
-| Stationary | 8 | keeps its power spectrum $\lvert\mathcal{F}A\rvert^2$ to within 1.5 % |
+| Stationary | 8 | keeps its power spectrum to within 1.5 % |
 | Oscillator | 13 | keeps changing shape in place |
 
-Six families group the rules: Plain (one polynomial ring, 27), Smooth (exponential core or gaussian growth, 6), Sharp (rectangle core or growth, 5), Rings (several rings, $R = 13$, 6), Wide (several rings, $R = 18$, 10) and Life (9). Every Lenia creature has $\Delta t = 0.1$ and Life has 1. Speeds are in cells per unit time.
-
-| Creature | Kind | Family | $R$ | $\mu$ | $\sigma$ | Speed |
-|---|---|---|---|---|---|---|
-| `comet` | glider | Plain | 13 | 0.16 | 0.016 | 6.03 |
-| `dart` | glider | Sharp | 13 | 0.15 | 0.02 | 8.78 |
-| `snail` | orbiter | Plain | 13 | 0.15 | 0.02 | 1.41 |
-| `trefoil` | rotator | Wide | 18 | 0.28 | 0.03 | – |
-| `halo` | stationary | Plain | 13 | 0.15 | 0.02 | – |
-| `star` | oscillator | Rings | 13 | 0.2 | 0.025 | – |
-| `life-glider` | glider | Life | 1 | 0.3529 | 0.08824 | 0.35 |
-
-The Life family holds the glider, lightweight spaceship, blinker, toad, beacon, pulsar, pentadecathlon, block and beehive. The README lists all 63 with their rules. Files loaded from outside are validated strictly: sizes, ranges, names and base64 are checked and unknown fields dropped.
+Six families group the rules: Plain, Smooth, Sharp, Rings, Wide and Life. Every Lenia creature has $\Delta t = 0.1$ and Life has 1. Files loaded from outside are validated strictly.
 </TextBlock>
-
-## In the browser
-
-The page has seven panels (Creature, Rule, Statistics, 3D, Beta cube, Files, About). Press `?` for the keys. Pick a creature, rotate, mirror or scale it, change $\mu$, $\sigma$ and $R$, and copy a link to share the state. In the beta cube, the first three ring heights span a cube and every creature is a dot; click one to load it.
 
 ## Run it
 
 <Tabs>
   <TabItem label="Browser">
-    Open `Math_Chaos/Lenia/web/index.html`, or from `Math_Chaos/Lenia` run `python3 -m http.server -d web 8000` and open http://localhost:8000/. It is plain JavaScript with no libraries and works offline.
+    Open `Math_Chaos/Lenia/web/index.html`, or from `Math_Chaos/Lenia` run `python3 -m http.server -d web 8000` and open http://localhost:8000/. Plain JavaScript, works offline.
   </TabItem>
   <TabItem label="Python">
     From `Math_Chaos/Lenia`:
@@ -150,7 +108,7 @@ The page has seven panels (Creature, Rule, Statistics, 3D, Beta cube, Files, Abo
   </TabItem>
 </Tabs>
 
-Tests: `.venv/bin/python -m pytest python` covers the model, statistics, catalogue and command line, and cross-checks the browser and Octave code against NumPy. `node --test 'web/test/*.test.js'` tests the browser modules (the page test is skipped without Playwright).
+Tests: `.venv/bin/python -m pytest python` and `node --test 'web/test/*.test.js'`.
 
 ## References
 

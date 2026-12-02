@@ -47,53 +47,52 @@ $$
 z_{n+1} = z_n^2 + c, \qquad z_0 = 0
 $$
 
-stays bounded. The escape count is the first $n$ with $|z_n| > 2$, tested as $x^2 + y^2 > 4$. A point still bounded after the iteration limit (200 by default) is marked `INSIDE` ($-1$) and drawn black.
+stays bounded. The escape count is the first $n$ with $|z_n| > 2$, tested as $x^2 + y^2 > 4$. A point still bounded after the iteration limit (200 by default) is drawn black.
 </TextBlock>
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-`escape_times()` in `render.py` iterates all pixels at once on NumPy arrays and drops points as they escape. A test checks that its counts equal a plain per-point loop exactly.
+Points inside the main cardioid and the period-2 disc never escape. With $q = (x - \tfrac14)^2 + y^2$ the cardioid is $q\,(q + x - \tfrac14) \le \tfrac14 y^2$ and the disc is $(x + 1)^2 + y^2 \le \tfrac1{16}$. Brent's cycle test catches other interior points: a point whose orbit returns within $10^{-14}$ of an earlier position is on an attracting cycle. Neither shortcut changes a count.
 
-**Shortcuts for the inside.** The main cardioid and the period-2 disc never escape. With $q = (x - \tfrac14)^2 + y^2$ the cardioid is $q\,(q + x - \tfrac14) \le \tfrac14 y^2$ and the disc is $(x + 1)^2 + y^2 \le \tfrac1{16}$; both are marked inside without iterating. Brent's cycle test catches other interior points: from step 48 on, every 8th step, the orbit is compared with its position at the last power-of-two step, and a point back within $10^{-14}$ is on an attracting cycle. Neither shortcut changes a count.
-
-**Smooth counts.** Whole counts make bands, so by default a point is iterated to $|z_n| > 256$ and gets
+Whole counts make bands, so by default a point is iterated to $|z_n| > 256$ and gets the smooth value
 
 $$
 \nu = n - \log_2 \ln |z_n| .
 $$
 
-This does not depend on the bailout radius and has no jumps.
-
-**The view.** A view is a centre $x_0 + iy_0$ (default $-0.75 + 0i$) and a radius $r$ (default 1.5), half the shorter side of the plane on screen. Pixel $(p_x, p_y)$ of a $w \times h$ image is the point
+A view is a centre $x_0 + iy_0$ (default $-0.75 + 0i$) and a radius $r$ (default 1.5), half the shorter side of the plane on screen. Pixel $(p_x, p_y)$ of a $w \times h$ image is the point
 
 $$
 c = x_0 + \Bigl(p_x - \tfrac w2\Bigr) s + i\left(y_0 - \Bigl(p_y - \tfrac h2\Bigr) s\right),
 \qquad s = \frac{2r}{\min(w, h)} .
 $$
 
-A click multiplies or divides $r$ by 10 around the clicked point, the wheel keeps the point under the pointer fixed, and a box zoom chooses $r$ so the box fits. Radii stay between $10^{-13}$ and 4. Each redraw prints the view as `-x -y -r -i` options you can reuse.
+Radii stay between $10^{-13}$ and 4. Each redraw prints the view as `-x -y -r -i` options you can reuse.
+</TextBlock>
+
+## How it works
+
+<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
+1. `session.py` keeps the view, a history of up to 200 views and the zoom rules.
+2. `preview.py` moves and scales the old picture at once.
+3. `render.py` draws a quarter-size picture first, then bands (four per CPU core) in worker processes, iterating all pixels at once with NumPy.
+4. `gui.py` is the Tkinter window and `framework.py` the command line.
 </TextBlock>
 
 ## Colouring
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-A palette has 257 entries. Entry 0 is black and used only inside the set. Entries 1 to 256 form a closed loop. A random palette is three cosines, one per RGB channel, each with a random whole number $m$ of periods and a random phase $\varphi$:
+A palette has 257 entries: entry 0 is black (inside the set), entries 1 to 256 form a closed loop. A random palette is three cosines, one per RGB channel, with a random whole number $m$ of periods and phase $\varphi$:
 
 $$
 \text{channel}(j) = 1 + \operatorname{round}\Bigl(127\Bigl(1 + \cos\bigl(\tfrac{2\pi m j}{256} + \varphi\bigr)\Bigr)\Bigr), \qquad j = 0, \dots, 255 .
 $$
 
-The presets `fire`, `ice`, `rainbow`, `grey` and `sunset` are gradients through a few colour stops, closed into a loop. A count $n$ uses entry $1 + (n - 1) \bmod 256$ and a smooth value $\nu$ mixes two neighbours, so colours repeat every 256 iterations without a seam. Recolouring never recomputes counts.
-
-K saves a palette as JSON, `{"format": "mandelbrot-palette", "colours": [[r, g, b], ...]}` with 257 colours. `--palette FILE` or the Load palette menu reads it back and checks its shape, values and size.
+The presets are `fire`, `ice`, `rainbow`, `grey` and `sunset`. K saves a palette as JSON, `{"format": "mandelbrot-palette", "colours": [[r, g, b], ...]}` with 257 colours; `--palette FILE` or the Load palette menu reads it back.
 </TextBlock>
 
 ## Controls
 
 <ControlsTable controls={explorerControls} />
-
-<TextBlock size="sm" maxWidth="3xl" isProse invertInDark>
-The menus offer the same actions, and resizing redraws at the new size with the same centre and radius. On macOS with Tk 8 the right button is reported as button 2 and the middle as button 3; the program detects this, so the table holds everywhere.
-</TextBlock>
 
 ## Command line
 
@@ -124,22 +123,4 @@ python3 -m venv .venv
 Wrong values print a message and exit with status 2. Python 3.10 or newer is needed; on Linux Tkinter comes from the system (`sudo apt install python3-tk`). Run the tests with `.venv/bin/python -m pytest`.
 </TextBlock>
 
-## How it works
-
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-1. `session.py` keeps the view, a history of up to 200 views and the zoom rules.
-2. `preview.py` moves and scales the old picture at once for instant feedback.
-3. `render.py` draws a quarter-size picture first, then bands (four per CPU core) in a `ProcessPoolExecutor`.
-4. `gui.py` is the Tkinter window and `framework.py` the command line.
-</TextBlock>
-
-CPU time of one process at 800 × 800 on a shared 4-core machine. The plain loop has no cycle test; the counts are identical.
-
-| View | plain loop | with cycle test | smooth counts |
-| --- | --- | --- | --- |
-| seahorse valley, radius 0.003, 1500 iterations | 1118 ms | 1283 ms | 1403 ms |
-| around the period-3 bulb, radius 0.05, 3000 iterations | 15090 ms | 1101 ms | 1108 ms |
-
-<TextBlock size="sm" maxWidth="3xl" isProse invertInDark>
-Interior-heavy views gain more than tenfold; boundary views pay about 15% for the cycle test.
-</TextBlock>
+CPU time at 800 × 800 for the seahorse valley (radius 0.003, 1500 iterations): 1118 ms plain, 1283 ms with the cycle test. Around the period-3 bulb (radius 0.05, 3000 iterations): 15090 ms plain, 1101 ms with it.

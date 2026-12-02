@@ -11,7 +11,7 @@ import { GroupName, TextBlock, ControlsTable, Aside, Tabs, TabItem } from '../..
 </div>
 
 <TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
-For each value of a time parameter $t$, the program starts a point at $(t, t)$, applies a random quadratic map 800 times and draws every iterate in its own colour. Where the map is tame the points glide along smooth curves; where it is chaotic they fill strange attractors that bend and fold as $t$ moves. Each equation fits in a six-letter code you can save and load.
+For each value of a time parameter $t$, a random quadratic map is applied 800 times to the point $(t, t)$ and every iterate is drawn. Chaotic maps fill strange attractors that bend and fold as $t$ moves. Each equation fits in a six-letter code.
 </TextBlock>
 
 ## The mathematics
@@ -25,7 +25,7 @@ $$
 
 Every coefficient is −1, 0 or 1, giving $3^{18} = 387\,420\,489$ equations. For fixed $t$ this is a quadratic map $F_t$ of the plane. The program draws $(x_n, y_n) = F_t(x_{n-1}, y_{n-1})$ for $n = 1, \dots, 800$ from $(x_0, y_0) = (t, t)$ while $t$ sweeps from −3 to 3. An orbit that passes $10^6$ is dropped.
 
-Each iterate is a polynomial in $t$ of degree up to $2^n$, so the points trace curves as $t$ changes. Where $F_t$ is chaotic it stretches and folds the plane like the Hénon map: nearby orbits separate like $e^{\lambda n}$ with $\lambda > 0$, and the points fill an attractor. Most orbits simply escape to infinity (92 % in a sample of 2000 random equations).
+Where $F_t$ is chaotic it stretches and folds the plane like the Hénon map, and the points fill an attractor. Most orbits escape to infinity (92 % in a sample of 2000 random equations).
 </TextBlock>
 
 ### Time step and colour
@@ -37,15 +37,15 @@ $$
 h' = \operatorname{clamp}\left(\min\left(\frac{h}{m},\; 1.05\,h\right),\; 10^{-7} s,\; 10^{-5} s\right)
 $$
 
-where $s$ is the playback speed (0.1 or 10 while a Shift key is held). Playback slows at once where the picture changes quickly and speeds up by at most 5 % per sub-step; while nothing is on screen, $t$ jumps by $0.01\,s$. Playing backwards passes through exactly the same frames. At the base step a sweep takes 600 000 sub-steps, 20 seconds at 60 frames per second.
+where $s$ is the playback speed (0.1 or 10 while a Shift key is held). Playback slows where the picture changes quickly and speeds up by at most 5 % per sub-step. At the base step a sweep takes 600 000 sub-steps, 20 seconds at 60 frames per second.
 
-Iterate $n$ has the hue $(h_0 + n\varphi) \bmod 1$ with $\varphi = (\sqrt5 - 1)/2$ and a random $h_0$ per equation, so consecutive iterates always differ clearly. Points accumulate in an image that fades each frame by 0.80 (short trails) or 0.96 (long trails), then loses one colour level so faint pixels reach black.
+Iterate $n$ has the hue $(h_0 + n\varphi) \bmod 1$ with $\varphi = (\sqrt5 - 1)/2$. Trails fade each frame by 0.80 (short) or 0.96 (long).
 </TextBlock>
 
 ### The six-letter code
 
 <TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
-The 18 coefficients, $x'$ first, are read in groups of three $(c_0, c_1, c_2)$. A group is the base-3 number $9(c_0+1) + 3(c_1+1) + (c_2+1)$, from 0 to 26, written as one character of `_ABCDEFGHIJKLMNOPQRSTUVWXYZ`. All-zero coefficients give `MMMMMM`; codes are case-insensitive. For example `SJZOAH` is $x' = x^2 - y^2 - xt + x + y + t$, $y' = y^2 - t^2 - xy - xt - x + y + t$, and `MMPMMV` is the swap $x' = y$, $y' = x$.
+The 18 coefficients, $x'$ first, are read in groups of three $(c_0, c_1, c_2)$. A group is the base-3 number $9(c_0+1) + 3(c_1+1) + (c_2+1)$, from 0 to 26, written as one character of `_ABCDEFGHIJKLMNOPQRSTUVWXYZ`. All-zero coefficients give `MMMMMM`; codes are case-insensitive. `MMPMMV` is the swap $x' = y$, $y' = x$.
 </TextBlock>
 
 ## Controls
@@ -72,14 +72,10 @@ The 18 coefficients, $x'$ first, are read in groups of three $(c_0, c_1, c_2)$. 
   ]}
 />
 
-<TextBlock size="base" maxWidth="3xl" isProse={true} invertInDark={true}>
-Dots are drawn as GL points into a persistent canvas. `B` switches to additive blending with a lower alpha, so dense regions glow towards white. SFML 2 does not report the screen's scale factor, so `--scale F` (0.5 to 4, or the `CHAOS_SCALE` variable) scales dots and text on high-resolution screens. Text uses the font in `CHAOS_FONT`, else a DejaVu or any sans-serif TrueType font found by fontconfig. If none is found, or with `--no-system-font`, the program uses its own 5 × 7 pixel font.
-</TextBlock>
-
 ## Build and run
 
 <TextBlock size="base" maxWidth="3xl" isProse={true} invertInDark={true}>
-Needs CMake 3.16+, a C++17 compiler, SFML 2.5 or 2.6 (SFML 3 is not supported) and OpenGL; fontconfig is optional. `-DCHAOS_PROGRAM=OFF` builds only the tested core, `-DCHAOS_FETCH_SFML=ON` downloads and builds SFML 2.6.1 with the program (no DLLs needed), and `-DCHAOS_SANITIZE=ON` adds the address and undefined-behaviour sanitizers.
+Needs CMake 3.16+, a C++17 compiler, SFML 2.5 or 2.6 (SFML 3 is not supported) and OpenGL; fontconfig is optional. `-DCHAOS_PROGRAM=OFF` builds only the tested core, `-DCHAOS_FETCH_SFML=ON` builds SFML 2.6.1 with the program, and `-DCHAOS_SANITIZE=ON` adds sanitizers. `--scale F` or `CHAOS_SCALE` sizes dots and text on high-resolution screens; `CHAOS_FONT` names a font.
 </TextBlock>
 
 <Tabs>
@@ -103,7 +99,7 @@ Needs CMake 3.16+, a C++17 compiler, SFML 2.5 or 2.6 (SFML 3 is not supported) a
     :: or build SFML with the program: nothing to install, no DLLs
     cmake -S . -B build -DCHAOS_FETCH_SFML=ON
     ```
-    vcpkg ships SFML 3, so pin 2.6.1 with `"overrides": [{ "name": "sfml", "version": "2.6.1" }]` in `vcpkg.json`. MinGW-w64 works with `-G "MinGW Makefiles" -DCHAOS_FETCH_SFML=ON`.
+    vcpkg ships SFML 3, so pin 2.6.1 in `vcpkg.json`. MinGW-w64 works with `-G "MinGW Makefiles" -DCHAOS_FETCH_SFML=ON`.
   </TabItem>
   <TabItem label="macOS">
     ```bash
@@ -133,6 +129,3 @@ Needs CMake 3.16+, a C++17 compiler, SFML 2.5 or 2.6 (SFML 3 is not supported) a
 | `--fullscreen`, `--no-smooth`, `--no-system-font` | start in full screen; square dots; always use the pixel font |
 | `--bench [FRAMES]` | time the simulation without a window |
 
-<Aside type="note">
-One frame (500 values of $t$, 800 iterates each, one thread) simulates in 0.3 to 1.3 ms when orbits escape quickly, and 6 to 8 ms when every orbit stays bounded (400 000 dots), measured with `--bench` on a shared 4-core machine. The GPU draws the dots. The tests run clean under both sanitizers.
-</Aside>

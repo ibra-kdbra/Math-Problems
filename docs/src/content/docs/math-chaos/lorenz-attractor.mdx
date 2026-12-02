@@ -17,7 +17,7 @@ export const lorenzImages = [
 </div>
 
 <TextBlock size="lg" maxWidth="3xl" weight="medium" isProse invertInDark>
-The Lorenz system is the classic example of deterministic chaos: two nearly identical starts end up on completely different paths. This program integrates it with one of six Runge-Kutta methods and draws the trajectory in 3D with OpenGL and GLUT.
+The Lorenz system is the classic example of deterministic chaos: nearly identical starts end up on completely different paths. Six Runge-Kutta methods integrate it.
 </TextBlock>
 
 <Album title="Lorenz Attractor Visualizations" images={lorenzImages} columns={3} />
@@ -33,18 +33,18 @@ The Lorenz system is the classic example of deterministic chaos: two nearly iden
       \end{aligned}
   $$
 
-  The program starts with Lorenz's own parameters $\sigma = 10$, $\rho = 28$, $\beta = 8/3$.
+  Defaults are Lorenz's own: $\sigma = 10$, $\rho = 28$, $\beta = 8/3$.
 
-  - **Equilibria:** the origin and, for $\rho > 1$, $C_\pm = (\pm\sqrt{\beta(\rho-1)}, \pm\sqrt{\beta(\rho-1)}, \rho - 1)$, the centres of the two wings (white dots in the view). All three are unstable at the classic values.
-  - **Dissipation:** the divergence is $-(\sigma + 1 + \beta) \approx -13.7$ everywhere, so volumes shrink like $e^{-13.7 t}$ and trajectories collapse onto the attractor.
-  - **Symmetry:** $(x, y, z) \mapsto (-x, -y, z)$ maps solutions to solutions, so the wings mirror each other.
+  - **Equilibria:** the origin and, for $\rho > 1$, $C_\pm = (\pm\sqrt{\beta(\rho-1)}, \pm\sqrt{\beta(\rho-1)}, \rho - 1)$, the centres of the two wings. All three are unstable at the classic values.
+  - **Dissipation:** the divergence is $-(\sigma + 1 + \beta) \approx -13.7$ everywhere, so volumes shrink onto the attractor.
+  - **Symmetry:** $(x, y, z) \mapsto (-x, -y, z)$ maps solutions to solutions.
   - **Chaos:** nearby trajectories separate like $e^{\lambda t}$ with largest Lyapunov exponent $\lambda \approx 0.906$.
 </TextBlock>
 
 ## How it works
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-The trajectory is computed once and stored: `points` points, with `skip + 1` steps of size `dt` between neighbours, so it covers $T = (\text{points} - 1)(\text{skip} + 1)\,dt$. The `i` key cycles through the integrators (default RungeKutta3):
+The trajectory is computed once: `points` points with `skip + 1` steps of size `dt` between neighbours. The `i` key cycles through the integrators (default RungeKutta3):
 
 | Method | Order | Rule |
 |---|---|---|
@@ -61,13 +61,12 @@ $$
 
 with $\vec k_1 = f(\vec y_n)$, $\vec k_2 = f(\vec y_n + \frac{h}{2}\vec k_1)$, $\vec k_3 = f(\vec y_n + \frac{h}{2}\vec k_2)$ and $\vec k_4 = f(\vec y_n + h\vec k_3)$.
 
-`make test` measures each method's order of accuracy, checks that one step on the $z$ axis (where $\dot z = -\beta z$) multiplies $z$ by the matching Taylor polynomial of $e^{-\beta h}$, verifies the mirror symmetry and estimates the Lyapunov exponent.
 </TextBlock>
 
 ## Controls
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-The trajectory runs from blue to red along time. Drag to rotate, scroll or `+`/`-` to zoom (the projection is orthographic). `?` shows the key list in the window.
+Drag to rotate, scroll or `+`/`-` to zoom. `?` shows the keys.
 </TextBlock>
 
 <ControlsTable
@@ -103,7 +102,7 @@ All presets set $\sigma=10, \rho=28, \beta=8/3$ and keep the current integrator.
 | `4` | (5, −30, 5) | 0.001 | 1 | 100 000 | line strip | start to current, playing |
 | `5` | (5.1, −29.9, 5.1) | 0.001 | 1 | 100 000 | line strip | moving trail, playing |
 
-Presets 4 and 5 start 0.1 apart in each coordinate: compare them to watch the paths diverge.
+Presets 4 and 5 start 0.1 apart: compare them to watch the paths diverge.
 </TextBlock>
 
 ## Build and run

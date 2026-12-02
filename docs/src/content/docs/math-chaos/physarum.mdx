@@ -17,7 +17,7 @@ export const physarumImages = [
 </div>
 
 <TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
-Agents of the slime mould *Physarum polycephalum* follow trails, lay more trail and abandon the ones that fade. Branching networks appear although no agent knows about them. Here several species share the world, each drawn to its own trail and to or from the others, giving interleaved networks, labyrinths, rings and swirls.
+Agents follow trails, lay more trail and abandon the ones that fade, and branching networks appear although no agent knows about them. Several species share the world, each drawn to its own trail and to or from the others.
 </TextBlock>
 
 <Album title="Physarum renders" images={physarumImages} columns={3} />
@@ -35,32 +35,16 @@ The world is a $W \times H$ grid with wrap-around edges. Each species $s$ has it
 
 $A$ is the attraction table: $A_{ii} = 1$, and a negative $A_{ij}$ repels species $i$ from species $j$. The box filter preserves the total, so the total trail of $n$ agents obeys $\Sigma' = \lambda(\Sigma + n)$ and settles at $\lambda n / (1 - \lambda)$. Dividing each trail by its mean per cell, $m_j = \lambda_j n_j / ((1 - \lambda_j) W H)$, makes the weights independent of agent counts and decay rates.
 
-The feedback loop is the whole mechanism: agents turn towards trail, trail draws more agents, and decay erases paths nobody uses.
 </TextBlock>
 
 ### Models, presets and colour
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-A random model has 2 to 5 species. On a 1024-cell grid each draws a sensor angle and a turn angle of 10° to 80°, a sensor distance of 4 to 32 cells (scaling with the grid), a step of 0.5 to 2.5 cells and a decay of 0.80 to 0.97. Off-diagonal attractions are uniform in $[-1, 0.25]$, so most species repel one another. `-table gaussian` instead draws $\mathcal N(1, 0.25^2)$ on the diagonal and $\mathcal N(-1, 0.25^2)$ elsewhere.
+A random model has 2 to 5 species. Each draws a sensor angle and turn angle of 10° to 80°, a sensor distance of 4 to 32 cells (on a 1024-cell grid), a step of 0.5 to 2.5 cells and a decay of 0.80 to 0.97. Off-diagonal attractions are uniform in $[-1, 0.25]$; `-table gaussian` draws $\mathcal N(1, 0.25^2)$ on the diagonal and $\mathcal N(-1, 0.25^2)$ elsewhere.
 
-Thirteen presets show typical regimes:
+Thirteen presets show typical regimes: one species (`network`, `veins`, `maze`, `spots`), two (`whirlpools`, `bloom`, `cool`, `dot-grid`, `dunes`, `untitled`), three (`weave`, `cyclones`) and four (`tangle`). Palettes are random or one of nine named ones (`aurora`, `black-gold`, `cool`, `ember`, `mono`, `neon`, `ocean`, `paper`, `sunset`).
 
-- one species: `network`, `veins`, `maze`, `spots`
-- two: `whirlpools`, `bloom`, `cool`, `dot-grid`, `dunes`, `untitled`
-- three: `weave`, `cyclones`
-- four: `tangle`
-
-Each preset also names the palette and tone curve it looks best in. Species take colours from a random palette or one of nine named ones (`aurora`, `black-gold`, `cool`, `ember`, `mono`, `neon`, `ocean`, `paper`, `sunset`); species $s$ of $k$ takes the colour at position $s/(k-1)$ along the ramp.
-
-A cell's colour is the background plus $\sum_s f(t_s)\,(\text{colour}_s - \text{background})$, where $t_s \in [0, 1]$ is the species' trail rescaled by its percentile levels and $f$ is a tone curve:
-
-- `gamma`: $f(t) = t^{0.7}$ (default), lifts dim trails
-- `linear`: $f(t) = t$
-- `soft`: $f(t) = 3t^2 - 2t^3$, deeper blacks
-- `log`: $f(t) = \ln(1 + 8t) / \ln 9$, shows the faintest trails
-- `filmic`: an S-curve on each channel of the summed colour, so overlaps roll off to white instead of clipping
-
-An optional glow adds a blurred copy of the image back as a soft halo.
+A cell's colour is the background plus $\sum_s f(t_s)\,(\text{colour}_s - \text{background})$, with $t_s \in [0, 1]$ the rescaled trail and $f$ a tone curve: `gamma` $t^{0.7}$ (default), `linear`, `soft` $3t^2 - 2t^3$, `log` $\ln(1 + 8t) / \ln 9$, or `filmic` (an S-curve on the summed colour).
 </TextBlock>
 
 ## Render and watch
@@ -76,14 +60,14 @@ Needs [Go](https://go.dev/) 1.22 or newer. The viewer, and so `go build ./...` a
    go run ./cmd/physarum -preset cool -palette ember -tone filmic -glow 1
    go run ./cmd/physarum -config out1767225600.json   # render a saved configuration again
    ```
-   Each `out<unix time>.png` is written with `out<unix time>.json`, its complete configuration, which reproduces the image byte for byte on any number of cores (`-names seed` gives `physarum-SEED.png`). The default image (1024 × 1024, 4 194 304 agents, 400 steps) takes about 30 seconds on four cores. The `dot-grid` and `dunes` presets need several hundred steps to settle, so raise `-iters` for them.
+   Each `out<unix time>.png` is written with `out<unix time>.json`, its complete configuration, which reproduces the image byte for byte (`-names seed` gives `physarum-SEED.png`). The default image is 1024 × 1024 with 4 194 304 agents and 400 steps. The `dot-grid` and `dunes` presets need more `-iters`.
 2. **Watch it live:**
    ```bash
    go run ./cmd/viewer
    go run ./cmd/viewer -preset whirlpools
    go run ./cmd/viewer -h        # flags, presets and keys
    ```
-   The viewer opens a 512 × 512 window with 1 048 576 agents and prints each model's configuration to the terminal. Press **H** for the key list.
+   The viewer opens a 512 × 512 window with 1 048 576 agents. Press **H** for the key list.
 </Steps>
 
 Renderer flags: `-width`, `-height`, `-agents`, `-iters`, `-species` (up to eight), `-preset`, `-table`, `-config`, `-seed`, `-count`, `-out`, `-names`, `-frames` (save every n-th step for animation), `-palette`, `-tone`, `-glow`, `-autolevel`, `-q`.
@@ -107,9 +91,7 @@ Renderer flags: `-width`, `-height`, `-agents`, `-iters`, `-species` (up to eigh
 
 The mouse draws trail of the brush species with the left button (its agents are drawn to it), erases all species' trail with the right button (a repeller), resizes the brush with the wheel and picks the brush species with Tab.
 
-<Aside type="note">
-Headings are unit vectors turned by precomputed rotation matrices, so a step needs no trigonometry. Each chunk of 16 384 agents has its own random generator, so a run depends only on its seed. `go vet ./... && go test -race ./...` runs the tests; `go test ./sim ./cmd/physarum` runs those that do not need cgo.
-</Aside>
+Tests: `go vet ./... && go test -race ./...`; `go test ./sim ./cmd/physarum` needs no cgo.
 
 ## References
 

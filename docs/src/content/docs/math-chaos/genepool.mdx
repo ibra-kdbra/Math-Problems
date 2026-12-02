@@ -18,31 +18,27 @@ export const poolImages = [
 </div>
 
 <TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
-Creatures swim in a pool and eat food that grows in the water. Each body is a tree of jointed rods, written with its stroke, colours, diet and taste in mates in a 92-byte genome. Nothing tells a creature how to swim: it can only push against the water. Bodies that reach food and mates leave more children, so natural selection and sexual selection breed better swimmers. Plain HTML, CSS and JavaScript, no libraries.
+Swimming creatures eat food and mate, and nothing tells them how to swim: each body is a tree of jointed rods in a 92-byte genome, and it can only push against the water. Natural and sexual selection breed better swimmers.
 </TextBlock>
 
 <Album title="The program" images={poolImages} columns={2} />
 
 ## The mathematics
 
-### The genome
-
-<Definition term="Genome and development" id="def-genome">
-A genome is a string of 92 bytes $g_k \in \{0, \dots, 255\}$: twelve global genes (number of segments, stroke period $T \in [16, 80]$ steps, waveform skew $a \in [-0.8, 0.8]$, two hues, lightness, thickness, mate preference, choosiness, preferred hue, steering gain $k_s \in [-2, 2]$, libido) and ten blocks of eight segment genes (attachment, length $L \in [6, 28]$, width, rest angle $\theta_0$, amplitude $A \le 1.1$ rad, phase $\varphi$, turning gain $\tau$, flags). A gene maps linearly onto its range, $g \mapsto a + (b - a)\, g/255$.
+<Definition term="Genome" id="def-genome">
+A genome is 92 bytes $g_k \in \{0, \dots, 255\}$: twelve global genes (segment count, stroke period $T \in [16, 80]$, skew $a \in [-0.8, 0.8]$, hues, thickness, mate preference, choosiness, steering gain $k_s \in [-2, 2]$, libido) and ten blocks of eight segment genes (attachment, length $L \in [6, 28]$, width, rest angle $\theta_0$, amplitude $A \le 1.1$, phase $\varphi$, turning gain $\tau$, flags). A gene maps linearly onto its range.
 </Definition>
 
-Segment 0 runs from the root to the head, where the mouth is, and fixes the body frame. Every other segment hangs from an existing node: a low attachment gene continues the chain behind the previous segment, a high one starts a branch at the root, the head or the end of an earlier segment. Its joint angle, measured from the segment it hangs from, is
+Segment $i$ bends relative to the segment it hangs from by
 
 $$
 \theta_i(t) = s_i\bigl(\theta_{0,i} + A_i\, w(\omega t + \varphi_i)\bigr) + \tau_i\, u,
 \qquad w(\psi) = \sin(\psi + a \sin\psi), \qquad \omega = \frac{2\pi}{T},
 $$
 
-with $u \in [-1, 1]$ the turning command. For $|a| < 1$ the phase map $\psi \mapsto \psi + a\sin\psi$ is monotonic, so $w$ is a smooth stroke whose rise takes less of the period than its fall when $a > 0$. A segment whose flag gene is 192 or more gets a mirror twin ($s = -1$). A rod of length $L$ and width $W$ has mass $m = LW$ and moment of inertia $J = mL^2/12$.
+with $u \in [-1, 1]$ the turning command and $s_i = -1$ for a mirror twin (flag gene at least 192). A rod of length $L$ and width $W$ has mass $m = LW$ and moment $J = mL^2/12$.
 
-### Swimming
-
-The shape is prescribed; the water decides where the body goes. In the body frame, centred on the centre of mass, the rod middles are at $\mathbf r_i(t)$ with $\sum_i m_i \mathbf r_i = 0$ and the rods point at angles $\beta_i(t)$. The state is the centre of mass $\mathbf X$, the body angle $\phi$, the momentum $\mathbf P$ and the angular momentum $S$. Muscles exert no net force or torque, so
+The shape is prescribed and the water decides where the body goes. Muscles exert no net force or torque, so the centre of mass moves with the momentum $\mathbf P$ and the body rotates with the angular momentum $S$:
 
 $$
 \mathbf V = \frac{\mathbf P}{M}, \qquad \Omega = \frac{S - S_{\text{shape}}}{I}, \qquad
@@ -50,7 +46,7 @@ S_{\text{shape}} = \sum_i m_i\, \mathbf r_i \times \dot{\mathbf r}_i + J_i \dot\
 I = \sum_i m_i \abs{\mathbf r_i}^2 + J_i .
 $$
 
-The water acts on each rod with resistive-force drag. A rod with unit tangent $\mathbf t$ and normal $\mathbf n$, moving at $\mathbf v$ and spinning at $\dot\alpha$, feels a force density $-(k_t v_t \mathbf t + k_n v_n \mathbf n)$ along its length. Integrated,
+Water acts on each rod (tangent $\mathbf t$, normal $\mathbf n$, velocity $\mathbf v$, spin $\dot\alpha$) by resistive-force drag:
 
 $$
 \mathbf F = -L\bigl(k_t (\mathbf v\cdot\mathbf t)\,\mathbf t + k_n (\mathbf v\cdot\mathbf n)\,\mathbf n\bigr),
@@ -58,68 +54,35 @@ $$
 \qquad k_n = 0.25,\ k_t = 0.025 .
 $$
 
-Sideways motion meets ten times the resistance of lengthwise motion, and that anisotropy is what lets an undulating or kicking body push itself along. Each step ($\Delta t = 1$) evaluates the shape at $t$ and $t + \Delta t$, adds the force and torque to $\mathbf P$ and $S$ (semi-implicit Euler) and moves $\mathbf X$ and $\phi$. Travelling waves and strokes with a lag between joints get somewhere; a reversible back-and-forth stroke hardly does.
+Sideways motion meets ten times the resistance of lengthwise motion, which lets an undulating body push itself along. Out of water $\mathbf P$ and $S$ are constant, so wriggling alone never moves the centre of mass.
 
-<Proposition name="Conservation and dissipation" id="prop-physics">
-Out of water ($k_n = k_t = 0$) $\mathbf P$ and $S$ are constant, so a creature cannot move its centre of mass however it wriggles. In water the power taken by the drag, $D = \sum_i L_i (k_t v_{t,i}^2 + k_n v_{n,i}^2) + k_n L_i^3 \dot\alpha_i^2/12$, is never negative.
-</Proposition>
-
-<Proof>
-Without drag the only changes to $\mathbf P$ and $S$ come from the water, and they vanish. Rod $i$ has velocity $\mathbf V + \Omega \times \mathbf r_i + \dot{\mathbf r}_i$. Since $\sum m_i \mathbf r_i = 0$ and $\sum m_i \dot{\mathbf r}_i = 0$, the total momentum is $M\mathbf V = \mathbf P$, and by the choice of $\Omega$ the angular momentum is $I\Omega + S_{\text{shape}} = S$. The expression for $D$ follows from $\mathbf v = v_t \mathbf t + v_n \mathbf n$ and is a sum of squares with positive weights.
-</Proof>
-
-### Collisions
-
-The pool is a 1600 × 1600 square. Every rod is a capsule (its segment thickened by half its width), and the pool's edge and any walls count as obstacles of radius 3. A grid of 128-unit cells keeps the broad phase cheap, and pair order follows creature order, so runs repeat.
-
-A prescribed-shape body answers an impulse $\mathbf J$ at offset $\mathbf r$ from its centre only through its momenta: $\mathbf P \mathrel{+}= \mathbf J$ and $S \mathrel{+}= \mathbf r \times \mathbf J$. The solver applies sequential impulses with restitution $e = 0.4$ and friction $\mu = 0.15$, then pushes overlapping bodies apart (a third of the depth per step, at most 1.5 units) without changing momentum. Collisions can be switched off in the Tweak panel.
-
-<Proposition name="Collisions conserve momentum" id="prop-collision">
-The impulses on the two bodies of a contact are equal and opposite, so the total linear and angular momentum of a colliding pair is exactly conserved. For $e \le 1$ a collision never adds energy.
-</Proposition>
+The pool is a 1600 × 1600 square. Rods are capsules, and the edge and walls are obstacles of radius 3. Collisions use sequential impulses (restitution $e = 0.4$, friction $\mu = 0.15$), which conserve total momentum and can be switched off in the Tweak panel.
 
 ## How it works
 
-<Algorithm caption="One step of the pool" output="the pool one step later">
-1. grow food at the food rate inside the food regions, each holding at most its share of the most food allowed
-2. **for** each creature **do**
-   1. every 8 steps choose a goal: a ready mate within sight (rated at least its choosiness, best rating$/(1 + d/100)$), else the nearest digestible food bit if not full, else wander; run and tumble: with probability 0.05, when the averaged velocity does not point to the goal, draw a new turning bias $b \sim U(-1, 1)$
-   2. steer: $u \gets u + 0.08\,\bigl(\operatorname{clamp}(b + k_s \Delta, -1, 1) - u\bigr)$, where $\Delta$ is the angle from the head direction to the goal
-   3. swim one step and pay $c_b M/1000 + c_s D$ with $c_b = 0.01$, $c_s = 0.0002$
-3. resolve the collisions of all bodies with each other and with the walls
-4. **for** each creature **do**
-   1. eat a food bit it digests within 16 units of the mouth (40 energy, scaled by the diet), unless full
-   2. **if** it touches the mate it courts (gap at most 12 units), both are ready and the mate rates it at least its own choosiness **then** a child is born at its genital
-5. creatures with no energy left or older than 24000 steps die
-</Algorithm>
+<TextBlock size="base" maxWidth="3xl" isProse={true} invertInDark={true}>
+1. Food grows in the food regions at the food rate.
+2. Every 8 steps each creature picks a goal: a ready mate it rates at least its choosiness, else the nearest digestible food bit, else it wanders.
+3. It steers, $u \gets u + 0.08\,\bigl(\operatorname{clamp}(b + k_s \Delta, -1, 1) - u\bigr)$, with $\Delta$ the angle to the goal and $b$ a random turning bias, then swims one step ($\Delta t = 1$) and pays $c_b M/1000 + c_s D$ in energy, $c_b = 0.01$, $c_s = 0.0002$, $D$ the drag power.
+4. Bodies collide with each other and with walls.
+5. A creature eats a digestible bit within 16 units of its mouth (40 energy, scaled by diet), unless full.
+6. Ready creatures that touch (gap at most 12) and rate each other well have a child; each parent gives 60 energy.
+7. Creatures with no energy, or older than 24000 steps, die.
+</TextBlock>
 
-A creature is ready to mate when it is at least 1000 steps old, has rested 1000 steps since it last mated, and has more energy than both its libido threshold and half the birth energy plus 10. Mate ratings lie in $[0, 1]$:
+A creature is ready at age 1000 or more, 1000 steps after its last mating, with enough energy. Mate ratings in $[0, 1]$ are *anyone*, *colour*, *long*, *short*, *lively*, *fast* or *alike*, the last using the genome distance $d(g, g') = \frac{1}{255 \cdot 92}\sum_k \abs{g_k - g'_k}$.
 
-- *anyone* rates everyone 1; *colour* rates $1 - \Delta h/180$ by circular hue distance to the preferred hue
-- *long* and *short* rate total length (over 200); *lively* rates mean amplitude times $\omega$; *fast* rates averaged speed (over 0.3)
-- *alike* rates $1 - d(g, g')/0.4$ with genome distance $d(g, g') = \frac{1}{255 \cdot 92}\sum_k \abs{g_k - g'_k}$
-
-The child's genome is a crossover: it starts with a random parent and switches to the other with probability $1/12$ before each gene. Each gene then mutates at the mutation rate, half the time by a step of 1 to 16 and half the time to a fresh byte. Each parent gives half the birth energy (60). Energy is never created or lost unaccounted:
-
-$$
-\sum_{\text{creatures}} E + \sum_{\text{food}} E + \text{metabolised} + \text{lost at death} + \text{wasted} = \text{injected} + \text{grown},
-$$
-
-where "wasted" is the part of a meal the eater cannot digest. With $K > 1$ food kinds (Tweak panel, preset *Two menus*) a bit of kind $k$ sits at position $k/(K-1)$, and a creature of diet $d = g/255$ (the head block's attachment gene) digests it with efficiency $\max\bigl(0,\, 1 - (K-1)\,\abs{d - k/(K-1)}\bigr)$. Food digested worse than 20 % is ignored.
+The child's genome is a crossover (switching parent with probability $1/12$ before each gene), then each gene mutates at the mutation rate: half by a step of 1 to 16, half to a fresh byte. With $K > 1$ food kinds, a creature of diet $d$ digests kind $k$ with efficiency $\max\bigl(0,\, 1 - (K-1)\,\abs{d - k/(K-1)}\bigr)$, and food below 20 % is ignored.
 
 ## Presets
 
-Nine presets set the stage: Random, Neighbourhoods (six families of mutated copies of one founder), Froggies (variants of a hand-made frog), Speciation (two look-alike-preferring populations on separate food patches), Food race (start left, food grows right), Big bang (200 creatures packed in the middle), Genetic barrier (a wall nothing crosses), Two menus (two food kinds and two extreme diets) and Empty (add creatures yourself). Harsh presets can die out; another seed may fare better. Press `?` or `H` for the keyboard and mouse help.
+Random, Neighbourhoods, Froggies, Speciation, Food race, Big bang, Genetic barrier, Two menus and Empty. Harsh presets can die out; try another seed. Press `?` or `H` for the controls.
 
 ## Run it
 
 <Steps>
 1. Run `python3 -m http.server -d GenePool 8000` in `Math_Chaos/GenePool` and open http://localhost:8000/, or open `GenePool/index.html` directly.
-2. Repeat a run with `?seed=42` (any text), optionally `&preset=froggies` (`random`, `neighbourhoods`, `froggies`, `speciation`, `race`, `bigbang`, `barrier`, `diets`, `empty`) and `&paused=1`. All randomness goes through one seeded `xoshiro128**` generator, so the same seed, preset, settings and interventions give the same pool at every step.
-3. *Save pool* downloads the whole state, generator included, as JSON (`"format": "genepool-pool"`), and *Load pool* continues it exactly. *Save genome* and *Load genome* move one creature (`"format": "genepool-genome"`, 184 hex digits). Files are untrusted: every field is checked before use, and a bad file changes nothing.
-4. `node --test` in `Math_Chaos/GenePool` runs the unit tests (genome, physics, collisions, energy ledger, mating, presets, determinism) and, when Playwright is installed, a headless-browser check.
+2. Repeat a run with `?seed=42` (any text), optionally `&preset=froggies` (`random`, `neighbourhoods`, `froggies`, `speciation`, `race`, `bigbang`, `barrier`, `diets`, `empty`) and `&paused=1`. The same seed, preset, settings and interventions give the same pool.
+3. *Save pool* downloads the whole state as JSON (`"format": "genepool-pool"`); *Load pool* continues it. *Save genome* and *Load genome* move one creature (`"format": "genepool-genome"`, 184 hex digits). Bad files change nothing.
+4. `node --test` in `Math_Chaos/GenePool` runs the unit tests.
 </Steps>
-
-<Aside type="tip">
-Pick the fastest-swimmer camera and the speed chart, then run a random pool at the fastest speed for a few minutes: mean speed climbs as jerky, circling bodies give way to ones that kick or undulate in a straight line. Lower the food rate to make finding food matter more.
-</Aside>
