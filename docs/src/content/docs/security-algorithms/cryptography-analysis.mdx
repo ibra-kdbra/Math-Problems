@@ -1,9 +1,9 @@
 ---
 title: Cryptography Analysis
-description: Benchmarks of RSA and ECDSA against post-quantum KEMs and signature schemes, with correctness checks.
+description: Benchmarks of RSA and ECDSA against post-quantum key encapsulation and signature schemes, with correctness checks.
 ---
 
-import { GroupName, TextBlock, Aside, Steps, Badge, Card, CardGrid } from '../../../components/components'
+import { GroupName, TextBlock, Aside, Steps } from '../../../components/components'
 
 <div class="space-y-0">
 <GroupName>Security Algorithms</GroupName>
@@ -11,70 +11,49 @@ import { GroupName, TextBlock, Aside, Steps, Badge, Card, CardGrid } from '../..
 </div>
 
 <TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
-Benchmarks that compare classical public-key cryptography (RSA and ECDSA from OpenSSL 3) with post-quantum key encapsulation mechanisms and signature schemes from liboqs, using one measurement protocol for every algorithm and checking every result.
+Benchmarks that compare classical public-key cryptography (RSA and ECDSA from OpenSSL 3) with post-quantum key encapsulation and signature schemes from liboqs. One measurement protocol covers every algorithm, and every result is checked.
 </TextBlock>
 
-## Scope of Analysis
+| Family | Algorithms |
+| --- | --- |
+| ECC | ECDSA on P-224, P-256, P-384 and P-521, each with the matching hash (SHA-224 to SHA-512) |
+| KEM | ML-KEM (FIPS 203), round-3 Kyber, sntrup761, FrodoKEM and BIKE, each followed by HKDF-SHA256 and AES-256-GCM |
+| RSA | RSA-OAEP (SHA-256) with 2048-, 3072- and 4096-bit keys, the classical baseline |
+| Signatures | Falcon-512/1024 and ML-DSA-44/65/87 (FIPS 204) |
 
-<CardGrid>
-  <Card title="ECC" icon="random">
-    ECDSA on P-224, P-256, P-384 and P-521, each with the hash that matches the curve (SHA-224 to SHA-512).
-  </Card>
+## What is measured
 
-  <Card title="KEM" icon="key">
-    ML-KEM (FIPS 203) and round-3 Kyber, sntrup761 (Streamlined NTRU Prime), FrodoKEM and BIKE, each followed by HKDF-SHA256 and AES-256-GCM encryption of the messages.
-  </Card>
+- **Time.** Each program runs 5 warm-up and then 100 measured repetitions of the whole sequence for every variant: key generation, encapsulation and decapsulation (or encryption and decryption, or signing and verification). Each operation is timed on its own with the monotonic clock. The CSV reports the median, 95th percentile, mean and minimum in microseconds, for messages of 32, 230 and 766 bytes.
+- **Sizes.** Public key, secret key and ciphertext or signature, in bytes.
+- **Correctness.** Every repetition checks that shared secrets agree, decryption returns the whole message, signatures verify, and a modified ciphertext, message or signature is rejected. Any failure exits with status 1.
 
-  <Card title="RSA" icon="shield">
-    RSA-OAEP (SHA-256) encryption with 2048-, 3072- and 4096-bit keys as the classical baseline.
-  </Card>
+## Run it
 
-  <Card title="Signatures" icon="pen">
-    Falcon-512/1024 and ML-DSA-44/65/87 (FIPS 204, the standardised CRYSTALS-Dilithium).
-  </Card>
-</CardGrid>
-
-## Measured Metrics
-
-### 1. Execution Time
-- Every program runs 5 warm-up repetitions and then 100 measured repetitions of the whole sequence of operations (key generation, encapsulation and decapsulation or encryption and decryption, signing and verification) for every variant.
-- Each operation is timed on its own with the monotonic wall clock; the CSV reports the median, 95th percentile, mean and minimum in microseconds.
-- Messages of 32, 230 and 766 bytes are encrypted or signed in full.
-
-### 2. Sizes
-- Public key, secret key and ciphertext or signature sizes in bytes for every variant.
-- Process memory (RSS, VmSize) is no longer reported: it only grows during a run and mostly measures the program, not the algorithm.
-
-### 3. Correctness
-- Every repetition checks that shared secrets agree, decryption returns the whole message and signatures verify, and that a modified ciphertext, message or signature is rejected. Any failure makes the program exit with status 1.
-
-## Usage
-
-Requires CMake 3.16+, OpenSSL 3 development headers and, for the post-quantum programs, liboqs (the results were measured with liboqs 0.16.0). The project README shows how to build liboqs.
+Needs CMake 3.16+, the OpenSSL 3 development headers and, for the post-quantum programs, liboqs (results were measured with 0.16.0; the project README shows how to build it).
 
 <Steps>
-1. **Build the benchmarks** (out of source, from the project directory)
+1. **Build** from the project directory. Without liboqs only `RSA_analysis` and `ECC_analysis` are built.
    ```bash
    cmake -S . -B build -DCMAKE_PREFIX_PATH=<liboqs install prefix>
    cmake --build build
    ```
-   Without liboqs only `RSA_analysis` and `ECC_analysis` are built.
 
-2. **Run a benchmark**
+2. **Run a benchmark.** `-n` sets the measured repetitions (default 100), `-w` the warm-up (default 5), `-o` the CSV file.
    ```bash
    ./build/Kyber_analysis              # writes Kyber.csv to the current directory
    ./build/ECC_analysis -n 20 -o /tmp/ecc.csv
    ```
-   `-n` sets the measured repetitions (default 100), `-w` the warm-up repetitions (default 5) and `-o` the CSV file.
 
-3. **Run the tests**
+3. **Test.** Each program runs twice with a tiny repetition count, once with `-o`, and once with `--inject-fault`, which must fail.
    ```bash
    ctest --test-dir build
    ```
-   Each program runs twice with a tiny repetition count, once with `-o`, and once with `--inject-fault`, which must fail.
 </Steps>
 
 <Aside type="note">
-The `results/` directory holds the CSV files of the last full run and the environment it ran on; `PerformanceAnalysis.md` summarises them in tables.
-Explore the source at [Security_Algorithms/Cryptography-Analysis](https://github.com/ibra-kdbra/Math-Problems/tree/main/Security_Algorithms/Cryptography-Analysis).
+`results/` holds the CSV files of the last full run and the machine it ran on; `PerformanceAnalysis.md` summarises them in tables.
 </Aside>
+
+## References
+
+- FIPS 203 (ML-KEM) and FIPS 204 (ML-DSA); NIST SP 800-56C and RFC 5869 (HKDF); NIST SP 800-38D (AES-GCM); FIPS 186-5 (ECDSA); RFC 8017 (RSA-OAEP).

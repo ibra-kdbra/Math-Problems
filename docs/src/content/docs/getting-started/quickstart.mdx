@@ -1,12 +1,11 @@
 ---
 title: Quickstart
-description: Clone the repository, list the projects, then build, test and run any of them with one command.
+description: Clone the repository, then build, test and run any project with one command.
 ---
 
 import { Callout, Steps } from '../../../components/components'
 
-Every project carries a `project.yaml` manifest with its build, run and test commands, so a single
-task runner, `scripts/mp.py`, can drive all 33 of them the same way.
+Every project carries a `project.yaml` manifest with its build, run and test commands, so one task runner, `scripts/mp.py`, drives all 33 of them the same way.
 
 ## Build and run a project
 
@@ -26,14 +25,13 @@ task runner, `scripts/mp.py`, can drive all 33 of them the same way.
    python3 scripts/mp.py list
    ```
 
-3. **Install what a project needs.** `deps` prints the system packages from the manifest.
+3. **Install what a project needs.** `deps` prints the system packages from its manifest.
 
    ```sh
    sudo apt-get install -y $(python3 scripts/mp.py deps lorenz-attractor)
    ```
 
-4. **Build it, test it and run it.** `ci` builds the project, then runs its tests and a headless
-   smoke run when the manifest defines them; `run` opens the program.
+4. **Build, test and run.** `ci` builds the project, then runs its tests and a headless smoke run if the manifest defines them; `run` opens the program.
 
    ```sh
    python3 scripts/mp.py ci lorenz-attractor
@@ -42,13 +40,10 @@ task runner, `scripts/mp.py`, can drive all 33 of them the same way.
 
 </Steps>
 
-A project can be named by its id (`lorenz-attractor`) or by its directory
-(`Math_Chaos/Lorenz-Attractor`). `python3 scripts/mp.py show ID` prints the manifest's commands if
-you prefer to run them by hand; every project page lists them too, under **Build and run**.
+A project can be named by its id (`lorenz-attractor`) or its directory (`Math_Chaos/Lorenz-Attractor`). `python3 scripts/mp.py show ID` prints the manifest's commands; every project page lists them too, under **Run it yourself**.
 
 <Callout type="note" title="Python projects">
-Projects built with pip create a virtual environment in their own `.venv/`; the runner puts it
-first on `PATH`, so `python3` and `pytest` in a project's commands use that environment.
+Projects built with pip create a virtual environment in their own `.venv/`. The runner puts it first on `PATH`, so `python3` and `pytest` in a project's commands use it.
 </Callout>
 
 ## Work on this documentation
@@ -63,5 +58,4 @@ npm run build      # type-check, build every page and the search index
 npm run test:e2e   # browser tests against the built site
 ```
 
-The [writing guide](/getting-started/writing-pages/) explains where pages live and how to write
-mathematics, theorems, algorithms, figures, diagrams and charts.
+The [writing guide](/getting-started/writing-pages/) explains where pages live and which components they can use.

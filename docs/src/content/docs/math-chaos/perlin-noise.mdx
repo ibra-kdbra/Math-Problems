@@ -1,9 +1,9 @@
 ---
 title: Perlin Noise
-description: A header-only C++17 gradient-noise library with 1D, 2D and 3D Perlin noise, fractal octaves, tileable noise, constexpr evaluation, reproducible seeding and an image generator with palettes and hill shading.
+description: A header-only C++17 library for 1D, 2D and 3D gradient noise, fractal octaves and seamless tiling, with an image generator.
 ---
 
-import { GroupName, TextBlock, Aside, Card, CardGrid, Album } from '../../../components/components'
+import { GroupName, TextBlock, Aside, Album } from '../../../components/components'
 
 export const noiseImages = [
   { src: '/imgs/perlin_noise/terrain.png', alt: 'Terrain: fractal noise with a terrain palette and hill shading', caption: '--mode terrain --shade' },
@@ -20,57 +20,25 @@ export const noiseImages = [
 </div>
 
 <TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
-Gradient noise is a smooth, random-looking but fully deterministic function, the usual building block of procedural terrain, clouds and organic textures. This project is a header-only C++17 library, `perlin_noise.hpp`, with noise in one, two and three dimensions, fractal sums of octaves, seamlessly tiling noise, reproducible seeding and a state that can be saved and loaded back, plus a program that renders fractal noise into BMP or PNG images with colour palettes, hill shading, tileable textures and 3D slice sequences. The same generator answers to the classic `PerlinNoise` API (`noise2D_01`, `octave2D`, `normalizedOctave2D`, `reseed`, `serialize`, ...) through `PerlinNoise.hpp`.
+Gradient noise is smooth, random-looking and fully deterministic: the usual starting point for procedural terrain, clouds and textures. `perlin_noise.hpp` is a single header with 1D, 2D and 3D noise, fractal octaves, seamless tiling and reproducible seeding. Every function is `constexpr`, a 2D sample takes about 11 ns, and 8 octaves of fBm about 80 ns. An image program renders it with palettes and hill shading.
 </TextBlock>
 
 <Album title="Example images" images={noiseImages} columns={3} />
 
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-Every noise function is `constexpr`, so noise tables can be computed at compile time.
-</TextBlock>
-
-## Features
-
-<CardGrid>
-  <Card title="1D, 2D and 3D" icon="random">
-    `noise(x)`, `noise(x, y)` and `noise(x, y, z)`, each with its own gradient set, all zero on the integer lattice.
-  </Card>
-
-  <Card title="Octaves" icon="bars">
-    Fractal Brownian motion (`fbm`, `fbm_normalized`), `turbulence` and `ridged`, with octave count, persistence and lacunarity, plus the classic `octave*D`, `_11`, `_01` and `normalizedOctave*D` variants.
-  </Card>
-
-  <Card title="Tileable" icon="random">
-    `noise_tiled`, `fbm_tiled`, `turbulence_tiled` and `ridged_tiled` repeat exactly after a chosen number of cells: textures without a seam.
-  </Card>
-
-  <Card title="Header-only and constexpr" icon="seti:cpp">
-    One header, standard library only, for `float` or `double`; every noise function can be evaluated at compile time.
-  </Card>
-
-  <Card title="Fast" icon="bars">
-    A 2D noise sample takes about 11 ns and 8 octaves of fBm about 80 ns (60 ns per sample with the batch `fbm_grid`).
-  </Card>
-
-  <Card title="Reproducible" icon="check-circle">
-    A seed gives the same noise on every platform; the state round-trips through 512 hex digits.
-  </Card>
-</CardGrid>
-
-## The Mathematics
+## The mathematics
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-**Lattice and hash.** Every integer lattice point gets a pseudo-random gradient. Its coordinates are hashed with a permutation $P$ of $0,\dots,255$:
+**Lattice and hash.** Every integer lattice point gets a pseudo-random gradient, chosen by hashing its coordinates with a permutation $P$ of $0,\dots,255$:
 
 $$
 h(i,j,k) = P\big[(P[(P[i] + j) \bmod 256] + k) \bmod 256\big].
 $$
 
-The permutation is the generator's whole state, and the noise repeats every 256 cells.
+The permutation is the generator's whole state, so the noise repeats every 256 cells.
 
-**Gradients.** In 1D the gradient is one of 16 slopes evenly spaced in $[-2, 2]$; in 2D one of 8 directions 45° apart, all of length $\sqrt 2$; in 3D one of the 12 cube-edge directions such as $(1, 1, 0)$ and $(0, -1, 1)$ (the set of Ken Perlin's 2002 *Improved Noise*). Each corner $\mathbf c$ of the cell around $\mathbf p$ contributes $\mathbf g_{\mathbf c} \cdot (\mathbf p - \mathbf c)$, so the noise is 0 at every lattice point.
+**Gradients.** In 1D the gradient is one of 16 slopes evenly spaced in $[-2, 2]$. In 2D it is one of 8 directions 45° apart, all of length $\sqrt 2$. In 3D it is one of the 12 cube-edge directions, such as $(1, 1, 0)$ and $(0, -1, 1)$. Each corner $\mathbf c$ of the cell around $\mathbf p$ contributes $\mathbf g_{\mathbf c} \cdot (\mathbf p - \mathbf c)$, so the noise is 0 at every lattice point.
 
-**Fade curve.** The corner contributions are blended by multilinear interpolation with weights given by the quintic
+**Fade curve.** The corner contributions are blended by multilinear interpolation with the quintic weight
 
 $$
 s(t) = 6t^5 - 15t^4 + 10t^3,
@@ -78,7 +46,7 @@ $$
 
 whose first and second derivatives vanish at $t = 0$ and $t = 1$. The noise is therefore twice continuously differentiable across cell faces.
 
-**Ranges.** `noise(x)` and `noise(x, y)` lie exactly in $[-1, 1]$; `noise(x, y, z)` in $[-1.0364, 1.0364]$, the worst case over all permutations found by numerical maximisation.
+**Ranges.** `noise(x)` and `noise(x, y)` lie exactly in $[-1, 1]$. `noise(x, y, z)` lies in $[-1.0364, 1.0364]$, the worst case found by numerical maximisation over all permutations.
 
 **Octaves.** Fractal Brownian motion sums layers of growing frequency and shrinking amplitude:
 
@@ -86,14 +54,14 @@ $$
 \operatorname{fbm}(\mathbf p) = \sum_{k=0}^{n-1} a^k\, \operatorname{noise}(\ell^k \mathbf p),
 $$
 
-with persistence $a = 1/2$ and lacunarity $\ell = 2$ by default. `fbm_normalized` divides by $\sum_k a^k$; `turbulence` sums $a^k\,|\operatorname{noise}(\ell^k \mathbf p)|$.
+with persistence $a = 1/2$ and lacunarity $\ell = 2$ by default. `fbm_normalized` divides by $\sum_k a^k$. `turbulence` sums $a^k\,|\operatorname{noise}(\ell^k \mathbf p)|$, and `ridged` builds sharp crests.
 
-**Tiling.** Hashing the cell index modulo a period $T$ makes the noise repeat exactly every $T$ cells. For fractal sums the frequency factor is rounded to an integer $L$ and octave $k$ uses the period $T L^k$, so every octave repeats with the period of the image.
+**Tiling.** Hashing the cell index modulo a period $T$ makes the noise repeat exactly every $T$ cells. For fractal sums the frequency factor is rounded to an integer $L$ and octave $k$ uses the period $T L^k$, so every octave repeats with the image.
 
-**Seeding.** A seed initialises `std::mt19937`, whose output is fixed by the C++ standard, and the identity permutation is shuffled by Fisher-Yates with rejection sampling, so every permutation is equally likely and results are identical everywhere. The default constructor uses the permutation published with Improved Noise and reproduces its reference value $\operatorname{noise}(3.14, 42, 7) = 0.136919958784$.
+**Seeding.** A seed initialises `std::mt19937`, whose output the C++ standard fixes, and Fisher-Yates with rejection sampling shuffles the identity permutation. Every permutation is equally likely and results are identical on every platform. The default constructor uses the permutation published with Ken Perlin's 2002 *Improved Noise* and reproduces its reference value $\operatorname{noise}(3.14, 42, 7) = 0.136919958784$.
 </TextBlock>
 
-## Using the Library
+## Using the library
 
 ```cpp
 #include "perlin_noise.hpp"
@@ -111,39 +79,36 @@ int main() {
 ```
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-- The classic names: `#include "PerlinNoise.hpp"` and `gnoise::PerlinNoise` give `noise1D/2D/3D` and `_01`, `octave1D/2D/3D` with `_11` and `_01`, `normalizedOctave1D/2D/3D` and `_01`, `reseed(seed)` or `reseed(engine)`, `serialize()` and `deserialize(state)`.
-- `Perlin()` uses the reference permutation; `Perlin(seed)` and `set_seed(seed)` shuffle with `std::mt19937`; `Perlin(engine)` and `shuffle(engine)` accept any random engine with at least 32 uniform bits.
 - `Octaves{count, persistence, lacunarity}` configures `fbm`, `fbm_normalized` and `turbulence`.
-- `permutation()` and `set_permutation(p)` read and replace the state; `set_permutation` rejects anything that is not a permutation.
-- `ridged`, `noise_tiled`, `fbm_tiled`, `turbulence_tiled` and `ridged_tiled` add sharp crests and seamless repetition; `fbm_grid(out, w, h, x0, y0, dx, dy, octaves)` fills a grid with exactly the values of `fbm`, faster.
+- `noise_tiled`, `fbm_tiled`, `turbulence_tiled` and `ridged_tiled` repeat after a chosen number of cells. `fbm_grid(out, w, h, x0, y0, dx, dy, octaves)` fills a grid with exactly the values of `fbm`, faster (about 60 ns per sample).
+- `Perlin(seed)` and `set_seed(seed)` shuffle with `std::mt19937`; `Perlin(engine)` takes any engine with at least 32 uniform bits. `permutation()` and `set_permutation(p)` read and replace the state, and reject anything that is not a permutation.
+- The classic API is available through `PerlinNoise.hpp` and `gnoise::PerlinNoise`: `noise1D/2D/3D`, `octave*D`, `normalizedOctave*D` (each with `_01` variants), `reseed`, `serialize` and `deserialize`.
 </TextBlock>
 
-## Build and Run
+## Make images
 
 ```bash
 cd Math_Chaos/PerlinNoise
-make                            # builds ./example (C++17 compiler and make)
-./example 8 8 12345             # frequency 8, 8 octaves, seed 12345 -> f8o8_12345.bmp
-./example 8 3 23456 noise.bmp   # explicit output file
-./example                       # asks for the three numbers on standard input
+make && make test                  # also: make bench, make sanitize
+./example 8 8 12345                # frequency 8, 8 octaves, seed 12345 -> f8o8_12345.bmp
 ./example 6 8 2024 --mode terrain --shade terrain.png
 ./example 5 6 11 --tile --palette ocean water.png
 ./example 5 6 11 --frames 60 --z-step 0.03 slice.png   # 3D slices as a frame sequence
-make test                       # property, reference and image tests
-make bench                      # nanoseconds per sample
-make sanitize                   # the tests under AddressSanitizer and UndefinedBehaviorSanitizer
 ```
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-The image is 512 x 512 pixels by default (`--size 16..4096`); each pixel shows $\tfrac12 + \tfrac12 \operatorname{fbm}$ (clamped to $[0, 1]$) at the pixel centre, scaled so that the frequency is the number of noise cells across the image. `--mode` selects `fbm`, `turbulence`, `ridged`, `marble` or `terrain`, `--palette` one of seven colour maps, `--shade` adds hill shading, `--tile` makes the image repeat seamlessly, and `--z` and `--frames` sample 3D slices. `.png` or `--format png` writes PNG, otherwise BMP. Frequencies are clamped to $[0.1, 64]$ and octaves to $[1, 16]$; the seed must be in $[0, 4294967295]$.
+The image is 512 × 512 pixels by default (`--size 16..4096`). Each pixel shows $\tfrac12 + \tfrac12 \operatorname{fbm}$, clamped to $[0, 1]$, at its centre, with the frequency measured in noise cells across the image. Frequency is clamped to $[0.1, 64]$, octaves to $[1, 16]$, and the seed must lie in $[0, 4294967295]$. With no arguments, `./example` asks for the three numbers.
 
-The tests compare the 3D noise with an independent transcription of the 2002 algorithm and the seeded values with an independent Python model, check lattice zeros, ranges, smoothness across cell faces, the 256-cell period, every classic function, compile-time evaluation, exact tiling, the batch against the scalar calls, the PNG writer and the golden hash of `./example 8 8 12345`.
+| Option | Effect |
+|---|---|
+| `--mode fbm\|turbulence\|ridged\|marble\|terrain` | what a pixel shows (default `fbm`) |
+| `--palette grey\|fire\|ocean\|terrain\|sunset\|ice\|marble` | colour map (default `grey` for `fbm`, otherwise the one that fits the mode) |
+| `--shade` | hill shading, lit from the upper left |
+| `--tile` | seamless image; the frequency is rounded to a whole number of cells |
+| `--z Z`, `--frames N`, `--z-step S` | sample 3D slices; write $N$ images, the depth advancing by $S$ (default 0.05) |
+| `--format bmp\|png` | file format; a `.png` or `.bmp` extension wins |
 </TextBlock>
 
-<Aside type="tip">
-Gradient noise is a natural way to perturb procedural shapes: combine it with [LeaPHI](/math-chaos/leaphi) for organic leaf outlines.
-</Aside>
+## References
 
-<Aside type="note">
-Explore the source at [Math_Chaos/PerlinNoise](https://github.com/ibra-kdbra/Math-Problems/tree/main/Math_Chaos/PerlinNoise).
-</Aside>
+- K. Perlin, *Improving noise*, ACM Transactions on Graphics 21(3) (SIGGRAPH 2002), 681-682.

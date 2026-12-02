@@ -1,6 +1,6 @@
 ---
 title: Quine-McCluskey Algorithm
-description: Python implementation of the Quine-McCluskey algorithm that lists the prime implicants, the essential prime implicants and every minimum sum of products of a Boolean function.
+description: A Python implementation that lists the prime implicants, the essential ones and every minimum sum of products of a Boolean function.
 ---
 
 import { GroupName, TextBlock, Album } from '../../../components/components'
@@ -17,82 +17,56 @@ export const quineMcCluskeyImages = [
 </div>
 
 <TextBlock size="lg" maxWidth="3xl" weight="medium" isProse invertInDark>
-A Python implementation of the Quine-McCluskey algorithm for Boolean function minimisation. Given the minterms and don't-cares of a function of up to 26 variables (A to Z), it prints the prime implicants, the essential prime implicants and every minimum sum of products: each cover of the minterms by prime implicants with the fewest terms and, among those, the fewest literals.
+An exact minimiser for Boolean functions of up to 26 variables (A to Z). Give it the minterms and don't-cares and it prints the prime implicants, the essential prime implicants and every minimum sum of products: each cover with the fewest terms and, among those, the fewest literals.
 </TextBlock>
 
 <Album title="Sample runs (screenshots of an earlier version; current output lists the same implicants in sorted order)" images={quineMcCluskeyImages} columns={3} />
 
-## Theoretical Foundation
+## The mathematics
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-The Quine-McCluskey algorithm is a tabular method for minimising Boolean functions. Unlike heuristic minimisers it is exact: it finds the minimum sum of products (MSOP) representation, at a cost that grows quickly with the size of the function.
+For a Boolean function $f: \{0,1\}^n \rightarrow \{0,1\}$ the algorithm finds
+
+$$
+f = \sum_{i=1}^{k} P_i
+$$
+
+where each $P_i$ is a **prime implicant**: a product of literals that implies $f$ and cannot lose a literal without covering a 0 of $f$. The sum is logical OR, and the pair ($k$, total number of literals) is as small as possible in that order. Unlike heuristic minimisers the method is exact, but its cost grows quickly with the size of the function.
 </TextBlock>
 
-### Mathematical Background
+## How it works
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-  Given a Boolean function $f: \{0,1\}^n \rightarrow \{0,1\}$, the algorithm finds an expression
+**Phase 1: find the prime implicants.**
 
-  $$
-  f = \sum_{i=1}^{k} P_i
-  $$
+1. Every minterm and don't-care is a cube with no `-` position.
+2. Two cubes with the same `-` positions that differ in one bit merge into a cube with one more `-`. Partners are found by setting a 0 bit and looking the result up, so a pass is linear in the number of cubes.
+3. Cubes that took part in a merge are not prime. Repeat with the merged cubes until nothing merges.
+4. Every cube that never merged is a prime implicant.
 
-  where each $P_i$ is a prime implicant (a product of literals that implies $f$ and cannot lose a literal without covering a 0 of $f$), the sum is logical OR, and the pair ($k$, total number of literals) is as small as possible in that order.
+**Phase 2: choose the cheapest cover.**
+
+1. Build the table of which primes cover which minterms (don't-cares need no cover).
+2. A prime that is the only cover of some minterm is essential and is in every solution.
+3. Reduce the table: drop a prime that covers a subset of another prime's remaining minterms with more literals, and a minterm whose primes include all primes of another minterm. A minterm left with one prime forces it.
+4. Branch on the minterm with the fewest usable primes, cut a branch when a lower bound on its cost exceeds the best found, and solve independent parts of the table separately.
+5. Print every cover with the minimum (terms, literals).
 </TextBlock>
 
-## Algorithm Phases
+## Run it
 
-<TextBlock size="lg" maxWidth="3xl" weight="medium" isProse invertInDark>
-The algorithm finds the prime implicants first and then chooses the cheapest sets of them that cover every minterm.
-</TextBlock>
-
-### Phase 1: Prime Implicant Generation
-
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-1. **List terms**: every minterm and don't-care is a cube with no `-` positions
-2. **Combine**: two cubes with the same `-` positions that differ in exactly one bit merge into a cube with one more `-`; the program finds a cube's partners by setting one of its 0 bits and looking the result up, so each pass is linear in the number of cubes
-3. **Mark**: cubes that took part in a merge are not prime
-4. **Repeat** with the merged cubes until nothing merges
-5. **Extract primes**: every cube that never merged is a prime implicant
-</TextBlock>
-
-### Phase 2: Prime Implicant Selection
-
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-1. **Coverage table**: which prime implicants cover which minterms (don't-cares need no cover)
-2. **Essential primes**: a prime that is the only cover of some minterm is in every solution
-3. **Reduce**: drop a prime that covers a subset of another prime's remaining minterms with more literals, and a minterm whose primes include all primes of another minterm; a minterm left with one prime forces it
-4. **Branch and bound**: branch on the minterm with the fewest usable primes; cut a branch when a lower bound on its cost is above the best cost found; solve independent parts of the table separately
-5. **Generate solutions**: every cover with the minimum (terms, literals) is printed
-</TextBlock>
-
-## Implementation Features
-
-### Supported Operations
-
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-- **Prime implicants**: all of them, including those made only of don't-cares
-- **Essential prime implicants**
-- **Multiple solutions**: every minimum sum of products, in a fixed order on every run
-- **Don't-care handling**
-- **Input checks**: 1 to 26 variables, terms between 0 and 2<sup>n</sup> - 1, minterms and don't-cares disjoint; the interactive mode asks again after an invalid answer
-- **Constant functions**: no minterms prints `0`, a tautology prints `1`
-</TextBlock>
-
-### Usage Modes
-
-#### Interactive Mode
 ```bash
-python3 main.py
-```
-Asks for the number of variables, the minterms and the don't-cares, one line each.
-
-#### Batch Mode
-```bash
+python3 main.py                                                 # asks for the variables, minterms and don't-cares
 python3 main.py <variables> <minterms...> -d <dont_cares...> [--limit N]
+python3 -m pytest                                               # in the project folder
 ```
 
-Example with don't cares:
+<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
+The interactive mode asks again after an invalid answer. Input needs 1 to 26 variables, terms between 0 and $2^n - 1$, and disjoint minterms and don't-cares. No minterms prints `0`, a tautology prints `1`. The order of the solutions is the same on every run.
+</TextBlock>
+
+With don't-cares:
+
 ```bash
 python3 main.py 4 0 1 2 3 4 -d 8 9 10 11
 ```
@@ -109,24 +83,8 @@ PI 2 = A'C'D'
 SOP 1: B' + A'C'D'
 ```
 
-Example without don't cares:
-```bash
-python3 main.py 3 0 4 2 6 7
-```
+A function with two minimum forms, f = Σm(4, 8, 10, 11, 12, 15) + d(9, 14):
 
-```text
-RESULTS:
-
-EPI 1 = C'
-EPI 2 = AB
-
-PI 1 = C'
-PI 2 = AB
-
-SOP 1: C' + AB
-```
-
-A function with two minimum forms (the Wikipedia example, f = Σm(4, 8, 10, 11, 12, 15) + d(9, 14)):
 ```bash
 python3 main.py 4 4 8 10 11 12 15 -d 9 14
 ```
@@ -136,82 +94,23 @@ SOP 1: AC + BC'D' + AB'
 SOP 2: AC + BC'D' + AD'
 ```
 
-## Algorithm Complexity
-
-<TextBlock size="lg" maxWidth="3xl" weight="medium" isProse invertInDark>
-Both phases grow exponentially in the worst case, and choosing a minimum cover is NP-hard, so the method suits small and medium functions.
-</TextBlock>
-
-### Time Complexity
+## Limits
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-  - **Combination phase**: $O(c \cdot n)$ per pass for $c$ cubes, at most $n + 1$ passes; $c$ can reach $3^n$
-  - **Coverage table**: proportional to the number of (prime, minterm) pairs
-  - **Cover search**: exponential in the worst case; the number of minimum solutions alone can be in the tens of thousands
-</TextBlock>
+Choosing a minimum cover is NP-hard, so the method suits small and medium functions. The combination phase takes $O(c \cdot n)$ per pass for $c$ cubes and at most $n + 1$ passes, where $c$ can reach $3^n$. The cover search is exponential in the worst case. Measured on random functions with Python 3.13:
 
-### Measured Limits
+- Prime implicants alone: 0.04 s for 12 variables and 2000 minterms.
+- 8 variables, a third of the minterms set: under 0.1 s (about 20 MB). Half set: up to about 3 s.
+- 9 variables, a third set: under 0.5 s. Denser 9-variable functions and random functions of 10 or more variables usually take over a minute.
+- Sparse functions of up to 26 variables are fine.
 
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-  Measured on random functions with Python 3.13:
-  - Prime implicants alone: 0.04 s for 12 variables and 2000 minterms
-  - 8 variables, a third of the minterms set: under 0.1 s each (40 functions), about 20 MB
-  - 8 variables, half of the minterms set: up to about 3 s
-  - 9 variables, a third of the minterms set: under 0.5 s
-  - Denser 9-variable functions and random functions of 10 or more variables: usually over a minute
-  - Sparse functions of up to 26 variables are fine. The number of minimum forms can be huge (86 million for one random 10-variable function); they are printed one at a time, and `--limit N` prints only the first N
+The number of minimum forms can be huge (86 million for one random 10-variable function). They are printed one at a time, and `--limit N` prints only the first N.
 </TextBlock>
 
 ## Verification
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-The test suite (`python3 -m pytest` in the project folder) compares the prime implicants, the essential prime implicants and the complete set of minimum covers with an independent brute-force minimiser on every function of up to 3 variables with don't-cares, all 65,536 functions of 4 variables and 1000 random 4-variable functions with don't-cares. It also checks that no result costs more than SymPy's `SOPform` on random 3 to 6 variable functions and that the output does not depend on Python's hash seed.
-</TextBlock>
+The tests compare the primes, the essential primes and all minimum covers with an independent brute-force minimiser on every function of up to 3 variables with don't-cares, all 65,536 functions of 4 variables and 1000 random 4-variable functions with don't-cares. They also check that no result costs more than SymPy's `SOPform` on random 3 to 6 variable functions.
 
-## Applications
-
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-The Quine-McCluskey algorithm is fundamental to:
-- **Digital Logic Design**: Minimisation of combinational logic circuits
-- **Computer Architecture**: Optimisation of arithmetic and logic units
-- **VLSI Design**: Reduction of gate count in integrated circuits
-- **Formal Verification**: Analysis of Boolean specifications
-- **Educational Tools**: Teaching of logic minimisation concepts
-</TextBlock>
-
-## Comparison with Other Methods
-
-### vs. Karnaugh Maps
-
-**Quine-McCluskey Advantages:**
-- **Scalability**: Works systematically beyond 4-6 variables
-- **Algorithmic**: Suitable for computer implementation
-- **Completeness**: Finds a minimum solution, and here all of them
-
-**Karnaugh Map Advantages:**
-- **Visual Intuition**: Easier for small numbers of variables
-- **Manual Speed**: Faster for 2-4 variable problems by hand
-
-### vs. Espresso Algorithm
-
-**Quine-McCluskey:**
-- **Exact Method**: Minimum (terms, literals) results, verified against brute force for up to 4 variables
-- **Educational Value**: Clear theoretical foundation
-
-**Espresso:**
-- **Heuristic**: Much faster for large problems, near-minimal results
-- **Practical**: Handles real-world circuit sizes and multiple outputs
-
-## Limitations and Extensions
-
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-**Current Limitations:**
-- **Variable Count**: At most 26 variables, one letter each
-- **Exponential Growth**: Dense functions of 9 or more variables can take minutes
-- **Single Output**: One function at a time
-
-**Potential Extensions:**
-- **Multiple-output minimisation** with shared terms
-- **Product-of-sums** forms by minimising the complement
-- **Output Formats**: VHDL, Verilog and other HDLs
+A Karnaugh map is quicker by hand for 2 to 4 variables; this method scales beyond. Espresso is heuristic, much faster and handles multiple outputs; this program is exact and handles one output at a time.
 </TextBlock>

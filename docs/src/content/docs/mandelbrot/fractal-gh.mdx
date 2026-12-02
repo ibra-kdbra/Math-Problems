@@ -1,6 +1,6 @@
 ---
 title: Mandelbrot Fractal (web)
-description: A browser app in plain JavaScript (no libraries or build step) that draws the Mandelbrot set in Web Workers, with drag, pinch and box zoom, smooth colours, shareable links and a full keyboard interface.
+description: A dependency-free browser app that draws the Mandelbrot set in Web Workers, with touch, mouse and keyboard zoom and shareable links.
 ---
 
 import { Album, ControlsTable, GroupName, TextBlock } from '../../../components/components'
@@ -32,14 +32,14 @@ export const fractalControls = [
 </div>
 
 <TextBlock size="lg" maxWidth="3xl" isProse invertInDark>
-A browser app that draws the Mandelbrot set on a canvas and lets you dive into it with the mouse, the keyboard or your fingers. It is plain HTML, CSS and JavaScript with no libraries and no build step. The picture is computed by Web Workers, coarse first and then sharp, so the page never freezes; colours are smooth; and the address of the page describes the view, so a link can be shared.
+Dive into the Mandelbrot set with mouse, keyboard or fingers. Plain HTML, CSS and JavaScript, no libraries or build step; Web Workers keep the page responsive and the address describes the view, so a link can be shared.
 </TextBlock>
 
 <Album title="Launch page and views of the set" images={fractalghSamples} columns={2} />
 
-## Run Locally
+## Run locally
 
-Serve the `Mandelbrot/Fractal-gh` folder with any static web server and open it in a browser:
+Serve the `Mandelbrot/Fractal-gh` folder with any static web server:
 
 ```bash
 cd Mandelbrot/Fractal-gh
@@ -48,7 +48,7 @@ python3 -m http.server 8000
 ```
 
 <TextBlock size="sm" maxWidth="3xl" isProse invertInDark>
-All paths in the page are relative, so the app also works from a sub-folder of a web site or straight from disk (`index.html`, then without Web Workers). On static hosts such as GitHub Pages, `404.html` walks up a missing URL and sends the browser to the nearest folder that holds the app.
+All paths are relative, so the app also works from a sub-folder or straight from disk (without Web Workers). `404.html` sends a missing URL on static hosts to the folder that holds the app.
 </TextBlock>
 
 ## Controls
@@ -56,29 +56,19 @@ All paths in the page are relative, so the app also works from a sub-folder of a
 <ControlsTable controls={fractalControls} />
 
 <TextBlock size="sm" maxWidth="3xl" isProse invertInDark>
-A toolbar repeats the actions for touch screens. The maximum escape time is 224 by default. The view is kept when you go back to the launch page, so you can relaunch the same place with a higher maximum escape time for more detail.
+A toolbar repeats the actions for touch screens. The maximum escape time is 224 by default. The view survives a return to the launch page, so you can relaunch the same place with a higher escape time.
 </TextBlock>
 
-### The Address Bar
-
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-While you explore, the address carries the view, for example
+**The address bar.** While you explore, the address carries the view:
 
 `#x=-0.74364&y=0.13182&w=0.0001&m=1792&s=1&p=fire`
 
-which is the centre $x + iy$, the width $w$ of the visible part of the plane, the maximum escape time $m$, smooth colouring `s` and the colour scheme `p`. Opening such a link goes straight to the view. Only plain decimal numbers are accepted, with the centre within 4 of the origin and the width between $10^{-14}$ and 100; anything else is ignored.
-</TextBlock>
+These are the centre $x + iy$, the width $w$, the maximum escape time $m$, smooth colouring `s` and the scheme `p`. Only plain decimals are accepted, with the centre within 4 of the origin and the width between $10^{-14}$ and 100; anything else is ignored.
 
-### Accessibility
-
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-The picture can take the keyboard focus and carries a text description of the view that is updated as you move, a live region announces the new centre and magnification, every control is a named button, the help dialog keeps the focus and closes with Esc, focus rings are visible, touch targets are at least 40 px, and animations are off when the system asks for reduced motion. The layout works down to 320 px wide.
-</TextBlock>
-
-## The Maths
+## The mathematics
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-Each canvas pixel is a point $c = x + iy$ of the complex plane, with the largest imaginary part at the top. Starting from $z_0 = 0$ the app iterates
+Each canvas pixel is a point $c = x + iy$, with the largest imaginary part at the top. Starting from $z_0 = 0$ the app iterates
 
 $$
 z_{n+1} = z_n^2 + c
@@ -90,13 +80,9 @@ $$
 n(c) = \min\bigl(M,\ \min\{\, n \ge 1 : |z_n| > 2 \,\}\bigr)
 $$
 
-where $M$ is the maximum escape time. Once $|z_n| > 2$ (with $|c| \le 2$), $|z_{n+1}| \ge |z_n|^2 - |c| > |z_n|$ and the orbit runs off to infinity; a point with $|c| > 2$ escapes at the first step. The test is written $x_n^2 + y_n^2 > 4$ and the squares are reused in the next step. Points with $n(c) = M$ are taken to be in the set and drawn dark green; escape times of 2 or less are black. With this convention $c = -2$ is in the set, because its orbit is $0, -2, 2, 2, \dots$
-</TextBlock>
+where $M$ is the maximum escape time. Once $|z_n| > 2$ (with $|c| \le 2$), $|z_{n+1}| \ge |z_n|^2 - |c| > |z_n|$ and the orbit escapes; a point with $|c| > 2$ escapes at the first step. Points with $n(c) = M$ are drawn dark green; escape times of 2 or less are black. So $c = -2$ is in the set: its orbit is $0, -2, 2, 2, \dots$
 
-### Shortcuts for the Inside
-
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-Points of the main cardioid (the image of $|w| \le 1$ under $w \mapsto w/2 - w^2/4$) and of the period-2 disc $|c + 1| \le \tfrac14$ never escape. With $q = (x - \tfrac14)^2 + y^2$ they satisfy
+**Shortcuts for the inside.** The main cardioid and the period-2 disc never escape. With $q = (x - \tfrac14)^2 + y^2$ they are the points where
 
 $$
 q\,\bigl(q + x - \tfrac14\bigr) \le \tfrac14 y^2
@@ -104,70 +90,58 @@ q\,\bigl(q + x - \tfrac14\bigr) \le \tfrac14 y^2
 (x + 1)^2 + y^2 \le \tfrac{1}{16},
 $$
 
-so they are recognised without iterating. Other interior points are caught by Brent's cycle test: the orbit is compared with its position at the last power-of-two step, and once it returns to within $10^{-15}$ it has settled on an attracting cycle and never escapes. At $M = 1792$ this cuts a full draw of the whole set from 3.6 s to 0.4 s.
-</TextBlock>
+so no iteration is needed. Brent's cycle test catches other interior points: once the orbit returns to within $10^{-15}$ of its position at the last power-of-two step, it is on an attracting cycle. At $M = 1792$ the shortcuts cut a full draw of the whole set from 3.6 s to 0.4 s.
 
-### Smooth Colouring
-
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-Integer escape times make visible bands. For a point that escapes, the app keeps iterating to $|z_n| > 256$ and uses the continuous value
+**Smooth colouring.** Integer escape times make bands, so an escaping point is iterated to $|z_n| > 256$ and gets
 
 $$
 \nu = n - \log_2 \ln |z_n| .
 $$
 
-Each step squares $|z|$, so $\ln|z_{n+1}| \approx 2 \ln|z_n|$ and one more step subtracts exactly 1 from $\log_2 \ln|z|$: $\nu$ does not depend on the bailout radius and has no jumps between bands. It agrees with the integer escape time within a few steps (on average to 0.1). Colours are interpolated linearly between the two nearest table entries, and a palette change repaints the stored samples without computing anything again.
+This does not depend on the bailout radius and has no jumps.
 </TextBlock>
 
-### Colour Schemes
+## Colour schemes
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-The default scheme `cube` is a path along the edges of the RGB colour cube that visits all eight corners:
+The default `cube` follows the edges of the RGB colour cube through all eight corners:
 
 $$
 \text{black} \to \text{green} \to \text{cyan} \to \text{blue}
 \to \text{magenta} \to \text{red} \to \text{yellow} \to \text{white}
 $$
 
-Neighbouring corners differ in a single channel (as bit patterns the corners form a Gray code), so each of the 7 segments ramps one channel. The escape times $1, \dots, M - 1$ are spread evenly over the path: with $s = M/7$ escape times per segment, escape time $n$ lies in segment $\lfloor n/s \rfloor$ at level
+Each of the 7 segments ramps one channel. With $s = M/7$ escape times per segment, escape time $n$ lies in segment $\lfloor n/s \rfloor$ at level $\lfloor 256\,(n \bmod s)/s \rfloor$. A segment has at most 256 levels, so $M$ is at most $7 \cdot 256 = 1792$, at least 14, and rounded down to a multiple of 7. A larger $M$ stretches the same path over more escape times, so it changes the colouring as well as the detail.
 
-$$
-\left\lfloor 256\,\frac{n \bmod s}{s} \right\rfloor
-$$
-
-of that segment's channel. A segment has at most 256 levels, so $M$ is at most $7 \cdot 256 = 1792$; it is at least 14 and rounded down to a multiple of 7. A larger $M$ spreads the same path over more escape times, so changing it changes the colouring as well as the detail.
-
-`classic` has seven cases that each hold two channels at 0 or 255 and ramp the third (G up; B up with G = 255; R up with G = B = 255; R up with B = 255; G up with R = B = 255; G up with R = 255; B up with R = G = 255), so white appears at the end of cases 2, 4 and 6. `fire`, `ice`, `rainbow` and `grey` are cyclic gradients with a period of 64, 64, 48 and 32 escape times, which show many turns in deep zooms.
+`classic` has seven cases that each hold two channels at 0 or 255 and ramp the third. `fire`, `ice`, `rainbow` and `grey` are cyclic gradients with periods of 64, 64, 48 and 32 escape times.
 </TextBlock>
 
-### View and Limits
+## View and limits
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-The default view, $-2.1 \le x \le 0.8$ and $-1.2 \le y \le 1.2$, is widened about its centre along one axis to match the shape of the canvas, so the set is never stretched. The canvas has one pixel per device pixel (a window above 8 million pixels is drawn smaller and stretched), and each pixel is sampled at its centre.
-
-Doubles carry 53 bits. When a pixel would be narrower than 16 units in the last place (about $3.5 \cdot 10^{-15}$ near the origin, a magnification of roughly $10^{12}$ on a 1000 px wide canvas) the view stops zooming and the page says so. Zooming out stops at a width of 100 and the centre stays within 4 of the origin.
+The default view, $-2.1 \le x \le 0.8$ and $-1.2 \le y \le 1.2$, is widened along one axis to match the canvas. Zooming in stops when a pixel would be narrower than 16 units in the last place (about $3.5 \cdot 10^{-15}$ near the origin, roughly $10^{12}$ magnification on a 1000 px canvas), and the page says so. Zooming out stops at width 100.
 </TextBlock>
 
-## Drawing in the Background
+## How it draws
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-A canvas of 120,000 pixels or more is drawn in two passes: first one sample per 8 × 8 block (1/64 of the work, ready in a few milliseconds) and then every pixel, in bands of rows that the workers of a pool pick up as they get free. A new request, for instance another zoom while drawing, cancels the queue and late results are ignored. During a drag, a pinch or a wheel turn the last picture is moved and scaled at once and the new view is computed when the gesture ends. Without workers (a page opened from disk, or a browser that refuses them) the same bands are computed on the page one per timer tick, so it stays responsive.
+1. A canvas of 120,000 pixels or more gets two passes: one sample per 8 × 8 block (1/64 of the work), then every pixel.
+2. Workers pick up bands of rows as they get free. A new request cancels the queue.
+3. During a drag, pinch or wheel turn the last picture is moved and scaled at once; the new view is computed when the gesture ends.
+4. Without workers the same bands run on the page, one per timer tick.
 </TextBlock>
 
-<TextBlock size="sm" maxWidth="3xl" isProse invertInDark>
-Measured in headless Chromium on a shared 4-core machine at 1600 × 1000 pixels with integer colouring:
-</TextBlock>
+Headless Chromium on a shared 4-core machine at 1600 × 1000 pixels, integer colouring:
 
 | View | plain loop, main thread | engine, main thread | engine, 4 workers |
 | --- | --- | --- | --- |
-| whole set, $M = 224$ | 355 ms | 361 ms | 252 ms |
 | whole set, $M = 1792$ | 3572 ms | 373 ms | 435 ms |
 | seahorse valley, width $10^{-4}$, $M = 1792$ | 1288 ms | 1397 ms | 1080 ms |
 
-## Renderer API
+## Using the renderer
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-The numbers are in `js/engine.js` (no DOM, shared by the page, the workers and the tests). `js/mandelbrot.js` is the renderer, which touches no DOM while it loads; `js/progressive.js` and `js/worker.js` draw in the background; `js/viewstate.js` reads and writes the address; `js/viewer.js` handles the launch page, fullscreen and input and talks to the renderer only through `update()`.
+`js/engine.js` holds the numbers (no DOM), `js/mandelbrot.js` is the renderer, `js/progressive.js` and `js/worker.js` draw in the background, and `js/viewstate.js` handles the address.
 </TextBlock>
 
 ```js
@@ -180,7 +154,7 @@ const background = new mandelbrot.Fractal(canvas, { renderer });
 ```
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-`update(options)` applies the options it is given, in the order of the table, and redraws once if anything changed. Every option is optional.
+`update(options)` applies the options it is given, in this order, and redraws once. All are optional.
 </TextBlock>
 
 | Option | Effect |
@@ -188,9 +162,8 @@ const background = new mandelbrot.Fractal(canvas, { renderer });
 | `distortion: bool` | `true` shows rectangles as given even if their shape differs from the canvas; `false` (default) widens them to fit |
 | `pxWidth`, `pxHeight` | Resize the canvas (1 to 8192 each, at most 36 million pixels), refitting the last requested rectangle |
 | `defaults: true` | Default view and maximum escape time, which also become the starting options |
-| `resetToDefaultCords: true` | Default view |
-| `resetCords: true`, `resetMaxEscapeTime: true` | Back to the starting view / maximum escape time |
-| `cords: {xCartMin, xCartMax, yCartMin, yCartMax}` | Show this rectangle of the plane (values that are not finite, or an empty rectangle, are ignored) |
+| `resetToDefaultCords`, `resetCords`, `resetMaxEscapeTime: true` | Default view / starting view / starting maximum escape time |
+| `cords: {xCartMin, xCartMax, yCartMin, yCartMax}` | Show this rectangle of the plane (non-finite or empty rectangles are ignored) |
 | `maxEscapeTime: number` | Set $M$ (clamped to 14-1792, rounded down to a multiple of 7) |
 | `palette: name` | `cube`, `classic`, `fire`, `ice`, `rainbow` or `grey` |
 | `smooth: bool` | Smooth colouring (default `true`) |
@@ -205,5 +178,5 @@ node --test tests/*.test.js
 ```
 
 <TextBlock size="sm" maxWidth="3xl" isProse invertInDark>
-The unit tests run the scripts in Node and check escape times of known points (0, −1, −1.5, −1.75, −2, 1/4, $i$ and a period-3 centre are inside; $c = 1$ escapes after 3 steps) and of 9,000 points against a plain loop, so the shortcuts never change an answer; the smooth values, their continuity and range; all six palettes; the pixel mapping, aspect fitting, zooms, resets, resizing and zoom limits; bad option values; the planning of passes and bands; a render on the page thread that equals a direct draw; and the address format with 25 malformed or hostile addresses. The smoke test serves the app under a sub-path and drives it in headless Chromium with Playwright: clicks, drags, the rubber band, the wheel, keys, real touch input (taps with 1 to 4 fingers, a drag, a pinch), the help dialog, PNG saving, accessibility names, shared links, Esc, the 404 redirect, a page opened from disk and a 375 px wide phone, each with an empty console. It is skipped when Playwright is not installed.
+The unit tests compare 9,000 points with a plain loop and check palettes, view rules and the address format. A Playwright smoke test (skipped without Playwright) drives the app in headless Chromium.
 </TextBlock>

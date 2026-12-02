@@ -1,9 +1,9 @@
 ---
 title: Flower Pollination Algorithm
-description: A nature-inspired metaheuristic for minimizing functions with continuous variables.
+description: A metaheuristic that minimises continuous functions by mixing long Lévy-flight jumps with local moves between flowers.
 ---
 
-import { GroupName, TextBlock, Aside, Steps, Badge, Card, CardGrid, Album, ControlsTable } from '../../../components/components'
+import { GroupName, TextBlock, Aside, Album, ControlsTable } from '../../../components/components'
 
 export const fpaImages = [
   { src: '/imgs/flower_pollination/rastrigin.png', alt: 'Convergence curve and search map of the Flower Pollination Algorithm on the 2-D Rastrigin function', caption: 'Rastrigin: the best value falls steadily (log scale) while the flowers settle on the central basin.' },
@@ -17,103 +17,73 @@ export const fpaImages = [
 </div>
 
 <TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
-The Flower Pollination Algorithm (FPA) is a nature-inspired optimization method that mimics the pollination process of flowering plants. It is particularly effective for minimizing complex mathematical functions with continuous variables.
+Each flower is a candidate solution. Global pollination sends flowers on long Lévy-flight jumps toward the best one, local pollination mixes two neighbours, and a switch probability $p$ decides which happens.
 </TextBlock>
-
-## Algorithm Overview
-
-FPA is based on four idealized rules of pollination behavior:
-1. **Biotic and cross-pollination** are considered as global pollination processes, where pollen-carrying pollinators move in a way that obeys Lévy flights.
-2. **Abiotic and self-pollination** are considered as local pollination.
-3. **Flower constancy** is used as a reproduction probability, proportional to the similarity of two flowers involved.
-4. **Local vs. Global**: The switch between local and global pollination is controlled by a proximity probability $p$.
-
-## Update Rules
-
-In every generation each flower $x_i$ proposes one candidate. With probability $p$ it uses **global pollination**,
-a Lévy flight toward the best flower $g^*$:
-
-$$x_i' = x_i + \gamma\, L(\lambda) \odot (g^* - x_i)$$
-
-otherwise **local pollination** between two different random flowers $x_j, x_k$:
-
-$$x_i' = x_i + \varepsilon\,(x_j - x_k), \qquad \varepsilon \sim U(0,1)$$
-
-The candidate is clipped to the search box and replaces $x_i$ if it is not worse. $L(\lambda)$ holds symmetric
-Lévy-stable steps drawn with Mantegna's algorithm, $L = u / |v|^{1/\lambda}$ with $u \sim N(0, \sigma_u^2)$ and
-$v \sim N(0, 1)$, so steps are positive or negative with equal probability and occasionally very long.
 
 <Album title="Convergence and search maps" images={fpaImages} columns={3} />
 
-## Configurable Parameters
+## The mathematics
 
-The implementation allows for fine-tuning the search behavior through several parameters:
+<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
+In every generation each flower $x_i$ proposes one candidate. With probability $p$ it uses **global pollination**, a Lévy flight toward the best flower $g^*$:
 
-<CardGrid>
-  <Card title="Population (flowers)" icon="random">
-    Total number of pollen gametes or flowers in the population, at least 2. (Default: 25)
-  </Card>
+$$x_i' = x_i + \gamma\, L(\lambda) \odot (g^* - x_i)$$
 
-  <Card title="Switch Probability (p)" icon="settings">
-    Chance to create a global solution versus a local one. (Default: 0.8)
-  </Card>
+Otherwise it uses **local pollination** between two different random flowers $x_j, x_k$:
 
-  <Card title="Lévy Flight (gamma/lamb)" icon="rocket">
-    `gamma` scales the global step (Default: 0.1); `lamb` is the Lévy index $\lambda \in (0, 2]$ that sets how heavy the tail of the step lengths is (Default: 1.5).
-  </Card>
+$$x_i' = x_i + \varepsilon\,(x_j - x_k), \qquad \varepsilon \sim U(0,1)$$
 
-  <Card title="Search Space" icon="bars">
-    Defined by `min_values` and `max_values`: one entry per variable, or a scalar for all variables (with `dimensions`, default 2). `generations` (alias `iterations`) sets the number of generations (Default: 500) and `seed` makes runs reproducible.
-  </Card>
-</CardGrid>
+The candidate is clipped to the search box and replaces $x_i$ if it is not worse.
 
-Small populations such as 3 flowers with $\gamma = 0.5$, $\lambda = 1.4$ and 50 generations are accepted too, but converge slowly: on the 2-D sphere they end at a median of $9 \cdot 10^{-3}$ (worst 0.8) over five seeds, where the defaults reach $4 \cdot 10^{-11}$ in 200 generations.
+$L(\lambda)$ holds symmetric Lévy-stable steps from Mantegna's algorithm, $L = u / |v|^{1/\lambda}$ with $u \sim N(0, \sigma_u^2)$ and $v \sim N(0, 1)$. Steps are symmetric and occasionally very long, which helps the swarm escape local minima.
+</TextBlock>
 
-## Usage
+## Parameters
 
-The algorithm is an importable Python module (an object API and a plain function); importing it runs nothing.
+| Parameter | Meaning | Default |
+| --- | --- | --- |
+| `flowers` | population size, at least 2 | 25 |
+| `p` | probability of global pollination | 0.8 |
+| `gamma` | scale of the global step | 0.1 |
+| `lamb` | Lévy index $\lambda \in (0, 2]$; smaller means heavier tails | 1.5 |
+| `min_values`, `max_values` | search box: one entry per variable, or a scalar for all (with `dimensions`, default 2) | |
+| `generations` (alias `iterations`) | number of generations | 500 |
+| `seed` | makes runs reproducible | |
 
-<Steps>
-1. **Setup Environment**
-   Use Python 3.12 or 3.13 and install the pinned requirements with `pip install -r requirements.txt` (NumPy; Matplotlib for plots; pytest for the tests).
+<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
+Tiny populations converge slowly: 3 flowers, 50 generations, $\gamma = 0.5$, $\lambda = 1.4$ end at a median of $9 \cdot 10^{-3}$ on the 2-D sphere, where the defaults reach $4 \cdot 10^{-11}$ in 200 generations. If a run sticks, increase the population or adjust $p$.
+</TextBlock>
 
-2. **Define Target Function**
-   Specify the function you wish to minimize as `f(x) -> float` of a 1-D NumPy array, or, with `vectorized=True`, as `f(X) -> array of n values` of a population `X` of shape `(n, D)`. `benchmarks.py` provides sphere, Rastrigin, Rosenbrock, six-hump camel back, Ackley, Griewank, Styblinski-Tang and Himmelblau.
+## Run it
 
-3. **Run Optimization**
-   ```python
-   from MH_flower_pollination_algorithm import flower_pollination_algorithm
-   from benchmarks import six_hump_camel
+Use Python 3.12 or 3.13 and `pip install -r requirements.txt`. The target is `f(x) -> float` of a 1-D array, or with `vectorized=True`, `f(X) -> n values` for a population of shape `(n, D)`. `benchmarks.py` provides sphere, Rastrigin, Rosenbrock, six-hump camel back, Ackley, Griewank, Styblinski-Tang and Himmelblau.
 
-   best_solution = flower_pollination_algorithm(
-       flowers=50,
-       generations=100,          # `iterations` is the same parameter
-       target_function=six_hump_camel,
-       min_values=[-3, -2],
-       max_values=[3, 2],
-       seed=1,
-   )
-   print(f"Optimal variables and fitness: {best_solution}")   # about [0.09 -0.71 -1.0316]
-   ```
-   The positional order is `flowers, p, gamma, lamb, min_values, max_values, generations, target_function`.
-</Steps>
+```python
+from MH_flower_pollination_algorithm import flower_pollination_algorithm
+from benchmarks import six_hump_camel
 
-## Output Format
-The function returns an array containing the optimized variable values followed by the final fitness value:
-`[x1, x2, ..., xn, f(x1, x2, ..., xn)]`
+best_solution = flower_pollination_algorithm(
+    flowers=50,
+    generations=100,          # `iterations` is the same parameter
+    target_function=six_hump_camel,
+    min_values=[-3, -2],
+    max_values=[3, 2],
+    seed=1,
+)
+print(best_solution)          # about [0.09 -0.71 -1.0316]
+```
 
-The object API `FlowerPollination(...).run(snapshot_every=k)` returns an `FPAResult` with `x`, `fun`, the best and mean value per generation (`history`, `mean_history`), `nfev` and the population snapshots used for animations.
+<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
+The positional order is `flowers, p, gamma, lamb, min_values, max_values, generations, target_function`. The function returns `[x1, ..., xn, f(x1, ..., xn)]`; the object API `FlowerPollination(...).run(snapshot_every=k)` returns an `FPAResult` with `x`, `fun`, `history`, `mean_history`, `nfev` and snapshots.
+</TextBlock>
 
-## Command Line
-
-`python3 MH_flower_pollination_algorithm.py --help` lists every option; the table shows the main ones.
+`python3 MH_flower_pollination_algorithm.py --help` lists every option; the main ones:
 
 <ControlsTable
   title="Options"
   controls={[
     { key: '-f NAME', description: 'Test function (--list shows them); without it all are run.' },
-    { key: '-d D', description: 'Number of variables.' },
-    { key: '-n N', description: 'Population size (default 25).' },
+    { key: '-d D, -n N', description: 'Number of variables; population size (default 25).' },
     { key: '-i N / --generations N', description: 'Generations (default 1000).' },
     { key: '-p P, --gamma G, --lamb L', description: 'Switch probability, global step scale, Lévy index.' },
     { key: '--seed N, --runs N', description: 'Random seed; number of independent runs, printed as min / median / max.' },
@@ -122,7 +92,7 @@ The object API `FlowerPollination(...).run(snapshot_every=k)` returns an `FPARes
   ]}
 />
 
-## Measured Results
+## Results
 
 25 flowers, $p = 0.8$, $\gamma = 0.1$, $\lambda = 1.5$; median (worst) distance of the best value to the known minimum over seeds 0 to 4:
 
@@ -135,13 +105,15 @@ The object API `FlowerPollination(...).run(snapshot_every=k)` returns an `FPARes
 | Ackley | 2 | 300 | 7.6e-6 (3.4e-5) |
 | Himmelblau | 2 | 200 | 3.1e-7 (5.5e-7) |
 
-A vectorised objective makes the run two to three times faster: 100,000 evaluations of the 10-D sphere take 0.27 s per point and 0.17 s per population, 30-D Rastrigin 0.85 s and 0.33 s.
+<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
+A vectorised objective is two to three times faster: 100,000 evaluations of the 10-D sphere take 0.27 s per point and 0.17 s per population.
+</TextBlock>
 
-<Aside type="tip">
-FPA is highly robust for global optimization. If the algorithm gets stuck in local minima, try increasing the population size or adjusting the switch probability $p$.
-</Aside>
+## References
+
+- X.-S. Yang, "Flower pollination algorithm for global optimization" (2012).
+- R. N. Mantegna, "Fast, accurate algorithm for numerical simulation of Lévy stable stochastic processes", Physical Review E 49 (1994).
 
 <Aside type="note">
-References: X.-S. Yang (2012) for the algorithm and R. N. Mantegna (1994) for the Lévy steps.
-Explore the source at [Unique_Algorithms/Metaheuristic_Flower_Pollination](https://github.com/ibra-kdbra/Math-Problems/tree/main/Unique_Algorithms/Metaheuristic_Flower_Pollination).
+Source: [Unique_Algorithms/Metaheuristic_Flower_Pollination](https://github.com/ibra-kdbra/Math-Problems/tree/main/Unique_Algorithms/Metaheuristic_Flower_Pollination).
 </Aside>

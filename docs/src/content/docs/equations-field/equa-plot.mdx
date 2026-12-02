@@ -1,9 +1,15 @@
 ---
 title: Equations Plotter
-description: An interactive plotter (Dear ImGui and ImPlot) with its own formula language (conditionals, variables, loops, parameters) that resamples typed formulas for every view and breaks the curves at poles, jumps and domain edges.
+description: An interactive plotter with its own formula language that resamples every view and breaks curves at poles, jumps and domain edges.
 ---
 
-import { GroupName, TextBlock, ControlsTable, Steps } from '../../../components/components'
+import { GroupName, TextBlock, ControlsTable, Steps, Album } from '../../../components/components'
+
+export const equaImages = [
+  { src: '/imgs/equations_plot/equa_plot.png', alt: 'Equa Plot showing sin(x)/x, tan(x) and a piecewise function with their derivatives' },
+  { src: '/imgs/equations_plot/equa_plot_light.png', alt: 'A parameterised curve and a Fourier sum in the light theme, with an error caret under a formula that does not compile' },
+  { src: '/imgs/equations_plot/equa_plot_language.png', alt: 'The help window with the keys and the formula language, over two programs: a Fourier sum and an else-if chain' },
+];
 
 <div class="space-y-0">
 <GroupName>Equations Field</GroupName>
@@ -11,73 +17,40 @@ import { GroupName, TextBlock, ControlsTable, Steps } from '../../../components/
 </div>
 
 <TextBlock size="lg" maxWidth="3xl" isProse invertInDark>
-An interactive plotter for functions of one variable. Type formulas such as `sin(x)/x`, `tan(x)` or
-`x < 0 ? -x : x^2`, then pan and zoom with the mouse. The curves are resampled for every view, so they stay
-smooth at any zoom level, and they break at poles, steps and domain edges instead of being joined by false
-vertical lines. A formula is a small program: it can compare, branch, keep variables, loop and use named
-parameters whose sliders you drag while the curve follows. Up to eight functions can be shown at once, each
-with an optional derivative overlay.
+A plotter for functions of one variable. Type `sin(x)/x`, `tan(x)` or `x < 0 ? -x : x^2`, then pan and zoom. Curves are resampled for every view, so they stay smooth at any zoom and break at poles, steps and domain edges instead of being joined by false vertical lines. Up to eight functions can be shown at once, each with an optional derivative.
 </TextBlock>
 
-![Equa Plot showing sin(x)/x, tan(x) and a piecewise function with their derivatives](/imgs/equations_plot/equa_plot.png)
+<Album title="Equa Plot (Dear ImGui and ImPlot)" images={equaImages} columns={3} />
 
 ## How it works
-<TextBlock size="lg" maxWidth="3xl" textAlign="justify" spacing='normal' weight='medium' isProse invertInDark>
-* **Formulas.** A recursive-descent parser builds a syntax tree. A simplifier folds constants and applies a
-  few exact identities, and a code generator turns the tree into register bytecode that runs on a frame of
-  doubles. It is recompiled only when the text or a parameter changes. A typo is reported under the box with a
-  caret at the offending line and column, and the last valid formula stays on screen. Domain errors follow
-  IEEE 754: `sqrt(-1)` is NaN and `1/0` is infinite.
-* **Grid tied to pixels.** For a plot $W$ pixels wide, $N = \lceil W s \rceil$
-  intervals with $x_i = x_{\min} + i\,(x_{\max} - x_{\min})/N$, where $s$ is the number of samples
-  per pixel (default 1). The spacing therefore follows the visible range, and zooming into a window 0.01 wide
-  still gives one sample per pixel.
-* **Domain edges.** Where $f(a)$ is finite and $f(b)$ is not (`sqrt(x)` at 0,
-  `log(x)` at 0), bisection finds the edge and the curve ends there.
-* **Jumps and poles.** Where two neighbouring values differ by more than a pixel, the interval is bisected and the
-  half with the larger change is kept. For a continuous function the change shrinks with the width. Across a jump
-  it does not, and across a pole it grows, so the curve is split between two neighbouring floating-point numbers.
-  This finds the poles of `tan(x)`, `1/x` and `gamma(x)` and the steps of `floor(x)` and `x < 0 ? a : b`.
-* **Smoothness.** A midpoint $M$ is added wherever its distance in pixels from the chord
-  $AB$, $|(B-A)\times(M-A)|/\lVert B-A\rVert$, exceeds 0.5 px. Budgets keep
-  input such as `sin(1/x)` fast.
-* **Guard band.** Each piece is clipped exactly at one view height above and below the visible range, so the
-  renderer never receives huge values near a pole.
-* **Derivative.** $f'(x) \approx \frac{f(x+h)-f(x-h)}{2h}$ with
-  $h = \varepsilon^{1/3}\max(1,|x|)$. A kink of f (for example `abs(x)` at 0) shows as a gap
-  in f', not as a vertical line.
-* **Fit.** The vertical range comes from the plotted points with the lowest and highest 2 % left out, so a pole
-  does not stretch it to $10^{16}$.
-</TextBlock>
 
-<br/>
+1. **Compile.** A recursive-descent parser builds a syntax tree, a simplifier folds constants and applies a few exact identities, and a code generator emits register bytecode that runs on a frame of doubles. It is recompiled only when the text or a parameter changes. A typo is reported under the box with a caret at the line and column, and the last valid formula stays on screen. Domain errors follow IEEE 754: `sqrt(-1)` is NaN and `1/0` is infinite.
+2. **Sample.** For a plot $W$ pixels wide with $s$ samples per pixel (default 1), the grid has $N = \lceil W s \rceil$ intervals, $x_i = x_{\min} + i\,(x_{\max} - x_{\min})/N$. The spacing follows the visible range, so a window 0.01 wide still gets one sample per pixel.
+3. **Find the edges.** Where $f(a)$ is finite and $f(b)$ is not (`sqrt(x)` at 0), bisection finds the domain edge and the curve ends there. Where neighbours differ by more than a pixel, the interval is bisected towards the larger change. For a continuous function that change shrinks with the width; across a jump it does not, and across a pole it grows, so the curve is split between two adjacent floating-point numbers. This finds the poles of `tan(x)`, `1/x` and `gamma(x)` and the steps of `floor(x)`.
+4. **Refine.** A midpoint $M$ is added wherever its distance from the chord $AB$, $|(B-A)\times(M-A)|/\lVert B-A\rVert$, exceeds 0.5 px. Budgets keep input such as `sin(1/x)` fast.
+5. **Clip and fit.** Each piece is clipped at one view height above and below the visible range, so the renderer never receives huge values near a pole. Fit ignores the lowest and highest 2 % of the plotted points, so a pole does not stretch the range to $10^{16}$.
 
-<TextBlock size="sm" maxWidth="3xl" isProse invertInDark>
-The compiler and the sampler have no OpenGL dependency and are covered by unit tests: every operator of the
-language with its precedence, the loop limit, 40 error cases with exact columns, random formulas compared with
-and without the simplifier and blockwise against pointwise evaluation, and for the sampler that `tan(x)` on
-[-5, 5] is split exactly at ±π/2 and ±3π/2, that `sqrt(x)` starts at x = 0, and that a straight line gets
-exactly one point per pixel for ranges from 0.01 to 2000.
-</TextBlock>
+The derivative is the central difference
+
+$$
+f'(x) \approx \frac{f(x+h)-f(x-h)}{2h}, \qquad h = \varepsilon^{1/3}\max(1,|x|),
+$$
+
+where $\varepsilon$ is the machine epsilon. A kink of $f$ (`abs(x)` at 0) shows as a gap in $f'$, not as a vertical line.
+
+The compiler and sampler have no OpenGL dependency and are unit tested: every operator and its precedence, the loop limit, 40 error cases with exact columns, random formulas with and without the simplifier, and blockwise against pointwise evaluation. For the sampler: `tan(x)` on [-5, 5] splits exactly at ±π/2 and ±3π/2, `sqrt(x)` starts at 0, and a straight line gets one point per pixel for ranges from 0.01 to 2000.
 
 ## The formula language
 
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-A formula is a program in the variable `x`; the value of its last statement is $f(x)$.
+A formula is a program in `x`; its last statement is $f(x)$.
 
-* **Arithmetic:** `+ - * /`, `%` (floored modulo), `^` or `**` (right associative; `-x^2` means `-(x^2)`).
-* **Comparisons** `< <= > >= == !=` and **logic** `and or not xor nand nor xnor` (also `& | !`) give 1 or 0. A
-  condition is true when it is neither 0 nor NaN, and `and` and `or` stop early.
-* **Conditionals:** `c ? a : b`, `if(c, a, b)`, `if (c) a; else b;` and `switch { case c: a; default: b; }`. Without
-  an else the value is NaN, which leaves a gap in the curve.
-* **Statements and variables:** separate statements with `;`, for example `a := 3; a*x + 1`. Use `var a := 3`
-  to declare, `a += 1` to update, `{ ... }` for blocks.
-* **Loops:** `for (var i := 0; i < 10; i += 1) body` and `while (c) body`, at most 2000 passes per value.
-* **Functions:** the usual trigonometric, hyperbolic, exponential and rounding functions, `sinc`, `erf`, `gamma`,
-  `clamp`, `inrange`, and `sum avg min max mul median` with several arguments (about 60 in all; press F1 in the
-  program for the list).
-* **Parameters:** name a value in the left panel and use it in any formula like a constant.
-</TextBlock>
+- **Arithmetic:** `+ - * /`, `%` (floored modulo), `^` or `**` (right associative; `-x^2` is `-(x^2)`).
+- **Comparisons** `< <= > >= == !=` and **logic** `and or not xor nand nor xnor` (also `& | !`) give 1 or 0. A condition is true when it is neither 0 nor NaN; `and` and `or` stop early.
+- **Conditionals:** `c ? a : b`, `if(c, a, b)`, `if (c) a; else b;`, `switch { case c: a; default: b; }`. Without an else the value is NaN, which leaves a gap.
+- **Variables and blocks:** statements end with `;`. `a := 3` or `var a := 3` declares, `a += 1` updates, `{ ... }` groups.
+- **Loops:** `for (var i := 0; i < 10; i += 1) body` and `while (c) body`, at most 2000 passes per value.
+- **Functions:** about 60, including trigonometric, hyperbolic, exponential and rounding functions, `sinc`, `erf`, `gamma`, `clamp`, `inrange`, and `sum avg min max mul median` with several arguments. F1 lists them.
+- **Parameters:** name a value in the left panel and use it like a constant.
 
 ```
 x < 0 ? 0 : x < 1 ? x^2 : 2 - x                              # a piecewise function
@@ -85,84 +58,43 @@ s := 0; for (var k := 1; k <= 9; k += 2) s += sin(k*x)/k; s  # a Fourier sum
 if (x > 0) log(x);                                           # drawn only for x > 0
 ```
 
-## Usage
+The bytecode evaluator is two to three times faster than a postfix stack machine: $2.6\cdot10^7$ to $6.6\cdot10^7$ evaluations per second for `sin(x)/x`, on one core. Programs without jumps also run blockwise, 16 values per instruction. `equaplot_bench` reproduces the numbers.
+
+## Run it
 
 <Steps>
-1. Install the build tools and GLFW (Ubuntu/Debian). If GLFW is missing, CMake fetches GLFW 3.4 instead.
+1. Install the build tools and GLFW (Ubuntu/Debian). Without GLFW, CMake fetches 3.4. The first configure also downloads Dear ImGui v1.93.0 and ImPlot v1.1.
     ```
     sudo apt install cmake g++ libglfw3-dev libgl-dev
-    ```
-
-2. Configure. The first configure downloads Dear ImGui v1.93.0 and ImPlot v1.1.
-    ```
     cmake -S . -B build
-    ```
-
-3. Build.
-    ```
     cmake --build build -j
     ```
 
-4. Run it, optionally with your own formulas (up to 8) and parameters.
+2. Run it, optionally with your own formulas (up to 8) and parameters:
     ```
     ./build/equa_plot "sin(x)/x" "tan(x)"
     ./build/equa_plot -p a=2 -p b=0.5 "a*sin(b*x)"
     ```
 
-5. Run the unit tests and the benchmark.
+3. Run the unit tests and the benchmark:
     ```
     ctest --test-dir build --output-on-failure
     ./build/equaplot_bench 1
     ```
 </Steps>
 
-<TextBlock size="sm" maxWidth="3xl" isProse invertInDark>
-Other options: `--file FILE` (one formula per line), `--view X0 X1 Y0 Y1`, `--derivative`, `--light`,
-`--size WxH`, `--screenshot FILE.png` (draw one image and exit) and `--eval FORMULA X...` (print values, no
-window). `equa_plot --help` lists them all.
-</TextBlock>
-
-![A parameterised curve and a Fourier sum in the light theme, with an error caret under a formula that does not compile](/imgs/equations_plot/equa_plot_light.png)
-
-## Controls
+Other options: `--file FILE` (one formula per line), `--view X0 X1 Y0 Y1`, `--derivative`, `--light`, `--size WxH`, `--screenshot FILE.png` (draw one image and exit) and `--eval FORMULA X...` (print values, no window). `equa_plot --help` lists all. OpenGL 3.3 core is required; the formula compiler, PNG encoder and CSV writer are part of the project.
 
 <ControlsTable
   controls={[
-    { key: "Formula box", description: "f(x) in terms of x; recompiled whenever the text changes. Enter confirms, Ctrl+Enter starts a new line" },
-    { key: "f'(x)", description: "Overlay the numerical derivative" },
-    { key: "+ Add function (Ctrl+N)", description: "Add another formula (up to 8); the x button removes one" },
-    { key: "Parameters", description: "Name and value; drag to change, Ctrl+click to type a value" },
-    { key: "x/y min, max", description: "Type an exact visible range; the boxes follow the plot while you pan and zoom" },
-    { key: "Reset view (R), Fit (F)", description: "Back to x in [-10, 10], y in [-4, 4]; or show the bulk of the curves" },
-    { key: "Equal axes", description: "The same pixels per unit on both axes, so circles are round" },
-    { key: "Save PNG (Ctrl+S), Export CSV (Ctrl+E)", description: "Write equa_plot-001.png or .csv (the next free number)" },
-    { key: "Appearance and quality", description: "Sampling detail, line width, smooth lines, crosshair, light theme (T)" },
-    { key: "Help (F1)", description: "Mouse and key reference and the formula language" },
-    { key: "Left-drag", description: "Pan" },
-    { key: "Scroll", description: "Zoom around the cursor (over an axis: zoom only that axis)" },
-    { key: "Right-drag", description: "Zoom into the dragged box" },
-    { key: "Double-click", description: "Fit the axes to the curves" },
+    { key: "Left-drag, scroll", description: "Pan; zoom around the cursor (over an axis, only that axis)" },
+    { key: "Right-drag, double-click", description: "Zoom into the dragged box; fit the axes to the curves" },
+    { key: "R, F", description: "Reset the view to x in [-10, 10], y in [-4, 4]; fit the bulk of the curves" },
+    { key: "Ctrl+N", description: "Add a function (up to 8)" },
+    { key: "Enter, Ctrl+Enter", description: "Confirm a formula; start a new line in it" },
+    { key: "Ctrl+S, Ctrl+E", description: "Save equa_plot-001.png or export .csv (the next free number)" },
+    { key: "T, F1", description: "Light theme; help with keys and the formula language" },
+    { key: "Parameters", description: "Drag to change, Ctrl+click to type a value" },
+    { key: "f'(x), Equal axes", description: "Overlay the numerical derivative; the same pixels per unit on both axes" },
   ]}
 />
-
-![The help window with the keys and the formula language, over two programs: a Fourier sum and an else-if chain](/imgs/equations_plot/equa_plot_language.png)
-
-## Speed
-
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-The bytecode evaluator is two to three times faster than a plain postfix stack machine (for `sin(x)/x` $2.6\cdot10^7$
-to $6.6\cdot10^7$ evaluations per second, for `x^3 - 3*x + 1` $1.9\cdot10^7$ to $5.9\cdot10^7$, on one core). Programs
-without jumps are also run blockwise, 16 values per instruction, which the sampler uses for its initial grid.
-`equaplot_bench` reproduces the numbers on your machine.
-</TextBlock>
-
-### Libraries
-
-| Library | Version | Licence | How it is obtained |
-|---|---|---|---|
-| Dear ImGui | v1.93.0 | MIT | CMake FetchContent |
-| ImPlot | v1.1 | MIT | CMake FetchContent |
-| GLFW | 3.3 or newer | zlib | system package, or FetchContent 3.4 |
-| OpenGL | 3.3 core | | system |
-
-The formula compiler, the PNG encoder and the CSV writer are part of the project; no expression library is used.

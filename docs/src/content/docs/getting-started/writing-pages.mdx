@@ -1,33 +1,19 @@
 ---
 title: Writing pages
-description: How documentation pages are organised and how to write mathematics, theorems, proofs, algorithms, figures, diagrams and charts with the site's components.
+description: A compact reference to where pages live and the components for mathematics, algorithms, figures, diagrams, charts and interactive explorers.
 order: 4
 ---
 
-import { Theorem, Lemma, Proposition, Corollary, Definition, Proof, Example, Remark, Algorithm, Figure, Callout, Ref, Chart, Album, Aside, Steps, Tabs, TabItem, Badge } from '../../../components/components'
-import { lorenzTrajectory, logisticBifurcation } from '../../../lib/dynamics'
+import { Theorem, Definition, Proof, Example, Algorithm, Figure, Callout, Ref, Chart, Steps, Badge } from '../../../components/components'
 import ContrastTable from '../../../components/ContrastTable.astro'
 
-export const attractor = lorenzTrajectory([1, 1, 1], 6000, 0.01)
-  .slice(500)
-  .map(([x, , z]) => [x, z])
-export const bifurcation = logisticBifurcation(2.8, 4, 320, 300, 48)
+Every component below is shown with its source, so you can copy and adapt it.
 
-This guide is for anyone adding or editing a page. Every component below is shown with its source,
-so you can copy it into a page and adapt it.
+## Pages and manifests
 
-## Where pages live
+A page is an `.mdx` file under `docs/src/content/docs/`; its address is its path (`math-chaos/lorenz-attractor.mdx` is `/math-chaos/lorenz-attractor/`). Front matter needs a `title` and a one-sentence `description`; `navLabel`, `order`, `toc: false` and `draft: true` are optional.
 
-A page is an `.mdx` file under `docs/src/content/docs/`, and its address is its path: the file
-`math-chaos/lorenz-attractor.mdx` is served at `/math-chaos/lorenz-attractor/`. Front matter needs a
-`title` and a `description`; `navLabel` (a shorter sidebar label), `order`, `toc: false` and
-`draft: true` are optional.
-
-A page documents a project when that project's `project.yaml` names it in its `docs` field. The site
-then places the page under the project's domain in the sidebar, shows the project facts panel under
-the title (languages, build system, licence, concepts, source link), appends the
-build, run and test commands, and draws the page's neighbourhood in the knowledge graph. None of this
-is written by hand: edit the manifest, not the page.
+A page documents a project when the project's `project.yaml` names it in `docs`. The site then files the page under the project's domain, shows the facts panel and the explorer or demo, appends the build, run and test commands as **Run it yourself**, and draws the page's neighbourhood in the knowledge graph. None of this is written by hand: edit the manifest, not the page.
 
 ```yaml title="Math_Chaos/Lorenz-Attractor/project.yaml"
 id: lorenz-attractor
@@ -37,14 +23,13 @@ related: [theories-visuals]
 docs: math-chaos/lorenz-attractor
 ```
 
-Concepts come from `knowledge/concepts.yaml`. Each one gets a page under [/concepts/](/concepts/)
-that links back to every project using it, so adding a concept id to a manifest connects the
-project to the rest of the repository.
+Concepts come from `knowledge/concepts.yaml`; each gets a page under [/concepts/](/concepts/) that links every project using it.
+
+**Shape of a project page.** A lead of one or two sentences (what the project is, why it is interesting); **The mathematics** (the key formulas, each with a sentence or two); **How it works** (the algorithm as a short numbered list); optionally **Results** (one figure or table). Keep paragraphs to three sentences, and do not restate an explorer's controls or the generated commands.
 
 ## Mathematics
 
-Write TeX between dollar signs: `$x_{n+1} = r x_n (1 - x_n)$` renders as $x_{n+1} = r x_n (1 - x_n)$.
-Displayed equations use double dollars on their own lines:
+Write TeX between dollar signs: `$x_{n+1} = r x_n (1 - x_n)$` renders as $x_{n+1} = r x_n (1 - x_n)$. Displayed equations use double dollars on their own lines:
 
 $$
 \frac{\mathrm{d}x}{\mathrm{d}t} = \sigma (y - x), \qquad
@@ -52,9 +37,7 @@ $$
 \frac{\mathrm{d}z}{\mathrm{d}t} = x y - \beta z .
 $$
 
-Formulas are rendered with KaTeX when the site is built, so pages load no mathematics library. A
-formula KaTeX cannot parse stops the build with the file name and the error. These macros are
-available everywhere:
+KaTeX renders formulas at build time, and a formula it cannot parse stops the build with the file and the error. These macros are available everywhere:
 
 | Macro | Result | Macro | Result |
 | --- | --- | --- | --- |
@@ -63,72 +46,33 @@ available everywhere:
 | `\set{x \mid x > 0}` | $\set{x \mid x > 0}$ | `\deriv{f}{x}`, `\pderiv{f}{x}` | $\deriv{f}{x}, \pderiv{f}{x}$ |
 | `\bigO{n \log n}` | $\bigO{n \log n}$ | `\argmin`, `\argmax` | $\argmin_x f(x)$ |
 
-Older pages use `<Math formula={...} />`; it still works, but new content should use dollar signs.
+## Theorems, proofs and algorithms
 
-## Definitions, theorems and proofs
-
-Theorem-like blocks are numbered in order on each page (definitions, theorems, lemmas, propositions,
-corollaries, examples and remarks share one counter). Give a block an `id` to link to it with
-`<Ref to="..." />`.
+Definitions, theorems, lemmas, propositions, corollaries, examples and remarks share one counter per page. Give a block an `id` to link to it with `<Ref to="..." />`. `<Theorem>` and its relatives take an optional `name`; `<Definition>` takes `term`. `<Proof>` ends with ∎, and `collapsible` makes it a disclosure that starts closed.
 
 <Definition term="Greatest common divisor" id="def-gcd">
 For integers $a$ and $b$, not both zero, $\gcd(a, b)$ is the largest integer that divides both.
 </Definition>
 
-<Lemma id="lem-euclid-step">
-For integers $a$ and $b \neq 0$, $\gcd(a, b) = \gcd(b, a \bmod b)$.
-</Lemma>
-
-<Proof>
-Write $a = qb + r$ with $r = a \bmod b$. Any common divisor of $a$ and $b$ divides $r = a - qb$, and
-any common divisor of $b$ and $r$ divides $a = qb + r$. The two pairs have the same common divisors,
-so they have the same greatest one.
-</Proof>
-
 <Theorem name="Euclid" id="thm-euclid">
-Repeatedly replacing $(a, b)$ by $(b, a \bmod b)$ reaches $b = 0$ after finitely many steps, and
-then $a = \gcd$ of the original pair.
+Repeatedly replacing $(a, b)$ by $(b, a \bmod b)$ reaches $b = 0$ after finitely many steps, and then $a = \gcd$ of the original pair.
 </Theorem>
 
-<Proof of="of Theorem 3" collapsible>
-The second component strictly decreases and stays non-negative, so the process stops. By
-<Ref to="lem-euclid-step" /> the gcd never changes, and $\gcd(a, 0) = \abs{a}$.
+<Proof of="of Theorem 2" collapsible>
+The second component strictly decreases and stays non-negative, so the process stops. Any common divisor of $a$ and $b$ divides $a \bmod b = a - qb$, and conversely, so by <Ref to="def-gcd" /> the gcd never changes, and $\gcd(a, 0) = \abs{a}$.
 </Proof>
-
-<Corollary>
-Euclid's algorithm needs $\bigO{\log \min(a, b)}$ division steps (Lamé's theorem).
-</Corollary>
-
-<Proposition name="Bézout">
-There are integers $x, y$ with $ax + by = \gcd(a, b)$; the extended algorithm computes them.
-</Proposition>
 
 <Example>
 $\gcd(252, 105)$: $(252, 105) \to (105, 42) \to (42, 21) \to (21, 0)$, so the answer is $21$.
 </Example>
 
-<Remark>
-The same recursion works in any Euclidean domain, for example polynomials over a field.
-</Remark>
-
 ```mdx
-<Definition term="Greatest common divisor" id="def-gcd">
-For integers $a$ and $b$, not both zero, $\gcd(a, b)$ is the largest integer that divides both.
-</Definition>
-
+<Definition term="Greatest common divisor" id="def-gcd">…</Definition>
 <Theorem name="Euclid" id="thm-euclid">…</Theorem>
-
-<Proof of="of Theorem 3" collapsible>… by <Ref to="lem-euclid-step" /> …</Proof>
+<Proof of="of Theorem 2" collapsible>… by <Ref to="def-gcd" /> …</Proof>
 ```
 
-`<Proof>` ends with ∎. `collapsible` turns it into a disclosure that starts closed. `<Theorem>`,
-`<Lemma>`, `<Proposition>`, `<Corollary>`, `<Example>` and `<Remark>` take an optional `name`;
-`<Definition>` takes `term`.
-
-## Algorithms
-
-Write the steps as a numbered list; nest a list to indent the body of a loop or a branch. Lines are
-numbered continuously and the block is captioned.
+For an algorithm, write the steps as a numbered list; nest a list to indent a loop or branch body.
 
 <Algorithm caption="Euclid's algorithm" input="integers $a, b \ge 0$, not both zero" output="$\gcd(a, b)$" complexity="$\bigO{\log \min(a, b)}$ iterations" id="alg-euclid">
 1. **while** $b \neq 0$ **do**
@@ -144,59 +88,32 @@ numbered continuously and the block is captioned.
 </Algorithm>
 ```
 
-## Figures and images
+## Figures and diagrams
 
-`<Figure>` numbers and captions anything it wraps. With `src` it shows an image from
-`src/assets/imgs/`, resized and converted to WebP at build time.
+`<Figure>` numbers and captions what it wraps; with `src` it shows an image, resized and converted to WebP at build time. `<Album>` shows a set of screenshots in a keyboard-friendly viewer, and an animated `.gif` is replaced by a lightweight video when a same-named `.mp4` exists.
 
 <Figure src="/imgs/fractal_gh/fractal-3.jpg" alt="A zoom into the boundary of the Mandelbrot set, coloured by escape time" caption="Escape-time colouring near the boundary of the Mandelbrot set, drawn by the [Fractal-gh](/mandelbrot/fractal-gh/) project." id="fig-mandelbrot" />
-
-For a set of screenshots use `<Album>`: images open in a viewer that works with the keyboard, and an
-animated `.gif` is replaced by a lightweight video when a same-named `.mp4` exists.
 
 ```mdx
 <Figure src="/imgs/fractal_gh/fractal-3.jpg" alt="…" caption="…" id="fig-mandelbrot" />
 <Album title="Screenshots" columns={2} images={[{ src: '/imgs/fractal_gh/fractal-0.jpg', alt: '…' }]} />
 ```
 
-## Diagrams
-
-A fenced `mermaid` block becomes an SVG diagram when the site is built, styled with the site's
-colours in both themes. Start it with `accTitle` and `accDescr` so the diagram has a text
-alternative.
-
-<Figure caption="How the site is built from the repository's data." id="fig-pipeline">
-
-```mermaid
-flowchart LR
-  accTitle: Docs build pipeline
-  accDescr: Project manifests and the concept vocabulary feed the content collections, which produce the pages, the concept pages and graph.json; Pagefind indexes the built pages.
-  M[project.yaml manifests] --> C[(Content collections)]
-  K[knowledge/concepts.yaml] --> C
-  P[MDX pages] --> C
-  C --> D[Project pages]
-  C --> G[Concept pages]
-  C --> J[graph.json]
-  D --> S[Pagefind index]
-  G --> S
-```
-
-</Figure>
+A fenced `mermaid` block becomes an SVG diagram at build time, styled for both themes. Start it with `accTitle` and `accDescr` so it has a text alternative.
 
 ````markdown
 ```mermaid
 flowchart LR
   accTitle: Docs build pipeline
-  accDescr: Project manifests and the concept vocabulary feed the content collections, …
+  accDescr: Manifests and MDX pages feed the content collections, which produce the pages.
   M[project.yaml manifests] --> C[(Content collections)]
+  P[MDX pages] --> C --> D[Project pages]
 ```
 ````
 
 ## Charts
 
-`<Chart>` draws a line chart, a scatter plot or a phase plot. It is rendered when the site is built
-and becomes interactive in the browser: hover or tap for values, toggle series in the legend, or open
-the data table. Data can come from a JSON file in `src/data/charts/`:
+`<Chart type="line | scatter | phase">` is drawn at build time and becomes interactive in the browser: hover for values, toggle series, open the data table. Data comes from a JSON file in `src/data/charts/`, or from `series={[{ name, points }]}` computed in the page.
 
 <Chart
   type="line"
@@ -210,80 +127,40 @@ the data table. Data can come from a JSON file in `src/data/charts/`:
   yDomain={[0, 1]}
 />
 
-or be computed in the page itself, here with fourth-order Runge–Kutta from `src/lib/dynamics.ts`:
-
-<Chart
-  type="phase"
-  title="The Lorenz attractor in the (x, z) plane"
-  caption="σ = 10, ρ = 28, β = 8/3; 5,500 steps of size 0.01 after a short transient."
-  series={[{ name: 'trajectory', points: attractor }]}
-  xLabel="x"
-  yLabel="z"
-  aspect={1.6}
-/>
-
-<Chart
-  type="scatter"
-  title="Bifurcation diagram of the logistic map"
-  caption="Long-run values of x for each r: period doubling, then chaos with periodic windows."
-  series={[{ name: 'attractor', points: bifurcation }]}
-  xLabel="r"
-  yLabel="x"
-  yDomain={[0, 1]}
-/>
-
 ```mdx
 <Chart type="line" title="Orbits of the logistic map" src="logistic-orbits.json"
   x="n" y={['r = 2.8', 'r = 3.5', 'r = 3.9']} xLabel="iteration n" yLabel="x(n)" />
-
-<Chart type="phase" title="The Lorenz attractor" series={[{ name: 'trajectory', points: attractor }]} />
 ```
 
-## Notes, steps and tabs
+## Notes, steps, tabs and badges
 
 <Callout type="tip" title="Keep pages honest">
-Show code by linking to the file in the repository rather than pasting a copy that can drift; the
-project facts panel already links to the source directory.
+Link to a file in the repository instead of pasting a copy that can drift; the facts panel already links to the source directory.
 </Callout>
 
-<Aside type="caution">
-`<Aside>` is the older name for `<Callout>`; both take `type` (`note`, `tip`, `caution`, `danger`)
-and an optional `title`.
-</Aside>
+`<Callout>` (older name `<Aside>`) takes `type` (`note`, `tip`, `caution`, `danger`) and an optional `title`. `<Steps>` wraps a numbered list, `<Tabs>` with `<TabItem label="...">` offers alternatives, and `<Badge text="C++17" variant="note" />` marks a short fact inline: <Badge text="C++17" variant="note" /> <Badge text="builds in CI" variant="success" />. Older project pages also use `<GroupName>` (the domain label above the title), `<TextBlock>` (a styled lead), `<ControlsTable controls={[{ key, description }]} />` (keys and mouse of a desktop program), `<CommandChecklist commands={[{ label, code }]} />`, `<Card>` and `<CardGrid>`.
 
 <Steps>
 
 1. Add or update the project's `project.yaml` (domain, concepts, `docs` path).
 2. Write the page under `docs/src/content/docs/`.
-3. Run `npm run build` in `docs/`: it type-checks, builds every page and indexes them for search.
+3. Run `npm run build` in `docs/`: it type-checks, builds every page and indexes them for search. `npm run preview` serves the result.
 
 </Steps>
 
-<Tabs>
-  <TabItem label="npm">
-    ```sh
-    npm ci && npm run build
-    ```
-  </TabItem>
-  <TabItem label="Preview">
-    ```sh
-    npm run preview
-    ```
-  </TabItem>
-</Tabs>
+## Explorers and live demos
 
-Badges mark short facts inline: <Badge text="C++17" variant="note" /> <Badge text="builds in CI" variant="success" />.
+Interactivity is a React island, hydrated lazily where it appears, with a static fallback that works without JavaScript. A project page needs no editing for it: if the folder `src/islands/explorers/<project-id>/` exists, the page gets an **Explore** section with the explorer, and if the manifest declares a `demo`, that section also offers the live demo (a poster and a "Run live demo" button; the iframe starts only after the click). To place either inside the MDX, use `<Explorer id="..." />` or `<Demo id="..." />` from `src/islands/`.
+
+An explorer is a folder with an `index.tsx` that exports a default component, a `meta` (`title`, one-sentence `summary`, stage `aspect`) and optionally a `Fallback` picture. It is built from the kit in `src/islands/kit` (`ExplorerFrame`, `Stage`, `Slider`, `Select`, `Toggle`, `Transport`, `Formula`, `Readouts` and the canvas, animation, theme and worker hooks), with the mathematics in plain TypeScript modules that tests can import. `src/islands/README.md` holds the rules (no `window` at module top level, colours from tokens, labelled controls with keyboard alternatives to gestures, size budgets) and the test checklist; `/kit-gallery/` shows every kit component live.
 
 ## Design tokens
 
-Colours, type, spacing, radii, shadows and motion are CSS custom properties in
-`docs/src/styles/tokens.css`, defined once for both themes with `light-dark()`. Every text and
-background pair meets WCAG AA contrast in light and dark; the table is computed from the token file
-when the site is built, and the build fails if a pair drops below 4.5:1.
+Colours, type, spacing, radii, shadows and motion are CSS custom properties in `docs/src/styles/tokens.css`, defined once for both themes with `light-dark()`. Every text and background pair must reach WCAG AA (4.5:1) in light and dark; the table is computed from the token file at build time, and the build fails if a pair drops below it.
 
 <ContrastTable />
 
-The domain colours used in the graph and the sidebar follow a fixed order:
+The domain colours in the graph and sidebar follow a fixed order:
 
 <ul class="token-swatches">
   <li style="--sw: var(--domain-1)">Dynamical systems</li>

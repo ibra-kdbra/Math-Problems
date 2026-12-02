@@ -1,9 +1,9 @@
 ---
 title: Chaos Dotter
-description: Basic mathematical visualization for Chaos Game.
+description: A browser demo of the chaos game, where a point that keeps jumping towards random polygon corners draws a fractal.
 ---
 
-import { GroupName, TextBlock, Aside, Steps, Badge, Card, CardGrid } from '../../../components/components'
+import { GroupName, TextBlock, Aside, Steps } from '../../../components/components'
 
 <div class="space-y-0">
 <GroupName>Math Chaos</GroupName>
@@ -11,108 +11,50 @@ import { GroupName, TextBlock, Aside, Steps, Badge, Card, CardGrid } from '../..
 </div>
 
 <TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
-This HTML project creates an interactive visualization of a mathematical concept known as the **Chaos Game**.
-It generates fractal patterns by repeatedly plotting a point that moves a certain percentage of the way toward randomly chosen vertices of a regular polygon.
+In the **chaos game** a point jumps part of the way towards a randomly chosen corner of a regular polygon, again and again. The random jumps trace a precise fractal. The page needs no libraries and works offline.
 </TextBlock>
 
-## Key Features
+## The mathematics
 
-<CardGrid>
-  <Card title="Interactive Canvas" icon="star">
-    <ul>
-      <li>Fractal generation on an 800 × 600 HTML5 canvas</li>
-      <li>Regular polygons with 3 to 50 vertices</li>
-      <li>Adjustable jump percentage</li>
-      <li>About 300 points per second (5 per animation frame, one <code>requestAnimationFrame</code> loop)</li>
-    </ul>
-  </Card>
+<TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
+Take the corners $v_0, \dots, v_{n-1}$ of a regular $n$-gon and a ratio $r$ with $0 < r < 1$. From a point $p$, pick a corner $v$ at random and move to
 
-  <Card title="User Controls" icon="setting">
-    <ul>
-      <li>Vertex count: a number input, whole number from 3 to 50</li>
-      <li>Distance to travel: a number input in <strong>percent</strong>, strictly between 0 and 100</li>
-      <li>"Amaze me!" clears the canvas and restarts with the new values</li>
-    </ul>
-  </Card>
-</CardGrid>
+$$
+p' = p + r\,(v - p).
+$$
 
-## How It Works
+Each move shrinks the picture by $1-r$ towards one corner. The points therefore settle onto a set made of $n$ copies of itself, each scaled by $1-r$. For small $r$ the copies overlap and the polygon fills in. For large $r$ they separate into dust.
 
-<Aside type="tip">
-The distance is entered in percent: type `61.8`, not `0.618`. The page also shows the "kissing" ratio for the current vertex count, where the copies of the fractal just touch (50 % for 3 or 4 vertices, 61.8 % for 5, 66.7 % for 6).
-</Aside>
+The sharpest pictures appear when neighbouring copies just touch, at the "kissing" ratio
+
+$$
+r(n) = 1 - \frac{1}{2\left(1 + \sum_{k=1}^{\lfloor n/4 \rfloor} \cos\frac{2\pi k}{n}\right)}.
+$$
+
+It gives 50 % for 3 or 4 vertices, 61.8 % (the inverse golden ratio) for 5 and 66.7 % for 6. The page shows it for the current vertex count.
+</TextBlock>
+
+## How it works
 
 <Steps>
-  1. **Setup Parameters**
-     - Choose the polygon vertex count (3 to 50)
-     - Set the jump percentage (for example 61.8, the inverse golden ratio, as a percentage)
-     - An invalid vertex count is rejected with a message; an invalid percentage is reset to 61.8 %
-
-  2. **Canvas Preparation**
-     - Stop the running animation loop and clear the canvas
-     - Position the vertices equidistantly on a circle, the first one at the top
-     - Pick a random starting point inside the polygon
-
-  3. **Chaos Generation**
-     - Select a random vertex (drawn in red)
-     - Move the current point that percentage of the way toward the vertex
-     - Plot the new point
-     - Repeat forever; the fractal emerges after a few thousand points
+  1. Place the vertices evenly on a circle, the first at the top, and pick a random start point inside the polygon.
+  2. Choose a random vertex (drawn in red) and move the point the chosen percentage of the way towards it.
+  3. Plot the new point and repeat. About 300 points appear per second, and the fractal takes shape after a few thousand.
 </Steps>
 
-## Technical Details
+Enter the distance in **percent**: type `61.8`, not `0.618`. The vertex count is a whole number from 3 to 50 and the percentage lies strictly between 0 and 100. An invalid count is rejected with a message; an invalid percentage resets to 61.8 %. "Amaze me!" clears the canvas and restarts.
 
-### Libraries & Dependencies
-<Badge text="No external dependencies" variant="success" /> <Badge text="Works offline" variant="success" />
-
-### Run
-
-```bash
-cd Math_Chaos/Chaos_Dotter
-python3 -m http.server 8000   # then open http://localhost:8000/
-```
-
-Opening `index.html` directly from disk works too.
-
-### Tests
-
-```bash
-cd Math_Chaos/Chaos_Dotter
-node --test
-```
-
-Runs the unit tests for `chaos.js` and, when Playwright with Chromium is installed, a headless browser test of the page.
-
-### Core Elements
-- **Canvas**: primary drawing surface
-- **Inputs**: vertex count and jump percentage
-- **Button**: validates the inputs and restarts the drawing
-
-### Key Functions
-<ul>
-  <li><code>chaos.js</code>: <code>polygonVertices()</code>, <code>step()</code>, <code>randomPointInPolygon()</code>, <code>kissingRatio()</code> and <code>parseInputs()</code>, the DOM-free maths covered by the tests</li>
-  <li><code>playForSide()</code>: input validation, then restart</li>
-  <li><code>init()</code>: cancels the previous loop, clears the canvas and starts one new loop</li>
-  <li><code>draw()</code>: one animation frame of the chaos game</li>
-  <li><code>colorCircle()</code>, <code>colorRect()</code>: canvas drawing helpers</li>
-</ul>
-
-<CardGrid>
-  <Card title="Showcase" icon="rocket">
-    <p>Interactive fractal visualization demonstrating the beauty of mathematical chaos.</p>
-    <p>Try different vertex counts to discover unique patterns!</p>
-  </Card>
-
-  <Card title="Recommendations">
-    <ul>
-      <li><strong>3 vertices, 50 %</strong>: the Sierpinski triangle</li>
-      <li><strong>5 vertices, 61.8 %</strong>: five touching pentagons (a pentaflake-like set)</li>
-      <li><strong>6 vertices, 66.7 %</strong>: a hexagonal snowflake</li>
-      <li><strong>3 vertices, 30 %</strong>: the copies overlap and the triangle fills in</li>
-    </ul>
-  </Card>
-</CardGrid>
+| Vertices | Percentage | Result |
+|---|---|---|
+| 3 | 50 | Sierpinski triangle |
+| 5 | 61.8 | five touching pentagons |
+| 6 | 66.7 | hexagonal snowflake |
+| 3 | 30 | the copies overlap and the triangle fills in |
 
 <Aside type="note">
-Inspired by the Chaos Game mathematical concept. See the source at [Math_Chaos/Chaos_Dotter](https://github.com/ibra-kdbra/Math-Problems/tree/main/Math_Chaos/Chaos_Dotter).
+To run it locally, serve the folder with `python3 -m http.server 8000` or open `index.html` directly. `node --test` runs the unit tests for the DOM-free maths in `chaos.js`.
 </Aside>
+
+## References
+
+- M. F. Barnsley, *Fractals Everywhere*, Academic Press, 1988: the chaos game and iterated function systems.

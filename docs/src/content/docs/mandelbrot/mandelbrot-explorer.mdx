@@ -1,6 +1,6 @@
 ---
 title: Mandelbrot Set Explorer
-description: A Tkinter Mandelbrot set explorer in Python that renders with NumPy in background worker processes, with drag, wheel and box zoom, view history, smooth colouring and random, preset and saved palettes.
+description: A Python and Tkinter Mandelbrot explorer that renders with NumPy in worker processes, with box zoom, view history and random, preset or saved palettes.
 ---
 
 import { GroupName, TextBlock, Album, ControlsTable } from '../../../components/components'
@@ -10,13 +10,12 @@ export const mandelbrotExplorerImages = [
 ];
 
 export const explorerControls = [
-  { key: 'Left click', description: 'Zoom in 10x, centred on the clicked point' },
-  { key: 'Right click', description: 'Zoom out 10x, centred on the clicked point' },
+  { key: 'Left / right click', description: 'Zoom in / out 10x, centred on the clicked point' },
   { key: 'Drag', description: 'Move the view; the picture follows the pointer at once' },
   { key: 'Shift + drag', description: 'Rubber band: zoom to the box' },
   { key: 'Wheel', description: 'Zoom 1.5x per notch about the pointer' },
   { key: 'Ctrl + left click', description: 'Move the centre of the view to the clicked point' },
-  { key: 'Ctrl + right click / P', description: 'Draw the same escape counts with a new random palette' },
+  { key: 'Ctrl + right click / P', description: 'Redraw the same counts with a new random palette' },
   { key: 'Middle click / S', description: 'Save the image as output/<date>_<time>.png' },
   { key: 'Arrow keys', description: 'Move the view by a tenth of its shorter side' },
   { key: '+ / -', description: 'Zoom in / out 2x about the centre' },
@@ -34,89 +33,58 @@ export const explorerControls = [
 </div>
 
 <TextBlock size="lg" maxWidth="3xl" weight="medium" isProse invertInDark>
-A Mandelbrot set explorer written in Python with Tkinter, Pillow and NumPy. Each view is computed with a vectorised escape-time loop in a pool of worker processes while the window stays responsive: a coarse picture appears at once and sharpens band by band. You drag, zoom with the wheel or a box, step back through your views, and colour the same counts with random, preset or saved palettes.
+A Mandelbrot explorer in Python with Tkinter and NumPy. Worker processes draw each view, so the window stays responsive: a coarse picture appears at once and sharpens.
 </TextBlock>
 
 <Album title="Sample render" images={mandelbrotExplorerImages} columns={1} />
 
-## Mathematical Foundation
+## The mathematics
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-The Mandelbrot set is the set of complex numbers $c$ for which the iteration
+A complex number $c$ is in the Mandelbrot set when
 
 $$
 z_{n+1} = z_n^2 + c, \qquad z_0 = 0
 $$
 
-stays bounded. Once $|z_n| > 2$ the sequence is certain to diverge, so the program records the escape count: the first $n$ with $|z_n| > 2$, tested as $x^2 + y^2 > 4$ with $z_n = x + iy$. A point that has not escaped after the iteration limit (200 by default) is treated as inside the set, marked `INSIDE` ($-1$) and drawn black.
+stays bounded. The escape count is the first $n$ with $|z_n| > 2$, tested as $x^2 + y^2 > 4$. A point still bounded after the iteration limit (200 by default) is marked `INSIDE` ($-1$) and drawn black.
 </TextBlock>
 
-The escape-time loop for one point, from `render.py`:
-
-```python
-def escape_time(c_re, c_im, limit):
-    zr = zi = 0.0
-    zr2 = zi2 = 0.0                      # squares, reused by the next step
-    for n in range(1, limit + 1):
-        zi = (zr + zr) * zi + c_im
-        zr = zr2 - zi2 + c_re
-        zr2, zi2 = zr * zr, zi * zi
-        if zr2 + zi2 > 4.0:              # BAILOUT
-            return n
-    return INSIDE                         # -1
-```
-
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-The renderer `escape_times()` runs the same arithmetic on NumPy arrays holding every pixel of the view and drops points from the arrays as they escape; a test checks that it gives exactly the same counts as the loop above.
-</TextBlock>
+`escape_times()` in `render.py` iterates all pixels at once on NumPy arrays and drops points as they escape. A test checks that its counts equal a plain per-point loop exactly.
 
-### Shortcuts for the Inside
+**Shortcuts for the inside.** The main cardioid and the period-2 disc never escape. With $q = (x - \tfrac14)^2 + y^2$ the cardioid is $q\,(q + x - \tfrac14) \le \tfrac14 y^2$ and the disc is $(x + 1)^2 + y^2 \le \tfrac1{16}$; both are marked inside without iterating. Brent's cycle test catches other interior points: from step 48 on, every 8th step, the orbit is compared with its position at the last power-of-two step, and a point back within $10^{-14}$ is on an attracting cycle. Neither shortcut changes a count.
 
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-Points of the main cardioid and of the period-2 disc never escape. With $q = (x - \tfrac14)^2 + y^2$ the cardioid is
-
-$$
-q\,\bigl(q + x - \tfrac14\bigr) \le \tfrac14 y^2
-$$
-
-and the disc is $(x + 1)^2 + y^2 \le \tfrac1{16}$; both are marked inside without iterating. Other interior points are caught by Brent's cycle test: from step 48 on, every 8th step, the orbit is compared with its position at the last power-of-two step, and a point that has come back to within $10^{-14}$ is on an attracting cycle. Neither shortcut changes a count; the tests compare the renderer with the plain loop on thousands of boundary points.
-</TextBlock>
-
-### Smooth Counts
-
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-Whole counts make bands. By default a point keeps iterating to $|z_n| > 256$ and gets the continuous value
+**Smooth counts.** Whole counts make bands, so by default a point is iterated to $|z_n| > 256$ and gets
 
 $$
 \nu = n - \log_2 \ln |z_n| .
 $$
 
-Each step squares $|z|$, so $\ln|z_{n+1}| \approx 2\ln|z_n|$ and one more step subtracts exactly 1 from $\log_2 \ln|z|$: $\nu$ does not depend on the bailout radius and has no jumps between neighbouring counts. It lies within a few steps of the whole count.
-</TextBlock>
+This does not depend on the bailout radius and has no jumps.
 
-## The View
-
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-A view is a centre $x + iy$ (default $-0.75 + 0i$) and a radius $r$ (default 1.5): half the shorter side of the rectangle of the complex plane on screen, so a smaller radius means a deeper zoom. Pixel $(p_x, p_y)$ of a $w \times h$ image is the point
+**The view.** A view is a centre $x_0 + iy_0$ (default $-0.75 + 0i$) and a radius $r$ (default 1.5), half the shorter side of the plane on screen. Pixel $(p_x, p_y)$ of a $w \times h$ image is the point
 
 $$
 c = x_0 + \Bigl(p_x - \tfrac w2\Bigr) s + i\left(y_0 - \Bigl(p_y - \tfrac h2\Bigr) s\right),
-\qquad s = \frac{2r}{\min(w, h)}
+\qquad s = \frac{2r}{\min(w, h)} .
 $$
 
-so the top of the image has the largest imaginary part. A click multiplies or divides the radius by 10 around the clicked point; the wheel zooms about the pointer, which stays on the same point of the plane; a drag by $(d_x, d_y)$ pixels moves the centre by $(-d_x s, +d_y s)$; a box zoom centres on the box and chooses the radius so that the whole box fits. Radii stay between $10^{-13}$ and 4, where double precision still tells neighbouring pixels apart. Every redraw prints the time it took and the view as `-x -y -r -i` options, which can be passed back on the command line.
+A click multiplies or divides $r$ by 10 around the clicked point, the wheel keeps the point under the pointer fixed, and a box zoom chooses $r$ so the box fits. Radii stay between $10^{-13}$ and 4. Each redraw prints the view as `-x -y -r -i` options you can reuse.
 </TextBlock>
 
 ## Colouring
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-A palette has 257 entries. Entry 0 is black and is used only for points inside the set. Entries 1 to 256 form a closed loop. The random palettes are three cosines, one per RGB channel, each with a random whole number $m$ of periods and a random phase $\varphi$:
+A palette has 257 entries. Entry 0 is black and used only inside the set. Entries 1 to 256 form a closed loop. A random palette is three cosines, one per RGB channel, each with a random whole number $m$ of periods and a random phase $\varphi$:
 
 $$
-\text{channel}(j) = 1 + \operatorname{round}\Bigl(127\Bigl(1 + \cos\bigl(\tfrac{2\pi m j}{256} + \varphi\bigr)\Bigr)\Bigr), \qquad j = 0, \dots, 255
+\text{channel}(j) = 1 + \operatorname{round}\Bigl(127\Bigl(1 + \cos\bigl(\tfrac{2\pi m j}{256} + \varphi\bigr)\Bigr)\Bigr), \qquad j = 0, \dots, 255 .
 $$
 
-`fire`, `ice`, `rainbow`, `grey` and `sunset` are gradients through a few colour stops, closed into a loop. Every channel lies in 1 to 255, so an escaping point is never black. A whole count $n$ is drawn with entry $1 + (n - 1) \bmod 256$; a smooth value $\nu$ mixes the two neighbouring entries, so the colours repeat every 256 iterations without a seam. P or Ctrl + right click draws the same counts with a new random palette without recomputing them, C steps through the presets, and K saves the palette as a small JSON file (`{"format": "mandelbrot-palette", "colours": [[r, g, b], ...]}` with 257 colours) that `--palette FILE` or the Load palette menu reads back; the program checks the shape, the values and the size of every file it loads.
+The presets `fire`, `ice`, `rainbow`, `grey` and `sunset` are gradients through a few colour stops, closed into a loop. A count $n$ uses entry $1 + (n - 1) \bmod 256$ and a smooth value $\nu$ mixes two neighbours, so colours repeat every 256 iterations without a seam. Recolouring never recomputes counts.
+
+K saves a palette as JSON, `{"format": "mandelbrot-palette", "colours": [[r, g, b], ...]}` with 257 colours. `--palette FILE` or the Load palette menu reads it back and checks its shape, values and size.
 </TextBlock>
 
 ## Controls
@@ -124,10 +92,10 @@ $$
 <ControlsTable controls={explorerControls} />
 
 <TextBlock size="sm" maxWidth="3xl" isProse invertInDark>
-The menus offer the same actions. The window can be resized: the picture is drawn again at the new size with the same centre and radius. The status bar shows the centre, radius, magnification, iterations, colouring and the time of the last picture, and the point under the pointer. On macOS with Tk 8 the right mouse button is reported as button 2 and the middle button as button 3; the program detects this, so the table above holds on every platform.
+The menus offer the same actions, and resizing redraws at the new size with the same centre and radius. On macOS with Tk 8 the right button is reported as button 2 and the middle as button 3; the program detects this, so the table holds everywhere.
 </TextBlock>
 
-## Command Line
+## Command line
 
 ```bash
 python3 -m venv .venv
@@ -140,8 +108,7 @@ python3 -m venv .venv
 | Option | Meaning | Default |
 | --- | --- | --- |
 | `-i`, `--iterations` | Maximum iterations per pixel | 200 |
-| `-x` | Real part of the centre | -0.75 |
-| `-y` | Imaginary part of the centre | 0 |
+| `-x`, `-y` | Real and imaginary part of the centre | -0.75, 0 |
 | `-r`, `--radius` (also `-m`, `--magnification`) | Half of the shorter side of the view; smaller zooms in | 1.5 |
 | `-wi`, `--width` / `-he`, `--height` | Image size in pixels | 90% of the screen height, square |
 | `-s`, `--save` | Save every image that is drawn | off |
@@ -154,41 +121,25 @@ python3 -m venv .venv
 | `--render FILE.png` | Draw one image and exit, without a window or Tkinter | |
 
 <TextBlock size="sm" maxWidth="3xl" isProse invertInDark>
-`-x`, `-y` and `-r` can be given separately. Every value is checked and a wrong one prints a message and exits with status 2. Python 3.10 or newer is needed; Tkinter comes from the operating system on Linux (`sudo apt install python3-tk`).
+Wrong values print a message and exit with status 2. Python 3.10 or newer is needed; on Linux Tkinter comes from the system (`sudo apt install python3-tk`). Run the tests with `.venv/bin/python -m pytest`.
 </TextBlock>
 
-## Implementation
+## How it works
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-- **`mandelbrot.py`** gathers the maths and colouring under one name: the `Mandelbrot` view class (zoom, pan, pixel-to-plane mapping), `escape_time()`, `escape_times()`, `INSIDE`, `BAILOUT`, `Renderer` and the palette functions.
-- **`render.py`** (no GUI code): the view, the escape-count loops (whole and smooth), the NumPy renderer, and background jobs. The image is cut into bands (four per CPU core, because rows through the set take longer) that a `ProcessPoolExecutor`, created once per session, renders; a quarter-size picture is computed first; workers receive only the view parameters.
-- **`session.py`** (no GUI code) holds the current view, the history of up to 200 views, the zoom and pan rules and the palette choice, so they can be tested without a window. **`preview.py`** moves the old picture to a new view for instant feedback.
-- **`gui.py`** is the Tkinter window: mouse and key bindings, menus, status bar, help and the polling of background jobs; **`framework.py`** is the command line and entry point.
+1. `session.py` keeps the view, a history of up to 200 views and the zoom rules.
+2. `preview.py` moves and scales the old picture at once for instant feedback.
+3. `render.py` draws a quarter-size picture first, then bands (four per CPU core) in a `ProcessPoolExecutor`.
+4. `gui.py` is the Tkinter window and `framework.py` the command line.
 </TextBlock>
 
-### Performance
-
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-The work is $O(w \cdot h \cdot i)$ for a $w \times h$ image and at most $i$ iterations per pixel, less in practice because escaped points leave the arrays. CPU time of one process for an 800 × 800 view on a shared 4-core machine; the plain loop is the NumPy loop without the cycle test, and the counts are identical:
-</TextBlock>
+CPU time of one process at 800 × 800 on a shared 4-core machine. The plain loop has no cycle test; the counts are identical.
 
 | View | plain loop | with cycle test | smooth counts |
 | --- | --- | --- | --- |
-| whole set, 200 iterations | 106 ms | 111 ms | 156 ms |
-| whole set, 2000 iterations | 221 ms | 180 ms | 238 ms |
 | seahorse valley, radius 0.003, 1500 iterations | 1118 ms | 1283 ms | 1403 ms |
 | around the period-3 bulb, radius 0.05, 3000 iterations | 15090 ms | 1101 ms | 1108 ms |
 
 <TextBlock size="sm" maxWidth="3xl" isProse invertInDark>
-Views full of interior points that the cardioid test does not cover gain more than tenfold; views along the boundary pay about 15% for the cycle test. Worker processes divide the time on an idle machine, and the quarter-size first picture takes about a sixteenth of the full time.
-</TextBlock>
-
-## Tests
-
-```bash
-.venv/bin/python -m pytest
-```
-
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-The tests check known escape counts (0, −1, −2, 0.25 and i are inside; 2 escapes at n = 2), the NumPy renderer against the point-by-point loop (exactly equal, boundary regions included), smooth counts, the area of the set, the view mapping and the zoom, drag and box rules, the background jobs, the palettes and palette files (including broken ones), the session history and limits, the instant preview, the command line and the `mandelbrot` module and, when Tkinter and a display or `xvfb-run` are available, the window with the `fork`, `spawn` and `forkserver` process start methods and a scripted session that clicks, drags, draws a rubber band, uses the keys and the wheel and resizes the window. The suite passes on Python 3.10, 3.12 and 3.13.
+Interior-heavy views gain more than tenfold; boundary views pay about 15% for the cycle test.
 </TextBlock>

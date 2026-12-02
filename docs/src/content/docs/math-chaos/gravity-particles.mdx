@@ -1,9 +1,9 @@
 ---
 title: Gravity Particles
-description: A real-time particle toy using RayLib, with 100,000 particles pulled toward the mouse cursor.
+description: A RayLib toy where 100,000 particles are pulled towards your mouse cursor and settle into streams and swirls.
 ---
 
-import { GroupName, TextBlock, Aside, Steps, Badge, Card, CardGrid } from '../../../components/components'
+import { GroupName, TextBlock, Aside, Steps } from '../../../components/components'
 
 <div class="space-y-0">
 <GroupName>Math Chaos</GroupName>
@@ -11,81 +11,38 @@ import { GroupName, TextBlock, Aside, Steps, Badge, Card, CardGrid } from '../..
 </div>
 
 <TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
-An interactive, real-time particle toy built with **RayLib**: 100,000 particles are pulled toward the mouse cursor, damped by friction and wrapped around the edges of the window.
+Move the mouse and 100,000 particles follow, stream past and collapse into a dense cloud around the cursor. The cursor is the only attractor: particles have no mass and never touch each other. Move the mouse to stir them; Esc quits.
 </TextBlock>
 
-## Overview
+## The mathematics
 
-The Gravity Particle toy (the `raylib-particle-toy` executable) has a single attractor: the mouse cursor. Particles do not interact with each other and have no mass; each one feels only the pull of the cursor. Moving the mouse stirs the particles into streams and swirls that collapse into a dense cloud around the cursor.
+<TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
+Each particle has a position $\mathbf{p}$ and a velocity $\mathbf{v}$. With the cursor at $\mathbf{m}$, every frame applies three steps.
 
-## Technical Foundation
+1. **Pull.** An acceleration of size $k/r$ points at the cursor, with $k = 1$ and $r = |\mathbf{p}-\mathbf{m}|$:
 
-<CardGrid>
-  <Card title="RayLib Integration" icon="rocket">
-    Uses the RayLib library for the window, input and 2D drawing (one pixel per particle).
-  </Card>
+   $$
+   \mathbf{v} \leftarrow \mathbf{v} - k\,\frac{\mathbf{p}-\mathbf{m}}{r\,\max(r,\,0.5)}
+   $$
 
-  <Card title="C++ Core" icon="seti:cpp">
-    Header-only particle physics in C++17 (`particle.h`), stored in a `std::vector` of 100,000 particles.
-  </Card>
+   This is gravity in two dimensions, where a point mass has a $1/r$ field, not $1/r^2$. Softening below 0.5 px stops a particle on the cursor from being flung away.
+2. **Friction.** $\mathbf{v} \leftarrow 0.99\,\mathbf{v}$, so particles lose energy and settle instead of orbiting forever.
+3. **Move.** $\mathbf{p} \leftarrow \mathbf{p} + \mathbf{v}$, wrapping around the window edges like a torus.
 
-  <Card title="Cursor Attractor" icon="random">
-    An inverse-distance pull toward the cursor, velocity damping and toroidal wrap-around.
-  </Card>
+These rates are per frame at 60 FPS. Each step is scaled by the real frame time, $ts = 60 \cdot \text{GetFrameTime()}$ capped at 4, with friction applied as $0.99^{ts}$. Particles therefore move at the same speed on screen at 30 and 60 FPS, and below 15 FPS the simulation runs slower than real time instead of jumping.
+</TextBlock>
 
-  <Card title="Cross-Platform" icon="laptop">
-    Builds with CMake wherever RayLib does; CMake downloads RayLib 5.5 when it is not installed.
-  </Card>
-</CardGrid>
+## Build and run
 
-## Physics Implementation
-
-Each particle has a position `p` and a velocity `v`. With the cursor at `m`, every frame applies:
-
-$$
-\mathbf{v} \leftarrow \mathbf{v} - k\,\frac{\mathbf{p}-\mathbf{m}}{|\mathbf{p}-\mathbf{m}|\,\max(|\mathbf{p}-\mathbf{m}|,\,0.5)}
-$$
-
-an acceleration of size `k / r` (with `k = 1`) pointing at the cursor: gravity in two dimensions, where the field of a point mass falls off as `1/r`. Then the velocity is damped, `v ← 0.99 v`, and the particle moves, `p ← p + v`, wrapping around the window edges.
-
-These rates are per frame at 60 FPS. Each update is scaled by the real frame time (`ts = 60 · GetFrameTime()`, capped at 4), with the friction applied as `0.99^ts`, so particles move at the same speed on screen at 30 and 60 FPS.
-
-### Controls
-- **Move the mouse**: moves the attractor.
-- **Esc** (or closing the window): quits.
-
-### Key Components
-- `particle.h`: The particle class and its physics (`attract`, `doFriction`, `move`).
-- `main.cpp`: The window, the simulation loop and the mouse input.
-- `tests/particle_test.cpp`: Unit tests for the physics, run with CTest.
-
-## Building and Running
-
-The project uses CMake with presets (Ninja generator). On Linux, building the downloaded RayLib needs the X11 and OpenGL headers: `libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libgl1-mesa-dev`.
+The physics is header-only C++17 in `particle.h`; `main.cpp` holds the window and loop, and the frame rate shows top left. You need CMake 3.25 or later and Ninja. An installed RayLib 4.0 or later is used; otherwise CMake fetches RayLib 5.5 at configure time, which on Linux needs `libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libgl1-mesa-dev`.
 
 <Steps>
-1. **Configure CMake**
-   ```bash
-   cmake --preset=default
-   ```
-
-2. **Build the Project**
-   ```bash
-   cmake --build --preset=default
-   ```
-
-3. **Run the Simulation**
-   ```bash
-   ./build/raylib-particle-toy
-   ```
-
-4. **Run the Tests**
-   ```bash
-   ctest --test-dir build --output-on-failure
-   ```
+1. Configure: `cmake --preset=default`
+2. Build: `cmake --build --preset=default`
+3. Run: `./build/raylib-particle-toy`
+4. Test (no window needed): `ctest --test-dir build --output-on-failure`
 </Steps>
 
 <Aside type="note">
-An installed RayLib 4.0 or later is used when CMake finds one; otherwise RayLib 5.5 is fetched from GitHub at configure time.
-Explore the source at [Math_Chaos/Gravity_Particles](https://github.com/ibra-kdbra/Math-Problems/tree/main/Math_Chaos/Gravity_Particles).
+To build offline, clone RayLib 5.5 and pass `-DFETCHCONTENT_SOURCE_DIR_RAYLIB=/path/to/raylib` to the first command.
 </Aside>

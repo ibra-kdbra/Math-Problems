@@ -1,9 +1,9 @@
 ---
 title: Particle Life
-description: Thousands of particles of several types attract or repel each other through an asymmetric matrix with a short-range repulsion and friction; cells, chains and travelling creatures emerge. Java, OpenGL and a Dear ImGui control panel, with eight force laws.
+description: Thousands of particles of several types attract or repel one another through an asymmetric matrix, and cells, chains and travelling creatures emerge.
 ---
 
-import { GroupName, TextBlock, ControlsTable, Aside, Card, CardGrid, Album } from '../../../components/components'
+import { GroupName, TextBlock, ControlsTable, Aside, Album } from '../../../components/components'
 
 export const particleImages = [
   { src: '/imgs/particle_life/main.png', alt: 'Particle Life with its control panel: comet-shaped particles of five colours chasing each other', caption: 'hunters scene, comet style, trails and glow' },
@@ -17,35 +17,31 @@ export const particleImages = [
 </div>
 
 <TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
-Ten thousand coloured particles move on a torus. Every colour (type) pulls on or pushes away every other colour with its own strength, and the rules need not be mutual: red may chase green while green flees from red. From one small matrix of numbers come cells with membranes, chains, swarms and "creatures" that travel and spin. The program is a Java desktop application: the physics runs on several threads, OpenGL draws the particles with discs, glows, comet tails, trails and bloom, and a Dear ImGui panel changes every parameter while the simulation runs.
+Ten thousand coloured particles move on a torus. Each colour pulls on or pushes away every other colour with its own strength, and the rules need not be mutual: red may chase green while green flees. One small matrix of numbers gives cells with membranes, chains, swarms and creatures that travel and spin. It is a Java desktop program with multithreaded physics, OpenGL drawing and a Dear ImGui panel that changes every parameter while it runs.
 </TextBlock>
 
 <Album title="Particle Life" images={particleImages} columns={3} />
 
-<Aside type="note">
-The source, with build instructions and tests, is in [Math_Chaos/Particle_Life](https://github.com/ibra-kdbra/Math-Problems/tree/main/Math_Chaos/Particle_Life).
-</Aside>
+## The mathematics
 
-## The Mathematics
-
-### World and Rules
+### World and rules
 
 <TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
-The particles live in the unit square $[0, 1)^2$. With wrapping on (the default) the square is a torus: a particle leaving one edge comes back at the opposite edge, and distances are measured along the shortest way. On a circle of circumference $L$ the shortest signed displacement from $a$ to $b$ is
+Particles live in the unit square $[0, 1)^2$. With wrapping on (the default) it is a torus, and on a circle of circumference $L$ the shortest signed displacement from $a$ to $b$ is
 
 $$
-\delta(a, b) = (b - a) - L\,\operatorname{rint}\!\left(\frac{b - a}{L}\right) \in \left[-\tfrac{L}{2}, \tfrac{L}{2}\right],
+\delta(a, b) = (b - a) - L\,\operatorname{rint}\!\left(\frac{b - a}{L}\right) \in \left[-\tfrac{L}{2}, \tfrac{L}{2}\right].
 $$
 
-and two particles are $d_{ij} = \sqrt{\delta(x_i, x_j)^2 + \delta(y_i, y_j)^2}$ apart. With wrapping off the square is a closed box whose walls reflect the particles.
+Two particles are $d_{ij} = \sqrt{\delta(x_i, x_j)^2 + \delta(y_i, y_j)^2}$ apart. With wrapping off, the square is a closed box whose walls reflect particles.
 
-With $n$ types the rules are an $n \times n$ matrix $M$: the entry $M_{ab}$, usually in $[-1, 1]$, is how strongly a particle of type $a$ is attracted to (positive) or repelled by (negative) a particle of type $b$. In general $M_{ab} \ne M_{ba}$.
+With $n$ types the rules are an $n \times n$ matrix $M$. The entry $M_{ab}$, usually in $[-1, 1]$, says how strongly a particle of type $a$ is attracted to (positive) or repelled by (negative) one of type $b$. In general $M_{ab} \ne M_{ba}$.
 </TextBlock>
 
-### Force Laws
+### Force laws
 
 <TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
-Only pairs closer than the interaction radius $r_{\max}$ interact. With $r = d_{ij} / r_{\max}$, the repulsion radius $\beta \in (0, 1)$ (0.3 by default) and $a = M_{t_i t_j}$ for the types $t_i, t_j$, a force law gives a radial part along the unit vector $\hat{\mathbf u}_{ij}$ pointing from $i$ to $j$ (positive pulls) and a tangential part along $\hat{\mathbf u}_{ij}$ turned by $+90°$. The default law, **classic**, has no tangential part:
+Only pairs closer than the interaction radius $r_{\max}$ interact. Put $r = d_{ij} / r_{\max}$, the repulsion radius $\beta \in (0, 1)$ (default 0.3) and $a = M_{t_i t_j}$. A law gives a radial part along the unit vector $\hat{\mathbf u}_{ij}$ from $i$ to $j$ (positive pulls) and a tangential part along $\hat{\mathbf u}_{ij}$ turned by $+90°$. The default, **classic**, has no tangential part:
 
 $$
 F(r, a) = \begin{cases}
@@ -55,23 +51,21 @@ a \left(1 - \dfrac{|2r - 1 - \beta|}{1 - \beta}\right) & \beta \le r < 1 \\
 \end{cases}
 $$
 
-The first branch is a core that repels every pair, $-1$ at contact and $0$ at $\beta$; it stops particles from collapsing and gives clusters their size. Outside the core the matrix entry takes over through a tent that is zero at $\beta$, reaches $a$ at $r = (1 + \beta)/2$ and is zero again at $r = 1$, so the force is continuous. Call the core part $c(r)$ and the tent $T(r)$, so that $F = c + aT$. The program has eight laws, chosen with `--law` or the key `v`:
-</TextBlock>
+The first branch is a core that repels every pair ($-1$ at contact, 0 at $\beta$); it stops particles collapsing and sets cluster size. Beyond it the matrix takes over through a tent that is zero at $\beta$, reaches $a$ at $r = (1 + \beta)/2$ and is zero again at $r = 1$. Write the core as $c(r)$ and the tent as $T(r)$, so $F = c + aT$. Eight laws are available through `--law` or the key `v`:
 
-<TextBlock size="base" maxWidth="3xl" isProse={true} invertInDark={true}>
 - **classic**: $c + aT$, no sideways part.
-- **smooth**: the tent is replaced by the half sine wave $\sin\big(\pi (r - \beta)/(1 - \beta)\big)$.
-- **swirl**: radial part $c$, tangential part $aT$. A positive entry makes a particle circle its neighbour counter-clockwise on screen, so clusters rotate and orbit each other.
+- **smooth**: the tent becomes the half sine wave $\sin\big(\pi (r - \beta)/(1 - \beta)\big)$.
+- **swirl**: radial $c$, tangential $aT$. A positive entry makes a particle circle its neighbour counter-clockwise, so clusters rotate and orbit.
 - **inverse**: the classic force divided by $\max(r, r_0)$.
 - **inverse-square**: the classic force divided by $\max(r, r_0)^2$.
-- **rotator**: radial part $c$, tangential part $a(1 - r)$.
-- **rotator-attract**: radial part $(1 - r)\cos(\pi a) + 2c$, tangential part $(1 - r)\sin(\pi a)$: the neighbour pulls with strength $1 - r$ in the direction turned by $180° \cdot a$.
+- **rotator**: radial $c$, tangential $a(1 - r)$.
+- **rotator-attract**: radial $(1 - r)\cos(\pi a) + 2c$, tangential $(1 - r)\sin(\pi a)$.
 - **planets**: inverse-square gravity $g / \max(r, r_0)^2$ that ignores the matrix.
 
 Here $r_0 = 0.02$ keeps the inverse laws finite at contact and $g = 0.01$.
 </TextBlock>
 
-### Motion and Friction
+### Motion and friction
 
 <TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
 The acceleration of particle $i$ sums over its neighbours,
@@ -80,63 +74,41 @@ $$
 \mathbf a_i = k\, r_{\max} \sum_{\substack{j \ne i \\ d_{ij} < r_{\max}}} \big( F_\text{rad}\, \hat{\mathbf u}_{ij} + F_\text{tan}\, \hat{\mathbf u}_{ij}^{\perp} \big),
 $$
 
-with the force scale $k$ in $1/\text{s}^2$ and both parts evaluated at $r = d_{ij}/r_{\max}$ and $a = M_{t_i t_j}$. A time step $\Delta t$ is a semi-implicit Euler step with exponential friction, computed from the old positions for all particles before any of them moves:
+with force scale $k$ in $1/\text{s}^2$. A step $\Delta t$ is semi-implicit Euler with exponential friction, computed from the old positions of all particles before any moves:
 
 $$
 \mathbf v_i \leftarrow 2^{-\Delta t / t_{1/2}}\, \mathbf v_i + \mathbf a_i\, \Delta t, \qquad \mathbf x_i \leftarrow \mathbf x_i + \mathbf v_i\, \Delta t.
 $$
 
-The friction half-life $t_{1/2}$ is the time in which a free particle loses half of its speed. Under a constant acceleration $a$ the speed approaches $a\,\Delta t / (1 - 2^{-\Delta t / t_{1/2}}) \approx a\, t_{1/2} / \ln 2$, so a short half-life gives calm, static structures and a long one lively, chaotic motion. The time step is fixed by default (0.01 s), which makes a run reproducible; with the automatic time step it follows the real time between frames, so the simulation runs at the speed of the clock.
+The half-life $t_{1/2}$ is the time in which a free particle loses half its speed. A short half-life gives calm, static structures; a long one gives lively, chaotic motion. The time step is fixed by default (0.01 s), which makes runs reproducible; with the automatic step it follows the real time between frames.
 </TextBlock>
 
-### Why Asymmetry Makes Things Move
+### Why asymmetry makes things move
 
 <TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
-If $M$ is symmetric, the force of $j$ on $i$ is exactly opposite to the force of $i$ on $j$. The accelerations then sum to zero and the total momentum only decays, $\mathbf P \leftarrow 2^{-\Delta t / t_{1/2}}\, \mathbf P$; such systems settle into still patterns. An asymmetric matrix breaks Newton's third law. With $M_{01} = 1$ and $M_{10} = -1$ a particle of type 0 is pulled towards one of type 1 while that one is pushed away, so both accelerate in the same direction and the pair runs off together. Larger groups of types combine such chases into membranes, rotating cells and travelling creatures. The unit tests check both statements for every law.
+If $M$ is symmetric, the force of $j$ on $i$ exactly opposes that of $i$ on $j$. The accelerations sum to zero, the total momentum only decays as $\mathbf P \leftarrow 2^{-\Delta t / t_{1/2}}\, \mathbf P$, and the system settles into still patterns. An asymmetric matrix breaks Newton's third law. With $M_{01} = 1$ and $M_{10} = -1$, a type-0 particle is pulled towards a type-1 one while that one is pushed away, so both accelerate the same way and the pair runs off together. Larger groups of types combine such chases into membranes, rotating cells and travelling creatures. The tests check both statements for every law.
 </TextBlock>
 
-### Neighbour Grid
+### Making it fast and drawing it
 
 <TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
-Checking all $N(N-1)$ pairs would cost about $10^8$ distance computations per step for 10,000 particles. Each step therefore sorts the particles into a $G \times G$ grid with $G = \lfloor 1 / r_{\max} \rfloor$, so every cell is at least $r_{\max}$ wide and every interacting pair lies in the same or in neighbouring cells of a $3 \times 3$ block (taken cyclically on the torus). A stable counting sort also copies positions and types into cell order, and the forces are computed in that order, so a scan over a cell reads memory contiguously; on a torus each neighbour cell carries the shift that makes its coordinates adjacent, so the inner loop needs no wrapping tests. The forces are summed in parallel with each particle's sum in a fixed order, so a run is bit-for-bit reproducible from its seed with any number of threads.
+Checking all $N(N-1)$ pairs costs about $10^8$ distances per step at 10 000 particles. Each step instead sorts particles into a $G \times G$ grid with $G = \lfloor 1 / r_{\max} \rfloor$, so every cell is at least $r_{\max}$ wide and each interacting pair lies in the same or adjacent cells of a $3 \times 3$ block (cyclic on the torus). Positions and types are copied into cell order for contiguous reads. Forces are summed in parallel, each particle's sum in a fixed order, so a run is bit-for-bit reproducible from its seed with any number of threads.
+
+Each particle is an instanced quad aligned with its velocity, and the shader draws an antialiased capsule (a disc, or a disc with a tail). With trails on, the off-screen image fades towards the background $B$ instead of clearing, $I \leftarrow p\, I + (1 - p)\, B$. With glow, bright parts are blurred at half and quarter resolution and added back. With wrapping on, every periodic copy of the world that overlaps the window is drawn.
 </TextBlock>
-
-### Drawing
-
-<TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
-Each particle is an instanced quad aligned with its velocity; the fragment shader draws an antialiased capsule, which is a disc or a disc with a tail. Sizes are measured in framebuffer pixels, so high-density displays get crisp edges. Particles go into an off-screen half-float image. With trails on, that image is faded towards the background $B$ instead of being cleared, $I \leftarrow p\, I + (1 - p)\, B$, so older frames die out exponentially. With glow, the bright parts are extracted, blurred with a 9-tap Gaussian at half and at quarter resolution and added back. With wrapping on, every periodic copy of the world that overlaps the window is drawn, so structures that cross an edge look continuous.
-</TextBlock>
-
-## Features
-
-<CardGrid>
-  <Card title="Live control panel" icon="settings">
-    A Dear ImGui panel changes particle and type counts, the matrix, presets, layouts, time step, radii, friction, force law, wrapping, palette and style while the simulation runs. A basic and an advanced panel, tooltips on every control, and a help overlay.
-  </Card>
-  <Card title="Matrix editor and presets" icon="rocket">
-    Click matrix cells, copy and paste the matrix as text, or generate one: random, symmetric, chains, directed and random chains, snakes, predator-prey, cells, zero.
-  </Card>
-  <Card title="OpenGL drawing" icon="eye">
-    Eight styles (disc, glow, ring, comet, speed, speed-fade, white, flat), periodic copies, fading trails, bloom, twelve palettes including a colour-blind-safe one, and your own palette files.
-  </Card>
-  <Card title="Tools and scenes" icon="laptop">
-    Mouse tools to drag, spawn, erase and inspect particles with circle, square or whole-world cursors; scene files and seven packaged scenes; screenshots and PNG recordings.
-  </Card>
-</CardGrid>
 
 ## Controls
 
 <TextBlock size="base" maxWidth="3xl" isProse={true} invertInDark={true}>
-The panel on the left has the sections Particles, Rules, Physics, Appearance, Mouse and Scenes; the advanced panel (key `a`) adds the less common settings and the View settings. In the matrix, row $a$ and column $b$ show $M_{ab}$ in green (attraction) or red (repulsion): left click adds 0.2, right click subtracts 0.2, middle click sets 0, and hovering shows the value.
+In the matrix panel, row $a$ and column $b$ show $M_{ab}$ in green (attraction) or red (repulsion). Left click adds 0.2, right click subtracts 0.2, middle click sets 0. Matrices can be copied and pasted as text. The inspect tool marks the particle nearest a click and shows its type, position, velocity and neighbour count.
 </TextBlock>
 
 <ControlsTable
   controls={[
-    { key: "Left drag", description: "Mouse tool inside the cursor shape: drag particles along, spawn new ones, or erase" },
+    { key: "Left drag", description: "Mouse tool inside the cursor shape: drag, spawn or erase particles" },
     { key: "Right / middle drag, arrows", description: "Move the camera" },
-    { key: "Scroll, + / -", description: "Zoom (scrolling keeps the point under the mouse in place)" },
-    { key: "Ctrl + scroll", description: "Particle size" },
-    { key: "Shift + scroll", description: "Cursor size" },
+    { key: "Scroll, + / -", description: "Zoom about the mouse" },
+    { key: "Ctrl / Shift + scroll", description: "Particle size / cursor size" },
     { key: "z / Z", description: "Reset the view / zoom until the world fills the window" },
     { key: "Space, n", description: "Pause or resume, advance one step" },
     { key: "m", description: "New matrix from the current preset" },
@@ -158,14 +130,10 @@ The panel on the left has the sections Particles, Rules, Physics, Appearance, Mo
   ]}
 />
 
-<TextBlock size="base" maxWidth="3xl" isProse={true} invertInDark={true}>
-The inspect tool marks the particle nearest to a click and shows its type, position, velocity and the number of neighbours within reach. The status line at the bottom of the window confirms each action.
-</TextBlock>
-
-## Build and Run
+## Build and run
 
 <TextBlock size="base" maxWidth="3xl" isProse={true} invertInDark={true}>
-Needs a JDK from 17 to 24 (tested with 21) and OpenGL 3.3. The Gradle wrapper downloads Gradle 8.14.3 and the libraries from Maven Central: LWJGL 3.4.1, imgui-java 1.92.7.1 and JUnit 5.14.5. The shaders, palettes and scenes are packaged in the application jar, so the installed program runs from any directory; on macOS the start scripts add `-XstartOnFirstThread`.
+Needs a JDK from 17 to 24 (tested with 21) and OpenGL 3.3. The Gradle wrapper downloads Gradle 8.14.3 and the libraries (LWJGL 3.4.1, imgui-java 1.92.7.1, JUnit 5.14.5). Shaders, palettes and scenes ship inside the jar; on macOS the start scripts add `-XstartOnFirstThread`.
 </TextBlock>
 
 ```bash
@@ -176,53 +144,34 @@ cd Math_Chaos/Particle_Life
 ./gradlew build installDist                      # build, test and install
 build/install/Particle_Life/bin/Particle_Life --particles 20000 --types 8 --law swirl --style comet
 build/install/Particle_Life/bin/Particle_Life --benchmark 500 --warmup 50 --seed 7 --threads 4
-java -jar build/libs/Particle_Life-all.jar       # one jar with all libraries of this platform
 ./gradlew platformZips                           # Windows, Linux and macOS distributions
-timeout 20 xvfb-run -a build/install/Particle_Life/bin/Particle_Life   # headless smoke run, exit 124 = still running
 ```
 
 <TextBlock size="base" maxWidth="3xl" isProse={true} invertInDark={true}>
-`./gradlew platformZips` builds a zip per platform on any machine: the application jar, the libraries and the native libraries of the target, with launchers from `packaging/`. On Windows, `Particle_Life-window.bat` starts the program without a console window and `Particle_Life.bat` keeps one for messages. The launchers use a Java runtime in `jre/` if there is one; `./gradlew windowsZip -PjreDir=PATH` copies a Windows runtime into the zip so it runs without Java installed.
+`platformZips` builds a zip per platform on any machine. On Windows, `Particle_Life-window.bat` starts without a console and `Particle_Life.bat` keeps one for messages. The launchers use a Java runtime in `jre/` if present; `./gradlew windowsZip -PjreDir=PATH` bundles a Windows runtime. `java -jar build/libs/Particle_Life-all.jar` runs one jar with all libraries of this platform.
+
+**Options.** `--help` lists every option with range and default. The ones that change results are `--particles`, `--types` (1 to 32), `--preset`, `--matrix FILE`, `--layout`, `--type-layout`, `--scene NAME|FILE`, `--seed`, `--law`, `--rmax`, `--beta`, `--half-life`, `--force-scale`, `--dt`, `--auto-dt`, `--no-wrap` and `--threads`. Others set the look (`--style`, `--palette`, `--trails`, `--bloom`, `--size WxH`, `--fullscreen`), write output (`--screenshot`, `--record DIR`, `--frames`) or print information (`--list`, `--version`). `--benchmark STEPS --warmup N` times the physics alone.
+
+Names match by their letters and digits, so `--law "rotator attr"` and `--preset "Fully Random"` work. Bad values, unknown names and unreadable files end the program with a message and exit status 2. Defaults: 10 000 particles, 6 types, $r_{\max} = 0.03$, $\beta = 0.3$, $t_{1/2} = 0.04$ s, $k = 40$, $\Delta t = 0.01$ s. The program supports up to 500 000 particles and 32 types.
 </TextBlock>
 
-### Command-Line Options
+### Presets and file formats
 
 <TextBlock size="base" maxWidth="3xl" isProse={true} invertInDark={true}>
-`--help` lists every option with its range and default. World: `--particles N`, `--types K` (1 to 32), `--preset NAME`, `--matrix FILE`, `--layout NAME`, `--type-layout NAME`, `--scene NAME|FILE`, `--seed S`. Physics: `--law NAME`, `--rmax R`, `--beta B`, `--half-life T`, `--force-scale K`, `--dt SECONDS`, `--auto-dt`, `--steps-per-frame N`, `--no-wrap`, `--threads T`. Look: `--style NAME`, `--palette NAME`, `--palettes DIR`, `--particle-size R`, `--trails`, `--trail-persistence P`, `--bloom`, `--size WxH`, `--ui-scale F`, `--fullscreen`, `--no-vsync`, `--hide-gui`, `--advanced`. Output: `--frames N`, `--screenshot FILE`, `--record DIR`, `--benchmark STEPS`, `--warmup N`. Information: `--list` (presets, layouts, laws, styles, palettes and scenes), `--version`, `--help`.
+- **Matrix presets:** random, symmetric, chains, chains-2 (pulled by the next type, pushed by the previous), chains-3 (random chains), snakes, predator-prey, cells, zero.
+- **Layouts** place particles (uniform, ring, spiral, colour-wheel and more) and assign types (random, balanced, stripes, sectors, rings...). `--list` shows every preset, layout, law, style, palette and scene.
+- **Styles:** disc, glow, ring, comet, speed, speed-fade, white, flat. There are twelve palettes, including a colour-blind-safe one (okabe-ito).
+- **Scenes:** cells, chains, snakes, hunters, beads, rings, comets. A scene is a seed with a preset and settings, so it gives the same system on every machine.
 
-Names match by their letters and digits, so `--law "rotator attr"`, `--layout "color wheel"` and `--preset "Fully Random"` work. Bad values, unknown names (the message lists the valid ones) and unreadable files end the program with a message and exit status 2. The defaults are 10,000 particles, 6 types, $r_{\max} = 0.03$, $\beta = 0.3$, $t_{1/2} = 0.04$ s, $k = 40$ and $\Delta t = 0.01$ s.
-</TextBlock>
+A **matrix** (clipboard and `--matrix`) has one row per line. Reading is forgiving: spaces, commas, semicolons and brackets separate entries, and non-numeric words are skipped, so `[[1, 0.25], [0, 1]]` works. The count must be a perfect square of at most $32^2$ and every entry in $[-10, 10]$.
 
-### Presets and Layouts
+A **palette** file (`*.map`) has one colour per line, `R G B` with integers 0 to 255 or `#rrggbb`. Colours are spread evenly and interpolated, and type $i$ of $n$ takes the colour at $(i + \tfrac12)/n$.
 
-<TextBlock size="base" maxWidth="3xl" isProse={true} invertInDark={true}>
-Matrix presets: random, symmetric, chains, chains-2 (directed chains: pulled by the next type, pushed by the previous one), chains-3 (random chains), snakes, predator-prey, cells, zero. Position layouts: uniform, centered, gaussian, disk, ring, line, spiral, and rainbow-ring, colour-wheel, colour-battle and rainbow-spiral, which also assign the types. Type layouts: random, balanced, stripes, sectors, rings, randomize-10, rotate, flip, more-of-first. Palettes: hue wheel, perceptual (constant OKLCH lightness), neon, ember, lagoon, candy, meadow, rainbow-smooth-12, rainbow-sunset, yuv-to-rgb-curves-002 and -003, okabe-ito. Scenes: cells, chains, snakes, hunters, beads, rings, comets; a scene is a seed with a preset and settings, so it gives the same system on every machine.
-</TextBlock>
+A **scene** file (`--scene`, `Ctrl+S`) has `key = value` lines such as `particles`, `types`, `seed`, `preset`, `law`, `rmax`, `style` and `matrix` (rows separated by `;`). A saved scene holds every key and reproduces the run; unknown keys and bad values are errors that name the line.
 
-### File Formats
-
-<TextBlock size="base" maxWidth="3xl" isProse={true} invertInDark={true}>
-A **matrix** (clipboard and `--matrix`) is written one row per line with six decimals. Reading is forgiving: spaces, commas, semicolons and brackets separate entries and words that are not numbers are skipped, so `[[1, 0.25], [0, 1]]` is accepted; the count of numbers must be a perfect square of at most $32^2$ and every entry must lie in $[-10, 10]$, otherwise the text is rejected with a reason. A **palette** file (`*.map`) has one colour per line, `R G B` with integers from 0 to 255 or `#rrggbb`; the colours are spread evenly and interpolated, and type $i$ of $n$ takes the colour at $(i + \tfrac12)/n$. A **scene** file (`--scene`, `Ctrl+S`) has `key = value` lines such as `particles`, `types`, `seed`, `preset`, `law`, `rmax`, `style` and `matrix` (rows separated by `;`); a scene saved by the program holds all keys and reproduces the run, and unknown keys or bad values are errors that name the line. Screenshots and recordings are PNG files, written to a temporary name and moved into place.
-</TextBlock>
-
-### Safety
-
-<TextBlock size="base" maxWidth="3xl" isProse={true} invertInDark={true}>
-Every file read from outside must be a regular UTF-8 text file without NUL characters and within a size limit (1 MiB; 256 KiB for palettes and scenes; at most 256 palette files and 4096 colours per palette), numbers must be finite and inside their range, names must match a known value, and nothing is evaluated. The program supports up to 500,000 particles and 32 types, and writes only the files you ask for.
-</TextBlock>
-
-### Performance
-
-<TextBlock size="base" maxWidth="3xl" isProse={true} invertInDark={true}>
-The cost of a step is about the number of particles times the number of neighbours in reach, so clustered states cost more than the uniform start. Walking the particles in cell order, shifted neighbour cells instead of per-pair wrapping tests, accelerations kept in cell order and a parallel integration step cut the CPU time of a 10,000-particle run by about a fifth on a single thread (5.3 s to 4.2 s for 300 steps) and, with the integration step spread over the threads, roughly halve the time per step with four threads on a busy shared machine (49 ms to 23 ms). `--benchmark` with `--warmup` measures the physics alone. A GPU path was not added: the OpenGL 3.3 context has no compute shaders, and machines without a GPU, including virtual displays, would not gain from one.
-</TextBlock>
-
-### Tests
-
-<TextBlock size="base" maxWidth="3xl" isProse={true} invertInDark={true}>
-`./gradlew test` runs the JUnit 5 tests, compiled with `-Xlint:all -Werror`: torus wrapping and distances; the eight force laws (core values, peaks, continuity, cut-off, inverse laws, rotators, gravity); the neighbour grid against a brute-force pair search for grids from 1 x 1 to 33 x 33 and its shifted neighbour cells; grid force sums against brute-force sums for every law; bit-identical runs for one seed with 1, 3 and 4 threads and a pinned result that is the same on JDK 17 and 21; one integration step against the formula; the friction half-life; zero total force and exactly decaying momentum for symmetric matrices; chasing, spinning and gravitating pairs; wrapping and walls; cursor shapes; layouts, type layouts and presets; the matrix text and scene formats with their error messages; bounded and atomic file access; palettes; every command-line option; and the keys documented in the README.
+Files read from outside must be regular UTF-8 text without NUL characters, at most 1 MiB (256 KiB for palettes and scenes; at most 256 palette files and 4096 colours per palette). Screenshots and recordings are PNG files.
 </TextBlock>
 
 <Aside type="tip">
-Lower the friction half-life for calm, crystal-like structures, or raise it for lively, chaotic swarms. The chains, cells and predator-prey presets are good starting points; then click a few matrix cells and watch the creatures change. Try the swirl law with a chains matrix, or the comet style with trails.
+Shorten the friction half-life for calm, crystal-like structures and lengthen it for lively swarms. Start from the chains, cells or predator-prey presets, then click a few matrix cells and watch the creatures change. The swirl law with a chains matrix is a good one to try.
 </Aside>

@@ -1,64 +1,42 @@
 ---
 title: Introduction
-description: What the Math-Problems repository contains, how it is organised and how to find your way around this site.
+description: What the Math-Problems repository contains and how to find your way around this site.
 ---
 
 import RepoFacts from '../../../components/RepoFacts.astro'
 import { Card, CardGrid } from '../../../components/components'
 
-Math-Problems is a collection of programs that implement mathematics. Some are small and
-classical, such as Euclid's algorithm, sieves for primes and the Quine–McCluskey method for
-minimising Boolean functions. Others are full simulations: strange attractors integrated with
-Runge–Kutta, escape-time fractals rendered on every CPU core, continuous cellular automata, swarm
-optimisers and slime-mould transport networks. Every program can be built and run, and every one
-has a page here that explains the mathematics behind it.
+Math-Problems is a collection of programs that implement mathematics. Some are small and classical: Euclid's algorithm, prime sieves, the Quine–McCluskey method. Others are full simulations: strange attractors integrated with Runge–Kutta, fractals rendered on every CPU core, continuous cellular automata, swarm optimisers, slime-mould networks. Every program builds and runs, and every one has a page here explaining its mathematics.
 
-## How the repository is organised
+## How it is organised
 
-Each project is a directory with its own build and a `project.yaml` manifest that records what it
-is: its mathematical domain, the concepts it implements, its languages, how to build, run and test
-it, its licence, and where it came from when it is based on someone else's work. This site is
-generated from those manifests, so the sidebar, the project facts on every page, the concept pages
-and the knowledge graph always agree with the code.
+Each project is a directory with its own build and a `project.yaml` manifest: its mathematical domain, the concepts it implements, its languages, how to build, run and test it, and its licence. This site is generated from those manifests, so the sidebar, the facts on every page, the concept pages and the knowledge graph always agree with the code.
 
 <CardGrid>
   <Card title="Browse by domain" icon="layers">
-    The sidebar groups projects by area of mathematics, from number theory to complex systems.
-    [The Math-Problems Journey](/journey-intro/) suggests an order.
+    The sidebar groups projects by area of mathematics. [The Journey](/journey-intro/) suggests an order.
   </Card>
   <Card title="Follow a concept" icon="sigma">
-    [Concept pages](/concepts/) collect every project that uses an idea such as the Lorenz system,
-    modular exponentiation or Lévy flights.
+    [Concept pages](/concepts/) list every project that uses an idea, such as the Lorenz system or modular exponentiation.
   </Card>
   <Card title="See the connections" icon="graph">
-    The [knowledge graph](/graph/) shows projects, concepts and domains together; hover a node to
-    see its neighbourhood.
+    The [knowledge graph](/graph/) shows projects, concepts and domains together.
   </Card>
   <Card title="Build and run" icon="terminal">
-    The [quickstart](/getting-started/quickstart/) shows the task runner that builds, tests and runs
-    any project from its manifest.
+    The [quickstart](/getting-started/quickstart/) builds, tests and runs any project from its manifest.
   </Card>
 </CardGrid>
 
 ## Languages and tools
 
-The projects are written in the language that suits them, so the repository is deliberately
-multilingual. Counted from the manifests:
+The projects use the language that suits them. Counted from the manifests:
 
 <RepoFacts />
 
-The programs run on Linux; most also build on macOS and Windows. Each project page lists the
-system packages its build needs.
+The programs run on Linux; most also build on macOS and Windows. Each project page lists the system packages its build needs.
 
 ## Reading a project page
 
-A project page starts with a facts panel: the domain, whether the build works, the languages,
-the build system and the licence,
-then links to the source and to the concepts the project implements. The body explains the
-mathematics and the implementation. At the end of the page you will find the exact commands to
-build, run and test the project, related projects, and a small map of the project's neighbourhood in
-the knowledge graph.
+A project page opens with a facts panel (domain, build status, languages, build system, licence, source and concepts), then an interactive explorer or demo where one exists. The body explains the mathematics and the algorithm. The page ends with the exact commands to build, run and test the project, related projects and a map of its neighbourhood in the graph.
 
-Mathematics is typeset with KaTeX, definitions and theorems are numbered, and code blocks can be
-copied with one click. The [writing guide](/getting-started/writing-pages/) shows every component a
-page can use.
+Mathematics is typeset with KaTeX, definitions and theorems are numbered, and code blocks copy with one click. The [writing guide](/getting-started/writing-pages/) lists the components a page can use.

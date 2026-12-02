@@ -1,9 +1,9 @@
 ---
 title: Lenia
-description: A cellular automaton with continuous states, space and time, in the browser, in NumPy and in Octave, with a catalogue of 63 creatures, 19 live statistics, 3D plots and a Game of Life rule.
+description: A cellular automaton with continuous states, space and time, in the browser, NumPy and Octave, with 63 catalogued creatures.
 ---
 
-import { GroupName, TextBlock, ControlsTable, Aside, Steps, Card, CardGrid, Album } from '../../../components/components'
+import { GroupName, TextBlock, Album, Tabs, TabItem } from '../../../components/components'
 
 export const appImages = [
   { src: '/imgs/lenia/web.png', alt: 'The browser app following a snail creature, with the creature gallery on the right', caption: 'The page: the world, controls and the catalogue gallery.' },
@@ -21,251 +21,137 @@ export const appImages = [
 </div>
 
 <TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
-Lenia is a cellular automaton in which every cell holds a real number between 0 and 1, every cell looks at a smooth ring-shaped neighbourhood many cells wide, and the world changes by small increments. Under the right rules the field organises itself into creatures: compact patterns that keep their shape and mass while they glide, circle, rotate or pulse. The project computes the same model three ways, in an interactive browser page, in a NumPy package with a command line and two notebooks, and in Octave functions with an interactive window, and ships a catalogue of 63 creatures in six families that its own search found in random soups, plus the classic patterns of Conway's Game of Life, which is a Lenia rule too.
+In Lenia every cell holds a number between 0 and 1, looks at a smooth ring-shaped neighbourhood many cells wide, and changes by small steps. Under the right rules the field organises itself into creatures that keep their shape while they glide, circle, rotate or pulse. The model runs in the browser, in NumPy and in Octave, with 63 creatures found by random search, including the classic patterns of Conway's Game of Life, which is a Lenia rule too.
 </TextBlock>
 
 <Album images={appImages} />
 
-<Aside type="note">
-The source, with tests, is in [Math_Chaos/Lenia](https://github.com/ibra-kdbra/Math-Problems/tree/main/Math_Chaos/Lenia).
-</Aside>
-
-## The Mathematics
+## The mathematics
 
 <TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
-The world is a grid $A$ of values in $[0, 1]$ that wraps round at its edges. One time step convolves the world with a kernel $K$ and applies a growth map $G$:
+The world is a grid $A$ of values in $[0, 1]$ that wraps at its edges. One step convolves it with a kernel $K$ and applies a growth map $G$:
 
 $$
 U = K * A, \qquad A \leftarrow \operatorname{clip}\big(A + \Delta t\, G(U),\ 0,\ 1\big)
 $$
 
-This is an explicit Euler step of $\partial A / \partial t = G(K * A)$. The kernel radius $R$ sets the spatial resolution and $T = 1/\Delta t$ the temporal one: a creature enlarged $k$ times (every cell becomes a $k \times k$ block) behaves the same under radius $kR$.
+This is an Euler step of $\partial A / \partial t = G(K * A)$. The kernel radius $R$ sets the spatial resolution and $T = 1/\Delta t$ the temporal one: a creature enlarged $k$ times behaves the same under radius $kR$.
 </TextBlock>
 
-### The Kernel
+### The kernel
 
 <TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
-With $r = |d| / R$ the distance of an offset $d$ in units of $R$, the interval $[0, 1)$ is cut into $B$ equal rings with heights $\beta_1, \dots, \beta_B$ (the "peaks"), and ring $i$ holds a copy of a core function $c$:
+Let $r = |d| / R$ be the distance of an offset $d$ in units of $R$. The interval $[0, 1)$ is cut into $B$ equal rings with heights $\beta_1, \dots, \beta_B$, and each ring holds a copy of a core function $c$:
 
 $$
-K_s(r) = \beta_i\, c\big(Br - (i - 1)\big) \quad \text{for } \tfrac{i-1}{B} \le r < \tfrac{i}{B}
-$$
-
-$$
+K_s(r) = \beta_i\, c\big(Br - (i - 1)\big) \quad \text{for } \tfrac{i-1}{B} \le r < \tfrac{i}{B}, \qquad
 K(d) = \frac{K_s(|d|/R)}{\sum_{d'} K_s(|d'|/R)}
 $$
 
-The cores vanish at $r = 0$ and $r = 1$ and equal 1 at $r = 1/2$: polynomial $(4r(1-r))^4$, exponential $\exp\big(4 - 1/(r(1-r))\big)$, or rectangle (1 on $[1/4, 3/4]$). A fourth kernel, life, is the $3 \times 3$ Moore neighbourhood with weight 1 for the eight neighbours and $1/2$ for the cell. Because $K$ sums to 1, the potential $U(x)$ is a weighted average of the neighbourhood of $x$, and a uniform world has $U = A$.
+Cores vanish at $r = 0$ and $r = 1$ and equal 1 at $r = 1/2$: polynomial $(4r(1-r))^4$, exponential $\exp\big(4 - 1/(r(1-r))\big)$, or rectangle (1 on $[1/4, 3/4]$). A fourth kernel, life, is the $3 \times 3$ Moore neighbourhood with weight 1 for the eight neighbours and $1/2$ for the cell. Since $K$ sums to 1, the potential $U$ is a weighted average of the neighbourhood.
 </TextBlock>
 
-### The Growth Map
+### The growth map
 
 <TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
-$G$ is $+1$ when the neighbourhood density $U$ is close to $\mu$ and $-1$ when it is far from it; $\sigma$ sets the width of the band:
+$G$ is $+1$ when the potential $U$ is near $\mu$ and $-1$ when it is far; $\sigma$ sets the width of the band:
 
 $$
-G_{\text{poly}}(u) = 2\max\Big(0,\ 1 - \frac{(u-\mu)^2}{9\sigma^2}\Big)^4 - 1
-$$
-
-$$
+G_{\text{poly}}(u) = 2\max\Big(0,\ 1 - \frac{(u-\mu)^2}{9\sigma^2}\Big)^4 - 1, \qquad
 G_{\text{gauss}}(u) = 2e^{-(u-\mu)^2/2\sigma^2} - 1
 $$
 
-and the rectangle map is $+1$ for $|u - \mu| \le \sigma$, $-1$ otherwise. The polynomial map is exactly $-1$ beyond $3\sigma$ from $\mu$.
+The rectangle map is $+1$ for $|u - \mu| \le \sigma$ and $-1$ otherwise. The polynomial map is exactly $-1$ beyond $3\sigma$ from $\mu$.
 </TextBlock>
 
-### Game of Life as a Lenia Rule
+### Game of Life as a Lenia rule
 
 <TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
-With the Moore kernel a cell with $n$ live neighbours has potential $u = (n + A/2)/8.5$. The rectangle growth map with $\mu = 3/8.5$ and $\sigma = 0.75/8.5$ is $+1$ exactly for $n + A/2 \in [2.25, 3.75]$, that is $n = 3$ for a dead cell and $n = 2, 3$ for a live one. With $\Delta t = 1$ the clipped update is one generation of Conway's rule; the tests compare it with the usual neighbour-counting code.
+With the Moore kernel, a cell with $n$ live neighbours has potential $u = (n + A/2)/8.5$. The rectangle map with $\mu = 3/8.5$ and $\sigma = 0.75/8.5$ is $+1$ exactly when $n + A/2 \in [2.25, 3.75]$: $n = 3$ for a dead cell, $n = 2, 3$ for a live one. With $\Delta t = 1$ the clipped update is one generation of Conway's rule, and the tests check it against ordinary neighbour counting.
 </TextBlock>
 
-### Convolution by FFT
+### Making it fast
 
 <TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
-On a torus the convolution is circular, so $K * A = \mathcal{F}^{-1}(\mathcal{F}K \cdot \mathcal{F}A)$. With the kernel centred on cell $(0, 0)$ and $K(d) = K(-d)$, its transform is real and computed once per rule; a step costs one forward and one inverse transform, $O(N \log N)$ for $N$ cells instead of $O(NR^2)$. The browser page has its own radix-2 FFT: the input is real, so only half of the columns are kept, two real rows share one complex transform, the first two butterfly passes are fused, and the data is transposed between the row and column passes.
-</TextBlock>
+**FFT.** On a torus the convolution is circular, so $K * A = \mathcal{F}^{-1}(\mathcal{F}K \cdot \mathcal{F}A)$. The kernel is centred on cell $(0, 0)$ and symmetric, so its transform is real and computed once per rule. A step then costs two transforms, $O(N \log N)$ for $N$ cells instead of $O(NR^2)$. The browser has its own radix-2 FFT.
 
-### Windowed Steps
-
-<TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
-Cells more than $R$ away from every non-zero cell have potential 0, so their growth is $G(0)$, and when $G(0) \le 0$ they stay 0. Only a window around the pattern (the shortest arc of rows and columns that holds it, which may straddle the edge, plus a margin $R$) needs the transform. A circular convolution in a window of at least span $+\, 2R$ cells equals the linear one, so the result equals the full step up to rounding. A creature in a 256 by 256 world then runs about 20 times faster, in a 512 by 512 world about 40 times; a full world (a soup) uses the full transform.
+**Windowed steps.** Cells more than $R$ from every non-zero cell have potential 0 and growth $G(0)$; when $G(0) \le 0$ they stay 0. Only a window around the pattern (the shortest arc of rows and columns that holds it, which may straddle the edge, plus a margin $R$) needs the transform. A circular convolution in a window of at least span $+\, 2R$ cells equals the linear one, so the result matches the full step up to rounding. A creature in a 256 × 256 world runs about 20 times faster this way, in 512 × 512 about 40 times. A full world such as a soup uses the full transform.
 </TextBlock>
 
 ### Measurements
 
 <TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
-The mass is $m = \sum A$; the kernel sums to 1, so the potential has the same total as the world. The centre of mass on the torus is a circular mean: row $y$ of $H$ becomes the angle $2\pi y / H$ and the centre row is
+The mass is $m = \sum A$. The centre of mass on the torus is a circular mean: row $y$ of $H$ becomes the angle $2\pi y / H$, and the centre row is
 
 $$
-\frac{H}{2\pi}\arg \sum_y \Big(\sum_x A_{yx}\Big) e^{2\pi i y / H}
+\frac{H}{2\pi}\arg \sum_y \Big(\sum_x A_{yx}\Big) e^{2\pi i y / H},
 $$
 
-likewise for columns. From it come speed, heading, turning rate, the radius of gyration $\sqrt{\sum A\,|x - c|^2 / m}$, the mass asymmetry about the heading axis, skewness along the heading and kurtosis of the distance. The rotation rate follows the angular moment $Z_m = \sum A\, r\, e^{im\theta} / \sum A$, whose argument advances by $m\alpha$ when the pattern turns by $\alpha$. In all there are 19 statistics, the same in the page, the package and the Octave script: step, time, mass, mass change rate, peak, area, mass density, growth area, growth density, centre row and column, speed, heading, turning rate, rotation rate, radius of gyration, mass asymmetry, skewness and kurtosis.
+and likewise for columns. The rotation rate follows the angular moment $Z_m = \sum A\, r\, e^{im\theta} / \sum A$, whose argument advances by $m\alpha$ when the pattern turns by $\alpha$.
+
+All 19 statistics are the same in the page, the package and the Octave script: step, time, mass, mass change rate, peak, area, mass density, growth area, growth density, centre row and column, speed, heading, turning rate, rotation rate, radius of gyration, mass asymmetry, skewness and kurtosis.
 </TextBlock>
 
 ## Creatures
 
 <TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
-`creatures.json` (format `lenia-creatures/1`) stores each creature with its rule, its size and its cells as base64 bytes (value = byte / 255), its kind, family and speed, and the search run that found it. The search, `python -m lenia discover`, fills a disc with random values under a fixed rule, runs it for 1500 steps, splits what is left into connected patterns, and runs each pattern alone for 2000 steps. A pattern is kept when its mass varies by less than 15 % over the last 400 steps, it stays in one piece and its radius of gyration stays below $1.6R$; the catalogue stores it as it looks after those 2000 steps.
+`creatures.json` (format `lenia-creatures/1`) stores each creature's rule, size, cells (base64 bytes, value = byte / 255), kind, family, speed and the search run that found it. `python -m lenia discover` fills a disc with random values under a fixed rule, runs 1500 steps, splits the rest into connected patterns and runs each alone for 2000 steps. A pattern is kept when its mass varies by less than 15 % over the last 400 steps, it stays in one piece and its radius of gyration stays below $1.6R$.
 
-Kinds come from nine snapshots 50 steps apart. A glider's centre of mass travels faster than $0.01R$ per unit time, mostly in one direction; an orbiter travels as fast but circles round a point. A rotator stays in place and turns steadily. A stationary pattern keeps its power spectrum $|\mathcal{F}A|^2$ (which ignores position) to within 1.5 %; an oscillator keeps changing shape in place. The six families group the rules: Plain (one polynomial ring, 27 creatures), Smooth (exponential core or gaussian growth, 6), Sharp (rectangle core or growth, 5), Rings (several rings, $R = 13$, 6), Wide (several rings, $R = 18$, 10) and Life (9). Files loaded from outside are validated strictly: sizes, ranges, names and base64 are checked and unknown fields dropped.
-</TextBlock>
+The kind comes from nine snapshots 50 steps apart:
 
-<TextBlock size="base" maxWidth="3xl" isProse={true} invertInDark={true}>
-All Lenia creatures have $\Delta t = 0.1$, Life has 1; speeds are in cells per unit time (along the path for an orbiter). The full table, with every rule, is in the README.
-</TextBlock>
+| Kind | Count | Behaviour |
+|---|---|---|
+| Glider | 26 | centre of mass travels faster than $0.01R$ per unit time, mostly in one direction |
+| Orbiter | 11 | travels as fast but circles round a point |
+| Rotator | 5 | stays in place and turns steadily |
+| Stationary | 8 | keeps its power spectrum $\lvert\mathcal{F}A\rvert^2$ to within 1.5 % |
+| Oscillator | 13 | keeps changing shape in place |
+
+Six families group the rules: Plain (one polynomial ring, 27), Smooth (exponential core or gaussian growth, 6), Sharp (rectangle core or growth, 5), Rings (several rings, $R = 13$, 6), Wide (several rings, $R = 18$, 10) and Life (9). Every Lenia creature has $\Delta t = 0.1$ and Life has 1. Speeds are in cells per unit time.
 
 | Creature | Kind | Family | $R$ | $\mu$ | $\sigma$ | Speed |
-| --- | --- | --- | --- | --- | --- | --- |
-| Comet (`comet`) | glider | Plain | 13 | 0.16 | 0.016 | 6.03 |
-| Spark (`spark`) | glider | Plain | 13 | 0.12 | 0.012 | 6.59 |
-| Tandem (`tandem`) | glider | Plain | 13 | 0.12 | 0.012 | 6.45 |
-| Sail (`sail`) | glider | Smooth | 13 | 0.15 | 0.016 | 6.14 |
-| Catamaran (`catamaran`) | glider | Smooth | 13 | 0.15 | 0.016 | 6.20 |
-| Snail (`snail`) | orbiter | Plain | 13 | 0.15 | 0.02 | 1.41 |
-| Dart (`dart`) | glider | Sharp | 13 | 0.15 | 0.02 | 8.78 |
-| Hook (`hook`) | orbiter | Sharp | 13 | 0.25 | 0.045 | 1.10 |
-| Lantern (`lantern`) | glider | Sharp | 13 | 0.15 | 0.015 | 6.08 |
-| Seed (`seed`) | glider | Rings | 13 | 0.26 | 0.035 | 0.59 |
-| Target (`target`) | glider | Wide | 18 | 0.28 | 0.042 | 0.61 |
-| Halo (`halo`) | stationary | Plain | 13 | 0.15 | 0.02 | – |
-| Cog (`cog`) | stationary | Wide | 18 | 0.24 | 0.042 | – |
-| Trefoil (`trefoil`) | rotator | Wide | 18 | 0.28 | 0.03 | – |
-| Carousel (`carousel`) | rotator | Wide | 18 | 0.32 | 0.042 | – |
-| Star (`star`) | oscillator | Rings | 13 | 0.2 | 0.025 | – |
-| Flicker (`flicker`) | oscillator | Plain | 13 | 0.16 | 0.021 | – |
-| Arrow (`arrow`) | glider | Smooth | 13 | 0.13 | 0.012 | 6.44 |
-| Drift (`drift`) | glider | Plain | 13 | 0.14 | 0.012 | 5.84 |
-| Gust (`gust`) | glider | Smooth | 13 | 0.12 | 0.014 | 7.05 |
-| Kite (`kite`) | glider | Smooth | 13 | 0.12 | 0.014 | 7.02 |
-| Skiff (`skiff`) | glider | Plain | 13 | 0.14 | 0.016 | 6.94 |
-| Wisp (`wisp`) | glider | Plain | 13 | 0.15 | 0.017 | 6.74 |
-| Javelin (`javelin`) | glider | Plain | 13 | 0.15 | 0.017 | 6.74 |
-| Meteor (`meteor`) | glider | Plain | 13 | 0.16 | 0.016 | 6.10 |
-| Raft (`raft`) | glider | Smooth | 13 | 0.15 | 0.018 | 6.64 |
-| Falcon (`falcon`) | glider | Plain | 13 | 0.16 | 0.017 | 6.30 |
-| Sprite (`sprite`) | glider | Plain | 13 | 0.15 | 0.018 | 6.98 |
-| Pennant (`pennant`) | glider | Plain | 13 | 0.16 | 0.019 | 6.73 |
-| Cutter (`cutter`) | glider | Sharp | 13 | 0.15 | 0.02 | 8.78 |
-| Courier (`courier`) | glider | Plain | 13 | 0.16 | 0.019 | 6.75 |
-| Lancer (`lancer`) | glider | Plain | 13 | 0.17 | 0.018 | 6.16 |
-| Whirl (`whirl`) | orbiter | Plain | 13 | 0.14 | 0.019 | 1.54 |
-| Loop (`loop`) | orbiter | Plain | 13 | 0.14 | 0.019 | 1.59 |
-| Eddy (`eddy`) | orbiter | Plain | 13 | 0.16 | 0.021 | 1.27 |
-| Orbit (`orbit`) | orbiter | Plain | 13 | 0.15 | 0.02 | 1.46 |
-| Spiral (`spiral`) | orbiter | Plain | 13 | 0.15 | 0.02 | 1.42 |
-| Curl (`curl`) | orbiter | Plain | 13 | 0.15 | 0.021 | 1.49 |
-| Roundabout (`roundabout`) | orbiter | Plain | 13 | 0.15 | 0.021 | 1.49 |
-| Lasso (`lasso`) | orbiter | Plain | 13 | 0.16 | 0.024 | 1.40 |
-| Crescent (`crescent`) | orbiter | Sharp | 13 | 0.25 | 0.045 | 1.10 |
-| Pulse (`pulse`) | oscillator | Rings | 13 | 0.2 | 0.025 | – |
-| Throb (`throb`) | oscillator | Rings | 13 | 0.26 | 0.035 | – |
-| Beacon (`beacon`) | oscillator | Rings | 13 | 0.26 | 0.035 | – |
-| Metronome (`metronome`) | oscillator | Wide | 18 | 0.32 | 0.042 | – |
-| Bellows (`bellows`) | oscillator | Wide | 18 | 0.24 | 0.03 | – |
-| Heartbeat (`heartbeat`) | oscillator | Wide | 18 | 0.28 | 0.042 | – |
-| Pinwheel (`pinwheel`) | rotator | Wide | 18 | 0.24 | 0.028 | – |
-| Turbine (`turbine`) | rotator | Wide | 18 | 0.28 | 0.03 | – |
-| Gyre (`gyre`) | rotator | Wide | 18 | 0.32 | 0.042 | – |
-| Lens (`lens`) | stationary | Plain | 13 | 0.12 | 0.012 | – |
-| Coin (`coin`) | stationary | Plain | 13 | 0.14 | 0.016 | – |
-| Anvil (`anvil`) | stationary | Plain | 13 | 0.15 | 0.018 | – |
-| Medallion (`medallion`) | stationary | Rings | 13 | 0.26 | 0.035 | – |
-| Life glider (`life-glider`) | glider | Life | 1 | 0.3529 | 0.08824 | 0.35 |
-| Lightweight spaceship (`life-lwss`) | glider | Life | 1 | 0.3529 | 0.08824 | 0.51 |
-| Blinker (`life-blinker`) | oscillator | Life | 1 | 0.3529 | 0.08824 | – |
-| Toad (`life-toad`) | oscillator | Life | 1 | 0.3529 | 0.08824 | – |
-| Life beacon (`life-beacon`) | oscillator | Life | 1 | 0.3529 | 0.08824 | – |
-| Pulsar (`life-pulsar`) | oscillator | Life | 1 | 0.3529 | 0.08824 | – |
-| Pentadecathlon (`life-pentadecathlon`) | oscillator | Life | 1 | 0.3529 | 0.08824 | – |
-| Block (`life-block`) | stationary | Life | 1 | 0.3529 | 0.08824 | – |
-| Beehive (`life-beehive`) | stationary | Life | 1 | 0.3529 | 0.08824 | – |
+|---|---|---|---|---|---|---|
+| `comet` | glider | Plain | 13 | 0.16 | 0.016 | 6.03 |
+| `dart` | glider | Sharp | 13 | 0.15 | 0.02 | 8.78 |
+| `snail` | orbiter | Plain | 13 | 0.15 | 0.02 | 1.41 |
+| `trefoil` | rotator | Wide | 18 | 0.28 | 0.03 | – |
+| `halo` | stationary | Plain | 13 | 0.15 | 0.02 | – |
+| `star` | oscillator | Rings | 13 | 0.2 | 0.025 | – |
+| `life-glider` | glider | Life | 1 | 0.3529 | 0.08824 | 0.35 |
 
-## Platform Support
-
-<CardGrid>
-  <Card title="Browser" icon="seti:javascript">
-    A gallery of 63 creatures, rule controls with four kernels and three growth maps, a beta cube, drawing, zoom and pan, 19 live statistics, 3D surfaces and trajectories, PNG, GIF, WebM, CSV and pattern export, shareable links. Plain JavaScript with no libraries; works offline from file://.
-  </Card>
-  <Card title="Python" icon="seti:python">
-    The `lenia` package (NumPy, matplotlib): model with a windowed step, statistics, 3D figures, catalogue with validation, creature search, a command line and two notebooks.
-  </Card>
-  <Card title="Octave" icon="setting">
-    `lenia_run`, `lenia_gui` (an interactive window), `lenia_stats` and `lenia_kind` for GNU Octave 7+ or MATLAB.
-  </Card>
-</CardGrid>
-
-## Browser Controls
-
-<ControlsTable
-  controls={[
-    { key: "Space", description: "Play or pause" },
-    { key: "N", description: "One step (also the Right arrow)" },
-    { key: "R / S / C", description: "Put the creature back / random soup / clear" },
-    { key: "[ ]", description: "Previous or next creature" },
-    { key: "T / M / Y", description: "Rotate / mirror / flip the creature" },
-    { key: "V / K", description: "Next view (cells, potential, growth, kernel) / next colour map" },
-    { key: "F", description: "Follow the centre of mass" },
-    { key: "+ -", description: "More or fewer steps per frame (1 to 32)" },
-    { key: "Z / X / 0", description: "Zoom in / out / show the whole world" },
-    { key: "Shift + arrows", description: "Move the pattern one cell (Alt: ten)" },
-    { key: "P / G / W", description: "PNG / GIF recording / WebM recording" },
-    { key: "L", description: "Copy a link to this state" },
-    { key: "1 to 7", description: "Choose a panel" },
-    { key: "? or H", description: "Help dialog" },
-  ]}
-/>
-
-<TextBlock size="base" maxWidth="3xl" isProse={true} invertInDark={true}>
-The seven panels are Creature (gallery, scale, rotate, mirror, flip, turn by any angle, mouse tools), Rule (all parameters, a Game of Life preset, kernel and growth plots, the formulas with numbers), Statistics (19 measures, the estimated kind, three plots, CSV), 3D (surface of a field or trajectory of three statistics; drag to turn, wheel or pinch to zoom), Beta cube (ring heights; click a dot to load that creature), Files (export, import with validation, creatures kept in the browser, the link) and About. The world is drawn tiled: zoom with the wheel or pinch, pan with the right button, Shift and drag or two fingers. The canvas follows the device pixel ratio, and the layout works at phone width.
+The Life family holds the glider, lightweight spaceship, blinker, toad, beacon, pulsar, pentadecathlon, block and beehive. The README lists all 63 with their rules. Files loaded from outside are validated strictly: sizes, ranges, names and base64 are checked and unknown fields dropped.
 </TextBlock>
 
-## Getting Started
+## In the browser
 
-### Browser
+The page has seven panels (Creature, Rule, Statistics, 3D, Beta cube, Files, About). Press `?` for the keys. Pick a creature, rotate, mirror or scale it, change $\mu$, $\sigma$ and $R$, and copy a link to share the state. In the beta cube, the first three ring heights span a cube and every creature is a dot; click one to load it.
 
-<Steps>
-1. **Open the page**
-   Open `Math_Chaos/Lenia/web/index.html` in a browser, or serve it with `python3 -m http.server -d web 8000` from `Math_Chaos/Lenia` and open http://localhost:8000/.
+## Run it
 
-2. **Explore**
-   Pick a creature, scale, rotate or mirror it, change $\mu$, $\sigma$ and $R$, open the 3D and Statistics panels, and copy the link to share what you found.
-</Steps>
+<Tabs>
+  <TabItem label="Browser">
+    Open `Math_Chaos/Lenia/web/index.html`, or from `Math_Chaos/Lenia` run `python3 -m http.server -d web 8000` and open http://localhost:8000/. It is plain JavaScript with no libraries and works offline.
+  </TabItem>
+  <TabItem label="Python">
+    From `Math_Chaos/Lenia`:
+    ```bash
+    python3 -m venv .venv && .venv/bin/pip install -r python/requirements.txt
+    cd python
+    ../.venv/bin/python -m lenia run comet --steps 500 --trajectory path.png --csv stats.csv
+    ```
+    `python -m lenia --help` lists `list`, `show`, `run`, `gallery`, `discover`, `life`, `validate`, `merge` and `export-js`. Two notebooks, `tour.ipynb` and `analysis.ipynb`, need `pip install jupyterlab`.
+  </TabItem>
+  <TabItem label="Octave">
+    From `Math_Chaos/Lenia/octave`, with GNU Octave 7+ or MATLAB:
+    ```bash
+    octave-cli --eval "lenia_run('comet', 300, 128)"
+    octave --no-gui --eval "lenia_gui('comet')"    # window with sliders for mu, sigma, dt
+    ```
+  </TabItem>
+</Tabs>
 
-### Python
+Tests: `.venv/bin/python -m pytest python` covers the model, statistics, catalogue and command line, and cross-checks the browser and Octave code against NumPy. `node --test 'web/test/*.test.js'` tests the browser modules (the page test is skipped without Playwright).
 
-<Steps>
-1. **Install**
-   From `Math_Chaos/Lenia`: `python3 -m venv .venv` and `.venv/bin/pip install -r python/requirements.txt`.
+## References
 
-2. **Run**
-   From `python/`: `../.venv/bin/python -m lenia run comet --steps 500 --trajectory path.png --csv stats.csv`; `python -m lenia --help` lists `list`, `show`, `run`, `gallery`, `discover`, `life`, `validate`, `merge` and `export-js`.
-
-3. **Notebooks**
-   `pip install jupyterlab`, then `jupyter lab python/tour.ipynb` or `python/analysis.ipynb` (statistics, 3D plots, rule scans, Game of Life).
-</Steps>
-
-### Octave and MATLAB
-
-<Steps>
-1. **Run**
-   From `Math_Chaos/Lenia/octave`: `octave-cli --eval "lenia_run('comet', 300, 128)"`.
-
-2. **Interact**
-   `octave --no-gui --eval "lenia_gui('comet')"` opens a window with a creature menu, buttons and sliders for $\mu$, $\sigma$ and $\Delta t$.
-</Steps>
-
-### Tests
-
-<Steps>
-1. **Python**
-   `.venv/bin/python -m pytest python` runs the model, statistics, catalogue, command line and notebook tests and cross-checks the browser and Octave code against NumPy.
-
-2. **JavaScript**
-   `node --test 'web/test/*.test.js'` tests the browser modules and the page in headless Chromium (skipped without Playwright).
-</Steps>
-
-<Aside type="tip">
-Try the beta cube: the dots show how the catalogue spreads over kernels, and loading a neighbour of a creature shows how a small change of the rings changes what survives.
-</Aside>
+- B. W.-C. Chan, *Lenia: Biology of Artificial Life*, Complex Systems 28(3), 251-286, 2019.

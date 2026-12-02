@@ -1,6 +1,6 @@
 ---
 title: Path Planning Algorithms
-description: Bidirectional RRT (RRT-Connect) and artificial potential field planners for a point robot among circular obstacles.
+description: Bidirectional RRT and artificial potential field planners for a point robot among discs or spheres, in 2-D and 3-D.
 ---
 
 import { GroupName, TextBlock, Album } from '../../../components/components'
@@ -23,248 +23,133 @@ export const pathPlanning3dImages = [
 </div>
 
 <TextBlock size="lg" maxWidth="3xl" weight="medium" isProse invertInDark>
-Two path planners for a point robot in a rectangular 2-D world with discs or a box-shaped 3-D world with spheres: Bi-Directional Rapidly-exploring Random Trees (Bi-RRT, in the RRT-Connect style) and the Artificial Potential Field (APF) method. Both are available as a small Python library, as command-line tools with GIF animations, and as a Streamlit app.
+Two planners for a point robot among discs (2-D) or spheres (3-D): a bidirectional random tree (Bi-RRT) that finds a way if one exists, given enough samples, and an artificial potential field (APF) that rolls downhill and can get stuck. Python library, command-line tools with GIF output, and a Streamlit app.
 </TextBlock>
 
 <Album title="Path Planning Visualizations" images={pathPlanningImages} columns={2} />
 
-## Algorithm Overview
+<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
+Every edge of a path is checked exactly: the distance from an obstacle's centre to the nearest point of the segment (projection parameter clamped to $[0, 1]$) must exceed its radius. The code works in any dimension, so 2-D and 3-D share it.
+</TextBlock>
+
+## Bi-directional RRT
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-Path planning determines a collision-free path from a start to a goal position. Here the robot is a point, obstacles are closed discs (3-D: balls), and every edge of a path is checked exactly against every obstacle: the distance from the centre to the nearest point of the segment (the projection parameter clamped to [0, 1]) must exceed the radius. All of it is written for any dimension, so 2-D and 3-D share one implementation.
+Two trees grow, one from the start and one from the goal, and try to join. Samples are uniform in the world, $q_{rand} \sim U(C)$, and a tree steps from its nearest node toward the sample:
+
+$$
+q_{new} = q_{near} + \alpha\,\frac{q_{rand} - q_{near}}{\lVert q_{rand} - q_{near}\rVert}
+$$
+
+with step size $\alpha$ (a sample closer than $\alpha$ is added as it is). Each iteration:
+
+1. **Sample** a uniform random point, or with probability `goal_bias` the root of the other tree.
+2. **Extend** the active tree from its nearest node toward the sample by at most one step, if the edge is collision-free.
+3. **Connect**: the other tree extends greedily toward the new node until it is blocked or reaches it, which joins the trees.
+4. **Swap** the roles of the trees.
+5. **Extract** the path once joined: follow parent links from the start to the meeting node and on to the goal. Optional shortcut smoothing removes detours.
 </TextBlock>
-
-## Bi-Directional RRT
-
-<TextBlock size="lg" maxWidth="3xl" weight="medium" isProse invertInDark>
-A sampling-based algorithm that grows two trees, one from the start and one from the goal, and tries to join them in every iteration. Growing from both ends usually finds a path with far fewer samples than a single tree.
-</TextBlock>
-
-### Algorithm Principles
-
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-Each iteration of RRT-Connect (Kuffner and LaValle, 2000):
-- **Random Sampling**: Draw a uniform random point of the world, or, with probability `goal_bias`, the root of the other tree
-- **Extend**: The active tree steps from its nearest node towards the sample by at most the step size, if that edge is collision-free
-- **Connect**: The other tree then extends greedily towards the new node until it is blocked or reaches it, which joins the trees
-- **Swap**: The two trees exchange roles, so both grow towards each other
-- **Path Extraction**: Once joined, the path follows parent links from the start to the meeting node and on to the goal; optional shortcut smoothing then removes detours
-</TextBlock>
-
-### Mathematical Foundation
-
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-  Samples are drawn uniformly from the world rectangle C:
-
-  $$
-  q_{rand} \sim U(C)
-  $$
-
-  Tree expansion moves from the nearest node towards the sample along the unit vector between them, which is defined in every direction and in any dimension:
-
-  $$
-  q_{new} = q_{near} + \alpha\,\frac{q_{rand} - q_{near}}{\lVert q_{rand} - q_{near}\rVert}
-  $$
-
-  Where $\alpha$ is the step size; a sample closer than $\alpha$ is added as it is.
-</TextBlock>
-
-### Implementation Details
 
 ```bash
-# Bi-RRT with at most 200 iterations and a fixed seed, plot written to a file
+python3 bi_rrt.py                                  # defaults: 1000 iterations, step 1.0, goal bias 0.05, fresh seed
 python3 bi_rrt.py --iter 200 --seed 1 --save bi_rrt.png
-
-# Default configuration (1000 iterations, step 1.0, goal bias 0.05, fresh seed)
-python3 bi_rrt.py
-
-# The same planner in 3-D, with a GIF of the trees growing and the camera turning
-python3 bi_rrt.py --scenario wall3d --seed 2 --animate wall.gif
+python3 bi_rrt.py --scenario wall3d --seed 2 --animate wall.gif   # 3-D, with the camera turning
 ```
 
-## Artificial Potential Fields
-
-<TextBlock size="lg" maxWidth="3xl" weight="medium" isProse invertInDark>
-A physics-inspired approach (Khatib, 1986) that models the environment as a potential field, where obstacles generate repulsive forces and the goal generates an attractive force. The robot descends the field.
-</TextBlock>
-
-### Potential Field Theory
+## Artificial potential fields
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-  The total potential at any point q is the superposition:
+The goal attracts, obstacles repel, and the robot descends the total potential
 
-  $$
-  U(q) = U_{att}(q) + \sum_{i=1}^{n} U_{rep_i}(q)
-  $$
+$$
+U(q) = U_{att}(q) + \sum_{i=1}^{n} U_{rep_i}(q).
+$$
 
-  Where:
-  - $U_{att}(q)$ is the attractive potential from the goal
-  - $U_{rep_i}(q)$ is the repulsive potential from obstacle i
+**Attractive potential**, chosen with `--function` (`conical`, `paraboloid` or `combined`; `c` and `p` also work). With $\rho = |q - q_{goal}|$:
+
+- Paraboloid: $U_{att} = \tfrac{1}{2} k_{att} \rho^2$
+- Conical: $U_{att} = k_{att} \rho$
+- Combined: quadratic near the goal and conical beyond the switch distance $d^*$, with a continuous gradient:
+
+$$
+U_{att}(q) = \begin{cases} \frac{1}{2} k_{att} \rho^2 & \rho \leq d^* \\ k_{att} d^* \rho - \frac{1}{2} k_{att} (d^*)^2 & \rho > d^* \end{cases}
+$$
+
+**Repulsive potential.** For obstacle $i$ with centre $c_i$ and radius $r_i$, let $s_i = |q - c_i| - r_i$ be the distance to its surface:
+
+$$
+U_{rep_i}(q) = \begin{cases}
+      \frac{1}{2} k_{rep} \left(\frac{1}{s_i} - \frac{1}{\rho_0}\right)^2 & \text{if } 0 < s_i \leq \rho_0 \\
+      0 & \text{if } s_i > \rho_0 \\
+      +\infty & \text{inside the obstacle}
+    \end{cases}
+$$
+
+where $\rho_0$ is the influence radius and $k_{rep}$ the repulsive gain.
+
+**Descent.**
+
+- *Grid mode* (default): start and goal snap to the nearest nodes of a lattice. The robot moves to the neighbour (8 in 2-D, 26 in 3-D) with the lowest potential, if that is lower than its own and the move is collision-free.
+- *Continuous mode*: normalised gradient steps, halved until the potential drops.
+- *Stopping*: on the goal once it is one move away; at a local minimum when no move lowers the potential (or progress stops); after `--max-steps` moves at the latest.
 </TextBlock>
 
-### Attractive Potential Functions
-
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-  Three shapes are supported, selected with `--function` (`conical`, `paraboloid` or `combined`; `c` and `p` also work):
-
-  **Paraboloid (quadratic) Function**:
-
-  $$
-  U_{att}(q) = \frac{1}{2} k_{att} |q - q_{goal}|^2
-  $$
-
-  **Conical Function**:
-
-  $$
-  U_{att}(q) = k_{att} |q - q_{goal}|
-  $$
-
-  **Combined Function** (quadratic near the goal, conical beyond the switch distance $d^*$, with a continuous gradient):
-
-  $$
-  U_{att}(q) = \begin{cases} \frac{1}{2} k_{att} \rho^2 & \rho \leq d^* \\ k_{att} d^* \rho - \frac{1}{2} k_{att} (d^*)^2 & \rho > d^* \end{cases}, \qquad \rho = |q - q_{goal}|
-  $$
-
-</TextBlock>
-
-### Repulsive Potential
-
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-  For obstacle i with centre $c_i$ and radius $r_i$, let $s_i = |q - c_i| - r_i$ be the distance to its surface:
-
-  $$
-  U_{rep_i}(q) = \begin{cases}
-        \frac{1}{2} k_{rep} \left(\frac{1}{s_i} - \frac{1}{\rho_0}\right)^2 & \text{if } 0 < s_i \leq \rho_0 \\
-        0 & \text{if } s_i > \rho_0 \\
-        +\infty & \text{inside the obstacle}
-      \end{cases}
-  $$
-
-  Where $\rho_0$ is the influence radius (`--influence`) and $k_{rep}$ is the repulsive gain (`--repulsive`).
-</TextBlock>
-
-### Descent and Stopping
-
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-- **Grid mode** (default): start and goal are mapped to the nearest nodes of a lattice with spacing `--grid`; the robot moves to whichever of its neighbours (8 in 2-D, 26 in 3-D) has the lowest potential, if that is lower than its own and the move is collision-free
-- **Continuous mode**: normalised gradient steps of length `--step`, halved until the potential drops
-- **Stopping**: the robot stops on the goal once it is one move away, reports a local minimum when no move lowers the potential (or it stops making progress), and stops after `--max-steps` moves at the latest
-</TextBlock>
-
-### Implementation
+| Option | Meaning | Default |
+| --- | --- | --- |
+| `-m`, `--mode` | `grid` or `continuous` | `grid` |
+| `-g`, `--grid` | lattice spacing (grid mode) | 0.5 |
+| `--step` | step length (continuous mode) | 0.25 |
+| `-f`, `--function` | attractive shape | `conical` |
+| `-a`, `--attractive` | gain $k_{att}$ | 1 |
+| `-r`, `--repulsive` | gain $k_{rep}$ | 10 |
+| `-q`, `--influence` | radius $\rho_0$, from the obstacle's surface | 2 |
+| `--switch` | distance $d^*$ of the combined shape | 5 |
+| `-n`, `--max-steps` | move limit | 1000 |
 
 ```bash
-# Custom configuration
-python3 pf.py --grid 0.5 --function conical --attractive 1 --repulsive 10
-
-# Coarser grid and the paraboloid shape, plot written to a file
+python3 pf.py                                              # defaults
 python3 pf.py --grid 1.0 --function paraboloid --save apf.png
-
-# Continuous descent in the cup-shaped trap: reports the local minimum
-python3 pf.py --mode continuous --scenario cup
-
-# Default settings
-python3 pf.py
-
-# 3-D potential field, and the 3-D trap (reports the local minimum)
-python3 pf.py --dim 3 --save apf_3d.png
-python3 pf.py --scenario cup3d
-
-# GIF of the robot descending the potential, with the potential profile beside it
-python3 pf.py --animate apf.gif
+python3 pf.py --mode continuous --scenario cup             # the trap: reports the local minimum
+python3 pf.py --animate apf.gif                            # the descent, with the potential profile beside it
 ```
 
-## Three Dimensions
+## Three dimensions
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-Everything above holds in three dimensions with three-component vectors: the world is a box, obstacles are spheres, the attractive and repulsive potentials use the 3-D distances, and the grid descent looks at the 26 neighbours of a node. Select it with `--dim 3` or a 3-D scenario (`scattered3d`, `wall3d`, `cup3d`); `--size W H D`, `--obstacles "x,y,z,r;..."`, `--start X Y Z` and `--goal X Y Z` describe your own world. The plots show the 3-D scene together with a top and a side projection, the camera is set with `--view ELEV AZIM`, and `--animate PATH` writes a GIF in which the camera turns slowly.
+The world is a box, obstacles are spheres and the grid descent looks at 26 neighbours. Use `--dim 3` or a scenario (`scattered3d`, `wall3d`, `cup3d`); `--size W H D`, `--obstacles "x,y,z,r;..."`, `--start X Y Z` and `--goal X Y Z` describe your own world, and `--view ELEV AZIM` sets the camera.
 
-The three 3-D scenarios mirror the 2-D ones: `scattered3d` is solved by both planners, in `wall3d` the potential field stops in front of a wall whose only window is off the straight line while Bi-RRT threads it, and `cup3d` is the local-minimum trap.
+- `scattered3d` is solved by both planners.
+- In `wall3d` the potential field stops in front of a wall whose only window is off the straight line, while Bi-RRT threads it.
+- `cup3d` is the local-minimum trap.
 
-On the grid the potential is evaluated only at the neighbours of the nodes the robot visits, so the cost grows with the path length and not with the number of lattice nodes: a descent on a 150-obstacle world with 160,000 lattice nodes takes 0.08 s instead of 1.09 s.
+The grid potential is evaluated only around visited nodes, so the cost follows the path length: a 150-obstacle world with 160,000 nodes takes 0.08 s instead of 1.09 s.
 </TextBlock>
 
 <Album title="3-D planning" images={pathPlanning3dImages} columns={3} />
 
-## Streamlit Visualization
+## Which to use
 
-<TextBlock size="lg" maxWidth="3xl" weight="medium" isProse invertInDark>
-Interactive web-based visualization using Streamlit for algorithm demonstration and parameter tuning.
-</TextBlock>
+| | Bi-RRT | APF |
+| --- | --- | --- |
+| Finds a path | with probability tending to 1; solves the cup trap | not guaranteed; stops where attraction and repulsion cancel |
+| Repeatability | random; a fixed seed reproduces a run | deterministic |
+| Path quality | not optimal; smoothing helps | keeps clear of obstacles in proportion to $k_{rep}$ |
+| Narrow gaps | handled by sampling | struggles under about twice the influence radius |
 
-### Features
-
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-- **Instant Replanning**: Every change to a control reruns the planner and redraws the result
-- **Parameter Adjustment**: Iterations, step size, goal bias and seed for Bi-RRT; descent mode, grid size or step length, attractive shape, gains, influence radius and move limit for APF
-- **Multiple Algorithms**: Switch between Bi-RRT and APF methods
-- **2-D and 3-D**: Scenarios of both kinds; the obstacle list takes one `x, y, r` (or `x, y, z, r`) per line, and two sliders turn the 3-D camera
-- **Replay**: A slider shows the trees as they were after any iteration, or the first moves of the robot
-- **Environment Customization**: Pick a ready-made scenario, edit its obstacle list and move the start and goal
-- **Path Analysis**: Path length, iterations or moves, tree size and remaining distance, with a clear warning when no path is found or the robot is stuck
-</TextBlock>
-
-### Launch Interface
+## Run it
 
 ```bash
-streamlit run app.py
-```
-
-## Algorithm Comparison
-
-<TextBlock size="lg" maxWidth="3xl" weight="medium" isProse invertInDark>
-Different path planning approaches offer distinct advantages for various scenarios.
-</TextBlock>
-
-### Bi-RRT Characteristics
-
-**Advantages:**
-- **Probabilistic Completeness**: If a path exists, the probability of finding it tends to 1 as the number of iterations grows
-- **High-Dimensional Support**: The same scheme works in complex configuration spaces
-- **Fast Convergence**: Bidirectional search improves efficiency
-- **Escapes Traps**: Solves scenarios, such as the cup, where potential fields get stuck
-
-**Limitations:**
-- **Randomised**: Paths vary from seed to seed (a fixed seed reproduces a run exactly)
-- **Not Optimal**: Paths are generally longer than the shortest path; shortcut smoothing helps but gives no optimality guarantee
-- **Parameter Sensitivity**: Performance depends on step size and iterations
-
-### APF Characteristics
-
-**Advantages:**
-- **Deterministic**: Reproducible paths for given configurations
-- **Real-time Capability**: Each move needs only local information
-- **Smooth Clearance**: The robot keeps away from obstacles in proportion to the repulsive gain
-- **Clear Failure Report**: Getting stuck is detected and reported with the position and remaining distance
-
-**Limitations:**
-- **Local Minima**: Can get trapped where attraction and repulsion cancel, for example in front of concave obstacles
-- **Narrow Passage Difficulty**: Struggles with gaps narrower than about twice the influence radius
-- **Parameter Tuning**: Requires careful gain selection
-- **Completeness Issues**: Not guaranteed to find paths
-
-## Applications
-
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-- **Mobile Robotics**: Autonomous navigation in unknown environments
-- **Manipulator Planning**: Robot arm trajectory planning
-- **Autonomous Vehicles**: Self-driving car path planning
-- **Game AI**: Non-player character navigation
-- **Aerospace**: Aircraft trajectory optimization
-</TextBlock>
-## Technical Requirements
-
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-```bash
-pip install -r requirements.txt        # Python 3.12 or 3.13
+pip install -r requirements.txt        # Python 3.12 or 3.13: NumPy, Matplotlib, Streamlit
 pip install -r requirements-dev.txt    # adds pytest
 python3 -m pytest                      # headless test suite
+streamlit run app.py                   # the interactive app
 ```
 
-Dependencies are pinned versions of NumPy for numerical computations, Matplotlib for visualization, and Streamlit for the interactive interface. The tests need only NumPy, Matplotlib and pytest; the Streamlit app test is skipped when Streamlit is absent.
+<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
+The Streamlit app replans on every change. It offers both planners and their parameters, 2-D and 3-D scenarios (an obstacle list with one `x, y, r` or `x, y, z, r` per line, movable start and goal), a replay slider, and path length, iterations or moves and remaining distance, with a warning when no path is found or the robot is stuck. The command-line tools write files only to the path given with `--save` or `--animate`; the app writes none.
 </TextBlock>
-## Implementation Notes
 
-<TextBlock size="sm" maxWidth="lg" isProse invertInDark>
-The planners work in two or three dimensions with a point robot and round obstacles. The command-line tools write a plot or animation only to the path given with `--save` or `--animate`, and the Streamlit app never writes files.
-</TextBlock>
+## References
+
+- J. J. Kuffner and S. M. LaValle, "RRT-Connect: An efficient approach to single-query path planning", ICRA (2000).
+- O. Khatib, "Real-time obstacle avoidance for manipulators and mobile robots", International Journal of Robotics Research 5(1) (1986).

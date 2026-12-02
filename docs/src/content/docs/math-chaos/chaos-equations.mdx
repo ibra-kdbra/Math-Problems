@@ -1,9 +1,9 @@
 ---
 title: Chaos Equations
-description: Random quadratic maps of the plane with coefficients -1, 0 and 1, iterated while a time parameter sweeps, drawn live with C++ and SFML and shared as six-letter codes.
+description: Random quadratic maps of the plane, iterated while a time parameter sweeps, drawn live in C++ and SFML and shared as six-letter codes.
 ---
 
-import { GroupName, TextBlock, ControlsTable, Aside } from '../../../components/components'
+import { GroupName, TextBlock, ControlsTable, Aside, Tabs, TabItem } from '../../../components/components'
 
 <div class="space-y-0">
 <GroupName>Math Chaos</GroupName>
@@ -11,155 +11,128 @@ import { GroupName, TextBlock, ControlsTable, Aside } from '../../../components/
 </div>
 
 <TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
-A C++ and SFML program that draws random quadratic maps of the plane. For every value of a time parameter t it starts a point at (t, t), applies the map 800 times and draws each iterate in its own colour; then t moves on a little. Where the map is tame the coloured points glide along smooth curves, where it is chaotic they fill strange attractors that bend and fold as t changes. The dots are round and anti-aliased, with optional glow; the window has a help panel, mouse zoom and pan, picture saving and a text overlay that works with or without a system font. Every equation fits in a six-letter code that can be saved and loaded again.
+For each value of a time parameter $t$, the program starts a point at $(t, t)$, applies a random quadratic map 800 times and draws every iterate in its own colour. Where the map is tame the points glide along smooth curves; where it is chaotic they fill strange attractors that bend and fold as $t$ moves. Each equation fits in a six-letter code you can save and load.
 </TextBlock>
 
-<Aside type="note">
-The source, with build instructions and tests, is in [Math_Chaos/Chaos-Equations](https://github.com/ibra-kdbra/Math-Problems/tree/main/Math_Chaos/Chaos-Equations).
-</Aside>
-
-## The Mathematics
+## The mathematics
 
 <TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
-An equation is a pair of quadratic polynomials in x, y and t:
+An equation is a pair of quadratic polynomials in $x$, $y$ and $t$:
 
 $$
 \begin{aligned} x' &= a_1 x^2 + a_2 y^2 + a_3 t^2 + a_4 xy + a_5 xt + a_6 yt + a_7 x + a_8 y + a_9 t \\ y' &= b_1 x^2 + b_2 y^2 + b_3 t^2 + b_4 xy + b_5 xt + b_6 yt + b_7 x + b_8 y + b_9 t \end{aligned}
 $$
 
-Every coefficient is −1, 0 or 1, so there are $3^{18} = 387\,420\,489$ equations. For a fixed t this is an ordinary quadratic map $F_t$ of the plane, and the program draws the iterates $(x_n, y_n) = F_t(x_{n-1}, y_{n-1})$ for $n = 1, \dots, 800$ from $(x_0, y_0) = (t, t)$, while t sweeps from −3 to 3. An orbit that passes $10^6$ is dropped.
+Every coefficient is −1, 0 or 1, giving $3^{18} = 387\,420\,489$ equations. For fixed $t$ this is a quadratic map $F_t$ of the plane. The program draws $(x_n, y_n) = F_t(x_{n-1}, y_{n-1})$ for $n = 1, \dots, 800$ from $(x_0, y_0) = (t, t)$ while $t$ sweeps from −3 to 3. An orbit that passes $10^6$ is dropped.
 
-Each iterate is a polynomial in t of degree up to $2^n$, so as t changes the points trace curves. Where $F_t$ is chaotic it stretches and folds the plane like the Hénon map: nearby orbits separate like $e^{\lambda n}$ for a positive Lyapunov exponent $\lambda$, the late iterates jump with the slightest change of t, and the points fill an attractor. For most pairs of an equation and a value of t the orbit escapes to infinity (92% in a sample of 2000 random equations).
+Each iterate is a polynomial in $t$ of degree up to $2^n$, so the points trace curves as $t$ changes. Where $F_t$ is chaotic it stretches and folds the plane like the Hénon map: nearby orbits separate like $e^{\lambda n}$ with $\lambda > 0$, and the points fill an attractor. Most orbits simply escape to infinity (92 % in a sample of 2000 random equations).
 </TextBlock>
 
-### Adaptive Time Step
+### Time step and colour
 
 <TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
-Each frame takes 500 sub-steps in t. After a sub-step of size h the program measures m, the largest on-screen distance (in pixels) that an iterate moved, and chooses the next step so that it would move about one pixel:
+Each frame takes 500 sub-steps in $t$. After a sub-step of size $h$, the program measures $m$, the largest on-screen distance in pixels that an iterate moved, and picks the next step to move it about one pixel:
 
 $$
 h' = \operatorname{clamp}\left(\min\left(\frac{h}{m},\; 1.05\,h\right),\; 10^{-7} s,\; 10^{-5} s\right)
 $$
 
-with s the playback speed (0.1 or 10 while a Shift key is held). Playback slows down at once where the picture changes quickly and speeds up again by at most 5% per sub-step; while nothing is on screen t jumps by $0.01\,s$. Step sizes are magnitudes and the direction only sets the sign, so playing backwards passes through exactly the same frames as playing forwards. At the base step a sweep takes 600,000 sub-steps, 20 seconds at 60 frames per second.
+where $s$ is the playback speed (0.1 or 10 while a Shift key is held). Playback slows at once where the picture changes quickly and speeds up by at most 5 % per sub-step; while nothing is on screen, $t$ jumps by $0.01\,s$. Playing backwards passes through exactly the same frames. At the base step a sweep takes 600 000 sub-steps, 20 seconds at 60 frames per second.
+
+Iterate $n$ has the hue $(h_0 + n\varphi) \bmod 1$ with $\varphi = (\sqrt5 - 1)/2$ and a random $h_0$ per equation, so consecutive iterates always differ clearly. Points accumulate in an image that fades each frame by 0.80 (short trails) or 0.96 (long trails), then loses one colour level so faint pixels reach black.
 </TextBlock>
 
-### Colours and Trails
+### The six-letter code
 
 <TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
-Iterate n has the hue $(h_0 + n\varphi) \bmod 1$ with $\varphi = (\sqrt5 - 1)/2$ and a random $h_0$ per equation, so consecutive iterates always have clearly different colours. The points accumulate in an image that fades each frame by a factor of 0.80 (short trails) or 0.96 (long trails) followed by the subtraction of one colour level, so faint pixels really reach black.
-</TextBlock>
-
-### The Six-Letter Code
-
-<TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
-The 18 coefficients, x′ first, are read in groups of three $(c_0, c_1, c_2)$. Each group is the base-3 number $9(c_0+1) + 3(c_1+1) + (c_2+1)$, between 0 and 26, written as one character of `_ABCDEFGHIJKLMNOPQRSTUVWXYZ`. All-zero coefficients give `MMMMMM`, and codes are case-insensitive. For example `SJZOAH` is $x' = x^2 - y^2 - xt + x + y + t$, $y' = y^2 - t^2 - xy - xt - x + y + t$, and `MMPMMV` is the swap $x' = y$, $y' = x$.
+The 18 coefficients, $x'$ first, are read in groups of three $(c_0, c_1, c_2)$. A group is the base-3 number $9(c_0+1) + 3(c_1+1) + (c_2+1)$, from 0 to 26, written as one character of `_ABCDEFGHIJKLMNOPQRSTUVWXYZ`. All-zero coefficients give `MMMMMM`; codes are case-insensitive. For example `SJZOAH` is $x' = x^2 - y^2 - xt + x + y + t$, $y' = y^2 - t^2 - xy - xt - x + y + t$, and `MMPMMV` is the swap $x' = y$, $y' = x$.
 </TextBlock>
 
 ## Controls
 
 <ControlsTable
   controls={[
-    { key: "A", description: "Automatic mode: a new random equation after each sweep of t" },
-    { key: "R", description: "Repeat mode: sweep the same equation again" },
+    { key: "A / R", description: "Automatic mode (a new equation after each sweep) / repeat mode (same equation)" },
     { key: "N", description: "New random equation now" },
-    { key: "C", description: "Center and zoom on the points" },
-    { key: "D", description: "Dot size (1, 3, 10 pixels, times --scale)" },
+    { key: "C", description: "Centre and zoom on the points" },
+    { key: "D", description: "Dot size: 1, 3, 10 pixels (times --scale)" },
     { key: "O", description: "Round, anti-aliased dots or square dots" },
-    { key: "B", description: "Glow: overlapping dots add their colours up" },
+    { key: "B", description: "Glow: overlapping dots add their colours" },
     { key: "I", description: "Hide or show the first 100 iterates of every orbit" },
     { key: "T", description: "Trails: short, long, permanent, none" },
     { key: "P", description: "Pause" },
     { key: "S", description: "Append the code to saved.txt" },
-    { key: "L", description: "Type a code in the window (- for _), Enter loads it, Esc cancels" },
+    { key: "L", description: "Type a code (- for _); Enter loads it, Esc cancels" },
     { key: "X", description: "Save the picture as chaos_<date>_<time>.png" },
-    { key: "F", description: "Full screen on or off" },
-    { key: "H", description: "Show or hide the help panel" },
-    { key: "Space", description: "Hold: play t backwards" },
-    { key: "LShift", description: "Hold: slower (x0.1)" },
-    { key: "RShift", description: "Hold: faster (x10)" },
-    { key: "Mouse", description: "Drag to move the picture, wheel to zoom about the pointer" },
+    { key: "F / H", description: "Full screen / help panel" },
+    { key: "Space", description: "Hold to play t backwards" },
+    { key: "LShift / RShift", description: "Hold for slower (×0.1) / faster (×10)" },
+    { key: "Mouse", description: "Drag to move, wheel to zoom about the pointer" },
     { key: "Esc", description: "Quit" },
   ]}
 />
 
-## Graphics
-
 <TextBlock size="base" maxWidth="3xl" isProse={true} invertInDark={true}>
-Each frame the simulation collects the visible iterates as dots (window position and iterate number) and the viewer draws them into a persistent canvas as GL points. With the default settings a 3 or 10 pixel dot is round with anti-aliased edges and is blended by its alpha, so the trails build up as the canvas fades. The B key switches to additive blending with a much lower alpha, so dense regions glow towards white. The overlay shows the frame rate, how long the simulation and the drawing of the last frame took, and the number of dots. SFML 2 does not report the scale factor of the screen, so `--scale F` (0.5 to 4, or the `CHAOS_SCALE` environment variable) multiplies the size of dots and text for high-resolution screens.
+Dots are drawn as GL points into a persistent canvas. `B` switches to additive blending with a lower alpha, so dense regions glow towards white. SFML 2 does not report the screen's scale factor, so `--scale F` (0.5 to 4, or the `CHAOS_SCALE` variable) scales dots and text on high-resolution screens. Text uses the font in `CHAOS_FONT`, else a DejaVu or any sans-serif TrueType font found by fontconfig. If none is found, or with `--no-system-font`, the program uses its own 5 × 7 pixel font.
 </TextBlock>
 
-## Text Without a Font
+## Build and run
 
 <TextBlock size="base" maxWidth="3xl" isProse={true} invertInDark={true}>
-The text in the window uses the font named by `CHAOS_FONT`, else the one fontconfig finds for DejaVu Sans or any sans-serif TrueType font, else DejaVu or Arial at their usual paths. When none is found (or with `--no-system-font`) the program draws all text with its own 5 × 7 pixel font, spelling $x^2$ as `x^2`, so the overlay, the code entry and the help always work.
+Needs CMake 3.16+, a C++17 compiler, SFML 2.5 or 2.6 (SFML 3 is not supported) and OpenGL; fontconfig is optional. `-DCHAOS_PROGRAM=OFF` builds only the tested core, `-DCHAOS_FETCH_SFML=ON` downloads and builds SFML 2.6.1 with the program (no DLLs needed), and `-DCHAOS_SANITIZE=ON` adds the address and undefined-behaviour sanitizers.
 </TextBlock>
 
-## Build and Run
+<Tabs>
+  <TabItem label="Linux">
+    ```bash
+    sudo apt install cmake g++ libsfml-dev libgl1-mesa-dev libfontconfig-dev fonts-dejavu-core
+    cd Math_Chaos/Chaos-Equations
+    cmake -S . -B build && cmake --build build
+    ctest --test-dir build --output-on-failure
+    ./build/ChaosEquations
+    ```
+  </TabItem>
+  <TabItem label="Windows">
+    ```bat
+    :: Visual Studio 2022 prompt; SFML 2.6.1 (Visual C++ 17, 64-bit) unpacked in C:\SFML-2.6.1
+    cmake -S . -B build -DSFML_DIR=C:/SFML-2.6.1/lib/cmake/SFML
+    cmake --build build --config Release
+    :: copy the three sfml-*-2.dll files from C:\SFML-2.6.1\bin next to build\Release\ChaosEquations.exe,
+    :: or configure with -DSFML_STATIC_LIBRARIES=TRUE
 
-<TextBlock size="base" maxWidth="3xl" isProse={true} invertInDark={true}>
-Needs CMake 3.16+, a C++17 compiler, SFML 2.5 or 2.6 (SFML 3 is not supported) and OpenGL; fontconfig is optional. `-DCHAOS_PROGRAM=OFF` builds only the tested core, `-DCHAOS_FETCH_SFML=ON` downloads and builds SFML 2.6.1 with the program (any platform, no DLLs), and `-DCHAOS_SANITIZE=ON` adds AddressSanitizer and UndefinedBehaviorSanitizer.
-</TextBlock>
+    :: or build SFML with the program: nothing to install, no DLLs
+    cmake -S . -B build -DCHAOS_FETCH_SFML=ON
+    ```
+    vcpkg ships SFML 3, so pin 2.6.1 with `"overrides": [{ "name": "sfml", "version": "2.6.1" }]` in `vcpkg.json`. MinGW-w64 works with `-G "MinGW Makefiles" -DCHAOS_FETCH_SFML=ON`.
+  </TabItem>
+  <TabItem label="macOS">
+    ```bash
+    xcode-select --install
+    brew install cmake sfml@2        # SFML 2 is keg-only
+    cmake -S . -B build -DSFML_DIR="$(brew --prefix sfml@2)/lib/cmake/SFML"
+    cmake --build build
+    ./build/ChaosEquations --scale 2   # on a Retina screen
+    ```
+    `-DCHAOS_FETCH_SFML=ON` builds SFML 2.6.1 from source instead. Only the Linux build is tested.
+  </TabItem>
+</Tabs>
 
 ```bash
-sudo apt install cmake g++ libsfml-dev libgl1-mesa-dev libfontconfig-dev fonts-dejavu-core   # Ubuntu / Debian
-cd Math_Chaos/Chaos-Equations
-cmake -S . -B build
-cmake --build build
-ctest --test-dir build --output-on-failure
-./build/ChaosEquations                       # random equations
 ./build/ChaosEquations SJZOAH                # this equation, repeat mode
 ./build/ChaosEquations --seed 42 --time -0.5 --size 1600x900
-./build/ChaosEquations --scale 2             # high-resolution screen
 ./build/ChaosEquations --bench               # time the simulation, no window
 ```
 
 | Option | Meaning |
-| --- | --- |
-| `CODE` | Six characters from `_` and `A`-`Z`: start with this equation in repeat mode |
-| `--seed N` | Seed for the random equations and colours |
-| `--time T` | Start the sweep at $t = T$, between -3 and 3 |
-| `--size WxH` | Window size (default 1280x720) |
-| `--scale F` | Size of dots and text, 0.5 to 4 |
-| `--fullscreen`, `--no-smooth`, `--no-system-font` | Start in full screen; square dots; always use the pixel font |
-| `--bench [FRAMES]` | Time the simulation without a window |
+|---|---|
+| `CODE` | six characters from `_` and `A`-`Z`: start with this equation in repeat mode |
+| `--seed N` | seed for the random equations and colours |
+| `--time T` | start the sweep at $t = T$, between −3 and 3 |
+| `--size WxH` | window size (default 1280x720) |
+| `--scale F` | size of dots and text, 0.5 to 4 |
+| `--fullscreen`, `--no-smooth`, `--no-system-font` | start in full screen; square dots; always use the pixel font |
+| `--bench [FRAMES]` | time the simulation without a window |
 
-### Windows
-
-```bat
-:: Visual Studio 2022 developer prompt; SFML 2.6.1 "Visual C++ 17 (2022) - 64-bit" unpacked in C:\SFML-2.6.1
-cmake -S . -B build -DSFML_DIR=C:/SFML-2.6.1/lib/cmake/SFML
-cmake --build build --config Release
-:: copy sfml-graphics-2.dll, sfml-window-2.dll and sfml-system-2.dll from C:\SFML-2.6.1\bin next to
-:: build\Release\ChaosEquations.exe, or configure with -DSFML_STATIC_LIBRARIES=TRUE
-
-:: or build SFML with the program, nothing to install and no DLLs
-cmake -S . -B build -DCHAOS_FETCH_SFML=ON
-cmake --build build --config Release
-```
-
-<TextBlock size="sm" maxWidth="3xl" isProse={true} invertInDark={true}>
-vcpkg currently ships SFML 3, which this program does not support: use a manifest `vcpkg.json` with `"dependencies": ["sfml"]` and `"overrides": [{ "name": "sfml", "version": "2.6.1" }]`, run `vcpkg x-update-baseline --add-initial-baseline` once and configure with the vcpkg toolchain file. MinGW-w64 works with `-G "MinGW Makefiles" -DCHAOS_FETCH_SFML=ON`.
-</TextBlock>
-
-### macOS
-
-```bash
-xcode-select --install
-brew install cmake sfml@2        # SFML 2 is keg-only
-cmake -S . -B build -DSFML_DIR="$(brew --prefix sfml@2)/lib/cmake/SFML"
-cmake --build build
-./build/ChaosEquations --scale 2   # on a Retina screen
-```
-
-<TextBlock size="sm" maxWidth="3xl" isProse={true} invertInDark={true}>
-`-DCHAOS_FETCH_SFML=ON` builds SFML 2.6.1 from source instead. Only the Linux build (with the system SFML and with `-DCHAOS_FETCH_SFML=ON`) is tested here.
-</TextBlock>
-
-## Performance and Tests
-
-<TextBlock size="base" maxWidth="3xl" isProse={true} invertInDark={true}>
-The simulation of a frame (500 values of t, 800 iterates each, one thread) takes 0.3 to 1.3 ms when the orbits escape quickly, as for most equations, and 6 to 8 ms when every orbit stays bounded and visible (400,000 dots per frame), measured with `--bench` on a shared 4-core machine. Drawing the dots is the work of the GPU.
-
-The tests check the code format against known equations and all $3^9$ patterns of x′, the evaluation of the maps, the adaptive step (bounds, growth limit, exact mirroring of reverse play, skipping and wrapping), the colours, one frame of the simulation (against the plain formula, on-screen dots, the hidden transient, the end of the sweep, determinism), the window mapping, the command line (and 30 wrong command lines), the pixel font and that it can draw every character of the overlay. They run clean under AddressSanitizer and UndefinedBehaviorSanitizer.
-</TextBlock>
+<Aside type="note">
+One frame (500 values of $t$, 800 iterates each, one thread) simulates in 0.3 to 1.3 ms when orbits escape quickly, and 6 to 8 ms when every orbit stays bounded (400 000 dots), measured with `--bench` on a shared 4-core machine. The GPU draws the dots. The tests run clean under both sanitizers.
+</Aside>

@@ -1,6 +1,6 @@
 ---
 title: Lorenz Attractor
-description: Animated 3D rendering of the Lorenz attractor with OpenGL and GLUT, six selectable Runge-Kutta integrators and keyboard control of the parameters.
+description: An OpenGL Lorenz attractor with six Runge-Kutta integrators, controlled live from the keyboard.
 ---
 
 import { GroupName, TextBlock, Album, ControlsTable, Aside } from '../../../components/components'
@@ -17,91 +17,80 @@ export const lorenzImages = [
 </div>
 
 <TextBlock size="lg" maxWidth="3xl" weight="medium" isProse invertInDark>
-An animated 3D view of the Lorenz system, the classic example of deterministic chaos and of sensitive dependence on initial conditions (the butterfly effect). The program integrates the equations with one of six explicit Runge-Kutta methods, keeps the trajectory in an OpenGL vertex buffer and draws it with fixed-function OpenGL and GLUT. Parameters, integrator, step size, drawing style and animation are controlled from the keyboard or the command line.
+The Lorenz system is the classic example of deterministic chaos: two nearly identical starts end up on completely different paths. This program integrates it with one of six Runge-Kutta methods and draws the trajectory in 3D with OpenGL and GLUT.
 </TextBlock>
 
 <Album title="Lorenz Attractor Visualizations" images={lorenzImages} columns={3} />
 
-## The System
+## The mathematics
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
   $$
-  \begin{align}
-        \frac{dx}{dt} &= \sigma(y - x) \\
-        \frac{dy}{dt} &= x(\rho - z) - y \\
-        \frac{dz}{dt} &= xy - \beta z
-      \end{align}
+  \begin{aligned}
+        \dot x &= \sigma(y - x) \\
+        \dot y &= x(\rho - z) - y \\
+        \dot z &= xy - \beta z
+      \end{aligned}
   $$
 
-  Lorenz derived these equations in 1963 from a model of convection; the program starts with his parameters $\sigma = 10$, $\rho = 28$, $\beta = 8/3$.
+  The program starts with Lorenz's own parameters $\sigma = 10$, $\rho = 28$, $\beta = 8/3$.
 
-  - **Equilibria**: the origin and, for $\rho > 1$, $C_\pm = (\pm\sqrt{\beta(\rho-1)}, \pm\sqrt{\beta(\rho-1)}, \rho - 1)$, the centres of the two wings (white dots in the view). All three are unstable for the classic parameters.
-  - **Dissipation**: the divergence of the vector field is $-(\sigma + 1 + \beta) \approx -13.7$ everywhere, so volumes of initial conditions shrink like $e^{-13.7 t}$ and trajectories collapse onto the strange attractor.
-  - **Symmetry**: $(x, y, z) \mapsto (-x, -y, z)$ maps solutions to solutions; the wings are mirror images.
-  - **Chaos**: nearby trajectories separate like $e^{\lambda t}$ with largest Lyapunov exponent $\lambda \approx 0.906$. Presets 4 and 5 start 0.1 apart and soon follow completely different paths.
+  - **Equilibria:** the origin and, for $\rho > 1$, $C_\pm = (\pm\sqrt{\beta(\rho-1)}, \pm\sqrt{\beta(\rho-1)}, \rho - 1)$, the centres of the two wings (white dots in the view). All three are unstable at the classic values.
+  - **Dissipation:** the divergence is $-(\sigma + 1 + \beta) \approx -13.7$ everywhere, so volumes shrink like $e^{-13.7 t}$ and trajectories collapse onto the attractor.
+  - **Symmetry:** $(x, y, z) \mapsto (-x, -y, z)$ maps solutions to solutions, so the wings mirror each other.
+  - **Chaos:** nearby trajectories separate like $e^{\lambda t}$ with largest Lyapunov exponent $\lambda \approx 0.906$.
 </TextBlock>
 
-## Numerical Integration
+## How it works
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-  The trajectory is computed once and stored: `points` points from the initial point, with `skip + 1` steps of size `dt` between consecutive points, covering $T = (\text{points} - 1)(\text{skip} + 1)\,dt$. The `i` key cycles through six methods (the default is RungeKutta3):
+The trajectory is computed once and stored: `points` points, with `skip + 1` steps of size `dt` between neighbours, so it covers $T = (\text{points} - 1)(\text{skip} + 1)\,dt$. The `i` key cycles through the integrators (default RungeKutta3):
 
-  - **Euler**: $y_{n+1} = y_n + h f(y_n)$, first order
-  - **EulerMod**: Heun's method, $y_{n+1} = y_n + \frac{h}{2}\big(f(y_n) + f(y_n + h f(y_n))\big)$, second order
-  - **RungeKutta2**: the explicit midpoint rule, $y_{n+1} = y_n + h f\big(y_n + \frac{h}{2} f(y_n)\big)$, second order
-  - **RungeKutta3**: Kutta's third-order rule with weights $\frac16, \frac46, \frac16$
-  - **RungeKutta4**: the classical fourth-order method below
-  - **RKF45**: adaptive Runge-Kutta-Fehlberg 4(5); each step of size `dt` is split into substeps that keep the estimated local error below $10^{-9}(1 + |y_i|)$ in every component
+| Method | Order | Rule |
+|---|---|---|
+| Euler | 1 | $y_{n+1} = y_n + h f(y_n)$ |
+| EulerMod | 2 | Heun: $y_n + \frac{h}{2}\big(f(y_n) + f(y_n + h f(y_n))\big)$ |
+| RungeKutta2 | 2 | midpoint: $y_n + h f\big(y_n + \frac{h}{2} f(y_n)\big)$ |
+| RungeKutta3 | 3 | Kutta's rule, weights $\frac16, \frac46, \frac16$ |
+| RungeKutta4 | 4 | classical, below |
+| RKF45 | 4(5) | adaptive; each `dt` is split so the local error stays below $10^{-9}(1 + \lvert y_i\rvert)$ per component |
 
-  $$
-  \vec{y}_{n+1} = \vec{y}_n + \frac{h}{6}(\vec k_1 + 2\vec k_2 + 2\vec k_3 + \vec k_4)
-  $$
+$$
+\vec{y}_{n+1} = \vec{y}_n + \frac{h}{6}(\vec k_1 + 2\vec k_2 + 2\vec k_3 + \vec k_4)
+$$
 
-  with $\vec k_1 = f(\vec y_n)$, $\vec k_2 = f(\vec y_n + \frac{h}{2}\vec k_1)$, $\vec k_3 = f(\vec y_n + \frac{h}{2}\vec k_2)$ and $\vec k_4 = f(\vec y_n + h\vec k_3)$.
+with $\vec k_1 = f(\vec y_n)$, $\vec k_2 = f(\vec y_n + \frac{h}{2}\vec k_1)$, $\vec k_3 = f(\vec y_n + \frac{h}{2}\vec k_2)$ and $\vec k_4 = f(\vec y_n + h\vec k_3)$.
 
-  `make test` measures the order of accuracy of every method, checks that on the $z$ axis (where $\dot z = -\beta z$) one step multiplies $z$ by the Taylor polynomial of $e^{-\beta h}$ of the method's order, verifies the mirror symmetry exactly and estimates the Lyapunov exponent.
-</TextBlock>
-
-## Visualization
-
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-- The trajectory is coloured from blue to red along time and drawn as points, a line strip, separate line segments or a translucent triangle strip (`o`).
-- Animation modes (`u`): the full graph (a white dot runs along it while playing), the path from the start to the current point, or a moving trail of 1 000 points.
-- `p` shows graphs of x, y and z over time next to (or instead of) the 3D figure; each pixel column shows the range of values it covers.
-- The view auto-rotates; drag with the mouse to rotate, use `+`/`-` or the wheel to zoom. The projection is orthographic.
-- `m` switches from the vertex buffer to immediate-mode drawing of the same data, for comparison.
-- The status lines show the frame rate, the integrator, points, skip, `dt`, the integrated time, the parameters and the drawing settings; `?` shows the key list in the window.
+`make test` measures each method's order of accuracy, checks that one step on the $z$ axis (where $\dot z = -\beta z$) multiplies $z$ by the matching Taylor polynomial of $e^{-\beta h}$, verifies the mirror symmetry and estimates the Lyapunov exponent.
 </TextBlock>
 
 ## Controls
 
+<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
+The trajectory runs from blue to red along time. Drag to rotate, scroll or `+`/`-` to zoom (the projection is orthographic). `?` shows the key list in the window.
+</TextBlock>
+
 <ControlsTable
   controls={[
-    { key: "Space", description: "Play / pause" },
-    { key: "Esc", description: "Exit" },
-    { key: "Mouse drag / wheel", description: "Rotate / zoom" },
-    { key: "1 - 5", description: "Presets (see below)" },
-    { key: "+ / -", description: "Zoom in / out" },
+    { key: "Space / Esc", description: "Play or pause / exit" },
+    { key: "1 - 5", description: "Presets (table below)" },
     { key: "a / z", description: "sigma × 1.2 / ÷ 1.2" },
     { key: "s / x", description: "beta × 1.2 / ÷ 1.2" },
     { key: "d / c", description: "rho × 1.2 / ÷ 1.2" },
     { key: "f / v", description: "dt × 2 / ÷ 2" },
-    { key: "g / b", description: "Number of points × 2 (at most 1 000 000) / ÷ 2 (at least 100)" },
+    { key: "g / b", description: "Points × 2 (at most 1 000 000) / ÷ 2 (at least 100)" },
     { key: "h / n", description: "Skip × 2 (at most 10) / ÷ 2" },
     { key: "i", description: "Next integrator" },
     { key: "r / t", description: "Animation slower / faster" },
     { key: "y", description: "Restart the animation" },
-    { key: "u", description: "Animation mode: full graph, start to current, trail" },
+    { key: "u", description: "Animation: full graph, start to current, moving trail of 1 000 points" },
     { key: "o", description: "Draw mode: triangle strip, points, line strip, lines" },
-    { key: "p", description: "View: 3D figure, x/y/z graphs, both" },
+    { key: "p", description: "View: 3D figure, x/y/z graphs over time, both" },
     { key: "k / l", description: "Auto-rotation faster / slower" },
     { key: ", / .", description: "Opacity − 0.1 / + 0.1" },
-    { key: "m", description: "Toggle immediate-mode rendering" },
-    { key: "?", description: "Show / hide the key list" },
+    { key: "m", description: "Toggle immediate-mode rendering (for comparison)" },
   ]}
 />
-
-### Presets
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
 All presets set $\sigma=10, \rho=28, \beta=8/3$ and keep the current integrator.
@@ -114,10 +103,10 @@ All presets set $\sigma=10, \rho=28, \beta=8/3$ and keep the current integrator.
 | `4` | (5, −30, 5) | 0.001 | 1 | 100 000 | line strip | start to current, playing |
 | `5` | (5.1, −29.9, 5.1) | 0.001 | 1 | 100 000 | line strip | moving trail, playing |
 
-Presets 4 and 5 start 0.1 apart in each coordinate: compare them to see the trajectories diverge.
+Presets 4 and 5 start 0.1 apart in each coordinate: compare them to watch the paths diverge.
 </TextBlock>
 
-## Build and Run
+## Build and run
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
 Needs a C++17 compiler, OpenGL and GLUT: on Debian/Ubuntu `sudo apt-get install g++ make freeglut3-dev libglu1-mesa-dev`; on macOS the Xcode command line tools.
@@ -125,18 +114,16 @@ Needs a C++17 compiler, OpenGL and GLUT: on Debian/Ubuntu `sudo apt-get install 
 
 ```bash
 cd Math_Chaos/Lorenz-Attractor
-make                                     # builds ./lorenz
-make test                                # numerical tests of the integrators, no display needed
-./lorenz                                 # preset 1
+make && make test                        # numerical tests need no display
 ./lorenz --preset 4 --view both          # trajectory and x/y/z graphs
 ./lorenz --method RKF45 --rho 99.96      # settles on a periodic orbit
 ./lorenz --preset 3 --snapshot out.ppm   # render once to an image and exit
 ```
 
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-Other options: `--sigma`, `--rho`, `--beta`, `--start X,Y,Z`, `--dt`, `--skip`, `--points`, `--view 3d|graphs|both`, `--yaw`, `--pitch`, `--spin` and `--size WxH`; `./lorenz --help` lists them.
-</TextBlock>
-
 <Aside type="note">
-Explore the source at [Math_Chaos/Lorenz-Attractor](https://github.com/ibra-kdbra/Math-Problems/tree/main/Math_Chaos/Lorenz-Attractor).
+Other options: `--sigma`, `--rho`, `--beta`, `--start X,Y,Z`, `--dt`, `--skip`, `--points`, `--view 3d|graphs|both`, `--yaw`, `--pitch`, `--spin`, `--size WxH`; `./lorenz --help` lists them.
 </Aside>
+
+## References
+
+- E. N. Lorenz, *Deterministic nonperiodic flow*, Journal of the Atmospheric Sciences 20(2), 130-141, 1963.

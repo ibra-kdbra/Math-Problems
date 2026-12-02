@@ -1,6 +1,6 @@
 ---
 title: PySpace Ray Marcher
-description: A real-time GLSL ray marcher driven from Python, which composes space folds, shapes and orbit traps into distance estimators for the Mandelbox, the Menger sponge, a planet of fractal trees and other 3D scenes.
+description: A real-time ray marcher that builds 3D fractals in Python from folds, shapes and orbit traps and draws them in GLSL.
 ---
 
 import { Album, ControlsTable, GroupName, TextBlock } from '../../../components/components'
@@ -41,62 +41,54 @@ export const pyspaceControls = [
 </div>
 
 <TextBlock size="lg" maxWidth="3xl" weight="medium" isProse invertInDark>
-PySpace renders 3D fractals in real time on the GPU. A scene is written in Python as an ordered list of folds, shapes and orbit traps. The same list is evaluated in NumPy (distance, nearest surface point, colour) and compiled into a GLSL distance estimator, which a fragment shader ray marches for every pixel of a pygame OpenGL window that you fly through.
+Fly through 3D fractals rendered on the GPU. A scene is an ordered list of folds, shapes and orbit traps in Python, evaluated by NumPy and compiled into a GLSL distance estimator that a fragment shader ray marches.
 </TextBlock>
 
 <Album title="Renders of the demo scenes" images={pyspaceImages} columns={3} />
 
-## Sphere Tracing
+## The mathematics
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-A distance estimator $\mathrm{DE}(p)$ is a lower bound on the distance from $p$ to the surface, so a ray $o + t\,d$ with $|d| = 1$ can always advance by it:
+**Sphere tracing.** A distance estimator $\mathrm{DE}(p)$ is a lower bound on the distance from $p$ to the surface, so a ray $o + t\,d$ with $|d| = 1$ can always advance by it:
 
 $$
 t_0 = 0, \qquad t_{k+1} = t_k + \mathrm{DE}(o + t_k\,d)
 $$
 
-The ray hits when $\mathrm{DE} < \varepsilon(t) = \max(\texttt{min\_distance},\ \texttt{detail} \cdot 2t\tan(\text{fov}/2)/H)$, a fraction of the width of a pixel at that distance, and misses after `max_distance` or `max_steps`. Any 1-Lipschitz function that vanishes on the surface is such a bound: every exact signed distance function, and the minimum of several of them, which is how shapes are combined.
+The ray hits when $\mathrm{DE} < \varepsilon(t) = \max(\texttt{min\_distance},\ \texttt{detail} \cdot 2t\tan(\text{fov}/2)/H)$, a fraction of a pixel's width at that distance. It misses after `max_distance` or `max_steps`. Any 1-Lipschitz function that vanishes on the surface works, including exact signed distance functions and the minimum of several, which is how shapes combine.
 
-The marcher lives in `pyspace/shaders/raymarch.frag`. The normal is the gradient of the estimate from four samples at the corners of a tetrahedron, lighting is Lambert plus Blinn-Phong, soft shadows march towards the sun keeping $\min_j k\,\mathrm{DE}_j / t_j$, and the number of steps a ray needed darkens the light as ambient occlusion. Optional contact shadows measure the occlusion directly with five distance samples along the normal, and tone mapping (`reinhard` or `aces`) bends bright colours towards white instead of clipping them.
-</TextBlock>
+In `pyspace/shaders/raymarch.frag` the normal comes from four estimate samples at the corners of a tetrahedron, lighting is Lambert plus Blinn-Phong, and soft shadows keep $\min_j k\,\mathrm{DE}_j / t_j$ on the way to the sun.
 
-### Points Carry Their Scale
-
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-Folds act on 4-vectors $p = (x, y, z, w)$. The last component starts at 1 and is multiplied by the local scale factor of every fold that stretches space, so a shape evaluated in folded space reports
+**Points carry their scale.** Folds act on 4-vectors $p = (x, y, z, w)$. The last component starts at 1 and is multiplied by the scale factor of every fold that stretches space, so a shape evaluated in folded space reports
 
 $$
-\mathrm{DE}(p) = \frac{\mathrm{sd}(p_{xyz})}{p_w}
+\mathrm{DE}(p) = \frac{\mathrm{sd}(p_{xyz})}{p_w},
 $$
 
-which is again a distance in the world. For a ball, $\mathrm{sd}(q) = \lVert q - c\rVert - r$; for a box with half-size $h$, $\mathrm{sd}(q) = \lVert \max(e, 0)\rVert + \min(\max_i e_i, 0)$ with $e = |q - c| - h$.
+in world units. For a ball $\mathrm{sd}(q) = \lVert q - c\rVert - r$; for a box with half-size $h$, $\mathrm{sd}(q) = \lVert \max(e, 0)\rVert + \min(\max_i e_i, 0)$ with $e = |q - c| - h$. Reflections and rotations never increase distances, so such scenes keep a trustworthy estimate.
 </TextBlock>
 
-### Shapes
+## Folds, shapes and traps
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-`pyspace/shapes.py` provides `Sphere`, `Box`, `Tetrahedron` (largest distance to its four face planes), `InfCross` and `InfCrossXY` (infinite square bars along the axes), `InfLine` (an infinite cylinder), the sheets `XPlane`, `YPlane`, `ZPlane` and the solid half-spaces `XHalfSpace`, `YHalfSpace`, `ZHalfSpace`. Each takes `colour=(r, g, b)` or `colour="orbit"`, and each knows its exact nearest surface point.
-</TextBlock>
+A fold maps space onto part of itself, so whatever follows appears in every copy that was folded together. `pyspace/folds.py` provides:
 
-## Folds
-
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-A fold maps space onto part of itself, so whatever comes after it appears in every copy that was folded together. `pyspace/folds.py` provides:
-
-- `FoldPlane(n, d)`: points with $p \cdot \hat n < d$ are mirrored across the plane, $p \mapsto p - 2(p \cdot \hat n - d)\,\hat n$
+- `FoldPlane(n, d)`: mirrors points with $p \cdot \hat n < d$ across the plane, $p \mapsto p - 2(p \cdot \hat n - d)\,\hat n$
 - `FoldAbs(c)`: $p \mapsto |p - c| + c$, mirroring across the three axis planes through $c$
-- `FoldMenger()`: sorts the coordinates so that $x \ge y \ge z$; `FoldSierpinski()`: mirrors across $x + y = 0$, $x + z = 0$, $y + z = 0$ towards the vertex $(1, 1, 1)$
-- `FoldBox(r)`: $p \mapsto 2\,\mathrm{clamp}(p, -r, r) - p$, and `FoldSphere(m, f)`: $p \mapsto k\,p$ with $k = \mathrm{clamp}(f^2 / |p|^2,\ 1,\ f^2 / m^2)$, the two folds of the Mandelbox
-- `FoldScaleTranslate(s, t)`: $p \mapsto s\,p + t$ and $w \mapsto |s|\,w$; `FoldTranslate(t)`; `FoldScaleOrigin(s)`: $p \mapsto s\,p + c$ with $c$ the world point, and $w \mapsto |s|\,w + 1$
-- `FoldInversion(R)`: $p \mapsto R^2 p / |p|^2$; `FoldRotateX/Y/Z(a)`; `FoldRepeatX/Y/Z/XYZ(m)`: $x \mapsto ((x + m/2) \bmod m) - m/2$
+- `FoldMenger()`: sorts the coordinates so $x \ge y \ge z$. `FoldSierpinski()`: mirrors across $x + y = 0$, $x + z = 0$, $y + z = 0$ towards $(1, 1, 1)$
+- `FoldBox(r)`: $p \mapsto 2\,\mathrm{clamp}(p, -r, r) - p$. `FoldSphere(m, f)`: $p \mapsto k\,p$ with $k = \mathrm{clamp}(f^2 / |p|^2,\ 1,\ f^2 / m^2)$. These two make the Mandelbox.
+- `FoldScaleTranslate(s, t)`: $p \mapsto s\,p + t$ and $w \mapsto |s|\,w$. Also `FoldTranslate(t)` and `FoldScaleOrigin(s)`: $p \mapsto s\,p + c$ with $c$ the world point, $w \mapsto |s|\,w + 1$
+- `FoldInversion(R)`: $p \mapsto R^2 p / |p|^2$. Also `FoldRotateX/Y/Z(a)` and `FoldRepeatX/Y/Z/XYZ(m)`: $x \mapsto ((x + m/2) \bmod m) - m/2$
 
-Reflections and rotations are continuous piecewise isometries, so they never increase distances, and uniform scalings are recorded in $w$: scenes built from them keep an estimate that the marcher can trust.
+`pyspace/shapes.py` provides `Sphere`, `Box`, `Tetrahedron`, `InfCross`, `InfCrossXY` (infinite square bars), `InfLine` (an infinite cylinder), the sheets `XPlane`, `YPlane`, `ZPlane` and the solid half-spaces `XHalfSpace`, `YHalfSpace`, `ZHalfSpace`. Each takes `colour=(r, g, b)` or `colour="orbit"`.
+
+**Orbit traps** (`pyspace/orbits.py`) give the colour. `OrbitInitZero`, `OrbitInitInf` or `OrbitInitNegInf` reset a 3-vector `orbit`, and `OrbitMin`, `OrbitMax`, `OrbitSum` and their `Abs` variants combine it with $v = (p_{xyz} - \text{origin}) \cdot \text{scale}$ after each pass, for example $\text{orbit} \leftarrow \min(\text{orbit}, |v|)$. A shape with `colour="orbit"` is painted with the value it finds.
 </TextBlock>
 
-### Fractals as Repeated Folds
+### Fractals as repeated folds
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-Repeating "fold, then scale" in front of a shape builds a stage of an iterated function system: the fold maps every copy onto one representative and the scaling undoes one contraction. For the Menger sponge, after `FoldAbs` and `FoldMenger` a point lies in the wedge $x \ge y \ge z \ge 0$, whose kept sub-cubes of $[-1, 1]^3$ are centred at $(\tfrac23, \tfrac23, \tfrac23)$ and $(\tfrac23, \tfrac23, 0)$. The map $p \mapsto 3p - (2, 2, 2)$ sends the first onto the whole cube and the second onto the cube centred at $(0, 0, -2)$, which the mirror at $z = -1$ lays onto the first:
+Repeating "fold, then scale" in front of a shape builds one stage of an iterated function system per repetition: the fold maps every copy onto one representative and the scaling undoes one contraction. For the Menger sponge, after `FoldAbs` and `FoldMenger` a point lies in the wedge $x \ge y \ge z \ge 0$, whose kept sub-cubes of $[-1, 1]^3$ are centred at $(\tfrac23, \tfrac23, \tfrac23)$ and $(\tfrac23, \tfrac23, 0)$. The map $p \mapsto 3p - (2, 2, 2)$ sends the first onto the whole cube and the second onto the cube centred at $(0, 0, -2)$, which the mirror at $z = -1$ lays onto the first:
 </TextBlock>
 
 ```python
@@ -112,40 +104,33 @@ sponge.add(Box(1.0, colour="orbit"))
 ```
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-The other examples use the same idea. The Sierpinski tetrahedron folds towards one vertex $v$ and applies $p \mapsto 2p - v$; the ice crystal of `snow_stadium` is the Vicsek fractal (a cube's centre and its six face neighbours); the Mandelbox iterates $z \mapsto s \cdot \mathrm{sphere}(\mathrm{box}(z)) + c$ with the running derivative in $w$ and ends with the estimate $|z| / w$. The trees add a trunk segment per level, mirror $x$ and $z$ into four quadrants, tilt the quadrant's branch outwards and scale up by $1/0.68$. On `tree_planet`, `FoldAbs` followed by `FoldMenger` maps the sphere onto one 48th of itself, so five trees planted in that wedge cover the planet with 98.
-
-The tests check these constructions against independent references: the Mandelbox against the plain iteration, the Menger sponge against the base-3 digit test (a point is removed when two of its coordinates have the middle digit at the same level), and chaos-game points of the Menger, Sierpinski and Vicsek attractors, which must lie inside.
+The other scenes follow the same idea. The Sierpinski tetrahedron folds towards a vertex $v$ and applies $p \mapsto 2p - v$. The Mandelbox iterates $z \mapsto s \cdot \mathrm{sphere}(\mathrm{box}(z)) + c$ with the running derivative in $w$ and ends with the estimate $|z| / w$. On `tree_planet`, `FoldAbs` then `FoldMenger` maps the sphere onto one 48th of itself, so five trees planted in that wedge cover the planet with 98. The tests check the Mandelbox against the plain iteration, the Menger sponge against the base-3 digit test, and chaos-game points of the Menger, Sierpinski and Vicsek attractors.
 </TextBlock>
 
-### Orbit Traps and Nearest Points
+## How it works
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-Colour comes from orbit traps (`pyspace/orbits.py`): `OrbitInitZero`, `OrbitInitInf` or `OrbitInitNegInf` reset a 3-vector `orbit`, and `OrbitMin`, `OrbitMax`, `OrbitSum` and their `Abs` variants combine it with $v = (p_{xyz} - \text{origin}) \cdot \text{scale}$ after each pass, for example $\text{orbit} \leftarrow \min(\text{orbit}, |v|)$. A shape created with `colour="orbit"` is painted with the value it finds.
-
-`Object.nearest_point()` takes the exact nearest point of the closest shape in its folded space and carries it back through the folds with each fold's `unfold`, which uses the point the fold was applied to in order to pick the right mirror image.
+1. Build an `Object` from folds, shapes and orbit traps in order.
+2. `pyspace/compiler.py` turns it into two GLSL functions of the folded point, one for distance and one for colour.
+3. `raymarch.frag` (GLSL 1.20, OpenGL 2.1) receives the `RenderOptions` as `#define`s, a `uniform float` per live parameter and the generated functions. Any number in a scene may be a string such as `'0'`, a live parameter the keys change while you fly.
 </TextBlock>
 
-## From Python to GLSL
+## Render options
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-`pyspace/compiler.py` turns every `Object` into two GLSL functions of the folded point, one for the distance and one for the colour, with one statement per fold, shape and orbit trap in the order they were added; nested objects become functions of their own, called with a copy of the point. The template `raymarch.frag` receives three insertions:
+`RenderOptions` (`pyspace/options.py`) covers:
 
-1. the `RenderOptions` as `#define`s;
-2. a `uniform float` for every live parameter: any number in a scene may be a string such as `'0'`, which the keys change while you fly;
-3. the shape helpers (`shapes.glsl`) and the generated `scene_distance` and `scene_colour`.
+- **Quality**: anti-aliasing (`samples`² rays per pixel) and the marching limits `max_steps`, `max_distance`, `min_distance`, `detail`, `step_scale`.
+- **Projection**: perspective (`field_of_view`), orthographic, or omni-directional stereo (two equirectangular panoramas `eye_separation` apart).
+- **Light**: the sun (`light_direction`, `light_colour`, `sun_strength`, `sun_sharpness`), `ambient`, `diffuse`, `specular`, `shininess`, soft `shadows`, `occlusion` and `contact_shadows`.
+- **Look**: `reflections`, `fog`, `glow`, `exposure`, `tone_mapping` (`reinhard` or `aces`, which bend bright colours towards white instead of clipping), `gamma`, `vignette`, depth of field (`aperture`, `focus_distance`) and `motion_blur`.
 
-The shader targets GLSL 1.20 (OpenGL 2.1). A probe shader writes the GPU's estimate and colour into a float framebuffer, and a test compares them with the NumPy evaluator for every example scene.
-</TextBlock>
-
-## Render Options
-
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-`RenderOptions` (in `pyspace/options.py`) has anti-aliasing (`samples`² rays per pixel), the marching limits (`max_steps`, `max_distance`, `min_distance`, `detail`, `step_scale`), the projection (perspective with `field_of_view`, orthographic, or omni-directional stereo: two equirectangular panoramas with the eyes `eye_separation` apart), the sun (`light_direction`, `light_colour`, `sun_strength`, `sun_sharpness`), `ambient`, `diffuse`, `specular` and `shininess`, soft `shadows`, ambient `occlusion`, `contact_shadows`, mirror `reflections`, `fog`, `glow`, `exposure`, `tone_mapping`, `gamma`, `vignette`, depth of field (`aperture`, `focus_distance`) and `motion_blur` between the previous and the current camera. Expensive effects are off at 0. Each example sets a few of them.
+Expensive effects are off at 0, and each scene sets only a few.
 </TextBlock>
 
 <Album title="Tone mapping and contact shadows" images={qualityImages} columns={1} />
 
-## Running the Demo
+## Run it
 
 ```bash
 cd PySpace
@@ -157,25 +142,21 @@ python3 -m venv .venv
 ```
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-The scene is one of `tree_planet` (default), `mandelbox`, `menger`, `sierpinski_tetrahedron`, `snow_stadium`, `infinite_spheres`, `mausoleum`, `butterweed_hills` and `test_fractal`, each with its own starting view; N and B switch scenes while it runs. `--shadows K` sets the soft-shadow sharpness (0 turns shadows off), `--tone-mapping MODE` and `--contact-shadows K` turn the quality options on, `--target-fps N` and `--no-adaptive` control the adaptive resolution, and `--render FILE` saves one frame and exits. `./run.sh` and `Run.bat` start the demo with the project's virtual environment. On a machine without a GPU, Mesa's software renderer draws a few frames per second at 640 × 480.
+Scenes: `tree_planet` (default), `mandelbox`, `menger`, `sierpinski_tetrahedron`, `snow_stadium`, `infinite_spheres`, `mausoleum`, `butterweed_hills` and `test_fractal`. `--shadows K` sets the soft-shadow sharpness (0 turns shadows off), `--tone-mapping MODE` and `--contact-shadows K` enable quality options, `--target-fps N` and `--no-adaptive` control the adaptive resolution, and `--render FILE` saves one frame and exits. `./run.sh` and `Run.bat` use the project's virtual environment. Python 3.10 or newer is needed. Without a GPU, Mesa's software renderer draws a few frames per second at 640 × 480.
 </TextBlock>
 
 <ControlsTable controls={pyspaceControls} />
 
 <TextBlock size="sm" maxWidth="3xl" isProse invertInDark>
-`mandelbox` uses live parameter `'0'` as its scale; `test_fractal` uses all six (two rotation angles, the scale and the offset of each pass). A recording stores the camera pose of every frame (`recording.npy`, float32, N × 4 × 4) and the live parameters (`rec_vars.npy`, N × 6). Playback renders two frames per recorded frame, interpolating positions linearly and orientations by quaternion slerp, so a flight recorded at the demo's frame rate can be replayed at a larger size and higher quality and assembled into a video.
+`mandelbox` uses live parameter `'0'` as its scale; `test_fractal` uses all six. A recording stores every frame's camera pose (`recording.npy`, float32, N × 4 × 4) and live parameters (`rec_vars.npy`, N × 6). Playback renders two frames per recorded frame, interpolating positions linearly and orientations by quaternion slerp.
+
+**Flying smoothly.** Above the target frame time (`--target-fps`, 30 by default) the demo renders a smaller texture and stretches it. The scale is $\sqrt{t_{\text{target}} / t_{\text{full}}}$ in steps of 0.05, never below 0.25. Twenty frames after you stop the picture is sharp again; screenshots and playback are always full resolution.
 </TextBlock>
 
-## Flying Smoothly
+## Using the library
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-Ray marching costs time in proportion to the number of pixels. While you fly, the demo measures the frame time and, when it is above the target (`--target-fps`, 30 by default), renders into a smaller texture and stretches it to the window. The scale is $\sqrt{t_{\text{target}} / t_{\text{full}}}$, with $t_{\text{full}}$ the frame time at full resolution estimated from the last frames, in steps of 0.05 and never below 0.25. Twenty frames after you stop, the picture is sharp again; screenshots and playback frames are always drawn at full resolution. Measured with Mesa's software renderer at 256 × 192, `tree_planet` takes 72 ms per frame at scale 1, 34 ms at 0.7, 17.5 ms at 0.5 and 9 ms at 0.35. F3 shows the scale and the frame time, F1 the help overlay; both are text drawn by PySpace on top of the picture with a font found on the system.
-</TextBlock>
-
-## Camera, Shader and Other Names
-
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-`Camera` is a dictionary with upper-case option names that produces `RenderOptions`, and `Shader` compiles a scene with it:
+`Camera` is a dictionary of upper-case option names that produces `RenderOptions`; `Shader` compiles a scene with it:
 </TextBlock>
 
 ```python
@@ -192,11 +173,5 @@ shader.set("0", 1.5)        # live parameter '0'
 ```
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-Names include `ANTIALIASING_SAMPLES`, `MAX_MARCHES`, `MAX_DIST`, `MIN_DIST`, `FIELD_OF_VIEW`, `EXPOSURE`, `FOG_STRENGTH`, `SHADOW_SHARPNESS` and `DEPTH_OF_FIELD_STRENGTH`; an unknown name raises `KeyError` with suggestions. Shapes and folds accept `color=` and `center=` for `colour=` and `centre=`, `Object.DE()` and `Object.NP()` are short names of `distance()` and `nearest_point()`, and the modules `pyspace.fold`, `pyspace.geo`, `pyspace.coloring`, `pyspace.object` and `pyspace.util` re-export the classes of the modules with plural names. PySpace runs on Python 3.10 or newer.
-</TextBlock>
-
-## Tests
-
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-`.venv/bin/python -m pytest` runs the checks without a GPU (shape distances and exact nearest points, `unfold` undoing `fold` for every fold, 1-Lipschitz estimates, the reference constructions above, the generated GLSL, the camera option names, the alternative names, the resolution controller, tone-mapping curves, camera interpolation and recording files) and the tests marked `gl`, under `xvfb-run` when there is no display: every scene and every projection and effect compiles and draws, the GPU agrees with the Python evaluator and with the tone-mapping curves, the overlay pieces work on a real context, and the demo is driven with scripted key presses (screenshot, recording and playback, scene switching, help and statistics).
+Option names include `ANTIALIASING_SAMPLES`, `MAX_MARCHES`, `MAX_DIST`, `MIN_DIST`, `FIELD_OF_VIEW`, `EXPOSURE` and `FOG_STRENGTH`; an unknown name raises `KeyError` with suggestions. Run the tests with `.venv/bin/python -m pytest`; the tests marked `gl` need an OpenGL context (`xvfb-run` works) and check that every scene compiles, draws and agrees with the NumPy evaluator.
 </TextBlock>

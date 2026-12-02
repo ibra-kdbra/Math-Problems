@@ -1,9 +1,9 @@
 ---
 title: Primordial Particle System
-description: A JavaScript implementation of the Primordial Particle System (PPS).
+description: Thousands of particles obey one turning rule and form cells that move, divide and die, in plain JavaScript.
 ---
 
-import { GroupName, TextBlock, Aside, Steps, Badge, Card, CardGrid } from '../../../components/components'
+import { GroupName, TextBlock, Aside, Steps } from '../../../components/components'
 
 <div class="space-y-0">
 <GroupName>Math Chaos</GroupName>
@@ -11,82 +11,60 @@ import { GroupName, TextBlock, Aside, Steps, Badge, Card, CardGrid } from '../..
 </div>
 
 <TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
-The Primordial Particle System is a simple yet powerful simulation where large numbers of particles interact through basic steering behaviors, leading to the emergence of complex, lifelike multicellular structures.
+Each particle only counts its neighbours and turns. From that one rule come chains, rotating clusters and cells that divide like living ones.
 </TextBlock>
 
-## Theoretical Background
+## The mathematics
 
-PPS is based on the idea that biological-like complexity can emerge from very simple kinetic rules. It was introduced by Thomas Schmickl, Martin Stefanec and Karl Crailsheim: "How a life-like system emerges from a simplistic particle motion law", *Scientific Reports* 6, 37969 (2016), [doi:10.1038/srep37969](https://doi.org/10.1038/srep37969).
+<TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
+Every particle has a position and a heading $\varphi$. At each step it counts the neighbours within radius $r$: $L$ on its left, $R$ on its right, $N = L + R$. It turns by
 
-Particles move with a constant speed `v` and adjust their heading from the neighbours within one radius `r` per species. At every step each particle counts the neighbours on its left (`L`) and right (`R`), `N = L + R`, turns by
+$$
+\Delta\varphi = \alpha + \beta\,N\,\operatorname{sign}(R - L)
+$$
 
-```
-delta_phi = alpha + beta * N * sign(R - L)
-```
+then moves a constant step $v$ along its new heading. The world wraps around its edges. Positive angles turn right, clockwise on screen.
 
-and then moves `v` along its new heading, wrapping round the screen edges. The behaviour depends only on alpha, beta and gamma = v / r (a "species") and on the average density (neighbours per neighbourhood disc), not on the screen size.
+| Parameter | Meaning |
+|---|---|
+| $\alpha$ | intrinsic turn per step |
+| $\beta$ | extra turn per neighbour, towards the side with more neighbours (away when negative) |
+| $\gamma = v/r$ | step size relative to the neighbourhood radius |
+| density | average number of particles inside one neighbourhood disc; sets $r$ from the canvas area and particle count |
 
-### Emergent Behaviors
-- **String Formation**: Particles align to form long, flexible chains.
-- **Cellular Clusters**: Particles aggregate into stable, rotating or pulsating circular groups.
-- **Self-Replication**: Under certain parameters, clusters can exhibit behaviors similar to biological cell division.
+Only the ratios matter, so a combination of $\alpha$, $\beta$ and $\gamma$ is a *species*, and its behaviour does not depend on screen size. The best-known species, $\alpha = 180^\circ$, $\beta = 17^\circ$, $\gamma = 0.134$ ($r = 5$, $v = 0.67$), is the "Cell-like behaviour" preset. Small changes to $\alpha$ and $\beta$ move the system between chaotic motion and stable clusters.
+</TextBlock>
 
-## Implementation Features
-
-<CardGrid>
-  <Card title="Web-Based" icon="seti:javascript">
-    Implemented using HTML5 Canvas and vanilla JavaScript for instant accessibility in any modern browser.
-  </Card>
-
-  <Card title="Interactive Controls" icon="setting">
-    Sliders for alpha, beta, gamma, particle count, density and graphics settings; 18 presets; settings can be shared in the URL.
-  </Card>
-
-  <Card title="Two Versions" icon="rocket">
-    v1.0 (one species, keyboard shortcuts, histograms) and v5.2 (several species with their own radii, preset gallery, striped start, colour by species).
-  </Card>
-
-  <Card title="Neighbour Grid" icon="random">
-    A uniform grid with cells at least r wide keeps neighbour search near-linear: up to 10,000 particles (the presets use 100 to 2,000).
-  </Card>
-</CardGrid>
-
-## Getting Started
-
-Since this is a web-based project, no compilation is required.
+## How it works
 
 <Steps>
-1. **Open the Project**
-   Navigate to the `Math_Chaos/Primordial-Particle-System` directory.
-
-2. **Launch the Simulation**
-   Open `PPSv5.2.html` (or `PPSv1.0.html`) in any modern web browser, or serve the folder with `python3 -m http.server 8000` and open http://localhost:8000/PPSv5.2.html.
-
-3. **Interact**
-   Every parameter is set in the page: pick a preset, move the sliders, or (in v1.0) use the keyboard shortcuts; press any other key in v1.0 to list them. Settings can also be given in the URL, for example `PPSv1.0.html?180,17,0.134` or `PPSv5.2.html?3`.
+1. Particles are binned into a uniform grid whose cells are at least $r$ wide, so only the 3 × 3 block of cells around a particle is searched. This keeps up to 10 000 particles near-linear (the presets use 100 to 2 000).
+2. Each particle counts $L$ and $R$, turns by $\Delta\varphi$ and steps forward.
+3. The frame is drawn and the loop repeats.
 </Steps>
 
-### Tests
+Two versions share the same motion law and neighbour search (`pps-core.js`):
 
-```bash
-cd Math_Chaos/Primordial-Particle-System
-node --test
-```
+| | v1.0 | v5.2 |
+|---|---|---|
+| Species | one | several, each with its own radius (particle $i$ belongs to species $i \bmod k$) |
+| Presets | 18, cycled by clicking the caption or pressing `D` | 18 with a thumbnail gallery |
+| Extras | keyboard shortcuts, histograms of $N$, $L$, $R$, arrow display | striped start, strobe, tint, colour by species, full screen |
 
-Unit tests for the motion law and the grid neighbour count (compared with a brute-force count), plus a headless browser test of both pages when Playwright is installed.
+Settings can be shared in the URL, for example `PPSv1.0.html?180,17,0.134` or `PPSv5.2.html?3`. In v1.0, press any other key to list the shortcuts.
 
-## Key Components
+## Run it
 
-- **`pps-core.js`**: The motion law (`turnAndMove`) and the grid neighbour count (`countNeighbours`), shared by both versions.
-- **`PPSv5.js`**: The v5.2 user interface, render loop (`step`, `drawParticles`), presets and multi-species setup; `PPSv5.2.html` and `style.css` are its static markup and styles.
-- **`PPS.js`**: The same for v1.0 (`PPSv1.0.html`), including the keyboard shortcuts and histograms.
-- **`analysis.pdf`**: The author's analysis of the parameter space (gamma, density) and the presets.
-
-<Aside type="tip">
-Try adjusting the "Alpha" (intrinsic turning angle) and "Beta" (turning angle per neighbour) sliders. Small changes are the key to transitioning between chaotic motion and stable "life-like" clusters; the paper's species alpha = 180°, beta = 17°, gamma = 0.134 is the "Cell-like behaviour" preset.
-</Aside>
+<Steps>
+1. Open `PPSv5.2.html` or `PPSv1.0.html` in `Math_Chaos/Primordial-Particle-System`, or serve the folder with `python3 -m http.server 8000`.
+2. Pick a preset or move the sliders (alpha, beta, gamma, particle count, density, graphics).
+3. Run the tests with `node --test`: the motion law, the grid count against a brute-force count, and a headless browser test when Playwright is installed.
+</Steps>
 
 <Aside type="note">
-Implementation by ibra-kdbra.
-Explore the source at [Math_Chaos/Primordial-Particle-System](https://github.com/ibra-kdbra/Math-Problems/tree/main/Math_Chaos/Primordial-Particle-System).
+`analysis.pdf` in the folder analyses the parameter space (gamma, density) and the presets. The fonts load from Google Fonts and fall back to the browser's defaults offline.
 </Aside>
+
+## References
+
+- T. Schmickl, M. Stefanec and K. Crailsheim, *How a life-like system emerges from a simplistic particle motion law*, Scientific Reports 6, 37969, 2016. [doi:10.1038/srep37969](https://doi.org/10.1038/srep37969)
