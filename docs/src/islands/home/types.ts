@@ -14,6 +14,8 @@ export interface GalleryProject {
   summary: string;
   domain: string;
   domainName: string;
+  /** Short domain name for tight UI (see src/lib/domain-labels.ts). */
+  domainLabel: string;
   /** 1-based slot of the domain colour (--domain-N). */
   hue: number;
   languages: string[];
@@ -31,6 +33,10 @@ export interface GalleryProject {
 export interface GalleryDomain {
   id: string;
   name: string;
+  /** Short name for filter rows, tile labels and chips. */
+  label: string;
+  /** One line on what the domain covers. */
+  blurb: string;
   hue: number;
   url: string;
   projects: number;

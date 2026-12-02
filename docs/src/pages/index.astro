@@ -113,14 +113,21 @@ const quickstart = [
       <HeroAttractor client:idle />
     </section>
 
-    <section id="projects" class="band" aria-labelledby="projects-title">
-      <div class="band__inner">
-        <header class="band__head">
-          <h2 id="projects-title">Every project, one gallery</h2>
-          <p>Filter by area or search. Projects marked <strong>Live demo</strong> or <strong>Interactive</strong> run in your browser.</p>
-        </header>
-        <ProjectGallery client:visible projects={gallery.projects} domains={gallery.domains} keywords={gallery.keywords} />
-      </div>
+    <section id="projects" aria-labelledby="projects-title" style="border-block-end: 1px solid var(--color-border); scroll-margin-block-start: var(--header-height);">
+      <noscript>
+        <style is:inline>
+          [data-gallery-filters],
+          [data-gallery-filters-button],
+          [data-gallery-search],
+          [data-gallery-status] {
+            display: none !important;
+          }
+          [data-gallery-layout] {
+            display: block !important;
+          }
+        </style>
+      </noscript>
+      <ProjectGallery client:visible projects={gallery.projects} domains={gallery.domains} keywords={gallery.keywords} />
     </section>
 
     <section class="band band--alt" aria-labelledby="math-title">

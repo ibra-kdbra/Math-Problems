@@ -9,6 +9,7 @@ import { getImage } from 'astro:assets';
 import type { ImageMetadata } from 'astro';
 import { hasExplorer } from '../islands/registry';
 import type { CardImage, GalleryDomain, GalleryProject } from '../islands/home/types';
+import { DOMAIN_BLURBS, domainLabel } from './domain-labels';
 import { heroMedia } from './hero-media';
 import { getKnowledge } from './knowledge';
 
@@ -90,6 +91,7 @@ export async function galleryData(): Promise<{ projects: GalleryProject[]; domai
       summary: p.summary,
       domain: p.domain,
       domainName: domain.name,
+      domainLabel: domainLabel(domain.id, domain.name),
       hue: domain.hue,
       languages: p.languages,
       url: p.url ?? `/graph/?focus=project:${p.id}`,
@@ -102,6 +104,9 @@ export async function galleryData(): Promise<{ projects: GalleryProject[]; domai
   }
   const domains = k.domains
     .filter((d) => d.projects.length > 0)
-    .map((d) => ({ id: d.id, name: d.name, hue: d.hue, url: d.url, projects: d.projects.length, concepts: d.concepts.length }));
+    .map((d) => ({ id: d.id, name: d.name, label: domainLabel(d.id, d.name), blurb: DOMAIN_BLURBS[d.id] ?? '', hue: d.hue, url: d.url, projects: d.projects.length, concepts: d.concepts.length }));
+  // One flat order for the grid: by domain, then by name.
+  const order = new Map(domains.map((d, i) => [d.id, i]));
+  projects.sort((a, b) => (order.get(a.domain) ?? 99) - (order.get(b.domain) ?? 99) || a.name.localeCompare(b.name));
   return { projects, domains, keywords };
 }
