@@ -28,10 +28,13 @@ struct StatusInfo {
     bool showHelp = false;
 };
 
-inline std::string formatNumber(const char* pattern, double a = 0, double b = 0, double c = 0, double d = 0)
+// Formats numbers with a printf pattern; the arguments are passed through exactly as given, so each
+// pattern receives the number of values it asks for.
+template <typename... Numbers>
+inline std::string formatNumber(const char* pattern, Numbers... values)
 {
     char text[160];
-    std::snprintf(text, sizeof text, pattern, a, b, c, d);
+    std::snprintf(text, sizeof text, pattern, static_cast<double>(values)...);
     return text;
 }
 

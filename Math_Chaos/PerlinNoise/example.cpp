@@ -101,7 +101,7 @@ int main(int argc, char* argv[]) {
         const std::size_t eq = arg.find('=');
         if (eq != std::string::npos) {
             value = arg.substr(eq + 1);
-            arg = arg.substr(0, eq);
+            arg.resize(eq);
             has_value = true;
         }
         auto need_value = [&]() -> bool {

@@ -1362,7 +1362,7 @@ private:
         Instruction ret;
         ret.op = Op::Ret;
         ret.a = result;
-        emit(ret);
+        append(ret);
         finish();
     }
 
@@ -1401,7 +1401,7 @@ private:
         return r;
     }
 
-    std::size_t emit(Instruction ins) {
+    std::size_t append(Instruction ins) {
         out_.code_.push_back(ins);
         return out_.code_.size() - 1;
     }
@@ -1415,7 +1415,7 @@ private:
         ins.a = a;
         ins.b = b;
         ins.c = c;
-        last_value_ = emit(ins);
+        last_value_ = append(ins);
         return last_value_;
     }
 
@@ -1431,7 +1431,7 @@ private:
         ins.op = op;
         ins.a = condition;
         last_value_ = kNoInstruction;
-        return emit(ins);
+        return append(ins);
     }
 
     void patch(std::size_t jump, std::size_t target) { out_.code_[jump].u.jump = static_cast<std::uint32_t>(target); }
@@ -1575,7 +1575,7 @@ private:
             ins.op = Op::Call3;
             ins.u.f3 = node.fn->f3;
         }
-        last_value_ = emit(ins);
+        last_value_ = append(ins);
         return d;
     }
 
@@ -1596,7 +1596,7 @@ private:
         ins.d = d;
         ins.a = first;
         ins.u.count = static_cast<std::uint32_t>(node.list.size());
-        last_value_ = emit(ins);
+        last_value_ = append(ins);
         return d;
     }
 

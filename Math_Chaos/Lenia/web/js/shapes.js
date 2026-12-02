@@ -38,15 +38,16 @@
 
     // Looks a kernel core or growth map up by name. Names come from files and links, so only the
     // table's own functions are accepted (never an inherited property such as "constructor").
-    function lookup(table, name, what) {
-        if (Object.prototype.hasOwnProperty.call(table, name)) {
-            const fn = table[name];
-            if (typeof fn === 'function') return fn;
-        }
-        throw new Error(`unknown ${what} "${name}"`);
+    // The lookups go through Maps, so a name can only ever select one of the functions above.
+    const KERNEL_CORE_BY_NAME = new Map(Object.entries(KERNEL_CORES));
+    const GROWTH_MAP_BY_NAME = new Map(Object.entries(GROWTH_MAPS));
+    function lookup(map, name, what) {
+        const fn = map.get(name);
+        if (typeof fn !== 'function') throw new Error(`unknown ${what} "${name}"`);
+        return fn;
     }
-    const kernelCore = (name) => lookup(KERNEL_CORES, name, 'kernel core');
-    const growthMap = (name) => lookup(GROWTH_MAPS, name, 'growth map');
+    const kernelCore = (name) => lookup(KERNEL_CORE_BY_NAME, name, 'kernel core');
+    const growthMap = (name) => lookup(GROWTH_MAP_BY_NAME, name, 'growth map');
 
     // Kernel value at normalised distance r: one scaled core per ring, rings of equal width.
     function shell(r, peaks, core = 'polynomial') {
