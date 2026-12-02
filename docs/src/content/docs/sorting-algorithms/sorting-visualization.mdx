@@ -24,7 +24,7 @@ export const sortingSamples = [
 </div>
 
 <TextBlock size="lg" maxWidth="3xl" weight="medium" isProse invertInDark>
-A Qt desktop app that sorts a staircase of columns with one of ten algorithms. The latest pair glows amber (compared) or red (swapped) and fades, sorted columns turn green, and counters track comparisons, swaps and array accesses. The clips use 100 columns and seed 2026.
+A Qt desktop app that sorts a staircase of columns with one of ten algorithms and counts comparisons, swaps and array accesses. The clips use 100 columns and seed 2026.
 </TextBlock>
 
 ![The window sorting 120 nearly sorted columns with Shell sort, coloured by height; the pair being compared glows amber and fades](/imgs/sorting_algorithms/window.png)
@@ -34,43 +34,35 @@ A Qt desktop app that sorts a staircase of columns with one of ten algorithms. T
 ## The mathematics
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-The shuffled row is a permutation $\pi$ of $1, \dots, n$. An **inversion** is a pair of positions $i < j$ with $\pi(i) > \pi(j)$. Swapping two out-of-order neighbours removes exactly one inversion, so the five algorithms that only swap neighbours (bubble, recursive bubble, cocktail, gnome and insertion) make exactly $\operatorname{inv}(\pi)$ swaps. Each of the $\binom{n}{2}$ pairs of a random permutation is inverted with probability 1/2, hence
+The shuffled row is a permutation $\pi$ of $1, \dots, n$; an **inversion** is a pair $i < j$ with $\pi(i) > \pi(j)$. Swapping out-of-order neighbours removes exactly one inversion, so the neighbour-swapping sorts make exactly $\operatorname{inv}(\pi)$ swaps. For a random permutation
 
 $$
 \mathbb{E}[\operatorname{inv}(\pi)] = \frac{n(n-1)}{4},
 $$
 
-which is 2475 swaps on average for 100 columns. Quick sort with a Lomuto partition compares the $m-1$ other elements of a part with its pivot, giving on average $C(n) = 2(n+1)H_n - 4n \approx 1.39\, n \log_2 n$ comparisons ($H_n$ is the $n$-th harmonic number; about 648 for $n = 100$).
-
-Array accesses count 2 per comparison and 4 per swap. Selection sort skips a swap when the smallest of $m$ remaining columns is already first (probability $1/m$), so it makes $n - H_n$ swaps on average, 94.8 for 100 columns.
+2475 swaps for 100 columns. Selection sort makes $n - H_n$ swaps on average ($H_n$ the harmonic number).
 </TextBlock>
 
 ## The algorithms
 
-| Algorithm | Comparisons | How it works |
-| --- | --- | --- |
-| Bubble | exactly $n(n-1)$ | $n$ passes over all $n-1$ neighbouring pairs, swapping those out of order; no shortcut |
-| Recursive bubble | exactly $n(n-1)/2$ | a pass over the first $m$ columns puts their maximum last, then repeat on the first $m-1$ |
-| Cocktail | $n-1$ if sorted, $O(n^2)$ | passes in alternating directions; the window shrinks to the last swap, and a pass without swaps ends the sort |
-| Gnome | $n-1$ if sorted, at most $2\operatorname{inv}(\pi) + n - 1$ | walks right while neighbours are in order, steps back after each swap |
-| Quick | $2(n+1)H_n - 4n$ on average, $n(n-1)/2$ on sorted input | Lomuto partition around the last column, recursing into the smaller part so the stack stays $O(\log n)$ |
-| Heap | at most $2n \log_2 n + 2n$ | builds a max-heap in place (children of $k$ at $2k+1$, $2k+2$), then swaps the root behind the heap and sifts down |
-| Insertion | $n-1$ if sorted, at most $\operatorname{inv}(\pi) + n - 1$ | moves each column left by neighbour swaps until its left neighbour is not larger |
-| Selection | exactly $n(n-1)/2$ | swaps the smallest unsorted column to the front: at most $n-1$ swaps, $n - H_n$ on average |
-| Shell | no simple formula | insertion sort over columns a gap apart, with gaps 701, 301, 132, 57, 23, 10, 4, 1 (Ciura's sequence) |
-| Comb | $O(n^2)$ worst case | bubble passes over columns a gap apart; the gap starts at $n$ and shrinks by 1.3 to 1 |
-
-The initial orders are **random** (uniform shuffle), **reversed** (every pair is an inversion, $n(n-1)/2$ of them), **nearly sorted** (about $n/10$ columns moved by up to four places), **few unique** (five equally spaced heights, shuffled) and **already sorted** (quick sort's worst case).
+| Algorithm | Comparisons |
+| --- | --- |
+| Bubble | exactly $n(n-1)$ |
+| Recursive bubble | exactly $n(n-1)/2$ |
+| Cocktail | $n-1$ if sorted, $O(n^2)$ |
+| Gnome | $n-1$ if sorted, at most $2\operatorname{inv}(\pi) + n - 1$ |
+| Quick (Lomuto) | $2(n+1)H_n - 4n$ on average, $n(n-1)/2$ on sorted input |
+| Heap | at most $2n \log_2 n + 2n$ |
+| Insertion | $n-1$ if sorted, at most $\operatorname{inv}(\pi) + n - 1$ |
+| Selection | exactly $n(n-1)/2$ |
+| Shell (gaps 701, 301, 132, 57, 23, 10, 4, 1) | no simple formula |
+| Comb (gap from $n$, divided by 1.3) | $O(n^2)$ worst case |
 
 ## How it works
 
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-1. Column $k$ of $n$ has height $k/n$, so any column count gives $n$ distinct heights. The row is shuffled with a Mersenne Twister seeded randomly or by `--seed`.
-2. The algorithms are C++ templates in `src/sort_algorithms.hpp` that report each comparison and swap to an observer, so they have no Qt dependency and are tested alone.
-3. A worker `QThread` sorts a private copy and publishes each step under a mutex, waiting the chosen delay after every comparison. The window reads the state 60 times a second.
-4. Highlights fade with a time constant of 0.18 s and heights ease with 0.045 s, so exchanges slide.
-5. Cancel (or closing the window) sets a flag; the sort unwinds at the next step and the thread is joined.
-</TextBlock>
+1. Column $k$ of $n$ has height $k/n$; the row is shuffled with a Mersenne Twister (`--seed`).
+2. Qt-free C++ templates in `src/sort_algorithms.hpp` report each comparison and swap.
+3. A worker `QThread` sorts a copy and publishes each step after the chosen delay.
 
 ## Build and run
 
@@ -84,22 +76,21 @@ ctest --test-dir build --output-on-failure
 ```
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-Qt 6.2 or newer is used when installed; Qt 5.15 works with `-DSORTVIS_QT=5` (package `qtbase5-dev`). `SortingVisualization.pro` builds the same program with `qmake6 ../SortingVisualization.pro && make` (package `qt6-base-dev-tools`). Without a display, use `xvfb-run -a` or `QT_QPA_PLATFORM=offscreen`. `algorithms_test` checks every algorithm without Qt (exact comparison counts, swaps equal to inversions, averages over 400 shuffles); `window_test` drives the real window offscreen.
+Qt 6.2 or newer is used when installed; Qt 5.15 works with `-DSORTVIS_QT=5`. `qmake6 ../SortingVisualization.pro && make` also works. Without a display, use `xvfb-run -a` or `QT_QPA_PLATFORM=offscreen`.
 </TextBlock>
 
 | Option | Meaning |
 | --- | --- |
 | `--algorithm NAME` | `bubble`, `recursive-bubble`, `cocktail`, `gnome`, `quick`, `heap`, `insertion`, `selection`, `shell` or `comb` |
 | `--order NAME` | `random` (default), `reversed`, `nearly-sorted`, `few-unique` or `sorted` |
-| `--columns N` | 10 to 500 columns (default 100) |
-| `--delay MS` | pause after each comparison, 0 to 50 ms (default 2) |
+| `--columns N` | 10 to 500 (default 100) |
+| `--delay MS` | pause after each comparison, 0 to 50 (default 2) |
 | `--seed N` | reproducible shuffles |
-| `--colour` | colour the columns by height |
-| `--paused` | start the sort paused; step with N |
+| `--colour` | colour columns by height |
+| `--paused` | start paused; step with N |
 | `--no-animation` | no sliding or fading |
-| `--start` | start sorting one second after the window opens |
-| `--exit-when-done` | quit once the sort has finished |
-| `--screenshot FILE` | save the window as a PNG and quit (`--after MS` sets the wait) |
+| `--start`, `--exit-when-done` | start after one second; quit when finished |
+| `--screenshot FILE` | save a PNG and quit (`--after MS` sets the wait) |
 
 <ControlsTable
   controls={[
@@ -112,5 +103,4 @@ Qt 6.2 or newer is used when installed; Qt 5.15 works with `-DSORTVIS_QT=5` (pac
 />
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-Pick an algorithm, an initial order and a column count (a change reshuffles; the speed can change during a sort), then press Sort. The button reads Cancel while sorting and Shuffle afterwards. Pause holds the sort, and Step performs one comparison or exchange while paused.
 </TextBlock>

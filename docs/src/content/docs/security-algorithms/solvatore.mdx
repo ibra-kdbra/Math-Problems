@@ -11,10 +11,10 @@ import { GroupName, TextBlock, Aside, Steps } from '../../../components/componen
 </div>
 
 <TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
-Solvatore searches for **integral distinguishers**. A primitive is described as a list of bit operations; Solvatore turns the description into a SAT problem for the bit-based division property and asks CryptoMiniSat which output bits are balanced. The catalogue holds 69 descriptions, from PRESENT, SKINNY, QARMA and AES to ChaCha, Keccak-f, ACORN and Trivium.
+Solvatore searches for **integral distinguishers**: a primitive is described as bit operations, turned into a SAT problem for the bit-based division property, and CryptoMiniSat says which output bits are balanced. The catalogue holds 69 descriptions, from PRESENT, SKINNY and AES to Keccak-f and Trivium.
 </TextBlock>
 
-Take a set of inputs in which some *active* bits take all values and the others are constant. An output bit is *balanced* when it XORs to zero over the whole set, for every key. A balanced bit after many rounds separates the primitive from a random permutation and is the first step of an integral (square) attack.
+An output bit is *balanced* when it XORs to zero over an input set whose *active* bits take all values, for every key.
 
 ## The mathematics
 
@@ -24,29 +24,23 @@ $$
 \bigoplus_{x \in X} x^u = 0 \quad \text{unless } u \succeq k \text{ for some } k \in K.
 $$
 
-The input set has $D_{\{k\}}$ with $k_i = 1$ for the active bits. A *division trail* follows one vector through the rounds, each step allowed by a rule:
+The input set has $D_{\{k\}}$ with $k_i = 1$ for the active bits. A *division trail* follows one vector through the rounds:
 
-- COPY $a \to (b_1, \dots, b_m)$ with $a = \sum b_j$; XOR with $b = \sum a_j$; AND with $b = a_1 \lor a_2$; key and constant additions unchanged;
-- for an S-box, every pair $(u, v)$ such that the algebraic normal form of $\prod_{v_i = 1} S(x)_i$ has a monomial $x^w$ with $w \succeq u$ (minimal $v$ only).
+- COPY, XOR and AND have simple rules; key and constant additions leave the vector unchanged;
+- for an S-box, every pair $(u, v)$ such that the algebraic normal form of $\prod_{v_i = 1} S(x)_i$ has a monomial $x^w$ with $w \succeq u$.
 
 Output bit $i$ is balanced when no trail ends in the unit vector $e_i$.
 
 ## How it works
 
-1. Every bit of every intermediate state becomes a Boolean variable, and every rule a set of clauses, stored per round. An S-box table becomes one clause per cube of a cover of the excluded pairs (35 clauses for PRESENT's S-box, 280 for AES's).
-2. A query fixes the input vector (as unit clauses in a fresh solver, or as assumptions on an incremental one) and constrains the output. *Unsatisfiable* means *balanced*.
-3. To find all balanced bits of one input set, Solvatore repeatedly asks for a trail to any still-unexplained unit vector. Each answer removes one unbalanced bit, and the first unsatisfiable answer proves all remaining bits balanced at once.
+1. Every state bit becomes a Boolean variable and every rule a set of clauses (an S-box becomes a clause cover: 35 clauses for PRESENT, 280 for AES).
+2. A query fixes the input vector and constrains the output; *unsatisfiable* means *balanced*.
+3. To find all balanced bits of one input set, ask repeatedly for a trail to a still-unexplained unit vector. Each answer removes one unbalanced bit; the first unsatisfiable answer proves the rest balanced.
 
-A fresh, pre-simplified CryptoMiniSat instance per question is two to five times faster than assumptions. Symmetry gives more: rotating both words of Simon32's state commutes with the round, so the 32 positions of the constant bit fall into 2 orbits and only 2 questions are asked. Keccak-f and Ascon have the same kind of symmetry.
-
-| Question (CPU time) | Incremental, no symmetry | Now |
-| --- | --- | --- |
-| PRESENT, 9 rounds, constant bit 1 | 3.79 s | 0.83 s |
-| `scan present -r 9` | 69.6 s | 24.2 s |
-| Simon32, scan of all 32 constant bits, 12 rounds | 82.7 s | 1.5 s |
+Symmetry cuts the work: Simon32's 32 constant-bit positions fall into 2 orbits, so only 2 questions are asked.
 
 <Aside type="caution" title="Simon32: 13 rounds, not 14">
-The model equals the two-subset bit-based division property round by round (a test compares it with the exact transitions of a small Simon-like round) and finds 13 rounds for Simon32 with one constant bit in the left word. A 14-round integral distinguisher is known. An exhaustive computation over the $2^{31}$ inputs with random keys confirms one (input bit 20 constant, output bits 3, 5, 10, 12 and 25 XOR to zero after 14 rounds), but its cancellations are invisible to the two-subset rules. A bit the model calls balanced is balanced; a bit it calls unbalanced may still be balanced.
+The model finds 13 rounds for Simon32 with one constant bit in the left word; a known 14-round distinguisher is invisible to the two-subset rules. A bit it calls balanced is balanced; one it calls unbalanced may still be balanced.
 </Aside>
 
 ## Run it
@@ -74,20 +68,20 @@ The model equals the two-subset bit-based division property round by round (a te
    .venv/bin/python -m solvatore grow hight -r 16 -s 0 -b 2 -l 3  # fix more input bits while bits stay balanced
    ```
 
-4. **Test** (a few minutes; `SOLVATORE_SLOW=1` adds the slow checks): `.venv/bin/python -m pytest tests`
+4. **Test**: `.venv/bin/python -m pytest tests`
 </Steps>
 
 | Command | Options | What it does |
 | --- | --- | --- |
-| `list` | `--family`, `--kind`, `--json` | the catalogue with state size and family |
-| `info NAME` | `--json` | reference, how the description is checked, operations, symmetries, model size |
+| `list` | `--family`, `--kind`, `--json` | the catalogue |
+| `info NAME` | `--json` | reference, operations, symmetries |
 | `balanced NAME -r R` | `-c BITS` constant or `-a BITS` active bits | balanced bits after `R` rounds |
 | `reach NAME -r R` | `--start BITS --end BITS` | is there a division trail between two vectors? |
 | `scan NAME -r R` | `-k K`, `-p BITS`, `-j N`, `--no-symmetry`, `--progress` | every distinguisher with `K` constant bits |
 | `rounds NAME` | `-m MAX`, `-k K`, `-j N` | the most rounds with a distinguisher |
 | `grow NAME -r R` | `-s BITS`, `-b BEAM`, `-l LEVELS` | add constant bits while some bit stays balanced |
 
-Bit lists are written `0-3,7,10-12`. All commands except `list` and `info` also take `--json` (one JSON object per line) and `-o FILE` (a JSON report, replaced atomically). Inputs are validated: at most 1000 rounds, bit positions inside the state, at most 5 million choices of constant bits per scan.
+Bit lists are written `0-3,7,10-12`. All commands except `list` and `info` also take `--json` and `-o FILE` (a JSON report). Limits: at most 1000 rounds and 5 million choices of constant bits per scan.
 
 With one constant bit it finds distinguishers of 9 rounds for PRESENT, 10 for SKINNY-64, 18 for HIGHT, 16 for TWINE, 14 for Simeck32, 6 for QARMA-64 and 13 for Simon32.
 
@@ -107,9 +101,7 @@ search = IntegralSearch(present, rounds=9)
 print(search.balanced_bits(search.active_bits([1])))  # [0, 4, 8, 12]
 ```
 
-A `Primitive` also offers `xor`, `and_xor`, `modular_add`, `modular_subtract`, `linear` (binary matrices), `rotate_left`, `swap`, scratch bits for Feistel functions and `add_key(..., modular=True)`. `add_symmetry` declares a bit permutation that commutes with the round, so scans try one input set per orbit. The same description runs on concrete bits (`evaluate`), so the tests compare each with published test vectors or independent implementations (`info` shows which). For small toy primitives the tests also check the model itself: every bit it calls balanced must XOR to zero over the whole input set for random keys. The script-style interface `solvatore.compat` names bits `s0` ... `sN` and writes permutations in cycle notation.
-
-In `misty1`, one search round is a *step*: two cipher rounds preceded by the FL layer. The FL keys enter as key variables of division value 0, since an AND with a key passes the other operand's value on. With one constant bit (bit 40), two steps still leave every output bit balanced.
+A `Primitive` also offers `xor`, `and_xor`, `modular_add`, `linear`, `rotate_left`, `swap`; `add_symmetry` declares a bit permutation commuting with the round.
 
 ## References
 

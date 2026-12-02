@@ -26,7 +26,7 @@ A bat-inspired optimiser for problems with several conflicting objectives. Swarm
 ## The idea
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-The goal is a set of trade-offs that approximates the **Pareto front**: the objective vectors that no other solution beats in every objective at once. With more than three objectives almost every solution is non-dominated, so the BFE supplies the selection pressure. Up to three objectives the NSGA-II crowding distance is used instead (`--selection auto`; `bfe` or `crowding` force either).
+The goal is a set of trade-offs approximating the **Pareto front**. Up to three objectives, NSGA-II crowding distance replaces the BFE (`--selection auto`; `bfe` or `crowding` force either).
 
 **Echolocation move.** Each bat draws a frequency $f_i = f_{\min} + (f_{\max} - f_{\min})\,b$ and updates its velocity toward a leader $x^*_i$:
 
@@ -34,30 +34,30 @@ $$
 v_i \leftarrow w\,v_i + f_i\,(x^*_i - x_i),
 $$
 
-plus a pull toward the mean of its two ring neighbours. With probability $1 - r_i$ it instead walks randomly around the leader, scaled by the mean loudness $\bar A$. A candidate that the current position does not dominate is accepted with probability $A_i$. Then the loudness falls, $A_i \leftarrow \alpha A_i$, and the pulse rate rises, $r_i = r_0 (1 - e^{-\gamma t})$.
+plus a pull toward the mean of its two ring neighbours. With probability $1 - r_i$ it walks randomly around the leader instead. Then $A_i \leftarrow \alpha A_i$ and $r_i = r_0 (1 - e^{-\gamma t})$.
 
-**Balanceable fitness.** Objectives are normalised with the ideal and nadir point. Each solution gets a convergence value $c_i$ (the sum of its normalised objectives, relative to its niche) and a diversity value $a_i$ (its smallest angle to another solution, scaled to $[0,1]$):
+**Balanceable fitness.** Each solution has a convergence value $c_i$ and a diversity value $a_i$ (its smallest angle to another solution):
 
 $$
 F_i = (1-\beta)\,c_i + \beta\,(1 - a_i), \qquad \beta \text{ grows from 0.02 to 0.2 during the run.}
 $$
 
-$F_i$ decides which member leaves an over-full archive and which members the bats follow.
+$F_i$ decides which member leaves a full archive and which members bats follow.
 </TextBlock>
 
 ## How it works
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-1. Split the bats into swarms (four by default). Each owns a region of the objective space and takes leaders from the archive members there.
-2. Each bat makes its echolocation move toward a leader.
-3. An evolutionary step adds children by simulated binary crossover and polynomial mutation of tournament-selected archive members.
-4. Non-dominated candidates enter the shared archive; when it is full, the BFE (or crowding) removes members.
-5. Every few iterations the best bat of each swarm replaces the worst bat of the next.
+1. Split the bats into swarms (four by default), each following leaders from its region of the archive.
+2. Each bat makes its echolocation move.
+3. An evolutionary step adds children by simulated binary crossover and polynomial mutation.
+4. Non-dominated candidates enter the shared archive; BFE (or crowding) trims it when full.
+5. Periodically the best bat of each swarm replaces the worst of the next.
 </TextBlock>
 
 ## Run it
 
-Python 3.12 or 3.13 with `numpy`, plus `matplotlib` for plots and `pytest` for the tests (pinned in `requirements.txt`).
+Python 3.12 or 3.13.
 
 ```bash
 pip install -r requirements.txt
@@ -68,25 +68,25 @@ python stats.py --problem dtlz2 --objectives 5 --runs 10 --variants crowding bfe
 python -m pytest
 ```
 
-`Main.py` (and `demo.py`, with the same options) prints GD, IGD and the relative hypervolume against the true front. In code, pass bounds and parameters (`n_bats`, `n_swarms`, `archive_size`, `selection`, `balance`, `offspring`, `seed`, ...) to `MultiObjectiveBatSearch` and call `run(iterations)`. The result holds the archive's decision vectors `x`, objective vectors `f` and the best and average value of every objective per iteration. An objective maps an `(n, D)` array of points to an `(n, m)` array of values; add one to `Objective.py` or use ZDT, DTLZ or WFG problems by name.
+`Main.py` prints GD, IGD and the relative hypervolume. In code, call `MultiObjectiveBatSearch(...).run(iterations)`; add objectives in `Objective.py`.
 
 <ControlsTable
   title="Main.py options"
   controls={[
-    { key: '--problem NAME', description: 'Problem, case-insensitive (--list shows all): Power2_X2, Power2_X2_reverse, Fitness, SCH, ZDT1-4/6, DTLZ1-4, WFG1-9.' },
-    { key: '--objectives M, -k K, -l L', description: 'Objectives of DTLZ/WFG; DTLZ distance variables or WFG position variables; WFG distance variables.' },
+    { key: '--problem NAME', description: 'Problem (--list shows all): Power2_X2, Power2_X2_reverse, Fitness, SCH, ZDT1-4/6, DTLZ1-4, WFG1-9.' },
+    { key: '--objectives M, -k K, -l L', description: 'DTLZ/WFG objectives; DTLZ distance or WFG position variables; WFG distance variables.' },
     { key: '--bats N, --swarms S, --archive N', description: 'Total bats (50), cooperating swarms (4), archive capacity (100).' },
-    { key: '--selection, --balance, --niche', description: 'Archive truncation and leader scoring: auto, crowding or bfe; BFE diversity weight (0.02 0.2); niche size (4).' },
-    { key: '--offspring N, --migration-interval N', description: 'Children of the evolutionary step (50); iterations between elite exchanges (10).' },
+    { key: '--selection, --balance, --niche', description: 'Truncation: auto, crowding or bfe; BFE diversity weight (0.02 0.2); niche size (4).' },
+    { key: '--offspring N, --migration-interval N', description: 'Children per step (50); iterations between exchanges (10).' },
     { key: '--iterations N, --seed N', description: 'Iterations (200) and random seed (1).' },
-    { key: '--plot PATH, --images DIR', description: 'Front and IGD curve; best and average value of every objective over time.' },
+    { key: '--plot PATH, --images DIR', description: 'Front and IGD plot; objective values over time.' },
   ]}
 />
 
 ## Results
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-Default parameters, 200 iterations, seeds 0 to 9, median over the runs. "Crowding only" is the single-swarm search with NSGA-II crowding distance (`--selection crowding --swarms 1`).
+Default parameters, 200 iterations, median over seeds 0 to 9. "Crowding only" is `--selection crowding --swarms 1`.
 </TextBlock>
 
 | Problem | IGD, crowding only | IGD, default | GD, crowding only | GD, default |
@@ -97,17 +97,7 @@ Default parameters, 200 iterations, seeds 0 to 9, median over the runs. "Crowdin
 | **DTLZ2, 5 objectives** | **0.649** | **0.273** | **1.153** | **0.131** |
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-The BFE matters most with many objectives. On 5-objective DTLZ2 GD is 0.13 against 1.15 (a perfectly spread set of 100 points has IGD 0.21), and the relative hypervolume is 0.81 after 300 iterations. With eight objectives, GD is 0.37 against 1.81 and IGD 0.49 against 1.29 (6 runs).
-
-Ablation, 5-objective DTLZ2 (6 runs): without the evolutionary step IGD rises from 0.27 to 0.32 and GD from 0.14 to 0.30; without the ring pull and migration nothing changes; without the niche the archive converges (GD 0.04) but collapses onto the middle of the front (IGD 1.0).
-</TextBlock>
-
-## Code map
-
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-- `mobat.py`: the optimiser `MultiObjectiveBatSearch`; `Bat.py`, `Swarm.py` and `EA.py` hold the bat moves, swarms (rings, regions, leaders, migration) and the evolutionary step.
-- `bfe.py` and `pareto.py`: fitness estimation; dominance, crowding, the bounded archive, GD, IGD and hypervolume.
-- `Objective.py`, `problems.py`, `wfg.py`: the problems. `Main.py`, `demo.py`, `cli.py`: the command line. `stats.py` compares variants over seeds with the Wilcoxon rank-sum test.
+The BFE matters most with many objectives: on 5-objective DTLZ2 GD is 0.13 against 1.15.
 </TextBlock>
 
 ## References
@@ -118,5 +108,5 @@ Ablation, 5-objective DTLZ2 (6 runs): without the evolutionary step IGD rises fr
 - S. Huband et al., "A review of multiobjective test problems and a scalable test problem toolkit", IEEE TEVC 10(5) (2006).
 
 <Aside type="note">
-The exact formulas of the fitness estimation differ from the papers; see the project README. Source: [Unique_Algorithms/Many_Objective_Cooperative_Bat_Searching](https://github.com/ibra-kdbra/Math-Problems/tree/main/Unique_Algorithms/Many_Objective_Cooperative_Bat_Searching).
+The exact formulas of the fitness estimation differ from the papers; see the project README.
 </Aside>

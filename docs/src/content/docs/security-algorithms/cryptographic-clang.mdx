@@ -11,42 +11,30 @@ import { GroupName, TextBlock, Aside, Steps, Algorithm, Definition } from '../..
 </div>
 
 <TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
-A small C11 library of classic cryptographic algorithms, written to be read and checked against published test vectors, Python and the `openssl` tool. It is teaching code, not a replacement for an audited library.
+A small C11 library of classic cryptographic algorithms, checked against published test vectors, Python and `openssl`. Teaching code, not an audited library.
 </TextBlock>
-
-| Algorithm | What the library provides |
-| --- | --- |
-| AES | FIPS-197, 128-, 192- and 256-bit keys, bitsliced (four blocks per pass), S-box computed in a tower field instead of read from a table |
-| CBC, AES-CMAC | CBC with PKCS#7 and a branch-free padding check (SP 800-38A); streaming CMAC with constant-time verification (RFC 4493) |
-| SHA-256, HMAC | FIPS 180-4 and RFC 2104 / 4231, streaming and one-shot |
-| Big integers | 32-bit limbs, Knuth division, extended Euclid, Montgomery multiplication, constant-time fixed-window exponentiation, Miller-Rabin |
-| RSA | key generation (e = 65537), PKCS#1 v1.5 signatures with SHA-256 identical to OpenSSL's (`sign()`, `verify()`), CRT with blinding and a fault check, PEM export |
-| RSA-OAEP | RFC 8017 with SHA-256 and MGF1 and a label, uniform failures; interoperates with `openssl pkeyutl` |
-| Textbook RSA | `rsa_encrypt` and `rsa_decrypt` on decimal strings, for teaching only |
 
 ## The mathematics
 
-**AES.** Bytes are elements of $\mathrm{GF}(2^8) = \mathrm{GF}(2)[x]/(x^8 + x^4 + x^3 + x + 1)$; addition is XOR. Each of the $N_r = 10, 12, 14$ rounds applies SubBytes, ShiftRows, MixColumns (each column times $3x^3 + x^2 + x + 2$ modulo $x^4 + 1$, skipped in the last round) and AddRoundKey.
+**AES.** Bytes are elements of $\mathrm{GF}(2^8) = \mathrm{GF}(2)[x]/(x^8 + x^4 + x^3 + x + 1)$; addition is XOR. Each of the $N_r = 10, 12, 14$ rounds applies SubBytes, ShiftRows, MixColumns and AddRoundKey.
 
 <Definition term="AES S-box" id="def-aes-sbox">
 $S(b) = M\,b^{-1} \oplus \texttt{63}$, where $b^{-1} = b^{254}$ is the inverse in $\mathrm{GF}(2^8)$ (and $0 \mapsto 0$) and $M$ is the affine map $v \mapsto v \oplus (v \lll 1) \oplus (v \lll 2) \oplus (v \lll 3) \oplus (v \lll 4)$.
 </Definition>
 
-The library never reads a table. Four blocks sit in eight 64-bit words, word $k$ holding bit $k$ of every byte, so one AND or XOR handles 64 bytes at once. SubBytes works in the tower field $\mathrm{GF}(2^4)[Y]/(Y^2 + Y + 8)$ with $\mathrm{GF}(2^4) = \mathrm{GF}(2)[z]/(z^4 + z + 1)$, which is isomorphic to $\mathrm{GF}(2^8)$. A matrix over $\mathrm{GF}(2)$ maps a byte to a pair $hY + l$, and
+No table is read. Four blocks sit in eight 64-bit words (word $k$ holds bit $k$ of every byte), and SubBytes works in the tower field $\mathrm{GF}(2^4)[Y]/(Y^2 + Y + 8)$, where
 
 $$
-(hY + l)^{-1} = \frac{h}{N}\,Y + \frac{h + l}{N}, \qquad N = 8h^2 + hl + l^2, \qquad N^{-1} = N^{14},
+(hY + l)^{-1} = \frac{h}{N}\,Y + \frac{h + l}{N}, \qquad N = 8h^2 + hl + l^2, \qquad N^{-1} = N^{14}.
 $$
 
-so an inversion takes five four-bit multiplications, and no address or branch depends on the key or data. `tests/gen_sbox_tower.py` derives the constants and checks the S-box for all 256 inputs.
-
-**Modes and MACs.** CBC computes $C_i = E_K(P_i \oplus C_{i-1})$ with $C_0 = IV$, after padding with $p \in \{1, \dots, 16\}$ bytes of value $p$. CMAC derives $K_1 = L \cdot x$ and $K_2 = L \cdot x^2$ in $\mathrm{GF}(2^{128})$ (modulo $x^{128} + x^7 + x^2 + x + 1$) from $L = E_K(0^{128})$, XORs $K_1$ into a complete last block (or pads it with `80 00 .. 00` and XORs $K_2$), and takes the last CBC block as the tag. HMAC is
+**Modes and MACs.** CBC computes $C_i = E_K(P_i \oplus C_{i-1})$ with $C_0 = IV$ and PKCS#7 padding. CMAC (RFC 4493) takes the last CBC block under subkeys derived from $L = E_K(0^{128})$. HMAC is
 
 $$
 \mathrm{HMAC}(K, m) = H\big((K' \oplus \mathrm{opad}) \,\|\, H((K' \oplus \mathrm{ipad}) \,\|\, m)\big).
 $$
 
-**Montgomery exponentiation.** For an odd modulus $m$ of $n$ limbs and $R = 2^{32n}$, numbers are kept as $aR \bmod m$, and $\mathrm{REDC}(aR \cdot bR) = abR \bmod m$ needs no division: add the multiple of $m$ that clears the lowest limb, then drop it.
+**Montgomery exponentiation.** Numbers are kept as $aR \bmod m$ with $R = 2^{32n}$, so $\mathrm{REDC}(aR \cdot bR) = abR \bmod m$ needs no division.
 
 <Algorithm caption="Fixed-window exponentiation (secret exponents)" input="base $b$, exponent $e$ in 4-bit windows $w_{t-1} \dots w_0$ ($t$ fixed by the size of $m$)" output="$b^e \bmod m$">
 1. $T[i] \gets b^i$ in Montgomery form, for $i = 0, \dots, 15$
@@ -58,17 +46,17 @@ $$
 4. **return** $r$ converted out of Montgomery form
 </Algorithm>
 
-Every window costs four squarings and one multiplication whatever its value, so a bit costs $1.25$ multiplications (a Montgomery ladder needs $2$), and neither the operations nor the memory accessed depend on the exponent. Public exponents use plain square-and-multiply.
+Each window costs four squarings and one multiplication whatever its value, so nothing depends on the exponent.
 
-**RSA.** Key generation draws two primes $p, q$ of $k/2$ bits (top two bits set, 40 Miller-Rabin rounds, so a composite survives with probability at most $4^{-40}$), requires $\gcd(e, p-1) = \gcd(e, q-1) = 1$ and $|p - q| > 2^{k/2 - 100}$, and sets
+**RSA.** Key generation draws primes $p, q$ of $k/2$ bits (40 Miller-Rabin rounds) and sets
 
 $$
 n = pq, \qquad d = e^{-1} \bmod \lambda(n), \qquad \lambda(n) = \operatorname{lcm}(p - 1, q - 1).
 $$
 
-A PKCS#1 v1.5 signature is $s = \mathrm{EM}^d \bmod n$ with `EM = 00 01 FF..FF 00 || DigestInfo(SHA-256) || SHA-256(M)` of $k$ bytes. Verification rebuilds EM and compares all $k$ bytes with $s^e \bmod n$ instead of parsing it.
+A PKCS#1 v1.5 signature is $s = \mathrm{EM}^d \bmod n$ with `EM = 00 01 FF..FF 00 || DigestInfo(SHA-256) || SHA-256(M)`. Verification rebuilds EM and compares all $k$ bytes.
 
-The private operation uses the Chinese remainder theorem (Garner's formula),
+The private operation uses the Chinese remainder theorem (Garner),
 
 $$
 \begin{aligned}
@@ -77,7 +65,7 @@ h &= q^{-1}(m_1 - m_2) \bmod p, & m &= m_2 + h\,q,
 \end{aligned}
 $$
 
-about three times faster than one exponentiation modulo $n$. The input is multiplied by $r^e$ for a fresh random $r$ and the result by $r^{-1}$ (blinding), and the result is raised to $e$ and compared with the input before release, so a fault in the CRT computation cannot reveal a prime factor of $n$.
+about three times faster than one exponentiation modulo $n$, with blinding and a result check against CRT faults.
 
 **RSA-OAEP.** For a $k$-byte modulus, a message $M$ of at most $k - 66$ bytes, $H = $ SHA-256, a label $L$ and a random 32-byte seed:
 
@@ -90,9 +78,7 @@ c &= \big(\texttt{00} \,\|\, \mathit{maskedSeed} \,\|\, \mathit{maskedDB}\big)^e
 \end{aligned}
 $$
 
-The random seed makes every encryption different, and each mask depends on the other half, so a ciphertext cannot be turned into the encryption of a related message. Decryption reports every failure the same way and checks the padding without branching on secret bytes, because distinguishable failures would let an attacker decrypt by trial.
-
-**Textbook RSA** computes $c = m^e \bmod n$ and $m = c^d \bmod n$. For $p = 61$, $q = 53$, $n = 3233$, $e = 17$, $d = 2753$: $65^{17} \bmod 3233 = 2790$ and $2790^{2753} \bmod 3233 = 65$. Without padding, equal messages give equal ciphertexts and $E(m_1)E(m_2) \equiv E(m_1m_2)$.
+`rsa_encrypt` and `rsa_decrypt` are textbook RSA, for teaching only.
 
 ## Run it
 
@@ -107,13 +93,13 @@ Needs a C11 compiler and `make`; randomness comes from `/dev/urandom`.
    ./signature_client -b 2048 -m "hello" -o keys
    openssl dgst -sha256 -verify keys/public.pem -signature keys/message.sig keys/message.txt
    ```
-   `aes_client` encrypts single blocks (FIPS-197 appendix C) and a paragraph with AES-128-CBC under a random IV (or the one given with `-i`), then authenticates the ciphertext with AES-CMAC. `signature_client` generates an RSA key (a second or two for 2048 bits), signs and verifies, encrypts and decrypts with RSA-OAEP and shows textbook RSA on a tiny key. `-o` writes `public.pem`, `private.pem`, `message.txt` and `message.sig`; `-p` prints the private key.
+   `aes_client` encrypts with AES-128-CBC (random IV, or `-i`) and authenticates with AES-CMAC. `signature_client` signs, verifies and runs RSA-OAEP; `-o` writes `public.pem`, `private.pem`, `message.txt`, `message.sig`, and `-p` prints the private key.
 
 2. **Test**
    ```bash
    make test
    ```
-   Known-answer tests from the standards, 20000 random big-integer identities, signatures and PEM output byte-identical to OpenSSL's, OAEP in both directions with `openssl`, and differential tests against Python. Everything runs under AddressSanitizer and UBSan; `make test SANITIZE=0` turns them off, `make test CC=clang` uses clang.
+   Known-answer tests, big-integer identities, OpenSSL cross-checks and differential tests against Python, under AddressSanitizer and UBSan (`make test SANITIZE=0` turns them off, `make test CC=clang` uses clang).
 
 3. **Measure**
    ```bash
@@ -121,14 +107,14 @@ Needs a C11 compiler and `make`; randomness comes from `/dev/urandom`.
    ```
 </Steps>
 
-On one core, a 2048-bit signature (CRT, blinding, result check, window method) takes about 7.5 ms, against about 27 ms for one exponentiation modulo $n$ with a Montgomery ladder. AES-128 runs at about 6.5 MB/s one block at a time (CBC encryption, CMAC) and 25 MB/s in four-block batches (CBC decryption), against about 1 MB/s with a byte-wise S-box.
+A 2048-bit signature takes about 7.5 ms on one core; AES-128 runs at about 6.5 MB/s per block and 25 MB/s in four-block batches.
 
-<Aside type="caution" title="Raw and textbook RSA, and CBC">
-`rsa_public_raw`, `rsa_private_raw`, `rsa_encrypt` and `rsa_decrypt` are the bare permutation $m \mapsto m^e \bmod n$: deterministic and malleable, not an encryption scheme. Use `rsa_oaep_encrypt` to protect data and `sign()` / `verify()` to authenticate it. CBC without a MAC is malleable and its padding check can act as a padding oracle, so authenticate the ciphertext first, as `aes_client` does.
+<Aside type="caution" title="Raw RSA and CBC">
+`rsa_public_raw`, `rsa_private_raw`, `rsa_encrypt` and `rsa_decrypt` are bare permutations: use `rsa_oaep_encrypt` and `sign()` / `verify()`. Authenticate CBC ciphertext, as `aes_client` does.
 </Aside>
 
 <Aside type="danger" title="Educational use only">
-AES uses no lookup tables; the RSA private exponentiation uses masked table reads, blinding and a result check; OAEP decryption does not branch on secret bytes; MACs and signatures are compared in constant time; secrets are wiped before memory is released. Key generation and the remaining big-integer arithmetic are not constant time, nothing has been verified at the machine-code level, and the code has not been audited.
+Key generation is not constant time, and the code is not audited.
 </Aside>
 
 ## References

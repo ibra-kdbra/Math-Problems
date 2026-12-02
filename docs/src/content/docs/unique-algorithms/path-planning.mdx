@@ -12,9 +12,9 @@ export const pathPlanningImages = [
 ];
 
 export const pathPlanning3dImages = [
-  { src: '/imgs/path_planning/bi_rrt_3d.png', alt: 'Bi-RRT threading the window of a wall of spheres, with top and side projections', caption: 'Bi-RRT in the wall3d scenario: 3-D view plus top and side views.' },
-  { src: '/imgs/path_planning/apf_3d.png', alt: 'Artificial potential field in the 3-D scattered scenario with the potential along the path', caption: 'APF in the scattered3d scenario: the path and the potential along it.' },
-  { src: '/imgs/path_planning/apf_3d_trap.png', alt: 'Potential field stuck in a 3-D cup of spheres', caption: 'The cup3d trap: the field stops where attraction and repulsion cancel.' }
+  { src: '/imgs/path_planning/bi_rrt_3d.png', alt: 'Bi-RRT threading the window of a wall of spheres, with top and side projections' },
+  { src: '/imgs/path_planning/apf_3d.png', alt: 'Artificial potential field in the 3-D scattered scenario with the potential along the path' },
+  { src: '/imgs/path_planning/apf_3d_trap.png', alt: 'Potential field stuck in a 3-D cup of spheres' }
 ];
 
 <div class="space-y-0">
@@ -23,31 +23,31 @@ export const pathPlanning3dImages = [
 </div>
 
 <TextBlock size="lg" maxWidth="3xl" weight="medium" isProse invertInDark>
-Two planners for a point robot among discs (2-D) or spheres (3-D): a bidirectional random tree (Bi-RRT) that finds a way if one exists, given enough samples, and an artificial potential field (APF) that rolls downhill and can get stuck. Python library, command-line tools with GIF output, and a Streamlit app.
+Two planners for a point robot among discs (2-D) or spheres (3-D): a bidirectional random tree (Bi-RRT) that finds a path if one exists, and an artificial potential field (APF) that rolls downhill and can get stuck.
 </TextBlock>
 
 <Album title="Path Planning Visualizations" images={pathPlanningImages} columns={2} />
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-Every edge of a path is checked exactly: the distance from an obstacle's centre to the nearest point of the segment (projection parameter clamped to $[0, 1]$) must exceed its radius. The code works in any dimension, so 2-D and 3-D share it.
+Every edge is checked exactly: the distance from an obstacle's centre to the nearest point of the segment must exceed its radius. The code works in any dimension.
 </TextBlock>
 
 ## Bi-directional RRT
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-Two trees grow, one from the start and one from the goal, and try to join. Samples are uniform in the world, $q_{rand} \sim U(C)$, and a tree steps from its nearest node toward the sample:
+Two trees grow, from the start and the goal, and try to join. A tree steps from its nearest node toward a uniform sample $q_{rand}$:
 
 $$
 q_{new} = q_{near} + \alpha\,\frac{q_{rand} - q_{near}}{\lVert q_{rand} - q_{near}\rVert}
 $$
 
-with step size $\alpha$ (a sample closer than $\alpha$ is added as it is). Each iteration:
+with step size $\alpha$. Each iteration:
 
-1. **Sample** a uniform random point, or with probability `goal_bias` the root of the other tree.
-2. **Extend** the active tree from its nearest node toward the sample by at most one step, if the edge is collision-free.
-3. **Connect**: the other tree extends greedily toward the new node until it is blocked or reaches it, which joins the trees.
-4. **Swap** the roles of the trees.
-5. **Extract** the path once joined: follow parent links from the start to the meeting node and on to the goal. Optional shortcut smoothing removes detours.
+1. **Sample** a uniform point, or with probability `goal_bias` the root of the other tree.
+2. **Extend** the active tree one step toward it, if collision-free.
+3. **Connect**: the other tree extends greedily toward the new node.
+4. **Swap** the trees.
+5. **Extract** the path once joined, with optional shortcut smoothing.
 </TextBlock>
 
 ```bash
@@ -65,11 +65,10 @@ $$
 U(q) = U_{att}(q) + \sum_{i=1}^{n} U_{rep_i}(q).
 $$
 
-**Attractive potential**, chosen with `--function` (`conical`, `paraboloid` or `combined`; `c` and `p` also work). With $\rho = |q - q_{goal}|$:
+**Attractive potential**, chosen with `--function` (`conical`, `paraboloid` or `combined`). With $\rho = |q - q_{goal}|$:
 
-- Paraboloid: $U_{att} = \tfrac{1}{2} k_{att} \rho^2$
-- Conical: $U_{att} = k_{att} \rho$
-- Combined: quadratic near the goal and conical beyond the switch distance $d^*$, with a continuous gradient:
+- Paraboloid: $\tfrac{1}{2} k_{att} \rho^2$; conical: $k_{att} \rho$
+- Combined: quadratic up to the switch distance $d^*$, conical beyond:
 
 $$
 U_{att}(q) = \begin{cases} \frac{1}{2} k_{att} \rho^2 & \rho \leq d^* \\ k_{att} d^* \rho - \frac{1}{2} k_{att} (d^*)^2 & \rho > d^* \end{cases}
@@ -85,13 +84,7 @@ U_{rep_i}(q) = \begin{cases}
     \end{cases}
 $$
 
-where $\rho_0$ is the influence radius and $k_{rep}$ the repulsive gain.
-
-**Descent.**
-
-- *Grid mode* (default): start and goal snap to the nearest nodes of a lattice. The robot moves to the neighbour (8 in 2-D, 26 in 3-D) with the lowest potential, if that is lower than its own and the move is collision-free.
-- *Continuous mode*: normalised gradient steps, halved until the potential drops.
-- *Stopping*: on the goal once it is one move away; at a local minimum when no move lowers the potential (or progress stops); after `--max-steps` moves at the latest.
+**Descent.** *Grid mode* (default) moves to the neighbour (8 in 2-D, 26 in 3-D) with the lowest potential if collision-free; *continuous mode* takes normalised gradient steps, halved until the potential drops. It stops on the goal, at a local minimum, or after `--max-steps`.
 </TextBlock>
 
 | Option | Meaning | Default |
@@ -116,25 +109,10 @@ python3 pf.py --animate apf.gif                            # the descent, with t
 ## Three dimensions
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-The world is a box, obstacles are spheres and the grid descent looks at 26 neighbours. Use `--dim 3` or a scenario (`scattered3d`, `wall3d`, `cup3d`); `--size W H D`, `--obstacles "x,y,z,r;..."`, `--start X Y Z` and `--goal X Y Z` describe your own world, and `--view ELEV AZIM` sets the camera.
-
-- `scattered3d` is solved by both planners.
-- In `wall3d` the potential field stops in front of a wall whose only window is off the straight line, while Bi-RRT threads it.
-- `cup3d` is the local-minimum trap.
-
-The grid potential is evaluated only around visited nodes, so the cost follows the path length: a 150-obstacle world with 160,000 nodes takes 0.08 s instead of 1.09 s.
+Use `--dim 3` or a scenario (`scattered3d`, `wall3d`, `cup3d`); `--size W H D`, `--obstacles "x,y,z,r;..."`, `--start X Y Z`, `--goal X Y Z` describe your own world, and `--view ELEV AZIM` sets the camera. In `wall3d` the potential field stops in front of a wall whose only window is off the straight line, while Bi-RRT threads it; `cup3d` is the local-minimum trap.
 </TextBlock>
 
 <Album title="3-D planning" images={pathPlanning3dImages} columns={3} />
-
-## Which to use
-
-| | Bi-RRT | APF |
-| --- | --- | --- |
-| Finds a path | with probability tending to 1; solves the cup trap | not guaranteed; stops where attraction and repulsion cancel |
-| Repeatability | random; a fixed seed reproduces a run | deterministic |
-| Path quality | not optimal; smoothing helps | keeps clear of obstacles in proportion to $k_{rep}$ |
-| Narrow gaps | handled by sampling | struggles under about twice the influence radius |
 
 ## Run it
 
@@ -146,7 +124,7 @@ streamlit run app.py                   # the interactive app
 ```
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-The Streamlit app replans on every change. It offers both planners and their parameters, 2-D and 3-D scenarios (an obstacle list with one `x, y, r` or `x, y, z, r` per line, movable start and goal), a replay slider, and path length, iterations or moves and remaining distance, with a warning when no path is found or the robot is stuck. The command-line tools write files only to the path given with `--save` or `--animate`; the app writes none.
+The Streamlit app replans on every change and offers both planners, 2-D and 3-D scenarios (one `x, y, r` or `x, y, z, r` per line), a replay slider and the path length. The command-line tools write files only to `--save` or `--animate`.
 </TextBlock>
 
 ## References
