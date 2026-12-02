@@ -37,6 +37,8 @@ interface Props {
   jsonLd?: Record<string, unknown> | Record<string, unknown>[];
   ogImage?: string;
   pageType?: string;
+  /** The page's domain colour (1-11): the page takes that domain's ink as its accent. */
+  hue?: number;
 }
 
 const {
@@ -52,6 +54,7 @@ const {
   jsonLd,
   ogImage,
   pageType = 'page',
+  hue,
 } = Astro.props;
 
 const filterEntries = Object.entries(filters).flatMap(([name, value]) =>
@@ -59,7 +62,7 @@ const filterEntries = Object.entries(filters).flatMap(([name, value]) =>
 );
 ---
 
-<BaseLayout title={title} description={description} jsonLd={jsonLd} ogImage={ogImage}>
+<BaseLayout title={title} description={description} jsonLd={jsonLd} ogImage={ogImage} hue={hue}>
   <SiteHeader hasSidebar />
   <div class="docs-shell">
     <Sidebar />

@@ -21,6 +21,8 @@ interface Props {
   noindex?: boolean;
   locale?: string;
   bodyClass?: string;
+  /** Domain colour (1-11) for the whole page: sets data-hue on the body (see tokens.css). */
+  hue?: number;
 }
 
 const {
@@ -34,6 +36,7 @@ const {
   noindex = false,
   locale = 'en',
   bodyClass,
+  hue,
 } = Astro.props;
 
 const site = Astro.site ?? new URL(SITE_URL);
@@ -55,8 +58,8 @@ const ld = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="sitemap" href="/sitemap-index.xml" />
     <meta name="generator" content={Astro.generator} />
-    <meta name="theme-color" content="#fbfaf6" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#111317" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#fbfbfc" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0f1013" media="(prefers-color-scheme: dark)" />
     <meta name="color-scheme" content="light dark" />
 
     <meta property="og:site_name" content={SITE_NAME} />
@@ -92,7 +95,7 @@ const ld = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
     </script>
     <slot name="head" />
   </head>
-  <body class={bodyClass}>
+  <body class={bodyClass} data-hue={hue}>
     <a class="skip-link" href="#main">{t('skip.link')}</a>
     <script
       is:inline

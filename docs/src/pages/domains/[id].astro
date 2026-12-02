@@ -52,6 +52,7 @@ const headings = [
   filters={{ domain: domain.name, type: 'Domain' }}
   ogImage={`/og/domains/${domain.id}.png`}
   pageType="Domain"
+  hue={domain.hue}
 >
   <TopicHero slot="lead" title={domain.name} lead={description} stats={stats} />
 

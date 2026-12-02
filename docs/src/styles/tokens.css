@@ -82,103 +82,138 @@
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
 
-  /* ---- Colour: surfaces and text --------------------------------------------------------- */
-  --color-bg: light-dark(#fbfaf6, #111317);
-  --color-surface: light-dark(#ffffff, #171a1f);
-  --color-surface-2: light-dark(#f4f2ec, #1d2027);
-  --color-surface-3: light-dark(#ebe8e0, #262a32);
-  --color-overlay: light-dark(rgb(28 27 25 / 0.42), rgb(0 0 0 / 0.62));
-  --color-border: light-dark(#e2ded4, #2b2f37);
-  --color-border-strong: light-dark(#c9c3b6, #414753);
-  --color-fg: light-dark(#1d1c1a, #ebe9e4);
-  --color-fg-muted: light-dark(#55524b, #b4b0a7);
-  --color-fg-subtle: light-dark(#6b675e, #9d998f);
-  --color-heading: light-dark(#121110, #f5f4f0);
+  /* ---- Colour: a neutral shell; colour belongs to the domains ------------------------------- */
+  --color-bg: light-dark(#fbfbfc, #0f1013);
+  --color-surface: light-dark(#ffffff, #16171a);
+  --color-surface-2: light-dark(#f3f4f6, #1c1d20);
+  --color-surface-3: light-dark(#e9eaed, #242528);
+  --color-overlay: light-dark(rgb(15 16 19 / 0.42), rgb(0 0 0 / 0.62));
+  --color-border: light-dark(#e3e4e8, #2b2c30);
+  --color-border-strong: light-dark(#c8cad0, #414246);
+  --color-fg: light-dark(#1b1c1f, #e6e8ec);
+  --color-fg-muted: light-dark(#55575d, #afb1b5);
+  --color-fg-subtle: light-dark(#6b6d73, #9a9b9f);
+  --color-heading: light-dark(#0e0f11, #f3f5f9);
 
-  /* Accent: an ink blue for links and focus. */
-  --color-accent: light-dark(#2c4bb0, #9eb1ff);
-  --color-accent-strong: light-dark(#1f3a8f, #c3cfff);
-  --color-accent-soft: light-dark(#e9edfb, #1e2645);
-  --color-accent-border: light-dark(#bcc8f1, #34407a);
-  --color-on-accent: light-dark(#ffffff, #0d1330);
-  --color-focus: light-dark(#2c4bb0, #a9bbff);
-  --color-selection: light-dark(#cfd9fb, #2f3d78);
+  /* Accent: ink on general pages. Inside a domain (a project, domain or concept page, a gallery
+     tile) [data-hue] swaps these for the domain's own ink, tint and line (see the end of this file). */
+  --color-accent: light-dark(#17181b, #f2f3f5);
+  --color-accent-strong: light-dark(#000000, #ffffff);
+  --color-accent-soft: light-dark(#eceef1, #26272b);
+  --color-accent-border: light-dark(#c8cad0, #47494f);
+  --color-on-accent: light-dark(#ffffff, #111214);
+  --color-focus: light-dark(#236bcf, #76acfc);
+  --color-selection: light-dark(#d6e4fb, #24375a);
   --color-mark: light-dark(#fdf0b8, #4b4113);
 
   /* Code */
-  --color-code-bg: light-dark(#f5f3ee, #1a1d23);
-  --color-code-inline-bg: light-dark(#efece5, #252931);
-  --color-code-fg: light-dark(#262421, #e4e2dd);
-  --color-code-border: light-dark(#e4e0d6, #2c3139);
+  --color-code-bg: light-dark(#f5f6f8, #18191c);
+  --color-code-inline-bg: light-dark(#eef0f3, #232428);
+  --color-code-fg: light-dark(#23252a, #e2e4e8);
+  --color-code-border: light-dark(#e3e5e9, #2b2c30);
 
   /* Status (always paired with an icon and a label) */
-  --color-note: light-dark(#2c4bb0, #9eb1ff);
-  --color-note-bg: light-dark(#eef1fc, #192038);
-  --color-tip: light-dark(#17703f, #6fd39c);
-  --color-tip-bg: light-dark(#eaf6ef, #13261c);
-  --color-caution: light-dark(#8a5200, #f1bd59);
-  --color-caution-bg: light-dark(#fcf3e2, #2b2112);
-  --color-danger: light-dark(#b42323, #ff9a92);
-  --color-danger-bg: light-dark(#fcecea, #321818);
-  --color-success: light-dark(#17703f, #6fd39c);
+  --color-note: light-dark(#236bcf, #76acfc);
+  --color-note-bg: light-dark(#eef4fd, #172234);
+  --color-tip: light-dark(#037e3f, #65c281);
+  --color-tip-bg: light-dark(#eaf7ef, #132419);
+  --color-caution: light-dark(#8a5c00, #e0ad48);
+  --color-caution-bg: light-dark(#fcf5e3, #2a2213);
+  --color-danger: light-dark(#c43f3e, #f28881);
+  --color-danger-bg: light-dark(#fdeeed, #321a19);
+  --color-success: light-dark(#037e3f, #65c281);
 
   /* Mathematical environments */
-  --env-theorem: light-dark(#2c4bb0, #9eb1ff);
-  --env-theorem-bg: light-dark(#f1f3fc, #181e33);
-  --env-definition: light-dark(#0f6b5a, #63d1b8);
-  --env-definition-bg: light-dark(#ecf6f3, #132622);
-  --env-example: light-dark(#8a5200, #f1bd59);
-  --env-example-bg: light-dark(#fbf5ea, #251e12);
-  --env-remark: light-dark(#5c5850, #b4b0a7);
-  --env-algorithm: light-dark(#6a3fb5, #c5a8ff);
-  --env-algorithm-bg: light-dark(#f5f0fc, #211a33);
+  --env-theorem: light-dark(#236bcf, #76acfc);
+  --env-theorem-bg: light-dark(#f1f6fd, #16202f);
+  --env-definition: light-dark(#057c79, #0ac3bf);
+  --env-definition-bg: light-dark(#ecf7f6, #12262a);
+  --env-example: light-dark(#906606, #d5a13c);
+  --env-example-bg: light-dark(#fbf6ea, #262012);
+  --env-remark: light-dark(#55575d, #afb1b5);
+  --env-algorithm: light-dark(#735acc, #aa9cf7);
+  --env-algorithm-bg: light-dark(#f4f1fd, #1f1b33);
 
-  /* Categorical palette for domains (graph, chips, charts): fixed order, never cycled. Slots 1-8
-     pass the CVD checks; with 11 domains, slots 9-11 rely on secondary encoding (labels, position
-     in the graph, legend and filters), never on colour alone. */
-  --domain-1: light-dark(#2a72cf, #4b9af0);
-  --domain-2: light-dark(#d65f1d, #ec7a3c);
-  --domain-3: light-dark(#00957a, #13b896);
-  --domain-4: light-dark(#b07800, #dba32a);
-  --domain-5: light-dark(#cc4f86, #ea6fa0);
-  --domain-6: light-dark(#18802c, #3cba52);
-  --domain-7: light-dark(#6a4ce2, #a594f2);
-  --domain-8: light-dark(#d23b3c, #f07374);
-  --domain-9: light-dark(#0089b0, #34b4d8);
-  --domain-10: light-dark(#9c5a2c, #cc8c5e);
-  --domain-11: light-dark(#5e7a10, #a2b53a);
+  /* Domains: each of the eleven owns one vivid colour, in a fixed order (never cycled).
+     base: dots, bars, art and graph nodes; ink: text and filled controls (>= 4.5:1 on the page and on
+     the tint); soft: tinted backgrounds; line: borders on the tint. Colour is never the only cue:
+     every domain colour sits next to its name. */
+  --domain-1: light-dark(#167afa, #68a5ff);
+  --domain-1-ink: light-dark(#236bcf, #76acfc);
+  --domain-1-soft: light-dark(#edf4ff, #152338);
+  --domain-1-line: light-dark(#c0d9fe, #2b4872);
+  --domain-2: light-dark(#eb6202, #ff8950);
+  --domain-2-ink: light-dark(#b84b03, #ee8f63);
+  --domain-2-soft: light-dark(#fff0ea, #351b10);
+  --domain-2-line: light-dark(#ffcab3, #6a3820);
+  --domain-3: light-dark(#05a152, #47cf79);
+  --domain-3-ink: light-dark(#037e3f, #65c281);
+  --domain-3-soft: light-dark(#e6f9ea, #102918);
+  --domain-3-line: light-dark(#b6e5c1, #205431);
+  --domain-4: light-dark(#e4a409, #fcb60d);
+  --domain-4-ink: light-dark(#906606, #d5a13c);
+  --domain-4-soft: light-dark(#fef2df, #2e2006);
+  --domain-4-line: light-dark(#f0d3a3, #5e4205);
+  --domain-5: light-dark(#df3c8c, #fb78b0);
+  --domain-5-ink: light-dark(#bc3e79, #ea86af);
+  --domain-5-soft: light-dark(#feeff4, #341924);
+  --domain-5-line: light-dark(#fec5da, #69344a);
+  --domain-6: light-dark(#039a97, #05cbc6);
+  --domain-6-ink: light-dark(#057c79, #0ac3bf);
+  --domain-6-soft: light-dark(#dffaf8, #012928);
+  --domain-6-line: light-dark(#a1e7e3, #025351);
+  --domain-7: light-dark(#7852e4, #a491ff);
+  --domain-7-ink: light-dark(#735acc, #aa9cf7);
+  --domain-7-soft: light-dark(#f3f2fe, #231f37);
+  --domain-7-line: light-dark(#d6d1fe, #473f70);
+  --domain-8: light-dark(#df2f36, #fd736d);
+  --domain-8-ink: light-dark(#c43f3e, #f28881);
+  --domain-8-soft: light-dark(#fef0ee, #361a18);
+  --domain-8-line: light-dark(#fec8c3, #6c3531);
+  --domain-9: light-dark(#049fd6, #47c6ff);
+  --domain-9-ink: light-dark(#00769f, #40b8ee);
+  --domain-9-soft: light-dark(#e7f6ff, #072635);
+  --domain-9-line: light-dark(#a9e0fe, #044e6b);
+  --domain-10: light-dark(#b13bb9, #dc7ee2);
+  --domain-10-ink: light-dark(#a449aa, #d48dd8);
+  --domain-10-soft: light-dark(#feedfe, #2e1b2f);
+  --domain-10-line: light-dark(#f0c8f1, #5d385f);
+  --domain-11: light-dark(#99bb08, #b2d546);
+  --domain-11-ink: light-dark(#607602, #9db854);
+  --domain-11-soft: light-dark(#f0f7e2, #1f260c);
+  --domain-11-line: light-dark(#cfdfac, #414e17);
 
   /* Chart series (first slots of the same palette) and chart chrome */
   --series-1: var(--domain-1);
   --series-2: var(--domain-2);
   --series-3: var(--domain-3);
   --series-4: var(--domain-7);
-  --chart-grid: light-dark(#e9e6de, #2a2e35);
-  --chart-axis: light-dark(#b9b3a6, #4b515c);
+  --chart-grid: light-dark(#e9eaee, #26272b);
+  --chart-axis: light-dark(#b4b6bc, #4a4c52);
 
   /* Graph */
-  --graph-edge: light-dark(rgb(60 56 48 / 0.28), rgb(220 216 205 / 0.22));
-  --graph-edge-strong: light-dark(rgb(44 75 176 / 0.85), rgb(158 177 255 / 0.9));
+  --graph-edge: light-dark(rgb(40 42 48 / 0.24), rgb(220 222 228 / 0.2));
+  --graph-edge-strong: light-dark(rgb(27 28 31 / 0.85), rgb(242 243 245 / 0.9));
   --graph-label: var(--color-fg);
   --graph-halo: var(--color-bg);
 
-  /* Interactive stages: the drawing surface of explorers (src/islands/kit). Paper in the light
-     theme, a deep blue-black in the dark one, so glowing trails read in both. */
-  --stage-bg: light-dark(#f2efe7, #090b10);
-  --stage-bg-2: light-dark(#fbfaf6, #141a28);
-  --stage-ink: light-dark(#1d1c1a, #e9e7e2);
-  --stage-ink-muted: light-dark(#5d5a52, #a9a69e);
-  --stage-grid: light-dark(rgb(28 27 25 / 0.08), rgb(255 255 255 / 0.07));
-  --stage-edge: light-dark(rgb(28 27 25 / 0.1), rgb(255 255 255 / 0.1));
-  --stage-hover: light-dark(rgb(28 27 25 / 0.07), rgb(255 255 255 / 0.1));
+  /* Interactive stages: the drawing surface of explorers (src/islands/kit). A cool light grey in the
+     light theme, a deep blue-black in the dark one, so glowing trails read in both. */
+  --stage-bg: light-dark(#f1f2f4, #0a0b0f);
+  --stage-bg-2: light-dark(#fafbfc, #13151c);
+  --stage-ink: light-dark(#1b1c1f, #e6e8ec);
+  --stage-ink-muted: light-dark(#55575d, #a6a8ad);
+  --stage-grid: light-dark(rgb(15 16 19 / 0.08), rgb(255 255 255 / 0.07));
+  --stage-edge: light-dark(rgb(15 16 19 / 0.1), rgb(255 255 255 / 0.1));
+  --stage-hover: light-dark(rgb(15 16 19 / 0.07), rgb(255 255 255 / 0.1));
 
   /* ---- Elevation ------------------------------------------------------------------------- */
-  --shadow-xs: 0 1px 2px light-dark(rgb(28 27 25 / 0.06), rgb(0 0 0 / 0.4));
-  --shadow-sm: 0 1px 2px light-dark(rgb(28 27 25 / 0.05), rgb(0 0 0 / 0.35)),
-    0 2px 6px light-dark(rgb(28 27 25 / 0.05), rgb(0 0 0 / 0.25));
-  --shadow-md: 0 2px 4px light-dark(rgb(28 27 25 / 0.05), rgb(0 0 0 / 0.35)),
-    0 8px 24px light-dark(rgb(28 27 25 / 0.08), rgb(0 0 0 / 0.4));
-  --shadow-lg: 0 12px 48px light-dark(rgb(28 27 25 / 0.16), rgb(0 0 0 / 0.55));
+  --shadow-xs: 0 1px 2px light-dark(rgb(15 16 19 / 0.06), rgb(0 0 0 / 0.4));
+  --shadow-sm: 0 1px 2px light-dark(rgb(15 16 19 / 0.05), rgb(0 0 0 / 0.35)),
+    0 2px 6px light-dark(rgb(15 16 19 / 0.05), rgb(0 0 0 / 0.25));
+  --shadow-md: 0 2px 4px light-dark(rgb(15 16 19 / 0.05), rgb(0 0 0 / 0.35)),
+    0 8px 24px light-dark(rgb(15 16 19 / 0.08), rgb(0 0 0 / 0.4));
+  --shadow-lg: 0 12px 48px light-dark(rgb(15 16 19 / 0.16), rgb(0 0 0 / 0.55));
 }
 
 :root[data-theme='light'] {
@@ -195,4 +230,29 @@
     --duration: 0ms;
     --duration-slow: 0ms;
   }
+}
+
+/* ---- Domain scope ----------------------------------------------------------------------------
+   Any element with data-hue="1".."11" (the body of a project, domain or concept page, a gallery tile,
+   a domain row) exposes its domain as --d, --d-ink, --d-soft and --d-line, and takes the domain's ink
+   as its accent, so links, focus rings, pressed chips, sliders and the explorer chrome all wear it. */
+[data-hue="1"] { --d: var(--domain-1); --d-ink: var(--domain-1-ink); --d-soft: var(--domain-1-soft); --d-line: var(--domain-1-line); }
+[data-hue="2"] { --d: var(--domain-2); --d-ink: var(--domain-2-ink); --d-soft: var(--domain-2-soft); --d-line: var(--domain-2-line); }
+[data-hue="3"] { --d: var(--domain-3); --d-ink: var(--domain-3-ink); --d-soft: var(--domain-3-soft); --d-line: var(--domain-3-line); }
+[data-hue="4"] { --d: var(--domain-4); --d-ink: var(--domain-4-ink); --d-soft: var(--domain-4-soft); --d-line: var(--domain-4-line); }
+[data-hue="5"] { --d: var(--domain-5); --d-ink: var(--domain-5-ink); --d-soft: var(--domain-5-soft); --d-line: var(--domain-5-line); }
+[data-hue="6"] { --d: var(--domain-6); --d-ink: var(--domain-6-ink); --d-soft: var(--domain-6-soft); --d-line: var(--domain-6-line); }
+[data-hue="7"] { --d: var(--domain-7); --d-ink: var(--domain-7-ink); --d-soft: var(--domain-7-soft); --d-line: var(--domain-7-line); }
+[data-hue="8"] { --d: var(--domain-8); --d-ink: var(--domain-8-ink); --d-soft: var(--domain-8-soft); --d-line: var(--domain-8-line); }
+[data-hue="9"] { --d: var(--domain-9); --d-ink: var(--domain-9-ink); --d-soft: var(--domain-9-soft); --d-line: var(--domain-9-line); }
+[data-hue="10"] { --d: var(--domain-10); --d-ink: var(--domain-10-ink); --d-soft: var(--domain-10-soft); --d-line: var(--domain-10-line); }
+[data-hue="11"] { --d: var(--domain-11); --d-ink: var(--domain-11-ink); --d-soft: var(--domain-11-soft); --d-line: var(--domain-11-line); }
+[data-hue] {
+  --color-accent: var(--d-ink);
+  --color-accent-strong: var(--d-ink);
+  --color-accent-soft: var(--d-soft);
+  --color-accent-border: var(--d-line);
+  --color-on-accent: light-dark(#ffffff, #0e0f12);
+  --color-focus: var(--d-ink);
+  --color-selection: var(--d-line);
 }
