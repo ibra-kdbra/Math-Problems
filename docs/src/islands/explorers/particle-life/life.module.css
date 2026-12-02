@@ -1,18 +1,27 @@
 .matrixWrap {
   display: grid;
   gap: var(--space-2);
+  min-inline-size: 0;
+}
+
+/* Up to six types fit the panel; more scroll sideways inside it rather than shrinking the cells. */
+.matrixScroll {
+  min-inline-size: 0;
   overflow-x: auto;
 }
 
 .matrix {
+  --cell: 2.25rem;
+  --head: 1.75rem;
   border-collapse: separate;
   border-spacing: 3px;
   inline-size: 100%;
+  min-inline-size: calc(var(--n, 6) * (var(--cell) + 3px) + var(--head) + 3px);
   table-layout: fixed;
 }
 
 .corner {
-  inline-size: 2.2rem;
+  inline-size: var(--head);
 }
 
 .head {
@@ -27,9 +36,9 @@
 
 .dot {
   display: inline-block;
-  inline-size: 0.6rem;
-  block-size: 0.6rem;
-  margin-inline-end: 0.25rem;
+  inline-size: 0.5rem;
+  block-size: 0.5rem;
+  margin-inline-end: 0.2rem;
   border-radius: var(--radius-full);
   vertical-align: baseline;
 }
@@ -41,7 +50,7 @@
 .cell {
   display: block;
   inline-size: 100%;
-  min-block-size: 2.25rem;
+  min-block-size: 2.5rem;
   padding: 0;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
@@ -58,13 +67,13 @@
   border-color: var(--color-accent);
 }
 
-.matrixHelp {
+p.matrixHelp {
   margin: 0;
-  color: var(--color-fg-subtle);
+  color: var(--color-fg-muted);
   font-size: var(--text-xs);
   line-height: var(--leading-snug);
 }
 
 .lawChart {
-  block-size: 11rem;
+  block-size: 10rem;
 }

@@ -7,9 +7,10 @@ import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent a
 import {
   Button,
   ButtonRow,
-  ControlGroup,
   ExplorerFrame,
   Formula,
+  PanelSection,
+  Presets,
   Readout,
   Readouts,
   Select,
@@ -25,7 +26,6 @@ import {
   type ExplorerMeta,
   type ExplorerProps,
 } from '../../kit';
-import { PresetList } from '../_dynamics/PresetList';
 import { mulberry32 } from '../_dynamics/rng';
 import shared from '../_dynamics/shared.module.css';
 import { NO_WEBGL, useGL2 } from '../_dynamics/useGL2';
@@ -54,8 +54,7 @@ import { ChaosRenderer } from './render';
 
 export const meta: ExplorerMeta = {
   title: 'Chaos equations explorer',
-  summary:
-    'Random quadratic maps of the plane with a time parameter t. For every t the map is iterated 800 times from (t, t) and each iterate is drawn in its own colour while t sweeps from -3 to 3. Every equation has a six-letter code.',
+  summary: 'Random quadratic maps with a time parameter t: every t draws 800 coloured iterates, and every equation has a six-letter code.',
   aspect: '4 / 3',
 };
 
@@ -68,9 +67,9 @@ interface Preset {
 }
 
 const PRESETS: Preset[] = [
-  { id: 'sjzoah', name: 'SJZOAH', note: 'The equation of the project screenshot, starting at t = -0.346.', code: 'SJZOAH', t: -0.346 },
-  { id: 'mmpmmv', name: 'MMPMMV', note: 'The swap x′ = y, y′ = x: every orbit stays bounded, so all 800 iterates of every t are drawn.', code: 'MMPMMV', t: -3 },
-  { id: 'kn-kmo', name: 'KN_KMO', note: 'A bounded attractor around t = 2 that folds over itself.', code: 'KN_KMO', t: 1.9 },
+  { id: 'sjzoah', name: 'SJZOAH', note: 'The project screenshot equation, from t = -0.346.', code: 'SJZOAH', t: -0.346 },
+  { id: 'mmpmmv', name: 'MMPMMV', note: 'The swap x′ = y, y′ = x: every orbit stays bounded.', code: 'MMPMMV', t: -3 },
+  { id: 'kn-kmo', name: 'KN_KMO', note: 'A bounded attractor near t = 2 that folds over itself.', code: 'KN_KMO', t: 1.9 },
   { id: 'kneomq', name: 'KNEOMQ', note: 'A thin, bent attractor that opens as t grows.', code: 'KNEOMQ', t: -1.2 },
   { id: 'dpddd', name: 'DPDDD_', note: 'Smooth curves near t = -1 that break into a cloud.', code: 'DPDDD_', t: -1.2 },
 ];
@@ -411,28 +410,12 @@ export default function ChaosEquationsExplorer(_props: ExplorerProps) {
   const xTex = useMemo(() => String.raw`x' = ${componentTex(equation.map, 0)}`, [equation]);
   const yTex = useMemo(() => String.raw`y' = ${componentTex(equation.map, 1)}`, [equation]);
   const general = String.raw`\begin{aligned}x' &= \sum_{k=1}^{9} a_k m_k, \quad y' = \sum_{k=1}^{9} b_k m_k\\ m &= (x^2,\ y^2,\ t^2,\ xy,\ xt,\ yt,\ x,\ y,\ t)\end{aligned}`;
+  const trailLabel = TRAILS.find((x) => x.value === trails)!.label.split(' (')[0]!;
 
   return (
     <ExplorerFrame
       title={meta.title}
       summary={meta.summary}
-      formulas={
-        <>
-          <div className={shared.formulaStack}>
-            <p className={shared.formulaCaption}>
-              Coefficients <Formula tex={String.raw`a_k, b_k \in \{-1, 0, 1\}`} />: <Formula tex={String.raw`3^{18} = 387\,420\,489`} /> equations
-            </p>
-            <Formula tex={general} display />
-          </div>
-          <div className={shared.formulaStack}>
-            <p className={shared.formulaCaption}>
-              Code {equation.code}: the map <Formula tex="F_t" />, iterated from <Formula tex="(t, t)" />
-            </p>
-            <Formula tex={xTex} />
-            <Formula tex={yTex} />
-          </div>
-        </>
-      }
       stage={
         <Stage
           label="Chaos equation: coloured iterates of a quadratic map as the time parameter sweeps"
@@ -441,7 +424,7 @@ export default function ChaosEquationsExplorer(_props: ExplorerProps) {
           aspect="4 / 3"
           narrowAspect="1 / 1"
           snapshotName={`chaos-equation-${equation.code}`}
-          overlay={status === 'unsupported' || status === 'failed' ? NO_WEBGL : paused && !ticking ? 'Paused: press Play to sweep t.' : undefined}
+          overlay={status === 'unsupported' || status === 'failed' ? NO_WEBGL : paused && !ticking ? 'Paused' : undefined}
         >
           <canvas
             ref={canvasRef}
@@ -471,19 +454,21 @@ export default function ChaosEquationsExplorer(_props: ExplorerProps) {
           subject="sweep of t"
         />
       }
-      readouts={
-        <Readouts label="Live values">
-          <Readout label="Code" value={equation.code} />
-          <Readout label="Time" tex="t" value={sample.t} decimals={4} note={`sweeps from ${T_START} to ${T_END}`} />
-          <Readout label="Step" tex="h" value={sample.h.toExponential(2)} note="adaptive: about one pixel of motion per sub-step" />
-          <Readout label="Dots on screen" value={sample.dots.toLocaleString('en-GB')} note={`${sample.sub} values of t per frame, ${ITERATIONS} iterates each`} />
-          <Readout label="Simulation" value={sample.ms.toFixed(1)} unit="ms per frame" />
-        </Readouts>
-      }
+      hud={[
+        { label: 'Code', value: equation.code },
+        { label: 'Time', value: sample.t, decimals: 3 },
+        { label: 'Dots', value: sample.dots.toLocaleString('en-GB') },
+      ]}
+      formulas={<Formula tex={`${xTex},\\qquad ${yTex}`} />}
       controls={
         <>
-          <ControlGroup title="Equation">
-            <PresetList items={PRESETS.map(({ id, name, note }) => ({ id, name, note }))} active={preset} onPick={applyPreset} label="Equation presets" />
+          <Presets
+            label="Equation presets"
+            items={PRESETS.map(({ id, name, note }) => ({ id, label: name, hint: note }))}
+            value={preset}
+            onChange={applyPreset}
+          />
+          <PanelSection title="Equation">
             <form
               className={shared.field}
               onSubmit={(e) => {
@@ -510,14 +495,14 @@ export default function ChaosEquationsExplorer(_props: ExplorerProps) {
                 }}
               />
               <p id="chaos-code-help" className={draftError ? shared.error : shared.hintText}>
-                {draftError || '_ and A to Z, case does not matter; a typed - means _. Loading repeats that equation.'}
+                {draftError || 'A to Z and _; case does not matter.'}
               </p>
               <ButtonRow>
                 <Button type="submit" variant="primary" size="sm">
                   Load code
                 </Button>
                 <Button size="sm" onClick={newRandom} aria-keyshortcuts="N">
-                  New random equation
+                  New random
                 </Button>
               </ButtonRow>
             </form>
@@ -549,20 +534,23 @@ export default function ChaosEquationsExplorer(_props: ExplorerProps) {
                 ))}
               </ul>
             )}
-            <Toggle label="A new random equation after each sweep" checked={auto} onChange={setAuto} hint={auto ? 'Automatic mode (A).' : 'Repeat mode (R): the same equation sweeps again.'} />
-          </ControlGroup>
-          <ControlGroup title="Time">
-            <Slider label="Time" tex="t" value={clamp(sample.t, T_START, T_END)} onChange={setT} min={T_START} max={T_END} step={0.001} decimals={3} hint="Drag to jump to any value of t." />
-            <Toggle label="Play t backwards" checked={reverse} onChange={setReverse} hint="Holding Space on the picture does the same; the reverse pass shows exactly the same frames." />
-          </ControlGroup>
-          <ControlGroup title="Drawing">
+            <p role="status" aria-live="polite" className={shared.note}>
+              {note}
+            </p>
+          </PanelSection>
+          <PanelSection title="Sweep">
+            <Slider label="Time" tex="t" value={clamp(sample.t, T_START, T_END)} onChange={setT} min={T_START} max={T_END} step={0.001} decimals={3} />
+            <Toggle label="Play t backwards" checked={reverse} onChange={setReverse} />
+            <Toggle label="A new random equation after each sweep" checked={auto} onChange={setAuto} />
+          </PanelSection>
+          <PanelSection title="Drawing" defaultOpen={false} summary={`${trailLabel}, ${dotSize} px`}>
             <Select label="Trails" value={trails} options={TRAILS.map(({ value, label }) => ({ value, label }))} onChange={setTrails} />
             <Select label="Dot size" value={dotSize} options={DOT_SIZES.map(({ value, label }) => ({ value, label }))} onChange={setDotSize} />
             <Toggle label="Round, anti-aliased dots" checked={round} onChange={setRound} />
-            <Toggle label="Additive glow" checked={glow} onChange={setGlow} hint="Overlapping dots add their colours up towards white." />
+            <Toggle label="Additive glow" checked={glow} onChange={setGlow} />
             <Toggle label="Hide the first 100 iterates" checked={hideTransient} onChange={setHideTransient} />
-          </ControlGroup>
-          <ControlGroup title="View">
+          </PanelSection>
+          <PanelSection title="View" defaultOpen={false}>
             <ButtonRow>
               <Button size="sm" onClick={centre} aria-keyshortcuts="C">
                 Centre on the points
@@ -573,24 +561,43 @@ export default function ChaosEquationsExplorer(_props: ExplorerProps) {
               <Button size="sm" onClick={() => zoomBy(1.25)} label="Zoom in" icon="zoom-in" />
               <Button size="sm" onClick={() => zoomBy(1 / 1.25)} label="Zoom out" icon="zoom-out" />
             </ButtonRow>
-          </ControlGroup>
+          </PanelSection>
         </>
       }
-      footer={
+      readouts={
+        <Readouts label="Live values">
+          <Readout label="Step" tex="h" value={sample.h.toExponential(2)} />
+          <Readout label="Values of t per frame" value={sample.sub} note={`${ITERATIONS} iterates each`} />
+          <Readout label="Simulation" value={sample.ms.toFixed(1)} unit="ms per frame" />
+        </Readouts>
+      }
+      model={
         <>
-          <p role="status" aria-live="polite" className={shared.hintText}>
-            {note}
+          <p className={shared.formulaCaption}>
+            Coefficients <Formula tex={String.raw`a_k, b_k \in \{-1, 0, 1\}`} />: <Formula tex={String.raw`3^{18} = 387\,420\,489`} /> equations.
           </p>
-          <p>
-            Colours: iterate <Formula tex="n" /> has hue <Formula tex={String.raw`(h_0 + n\varphi) \bmod 1`} /> with <Formula tex={String.raw`\varphi = (\sqrt5 - 1)/2 \approx ${GOLDEN_CONJUGATE.toFixed(4)}`} />, so neighbouring iterates always differ clearly. Step: <Formula tex={String.raw`h' = \operatorname{clamp}\!\left(\min\!\left(\tfrac{h}{m},\ 1.05\,h\right),\ 10^{-7}s,\ 10^{-5}s\right)`} /> where <Formula tex="m" /> is the largest on-screen
-            motion (pixels) of an iterate and <Formula tex="s" /> the speed. An orbit past <Formula tex={String.raw`10^{6}`} /> is dropped.
+          <div className={shared.formulaRow} role="group" aria-label="General map" tabIndex={0}>
+            <Formula tex={general} display />
+          </div>
+          <p className={shared.formulaCaption}>
+            Iterate <Formula tex="n" /> has hue <Formula tex={String.raw`(h_0 + n\varphi) \bmod 1`} />, <Formula tex={String.raw`\varphi = (\sqrt5 - 1)/2 \approx ${GOLDEN_CONJUGATE.toFixed(4)}`} />.
           </p>
-          <p className={shared.keys}>
-            With the picture focused: <kbd>A</kbd> automatic, <kbd>N</kbd> new equation, <kbd>C</kbd> centre, <kbd>D</kbd> dot size, <kbd>O</kbd> round dots, <kbd>B</kbd> glow, <kbd>I</kbd> transient, <kbd>T</kbd> trails, <kbd>P</kbd> pause, hold <kbd>Space</kbd> to play backwards, <kbd>+</kbd> <kbd>-</kbd> zoom, arrows pan, <kbd>0</kbd> reset,{' '}
-            <kbd>F</kbd> fullscreen. Drag to pan, scroll or pinch to zoom.
-          </p>
+          <div className={shared.formulaRow} role="group" aria-label="Step rule" tabIndex={0}>
+            <Formula tex={String.raw`h' = \operatorname{clamp}\!\left(\min\!\left(\tfrac{h}{m},\ 1.05\,h\right),\ 10^{-7}s,\ 10^{-5}s\right)`} />
+          </div>
         </>
       }
+      about="Each equation is a quadratic map of the plane whose coefficients are -1, 0 or 1. For every t it is iterated 800 times from (t, t) and every iterate is drawn in its own colour. The step in t adapts so that a point moves about one pixel."
+      keys={[
+        { keys: ['Drag', '←', '→', '↑', '↓'], action: 'Pan' },
+        { keys: ['Scroll', 'Pinch', '+', '-'], action: 'Zoom' },
+        { keys: 'Space (hold)', action: 'Play t backwards' },
+        { keys: ['N', 'A'], action: 'New equation, automatic mode' },
+        { keys: ['C', '0'], action: 'Centre, reset the view' },
+        { keys: ['T', 'D', 'O', 'B', 'I'], action: 'Trails, dots, round, glow, transient' },
+        { keys: 'P', action: 'Play or pause' },
+        { keys: 'F', action: 'Full screen' },
+      ]}
     />
   );
 }

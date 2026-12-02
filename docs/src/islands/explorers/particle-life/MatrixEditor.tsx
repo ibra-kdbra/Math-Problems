@@ -17,7 +17,7 @@ export function MatrixEditor({
   mode,
   onEdit,
   caption = 'Attraction matrix: the row type is attracted to (positive) or repelled by (negative) the column type',
-  help = 'Row type is pulled by (+) or pushed from (\u2212) the column type.',
+  help = 'The row type feels the column type: positive attracts, negative repels.',
 }: {
   matrix: ArrayLike<number>;
   types: number;
@@ -40,62 +40,64 @@ export function MatrixEditor({
   };
   return (
     <div className={styles.matrixWrap}>
-      <table className={styles.matrix} aria-describedby={`${id}-help`}>
-        <caption className="sr-only">{caption}</caption>
-        <thead>
-          <tr>
-            <td className={styles.corner} />
-            {Array.from({ length: types }, (_, j) => (
-              <th key={j} scope="col" className={styles.head}>
-                <span className={styles.dot} style={{ background: swatch(j) }} aria-hidden="true" />
-                {LETTERS[j]}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {Array.from({ length: types }, (_, i) => (
-            <tr key={i}>
-              <th scope="row" className={styles.head}>
-                <span className={styles.dot} style={{ background: swatch(i) }} aria-hidden="true" />
-                {LETTERS[i]}
-              </th>
-              {Array.from({ length: types }, (_, j) => {
-                const v = matrix[i * types + j] ?? 0;
-                const mag = Math.min(1, Math.abs(v));
-                const tint = v >= 0 ? 'var(--domain-1)' : 'var(--domain-2)';
-                return (
-                  <td key={j} className={styles.cellTd}>
-                    <button
-                      type="button"
-                      className={styles.cell}
-                      style={{ background: `color-mix(in srgb, ${tint} ${Math.round(mag * 45)}%, var(--color-surface))` }}
-                      aria-label={`Type ${LETTERS[i]} and type ${LETTERS[j]}: ${formatValue(v)}, ${v > 0.049 ? 'attracted' : v < -0.049 ? 'repelled' : 'neutral'}`}
-                      data-row={i}
-                      data-col={j}
-                      onClick={(e) => onEdit(i, j, next(v, e.shiftKey ? 'subtract' : e.altKey ? 'zero' : mode))}
-                      onContextMenu={(e) => {
-                        e.preventDefault();
-                        onEdit(i, j, next(v, 'subtract'));
-                      }}
-                      onAuxClick={(e) => {
-                        if (e.button === 1) {
-                          e.preventDefault();
-                          onEdit(i, j, 0);
-                        }
-                      }}
-                    >
-                      {formatValue(v)}
-                    </button>
-                  </td>
-                );
-              })}
+      <div className={styles.matrixScroll}>
+        <table className={styles.matrix} aria-describedby={`${id}-help`} style={{ ['--n' as string]: types }}>
+          <caption className="sr-only">{caption}</caption>
+          <thead>
+            <tr>
+              <td className={styles.corner} />
+              {Array.from({ length: types }, (_, j) => (
+                <th key={j} scope="col" className={styles.head}>
+                  <span className={styles.dot} style={{ background: swatch(j) }} aria-hidden="true" />
+                  {LETTERS[j]}
+                </th>
+              ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {Array.from({ length: types }, (_, i) => (
+              <tr key={i}>
+                <th scope="row" className={styles.head}>
+                  <span className={styles.dot} style={{ background: swatch(i) }} aria-hidden="true" />
+                  {LETTERS[i]}
+                </th>
+                {Array.from({ length: types }, (_, j) => {
+                  const v = matrix[i * types + j] ?? 0;
+                  const mag = Math.min(1, Math.abs(v));
+                  const tint = v >= 0 ? 'var(--domain-1)' : 'var(--domain-2)';
+                  return (
+                    <td key={j} className={styles.cellTd}>
+                      <button
+                        type="button"
+                        className={styles.cell}
+                        style={{ background: `color-mix(in srgb, ${tint} ${Math.round(mag * 45)}%, var(--color-surface))` }}
+                        aria-label={`Type ${LETTERS[i]} and type ${LETTERS[j]}: ${formatValue(v)}, ${v > 0.049 ? 'attracted' : v < -0.049 ? 'repelled' : 'neutral'}`}
+                        data-row={i}
+                        data-col={j}
+                        onClick={(e) => onEdit(i, j, next(v, e.shiftKey ? 'subtract' : e.altKey ? 'zero' : mode))}
+                        onContextMenu={(e) => {
+                          e.preventDefault();
+                          onEdit(i, j, next(v, 'subtract'));
+                        }}
+                        onAuxClick={(e) => {
+                          if (e.button === 1) {
+                            e.preventDefault();
+                            onEdit(i, j, 0);
+                          }
+                        }}
+                      >
+                        {formatValue(v)}
+                      </button>
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       <p id={`${id}-help`} className={styles.matrixHelp}>
-        {help} Click: {mode === 'add' ? '+0.2' : mode === 'subtract' ? '−0.2' : 'set to 0'}; Shift-click or right-click: &minus;0.2; Alt-click or middle-click: 0.
+        {help}
       </p>
     </div>
   );

@@ -6,9 +6,10 @@ import { useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKe
 import {
   Button,
   ButtonRow,
-  ControlGroup,
   ExplorerFrame,
   Formula,
+  PanelSection,
+  Presets,
   Readout,
   Readouts,
   Select,
@@ -26,16 +27,31 @@ import {
   type ExplorerProps,
 } from '../../kit';
 import shared from '../_dynamics/shared.module.css';
+import { useCoarsePointer } from '../_dynamics/useCoarsePointer';
 import { NO_WEBGL, useGL2 } from '../_dynamics/useGL2';
 import { DEFAULT_FRICTION, DEFAULT_PULL, MAX_PARTICLES, MAX_TIME_SCALE, MIN_DIST, Swarm, WORLD, autopilot } from './gravity';
 import { SwarmRenderer } from './render';
 
 export const meta: ExplorerMeta = {
   title: 'Gravity particles explorer',
-  summary:
-    'Tens of thousands of particles pulled towards the pointer with an acceleration k / r, slowed by friction and wrapped round the edges of the world. Move the pointer, or touch the picture, to stir them into streams and a dense cloud.',
+  summary: 'Particles pulled towards the pointer with acceleration k / r, slowed by friction and wrapped round the edges. Move the pointer to stir them.',
   aspect: '1 / 1',
 };
+
+interface Preset {
+  id: string;
+  name: string;
+  hint: string;
+  pull: number;
+  friction: number;
+}
+
+const PRESETS: Preset[] = [
+  { id: 'classic', name: 'Classic', hint: 'The project law: k = 1, friction 0.99.', pull: DEFAULT_PULL, friction: DEFAULT_FRICTION },
+  { id: 'orbits', name: 'Orbits', hint: 'No friction: particles circle the pointer for ever.', pull: 1, friction: 1 },
+  { id: 'cloud', name: 'Cloud', hint: 'Heavy friction: a dense cloud settles on the pointer.', pull: 1, friction: 0.95 },
+  { id: 'streams', name: 'Streams', hint: 'A strong pull flings particles into long streams.', pull: 4, friction: 0.995 },
+];
 
 const SPEC = { ink: '--stage-ink', s0: SERIES[0], s1: SERIES[1] } as const;
 const SPEEDS = [0.25, 0.5, 1, 2] as const;
@@ -51,6 +67,7 @@ export default function GravityExplorer(_props: ExplorerProps) {
   const { rendererRef, status, version } = useGL2(canvasRef, (gl) => new SwarmRenderer(gl), { alpha: true, premultipliedAlpha: true });
   const playback = usePlayback({ autoplay: true });
 
+  const [preset, setPreset] = useState<string | null>('classic');
   const [count, setCount] = useState(60000);
   const [pullK, setPullK] = useState(DEFAULT_PULL);
   const [friction, setFriction] = useState(DEFAULT_FRICTION);
@@ -207,32 +224,33 @@ export default function GravityExplorer(_props: ExplorerProps) {
   };
 
   const s = useSampler(() => ({ ...stats.current, ms: frameMs.current, fps: fps.current, n: swarm.current!.count }), { hz: 6, active: ticking, deps: [nonce, count] });
+  const coarse = useCoarsePointer();
   const nearFraction = s.sampled > 0 ? s.near / s.sampled : 0;
+  const applyPreset = (id: string) => {
+    const p = PRESETS.find((x) => x.id === id)!;
+    setPreset(p.id);
+    setPullK(p.pull);
+    setFriction(p.friction);
+  };
+  const nudgeKey = (setter: (v: number) => void) => (v: number) => {
+    setPreset(null);
+    setter(v);
+  };
+  const pullTex = String.raw`\mathbf a = -k\,\dfrac{\mathbf p - \mathbf m}{\lVert\mathbf p - \mathbf m\rVert\,\max(\lVert\mathbf p - \mathbf m\rVert,\ ${MIN_DIST})},\qquad \lvert\mathbf a\rvert = \dfrac{k}{\max(r,\ ${MIN_DIST})}`;
 
   return (
     <ExplorerFrame
       title={meta.title}
       summary={meta.summary}
-      formulas={
-        <>
-          <div className={shared.formulaStack}>
-            <p className={shared.formulaCaption}>Pull towards the pointer m (no mass, no force between particles)</p>
-            <Formula tex={String.raw`\mathbf v \leftarrow \mathbf v - k\,\dfrac{\mathbf p - \mathbf m}{\lVert\mathbf p - \mathbf m\rVert\,\max(\lVert\mathbf p - \mathbf m\rVert,\ ${MIN_DIST})}\qquad \lvert\mathbf a\rvert = \dfrac{k}{\max(r,\ ${MIN_DIST})}`} />
-          </div>
-          <div className={shared.formulaStack}>
-            <p className={shared.formulaCaption}>Friction, motion and wrap-around (a torus), per 60 Hz frame; ts = 60 x frame time</p>
-            <Formula tex={String.raw`\mathbf v \leftarrow \gamma^{ts}\,\mathbf v,\qquad \mathbf p \leftarrow (\mathbf p + ts\,\mathbf v) \bmod ${WORLD}`} />
-          </div>
-        </>
-      }
       stage={
         <Stage
           label="Particles attracted to the pointer"
           containerRef={stageRef}
           aspect="1 / 1"
           maxHeight="80vh"
+          touch="capture"
           snapshotName="gravity-particles"
-          overlay={status === 'unsupported' || status === 'failed' ? NO_WEBGL : undefined}
+          overlay={status === 'unsupported' || status === 'failed' ? NO_WEBGL : coarse ? 'Drag to move the attractor. Scroll from outside the picture.' : undefined}
         >
           <canvas
             ref={canvasRef}
@@ -265,42 +283,60 @@ export default function GravityExplorer(_props: ExplorerProps) {
           subject="simulation"
         />
       }
-      readouts={
-        <Readouts label="Live values">
-          <Readout label="Particles" value={s.n.toLocaleString('en-GB')} />
-          <Readout label="Frame rate" value={s.fps} decimals={0} unit="fps" note={`physics ${s.ms.toFixed(1)} ms per frame`} />
-          <Readout label="Mean speed" value={s.meanSpeed} decimals={2} unit="px per frame" />
-          <Readout label="Near the attractor" value={`${(nearFraction * 100).toFixed(1)}%`} note="within 60 px, from a sample" />
-        </Readouts>
-      }
+      hud={[
+        { label: 'Particles', value: s.n.toLocaleString('en-GB') },
+        { label: 'Frame rate', value: s.fps, decimals: 0, unit: 'fps' },
+        { label: 'Mean speed', value: s.meanSpeed, decimals: 2, unit: 'px/frame' },
+      ]}
+      formulas={<Formula tex={pullTex} />}
       controls={
         <>
-          <ControlGroup title="Physics">
-            <Slider label="Pull" tex="k" value={pullK} onChange={setPullK} min={0.1} max={5} step={0.05} hint="Acceleration k / r; the project uses 1." />
-            <Slider label="Friction" tex="\gamma" value={friction} onChange={setFriction} min={0.9} max={1} step={0.001} decimals={3} hint="Fraction of the velocity kept per frame; 1 means none, so particles orbit for ever." />
-            <Toggle label="Repel while the button is held" checked={repel} onChange={setRepel} />
-          </ControlGroup>
-          <ControlGroup title="Swarm">
+          <Presets items={PRESETS.map(({ id, name, hint }) => ({ id, label: name, hint }))} value={preset} onChange={applyPreset} />
+          <PanelSection title="Physics">
+            <Slider label="Pull" tex="k" value={pullK} onChange={nudgeKey(setPullK)} min={0.1} max={5} step={0.05} />
+            <Slider label="Friction" tex="\gamma" value={friction} onChange={nudgeKey(setFriction)} min={0.9} max={1} step={0.001} decimals={3} hint="1 means none: particles orbit for ever." />
+          </PanelSection>
+          <PanelSection title="Swarm" defaultOpen={false} summary={`${count.toLocaleString('en-GB')} · ${dotSize} px`}>
             <Slider label="Number of particles" value={count} onChange={(v) => setCount(Math.round(v / 500) * 500)} min={1000} max={MAX_PARTICLES} step={500} decimals={0} log />
             <Slider label="Dot size" value={dotSize} onChange={setDotSize} min={1} max={4} step={0.5} unit="px" decimals={1} />
             <ButtonRow>
-              <Button size="sm" onClick={reset}>
+              <Button size="sm" onClick={reset} aria-keyshortcuts="R">
                 Scatter the particles again
               </Button>
             </ButtonRow>
-          </ControlGroup>
-          <ControlGroup title="Look">
+          </PanelSection>
+          <PanelSection title="Pointer" defaultOpen={false} summary={autopilotOn ? 'autopilot' : 'manual'}>
+            <Toggle label="Repel while the button is held" checked={repel} onChange={setRepel} />
+            <Toggle label="Autopilot when the pointer is away" checked={autopilotOn} onChange={setAutopilotOn} />
+          </PanelSection>
+          <PanelSection title="Look" defaultOpen={false} summary={style === 'speed' ? 'by speed' : 'ink'}>
             <Select label="Colour" value={style} options={[{ value: 'speed', label: 'By speed (blue slow, orange fast)' }, { value: 'ink', label: 'Ink, as in the project' }]} onChange={setStyle} />
-            <Toggle label="Additive glow" checked={glow} onChange={setGlow} hint="Dense regions add up and brighten." />
-            <Toggle label="Autopilot when the pointer is away" checked={autopilotOn} onChange={setAutopilotOn} hint="The attractor follows a slow curve until you move the pointer." />
-          </ControlGroup>
+            <Toggle label="Additive glow" checked={glow} onChange={setGlow} />
+          </PanelSection>
         </>
       }
-      footer={
-        <p className={shared.keys}>
-          Move the pointer over the picture (or touch and drag) to move the attractor. With the picture focused: <kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd> move it, <kbd>Space</kbd> play or pause, <kbd>R</kbd> scatter again, <kbd>F</kbd> fullscreen. The pull is gravity in two dimensions, where the field of a point mass falls off as 1/r, not 1/r² as in three; below 0.5 px the distance is softened so a particle on the pointer is not flung away.
-        </p>
+      readouts={
+        <Readouts label="Live values">
+          <Readout label="Near the attractor" value={`${(nearFraction * 100).toFixed(1)}%`} note="within 60 px, from a sample" />
+          <Readout label="Physics" value={s.ms.toFixed(1)} unit="ms per frame" />
+        </Readouts>
       }
+      model={
+        <>
+          <p className={shared.formulaCaption}>Pull towards the pointer m. Friction and motion on a torus, per 60 Hz frame, ts = 60 × frame time.</p>
+          <div className={shared.formulaRow} role="group" aria-label="Friction and motion" tabIndex={0}>
+            <Formula tex={String.raw`\mathbf v \leftarrow \gamma^{ts}\,\mathbf v,\qquad \mathbf p \leftarrow (\mathbf p + ts\,\mathbf v) \bmod ${WORLD}`} />
+          </div>
+        </>
+      }
+      about="This is gravity in two dimensions, where the field of a point mass falls off as 1/r, not 1/r². There is no mass and no force between particles. Below 0.5 px the distance is softened so that a particle on the pointer is not flung away."
+      keys={[
+        { keys: 'Pointer', action: 'Move the attractor (touch: drag)' },
+        { keys: ['←', '→', '↑', '↓'], action: 'Move the attractor' },
+        { keys: 'Space', action: 'Play or pause' },
+        { keys: 'R', action: 'Scatter again' },
+        { keys: 'F', action: 'Full screen' },
+      ]}
     />
   );
 }

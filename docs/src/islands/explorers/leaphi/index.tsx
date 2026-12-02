@@ -7,10 +7,11 @@ import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as
 import {
   Button,
   ButtonRow,
-  ControlGroup,
   ExplorerFrame,
   Formula,
   Legend,
+  PanelSection,
+  Presets,
   Readout,
   Readouts,
   SERIES,
@@ -47,12 +48,19 @@ import {
 
 export const meta: ExplorerMeta = {
   title: 'Golden-angle leaf explorer',
-  summary:
-    'Leaves bounded by cubic Bezier curves, each turned by the golden angle (about 137.5 degrees) from the previous one, grow into a rosette. Change the divergence angle to see why only the golden angle leaves no gaps.',
+  summary: 'Leaves turned by the golden angle grow into a rosette. Change the angle to see why only 137.5° leaves no gaps.',
   aspect: '1 / 1',
 };
 
 const SPEC = { ink: '--stage-ink', muted: '--stage-ink-muted', grid: '--stage-grid', cink: '--color-fg', cmuted: '--color-fg-muted', cgrid: '--color-border', s0: SERIES[0], s1: SERIES[1], s2: SERIES[2], s3: SERIES[3] } as const;
+const ANGLES = [
+  { id: 'golden', label: 'Golden 137.5°', angle: GOLDEN_ANGLE_DEGREES, hint: 'The golden angle: no two leaves ever line up.' },
+  { id: 'earlier', label: '0.618π', angle: EARLIER_ANGLE_DEGREES, hint: '111.24°, the project\'s earlier angle.' },
+  { id: 'a137', label: '137°', angle: 137, hint: 'Half a degree off: spokes appear with many leaves.' },
+  { id: 'a138', label: '138°', angle: 138, hint: 'Half a degree the other way: spokes again.' },
+  { id: 'a90', label: '90°', angle: 90, hint: 'A quarter turn: leaves stack on four spokes.' },
+  { id: 'a120', label: '120°', angle: 120, hint: 'A third of a turn: leaves stack on three spokes.' },
+] as const;
 const GROWTH_STEPS = 64;
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 const deg = (d: number) => (d * Math.PI) / 180;
@@ -144,7 +152,7 @@ export default function LeaphiExplorer(_props: ExplorerProps) {
       placed.push({ i, mesh, scale: tr.scale, shift: tr.shift, rot: tr.rotation, g });
       for (const p of mesh.outline) radius = Math.max(radius, Math.hypot(p[0] + tr.shift[0], p[1] + tr.shift[1]) * tr.scale);
     }
-    const scale = (0.46 * Math.min(W, H) * zoom) / radius;
+    const scale = (0.42 * Math.min(W, H) * zoom) / radius;
     const cx = W / 2 + view.current.x;
     const cy = H / 2 + view.current.y;
     // Faint rings at the first leaf's reach, as a scale
@@ -364,10 +372,10 @@ export default function LeaphiExplorer(_props: ExplorerProps) {
       poly(vein, c.s1.css);
     }
     ctx.fillStyle = c.cmuted.css;
-    ctx.font = '11px Inter, system-ui, sans-serif';
+    ctx.font = '12px Inter, system-ui, sans-serif';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
-    ctx.fillText(`growth stage g = ${g.toFixed(2)}, vein bend f = ${f.toFixed(2)}`, 8, 6);
+    ctx.fillText(`g = ${g.toFixed(2)}, bend f = ${f.toFixed(2)}`, 8, 6);
   }, [editor, theme, shape, previewG, controls, leaves, randomness, editor.metrics]);
 
   // ---- why 137.5 degrees: packing quality against the angle -------------------------------------------------
@@ -385,12 +393,12 @@ export default function LeaphiExplorer(_props: ExplorerProps) {
     const W = m.width;
     const H = m.height;
     ctx.clearRect(0, 0, W, H);
-    const pad = { l: 34, r: 12, t: 10, b: 24 };
+    const pad = { l: 34, r: 20, t: 10, b: 24 };
     const pw = W - pad.l - pad.r;
     const ph = H - pad.t - pad.b;
     const toX = (a: number) => pad.l + (a / 360) * pw;
     const toY = (q: number) => pad.t + (1 - clamp(q / 1.05, 0, 1)) * ph;
-    ctx.font = '11px ui-monospace, SFMono-Regular, Menlo, monospace';
+    ctx.font = '12px ui-monospace, SFMono-Regular, Menlo, monospace';
     ctx.fillStyle = c.cmuted.css;
     ctx.strokeStyle = c.cgrid.css;
     ctx.lineWidth = 1;
@@ -447,23 +455,14 @@ export default function LeaphiExplorer(_props: ExplorerProps) {
   const sprouted = Array.from({ length: count }, (_, i) => growthStage(timeShown, i, growthRate, spawnRate)).filter((g) => g > 0).length;
   const lastTwo = fractions.slice(-2).map((f) => `${f.p}/${f.q}`).join(', ');
   const setShapeKey = (key: keyof LeafShape) => (v: number) => setShape((s) => ({ ...s, [key]: v }));
+  const preset = ANGLES.find((a) => Math.abs(angle - a.angle) < 0.006)?.id ?? null;
+  const packing_word = quality > 0.85 ? 'Even' : quality > 0.4 ? 'Uneven' : 'Spokes';
+  const packing_note = quality > 0.85 ? 'leaves stay evenly spread: no spokes' : quality > 0.4 ? 'uneven: gaps and crowding' : 'leaves line up on a few spokes';
 
   return (
     <ExplorerFrame
       title={meta.title}
       summary={meta.summary}
-      formulas={
-        <>
-          <div className={shared.formulaStack}>
-            <p className={shared.formulaCaption}>Leaf i is turned by i times the divergence angle; the golden angle splits a turn in the ratio φ</p>
-            <Formula tex={String.raw`\varphi_i = i\,\alpha,\qquad \alpha_{\text{gold}} = \pi\,(3 - \sqrt5) = \dfrac{2\pi}{\phi^2} \approx 2.39996\ \text{rad} \approx 137.508^\circ`} />
-          </div>
-          <div className={shared.formulaStack}>
-            <p className={shared.formulaCaption}>Bezier curve (de Casteljau) and growth stage of leaf i</p>
-            <Formula tex={String.raw`B(u) = (1-u)^3P_0 + 3(1-u)^2uP_1 + 3(1-u)u^2P_2 + u^3P_3,\qquad g_i = \log_{10}\bigl(r\,(t - i\,s) + 1\bigr)`} />
-          </div>
-        </>
-      }
       stage={
         <Stage label="A rosette of leaves turned by the divergence angle" containerRef={stageRef} aspect="1 / 1" maxHeight="80vh" snapshotName="leaphi-rosette">
           <canvas
@@ -505,74 +504,57 @@ export default function LeaphiExplorer(_props: ExplorerProps) {
           subject="growth"
         />
       }
-      legend={
-        <Legend
-          label="Leaf editor"
-          items={[
-            { color: `var(${SERIES[0]})`, label: 'Margin: cubic Bezier and its control points', shape: 'line' },
-            { color: `var(${SERIES[1]})`, label: 'Vein: cubic Bezier and its control points', shape: 'line' },
-          ]}
-        />
-      }
-      readouts={
-        <>
-          <Readouts label="Live values">
-            <Readout label="Divergence angle" tex="\alpha" value={angle} decimals={3} unit="°" note={`${((angle * Math.PI) / 180).toFixed(5)} rad, ${(angle / 360).toFixed(5)} of a turn`} />
-            <Readout label="Packing quality" value={quality} decimals={3} note={quality > 0.85 ? 'leaves stay evenly spread: no spokes' : quality > 0.4 ? 'uneven: gaps and crowding' : 'leaves line up on a few spokes'} />
-            <Readout label="Spirals" value={lastTwo || '–'} note="best fractions of a turn: the denominators are the spiral counts" />
-            <Readout label="Leaves" value={`${sprouted} of ${count}`} note={`growth time ${timeShown.toFixed(1)}`} />
-          </Readouts>
-          <div className={shared.chartBlock}>
-            <p className={shared.chartTitle}>Packing quality against the divergence angle (higher: leaves further apart; dashed: the golden angle and its mirror; pink: your angle)</p>
-            <div style={{ blockSize: '9rem' }}>
-              <canvas ref={packing.ref} className={shared.chartCanvas} role="img" aria-label={`Packing quality of the rosette against the divergence angle: highest near ${GOLDEN_ANGLE_DEGREES.toFixed(1)} degrees, near zero at simple fractions of a turn such as 90, 120, 144 and 180 degrees. At ${angle.toFixed(1)} degrees it is ${quality.toFixed(2)}.`} />
-            </div>
-          </div>
-          <div className={shared.chartBlock}>
-            <p className={shared.chartTitle}>One leaf: its Bezier curves (bold), the control points of the margin and of the whole vein (faint curves, dashed polygons) and the Delaunay triangles that fill it</p>
-            <div style={{ blockSize: '15rem' }}>
-              <canvas ref={editor.ref} className={shared.chartCanvas} role="img" aria-label="A single leaf with its margin and vein Bezier curves, their control points and its triangulation" />
-            </div>
-          </div>
-        </>
-      }
+      hud={[
+        { label: 'Divergence angle', value: angle, decimals: 3, unit: '°' },
+        { label: 'Packing quality', value: quality, decimals: 3 },
+        { label: 'Leaves', value: `${sprouted} of ${count}` },
+      ]}
+      formulas={<Formula tex={String.raw`\varphi_i = i\,\alpha,\qquad \alpha_{\text{gold}} = \pi\,(3 - \sqrt5) \approx 2.39996\ \text{rad} \approx 137.508^\circ`} />}
       controls={
         <>
-          <ControlGroup title="Divergence angle">
+          <Presets label="Angles to try" items={ANGLES.map(({ id, label, hint }) => ({ id, label, hint }))} value={preset} onChange={(id) => setAngle(ANGLES.find((a) => a.id === id)!.angle)} />
+          <PanelSection title="Angle">
             <Slider label="Angle between successive leaves" tex="\alpha" value={angle} onChange={(v) => setAngle(v)} min={0} max={360} step={0.01} decimals={2} unit="°" />
-            <ButtonRow label="Angles to try">
-              <Button size="sm" pressed={Math.abs(angle - GOLDEN_ANGLE_DEGREES) < 0.006} onClick={() => setAngle(GOLDEN_ANGLE_DEGREES)}>
-                Golden 137.508°
-              </Button>
-              <Button size="sm" onClick={() => setAngle(EARLIER_ANGLE_DEGREES)}>
-                0.618π = 111.24°
-              </Button>
-              <Button size="sm" onClick={() => setAngle(137.0)}>
-                137°
-              </Button>
-              <Button size="sm" onClick={() => setAngle(138.0)}>
-                138°
-              </Button>
-              <Button size="sm" onClick={() => setAngle(90)}>
-                90°
-              </Button>
-              <Button size="sm" onClick={() => setAngle(120)}>
-                120°
-              </Button>
-            </ButtonRow>
-            <p className={shared.hintText}>Even half a degree away from the golden angle, spokes appear once there are enough leaves; at simple fractions of a turn (90°, 120°) the leaves stack on a few spokes.</p>
-          </ControlGroup>
-          <ControlGroup title="Plant">
-            <Slider label="Number of leaves" value={count} onChange={(v) => setCount(Math.round(v))} min={1} max={160} step={1} decimals={0} hint="The project grows 32." />
-            <Slider label="Growth time" value={timeShown} onChange={setTime} min={0} max={tMax} step={0.05} decimals={2} hint="The timeline: drag to scrub through the growth." />
+            <figure className={shared.chartBlock}>
+              <figcaption className={shared.chartTitle}>Packing quality against the angle: higher means leaves further apart.</figcaption>
+              <div style={{ blockSize: '8.5rem' }}>
+                <canvas ref={packing.ref} className={shared.chartCanvas} role="img" aria-label={`Packing quality of the rosette against the divergence angle: highest near ${GOLDEN_ANGLE_DEGREES.toFixed(1)} degrees, near zero at simple fractions of a turn such as 90, 120, 144 and 180 degrees. At ${angle.toFixed(1)} degrees it is ${quality.toFixed(2)}.`} />
+              </div>
+              <Legend
+                label="Packing chart"
+                items={[
+                  { color: `var(${SERIES[0]})`, label: 'Quality', shape: 'line' },
+                  { color: `var(${SERIES[1]})`, label: 'Golden angle', shape: 'dashed' },
+                  { color: `var(${SERIES[3]})`, label: 'Your angle', shape: 'line' },
+                ]}
+              />
+            </figure>
+          </PanelSection>
+          <PanelSection title="Plant" summary={`${count} leaves`}>
+            <Slider label="Number of leaves" value={count} onChange={(v) => setCount(Math.round(v))} min={1} max={160} step={1} decimals={0} />
+            <Slider label="Growth time" value={timeShown} onChange={setTime} min={0} max={tMax} step={0.05} decimals={2} />
             <Slider label="Growth rate" tex="r" value={growthRate} onChange={setGrowthRate} min={0.1} max={2} step={0.05} decimals={2} />
             <Slider label="Spawn rate" tex="s" value={spawnRate} onChange={setSpawnRate} min={0.05} max={1.5} step={0.05} decimals={2} unit="time units per leaf" />
-          </ControlGroup>
-          <ControlGroup title="Leaf shape (Bezier control points)">
-            <Slider label="Width of the leaf" value={shape.aspect} onChange={setShapeKey('aspect')} min={0.25} max={1.2} step={0.01} decimals={2} hint="Height of the margin control points relative to the length; the project uses 2/3." />
-            <Slider label="Margin control offset" value={shape.c2Offset} onChange={setShapeKey('c2Offset')} min={0.2} max={1.1} step={0.01} decimals={2} hint="x of the third margin control point; the project uses 0.6." />
-            <Slider label="Vein bend limiter" value={shape.variance} onChange={setShapeKey('variance')} min={2} max={24} step={0.5} decimals={1} hint="The vein bends by f π / limiter; smaller means more bend. The project uses 12." />
-            <Slider label="Randomness" value={randomness} onChange={setRandomness} min={0} max={1} step={0.01} decimals={2} hint="Scales the random bend f of each leaf's vein." />
+          </PanelSection>
+          <PanelSection title="Leaf shape" defaultOpen={false} summary={`width ${shape.aspect.toFixed(2)}`}>
+            <figure className={shared.chartBlock}>
+              <div style={{ blockSize: '12rem' }}>
+                <canvas ref={editor.ref} className={shared.chartCanvas} role="img" aria-label="A single leaf with its margin and vein Bezier curves, their control points and its triangulation" />
+              </div>
+              <Legend
+                label="Leaf editor"
+                items={[
+                  { color: `var(${SERIES[0]})`, label: 'Margin Bezier', shape: 'line' },
+                  { color: `var(${SERIES[1]})`, label: 'Vein Bezier', shape: 'line' },
+                ]}
+              />
+            </figure>
+            <Slider label="Width of the leaf" value={shape.aspect} onChange={setShapeKey('aspect')} min={0.25} max={1.2} step={0.01} decimals={2} />
+            <Slider label="Margin control offset" value={shape.c2Offset} onChange={setShapeKey('c2Offset')} min={0.2} max={1.1} step={0.01} decimals={2} />
+            <Slider label="Vein bend limiter" value={shape.variance} onChange={setShapeKey('variance')} min={2} max={24} step={0.5} decimals={1} hint="Smaller means more bend." />
+            <Slider label="Randomness" value={randomness} onChange={setRandomness} min={0} max={1} step={0.01} decimals={2} />
+            <Slider label="Preview growth stage" tex="g" value={previewG} onChange={setPreviewG} min={0.05} max={1} step={0.01} decimals={2} />
+            <Toggle label="Show Bezier control points" checked={controls} onChange={setControls} />
             <ButtonRow>
               <Button size="sm" onClick={() => { setSeed((s) => s + 1); setNote('New random leaf bends and colours.'); }}>
                 New random leaves
@@ -581,31 +563,46 @@ export default function LeaphiExplorer(_props: ExplorerProps) {
                 Reset shape
               </Button>
             </ButtonRow>
-            <Slider label="Preview growth stage" tex="g" value={previewG} onChange={setPreviewG} min={0.05} max={1} step={0.01} decimals={2} hint="Stage of the single leaf in the editor below the rosette." />
-          </ControlGroup>
-          <ControlGroup title="Drawing">
-            <Toggle label="Fill with triangles" checked={triangulated} onChange={setTriangulated} hint="Each leaf is cut into n - 2 triangles by ear clipping and Delaunay flips." />
+            <p role="status" aria-live="polite" className={shared.note}>
+              {note}
+            </p>
+          </PanelSection>
+          <PanelSection title="Drawing" defaultOpen={false} summary={triangulated ? 'triangles' : 'flat'}>
+            <Toggle label="Fill with triangles" checked={triangulated} onChange={setTriangulated} />
             <Toggle label="Show the triangle edges" checked={wireframe} onChange={setWireframe} />
-            <Toggle label="Show Bezier control points" checked={controls} onChange={setControls} />
             <ButtonRow>
               <Button size="sm" icon="zoom-in" label="Zoom in" onClick={() => setZoom((z) => clamp(z * 1.25, 0.4, 8))} />
               <Button size="sm" icon="zoom-out" label="Zoom out" onClick={() => setZoom((z) => clamp(z / 1.25, 0.4, 8))} />
               <Button size="sm" icon="reset" label="Reset the view" onClick={resetView} />
             </ButtonRow>
-          </ControlGroup>
+          </PanelSection>
         </>
       }
-      footer={
+      readouts={
+        <Readouts label="Live values">
+          <Readout label="Packing" value={packing_word} note={packing_note} />
+          <Readout label="Spirals" value={lastTwo || '–'} note="best fractions of a turn; the denominators count the spirals" />
+        </Readouts>
+      }
+      model={
         <>
-          <p role="status" aria-live="polite" className={shared.hintText}>
-            {note}
-          </p>
-          <p>
-            The vein and the upper margin are cubic Bezier curves evaluated with de Casteljau&rsquo;s algorithm at 16 parameters; the lower margin mirrors the upper one and both are bent along the vein. A leaf sprouts at time <Formula tex={String.raw`i\,s`} /> and its growth stage is <Formula tex={String.raw`g = \log_{10}(r\,(t - i\,s) + 1)`} />, so growth slows as the leaf gets bigger; past <Formula tex="g = 1" /> it only scales up. The golden angle is hardest to approximate by fractions, so no two leaves ever line up.
-          </p>
-          <p className={shared.keys}>With the picture focused: <kbd>Space</kbd> play or pause, <kbd>+</kbd> <kbd>-</kbd> zoom, <kbd>0</kbd> reset the view. Drag to pan, scroll or pinch to zoom.</p>
+          <p className={shared.formulaCaption}>Cubic Bezier curve (de Casteljau) and the growth stage of leaf i.</p>
+          <div className={shared.formulaRow} role="group" aria-label="Bezier curve" tabIndex={0}>
+            <Formula tex={String.raw`B(u) = (1-u)^3P_0 + 3(1-u)^2uP_1 + 3(1-u)u^2P_2 + u^3P_3`} />
+          </div>
+          <div className={shared.formulaRow} role="group" aria-label="Growth stage" tabIndex={0}>
+            <Formula tex={String.raw`g_i = \log_{10}\bigl(r\,(t - i\,s) + 1\bigr)`} />
+          </div>
         </>
       }
+      about="Each leaf is bounded by cubic Bezier curves, triangulated, and turned by the divergence angle from the previous one. The golden angle is the hardest to approximate by fractions, so no two leaves ever line up. A leaf sprouts at time i s and grows ever more slowly; past g = 1 it only scales up."
+      keys={[
+        { keys: 'Drag', action: 'Pan' },
+        { keys: ['Scroll', 'Pinch', '+', '-'], action: 'Zoom' },
+        { keys: ['Double-click', '0'], action: 'Reset the view' },
+        { keys: 'Space', action: 'Play or pause' },
+        { keys: 'F', action: 'Full screen' },
+      ]}
     />
   );
 }

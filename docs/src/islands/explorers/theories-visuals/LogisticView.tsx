@@ -3,10 +3,9 @@
  * axis, and the cobweb plot of the r under the cursor.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
-import { Button, ButtonRow, ControlGroup, ExplorerFrame, Formula, Legend, Readout, Readouts, SERIES, Slider, Stage, Toggle, useHiDPICanvas, useThemeColors } from '../../kit';
-import { PresetList } from '../_dynamics/PresetList';
+import { Button, ButtonRow, ExplorerFrame, Formula, Legend, PanelSection, Presets, Readout, Readouts, SERIES, Slider, Stage, Toggle, useHiDPICanvas, useThemeColors } from '../../kit';
 import shared from '../_dynamics/shared.module.css';
-import { niceTicks, decimalsFor, type Rect } from './plot';
+import { niceTicks, decimalsFor, overlayInsets, type Rect } from './plot';
 import {
   ACCUMULATION_POINT,
   FEIGENBAUM_DELTA,
@@ -21,6 +20,7 @@ import {
   period2,
   type DiagramWindow,
 } from './theories';
+import { useDocked } from './useDocked';
 
 const SPEC = {
   ink: '--stage-ink',
@@ -35,13 +35,23 @@ const SPEC = {
   cgrid: '--color-border',
 } as const;
 
-const MARGIN = { l: 54, r: 16, t: 12, b: 34 };
 const FULL: DiagramWindow = { r0: 2.4, r1: 4, x0: 0, x1: 1 };
 const LY_RANGE: [number, number] = [-1.5, 0.9];
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
-function plotRect(w: number, h: number): Rect {
-  return { x: MARGIN.l, y: MARGIN.t, w: Math.max(10, w - MARGIN.l - MARGIN.r), h: Math.max(10, h - MARGIN.t - MARGIN.b) };
+type Insets = ReturnType<typeof overlayInsets>;
+
+/** The diagram's plot area: below the live-values band and above the Controls button, when they are there. */
+function plotRect(w: number, h: number, ins: Insets): Rect {
+  const l = w < 480 ? 44 : 54;
+  const t = ins.top || 12;
+  const b = 34 + ins.bottom;
+  return { x: l, y: t, w: Math.max(10, w - l - 16), h: Math.max(10, h - t - b) };
+}
+
+/** The Lyapunov chart in the panel. */
+function chartRect(w: number, h: number): Rect {
+  return { x: 34, y: 8, w: Math.max(10, w - 34 - 8), h: Math.max(10, h - 8 - 22) };
 }
 
 interface WindowPreset {
@@ -53,17 +63,21 @@ interface WindowPreset {
 }
 
 const WINDOWS: WindowPreset[] = [
-  { id: 'full', name: 'The project diagram', note: 'r from 2.4 to 4: the fixed point, period doubling, chaos and its windows.', win: FULL, r: 3.74 },
-  { id: 'doubling', name: 'Period doubling', note: 'r from 2.9 to 3.6: 1, 2, 4, 8 ... branches, each split at a Feigenbaum point.', win: { r0: 2.9, r1: 3.6, x0: 0.25, x1: 0.95 }, r: 3.5 },
+  { id: 'full', name: 'Project diagram', note: 'r from 2.4 to 4: fixed point, doubling, chaos and its windows.', win: FULL, r: 3.74 },
+  { id: 'doubling', name: 'Period doubling', note: 'r from 2.9 to 3.6: branches split at the Feigenbaum points.', win: { r0: 2.9, r1: 3.6, x0: 0.25, x1: 0.95 }, r: 3.5 },
   { id: 'onset', name: 'Onset of chaos', note: 'Around r = 3.5699, where the doublings accumulate.', win: { r0: 3.54, r1: 3.6, x0: 0.45, x1: 0.9 }, r: 3.58 },
-  { id: 'period3', name: 'The period-3 window', note: 'Starts at r = 1 + sqrt 8 = 3.8284, then doubles to 6, 12 ... and returns to chaos.', win: { r0: 3.8, r1: 3.9, x0: 0.1, x1: 1 }, r: 3.835 },
+  { id: 'period3', name: 'Period-3 window', note: 'From r = 1 + √8 = 3.8284, it doubles to 6, 12 and back to chaos.', win: { r0: 3.8, r1: 3.9, x0: 0.1, x1: 1 }, r: 3.835 },
 ];
 
-export function LogisticView({ actions, title, summary }: { actions: ReactNode; title: string; summary: string }) {
+export function LogisticView({ switcher, title, summary }: { switcher: ReactNode; title: string; summary: string }) {
   const stageRef = useRef<HTMLDivElement | null>(null);
   const diagram = useHiDPICanvas();
   const lyap = useHiDPICanvas();
   const cob = useHiDPICanvas();
+  const docked = useDocked(stageRef);
+  const ins = overlayInsets(diagram.metrics.width, false, docked);
+  const insRef = useRef(ins);
+  insRef.current = ins;
   const theme = useThemeColors(SPEC);
   const themeRef = useRef(theme);
   themeRef.current = theme;
@@ -84,7 +98,7 @@ export function LogisticView({ actions, title, summary }: { actions: ReactNode; 
   const drawQueued = useRef(0);
 
   const pxToR = useCallback((px: number, w: number) => {
-    const pr = plotRect(w, 0);
+    const pr = plotRect(w, 0, insRef.current);
     return win.r0 + ((px - pr.x) / pr.w) * (win.r1 - win.r0);
   }, [win]);
 
@@ -93,7 +107,7 @@ export function LogisticView({ actions, title, summary }: { actions: ReactNode; 
     const m = diagram.metricsRef.current;
     const t = themeRef.current;
     if (m.width === 0 || !t.ready) return;
-    const pr = plotRect(m.width, m.height);
+    const pr = plotRect(m.width, m.height, insRef.current);
     const pw = Math.max(1, Math.round(pr.w * m.dpr));
     const ph = Math.max(1, Math.round(pr.h * m.dpr));
     const cache = (plotCache.current ??= document.createElement('canvas'));
@@ -116,7 +130,7 @@ export function LogisticView({ actions, title, summary }: { actions: ReactNode; 
     }
     ctx.putImageData(img, 0, 0);
     const lm = lyap.metricsRef.current;
-    const lcols = Math.max(2, Math.round(plotRect(lm.width || m.width, 0).w));
+    const lcols = Math.max(2, Math.round(chartRect(lm.width || 280, 0).w));
     lyapData.current = lyapunovCurve(win.r0, win.r1, lcols, start);
   }, [win, start, iterations, keep, diagram.metricsRef, lyap.metricsRef]);
 
@@ -129,10 +143,10 @@ export function LogisticView({ actions, title, summary }: { actions: ReactNode; 
       const m = diagram.metricsRef.current;
       const ctx = diagram.get2d();
       if (ctx && m.width > 0) {
-        const pr = plotRect(m.width, m.height);
+        const pr = plotRect(m.width, m.height, insRef.current);
         ctx.clearRect(0, 0, m.width, m.height);
         // grid and ticks
-        ctx.font = '11px ui-monospace, SFMono-Regular, Menlo, monospace';
+        ctx.font = '12px ui-monospace, SFMono-Regular, Menlo, monospace';
         ctx.fillStyle = col.muted.css;
         ctx.strokeStyle = col.grid.css;
         ctx.lineWidth = 1;
@@ -161,13 +175,13 @@ export function LogisticView({ actions, title, summary }: { actions: ReactNode; 
           ctx.fillText(v.toFixed(decimalsFor(xStep)), pr.x - 6, y);
         }
         ctx.textAlign = 'center';
-        ctx.textBaseline = 'bottom';
-        ctx.fillText('r (growth rate)', pr.x + pr.w / 2, m.height - 1);
+        ctx.textBaseline = 'top';
+        ctx.fillText('r (growth rate)', pr.x + pr.w / 2, pr.y + pr.h + 22);
         ctx.save();
-        ctx.translate(11, pr.y + pr.h / 2);
+        ctx.translate(10, pr.y + pr.h / 2);
         ctx.rotate(-Math.PI / 2);
         ctx.textBaseline = 'top';
-        ctx.fillText('x (population, last iterates)', 0, -4);
+        ctx.fillText('x (last iterates)', 0, -4);
         ctx.restore();
 
         ctx.save();
@@ -211,7 +225,7 @@ export function LogisticView({ actions, title, summary }: { actions: ReactNode; 
           ctx.setLineDash([2, 4]);
           ctx.strokeStyle = col.muted.alpha(0.7);
           ctx.fillStyle = col.muted.css;
-          ctx.font = '11px Inter, system-ui, sans-serif';
+          ctx.font = '12px Inter, system-ui, sans-serif';
           ctx.textAlign = 'left';
           ctx.textBaseline = 'top';
           const marks: [number, string][] = PERIOD_DOUBLING.slice(0, 4).map((v, i) => [v, `r${'₁₂₃₄'[i]}`]);
@@ -268,10 +282,10 @@ export function LogisticView({ actions, title, summary }: { actions: ReactNode; 
       const m = lyap.metricsRef.current;
       const ctx = lyap.get2d();
       if (ctx && m.width > 0) {
-        const pr = plotRect(m.width, m.height);
+        const pr = chartRect(m.width, m.height);
         ctx.clearRect(0, 0, m.width, m.height);
         const toY = (v: number) => pr.y + ((LY_RANGE[1] - v) / (LY_RANGE[1] - LY_RANGE[0])) * pr.h;
-        ctx.font = '11px ui-monospace, SFMono-Regular, Menlo, monospace';
+        ctx.font = '12px ui-monospace, SFMono-Regular, Menlo, monospace';
         ctx.textAlign = 'right';
         ctx.textBaseline = 'middle';
         ctx.fillStyle = col.cmuted.css;
@@ -338,8 +352,15 @@ export function LogisticView({ actions, title, summary }: { actions: ReactNode; 
         ctx.fillStyle = col.cmuted.css;
         ctx.textAlign = 'left';
         ctx.textBaseline = 'top';
-        ctx.font = '11px Inter, system-ui, sans-serif';
+        ctx.font = '12px Inter, system-ui, sans-serif';
         ctx.fillText('λ > 0: chaos', pr.x + 6, pr.y + 3);
+        ctx.font = '12px ui-monospace, SFMono-Regular, Menlo, monospace';
+        ctx.textAlign = 'left';
+        ctx.fillText(win.r0.toFixed(decimalsFor((win.r1 - win.r0) / 4)), pr.x, pr.y + pr.h + 5);
+        ctx.textAlign = 'right';
+        ctx.fillText(win.r1.toFixed(decimalsFor((win.r1 - win.r0) / 4)), pr.x + pr.w, pr.y + pr.h + 5);
+        ctx.textAlign = 'center';
+        ctx.fillText('r', pr.x + pr.w / 2, pr.y + pr.h + 5);
       }
     }
     // ---- cobweb
@@ -354,7 +375,7 @@ export function LogisticView({ actions, title, summary }: { actions: ReactNode; 
         const side = size - 2 * pad;
         const toX = (v: number) => ox + pad + v * side;
         const toY = (v: number) => pad + (1 - v) * side;
-        ctx.font = '11px ui-monospace, SFMono-Regular, Menlo, monospace';
+        ctx.font = '12px ui-monospace, SFMono-Regular, Menlo, monospace';
         ctx.fillStyle = col.cmuted.css;
         ctx.strokeStyle = col.cgrid.css;
         ctx.lineWidth = 1;
@@ -416,7 +437,7 @@ export function LogisticView({ actions, title, summary }: { actions: ReactNode; 
         }
       }
     }
-  }, [win, r, start, iterations, keep, overlays, cobSteps, rect, diagram, lyap, cob]);
+  }, [win, r, start, iterations, keep, overlays, cobSteps, rect, diagram, lyap, cob, ins.top, ins.bottom]);
 
   const requestDraw = useCallback(() => {
     if (drawQueued.current) return;
@@ -431,7 +452,7 @@ export function LogisticView({ actions, title, summary }: { actions: ReactNode; 
     rebuild();
     requestDraw();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rebuild, theme.scheme, theme.ready, diagram.metrics, lyap.metrics]);
+  }, [rebuild, theme.scheme, theme.ready, diagram.metrics, lyap.metrics, ins.top, ins.bottom]);
   useEffect(() => {
     requestDraw();
   }, [requestDraw, cob.metrics, theme.colors]);
@@ -487,7 +508,7 @@ export function LogisticView({ actions, title, summary }: { actions: ReactNode; 
     drag.current = null;
     if (!d) return;
     if (d.moved) {
-      const pr = plotRect(p.w, p.h);
+      const pr = plotRect(p.w, p.h, insRef.current);
       const rOf = (x: number) => win.r0 + ((x - pr.x) / pr.w) * (win.r1 - win.r0);
       const xOf = (y: number) => win.x1 - ((y - pr.y) / pr.h) * (win.x1 - win.x0);
       const ra = rOf(Math.min(d.x, p.x));
@@ -515,7 +536,7 @@ export function LogisticView({ actions, title, summary }: { actions: ReactNode; 
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
       const b = el.getBoundingClientRect();
-      const pr = plotRect(b.width, b.height);
+      const pr = plotRect(b.width, b.height, insRef.current);
       const rv = win.r0 + ((e.clientX - b.left - pr.x) / pr.w) * (win.r1 - win.r0);
       const xv = win.x1 - ((e.clientY - b.top - pr.y) / pr.h) * (win.x1 - win.x0);
       zoom(Math.exp(e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)), clamp(rv, win.r0, win.r1), clamp(xv, win.x0, win.x1));
@@ -564,33 +585,19 @@ export function LogisticView({ actions, title, summary }: { actions: ReactNode; 
   const span = win.r1 - win.r0;
   const rDecimals = Math.max(3, decimalsFor(span / 2000) + 1);
 
-  const formulas = (
-    <>
-      <div className={shared.formulaStack}>
-        <p className={shared.formulaCaption}>Logistic map and its fixed points</p>
-        <Formula tex={String.raw`x_{n+1} = r\,x_n(1 - x_n), \qquad x^* = 1 - \tfrac{1}{r}\ (1 < r < 3)`} />
-        <Formula tex={String.raw`x_{\pm} = \dfrac{r + 1 \pm \sqrt{(r+1)(r-3)}}{2r}\ (r > 3)`} />
-      </div>
-      <div className={shared.formulaStack}>
-        <p className={shared.formulaCaption}>Period doubling and chaos</p>
-        <Formula tex={String.raw`\delta = \lim_{k\to\infty} \dfrac{r_k - r_{k-1}}{r_{k+1} - r_k} = ${FEIGENBAUM_DELTA.toFixed(4)}\ldots`} />
-        <Formula tex={String.raw`\lambda(r) = \lim_{N\to\infty} \dfrac1N \sum_{n<N} \ln\lvert r\,(1 - 2x_n)\rvert`} />
-      </div>
-    </>
-  );
+  const hudShown = ins.hud;
+  const lambdaNote = info.lam > 0.002 ? 'positive: sensitive dependence, chaos' : info.lam < -0.002 ? 'negative: nearby orbits converge' : 'about zero: at a bifurcation';
 
   return (
     <ExplorerFrame
       title={title}
       summary={summary}
-      actions={actions}
-      formulas={formulas}
       stage={
         <Stage
           label="Bifurcation diagram of the logistic map"
           containerRef={stageRef}
           aspect="4 / 3"
-          narrowAspect="4 / 3"
+          narrowAspect="1 / 1"
           snapshotName="logistic-bifurcation"
         >
           <canvas
@@ -608,83 +615,102 @@ export function LogisticView({ actions, title, summary }: { actions: ReactNode; 
           />
         </Stage>
       }
+      hud={
+        hudShown
+          ? [
+              { label: 'Growth rate', value: r, decimals: rDecimals },
+              { label: 'Lyapunov exponent', value: info.lam, decimals: 3 },
+            ]
+          : undefined
+      }
+      formulas={<Formula tex={String.raw`x_{n+1} = r\,x_n(1 - x_n),\qquad \lambda(r) = \lim_{N\to\infty} \dfrac1N \sum_{n<N} \ln\lvert r\,(1 - 2x_n)\rvert`} />}
       legend={
         <Legend
           label="Diagram"
           items={[
-            { color: `var(${SERIES[0]})`, label: 'Last iterates of the orbit, per r', shape: 'dot' },
+            { color: `var(${SERIES[0]})`, label: 'Last iterates', shape: 'dot' },
             ...(overlays
               ? ([
-                  { color: `var(${SERIES[1]})`, label: 'Fixed point 1 - 1/r', shape: 'dashed' },
-                  { color: `var(${SERIES[2]})`, label: 'The 2-cycle', shape: 'dashed' },
-                  { color: 'var(--stage-ink-muted)', label: 'Period-doubling values r₁, r₂, ... r∞', shape: 'dashed' },
+                  { color: `var(${SERIES[1]})`, label: 'Fixed point', shape: 'dashed' },
+                  { color: `var(${SERIES[2]})`, label: '2-cycle', shape: 'dashed' },
+                  { color: 'var(--stage-ink-muted)', label: 'Period doublings', shape: 'dashed' },
                 ] as const)
               : []),
-            { color: `var(${SERIES[3]})`, label: 'The chosen r and its orbit', shape: 'line' },
+            { color: `var(${SERIES[3]})`, label: 'Chosen r', shape: 'line' },
           ]}
         />
       }
-      readouts={
-        <>
-          <Readouts label="The map at the chosen r">
-            <Readout label="Growth rate" tex="r" value={r} decimals={rDecimals} note="pointer, arrow keys or the slider" />
-            <Readout label="Attractor" value={periodText} />
-            <Readout label="Lyapunov exponent" tex="\lambda" value={info.lam} decimals={3} note={info.lam > 0.002 ? 'positive: sensitive dependence, chaos' : info.lam < -0.002 ? 'negative: nearby orbits converge' : 'about zero: at a bifurcation'} />
-            <Readout label="Fixed point" tex="1 - 1/r" value={r > 1 ? fixedPoint(r) : '–'} decimals={4} note={r > 3 ? 'unstable beyond r = 3' : undefined} />
-          </Readouts>
-          <div className={shared.chartBlock}>
-            <p className={shared.chartTitle}>Lyapunov exponent against r (same axis as the diagram; shaded where positive)</p>
-            <div style={{ blockSize: '8.5rem' }}>
-              <canvas ref={lyap.ref} className={shared.chartCanvas} role="img" aria-label={`Lyapunov exponent of the logistic map for r from ${win.r0.toFixed(rDecimals)} to ${win.r1.toFixed(rDecimals)}. It is ${info.lam.toFixed(3)} at r = ${r.toFixed(rDecimals)}.`} />
-            </div>
-          </div>
-          <div className={shared.chartBlock}>
-            <p className={shared.chartTitle}>Cobweb plot at r = {r.toFixed(rDecimals)}: x₀ = {start.toFixed(2)}, {cobSteps} steps</p>
-            <div style={{ blockSize: '17rem' }}>
-              <canvas ref={cob.ref} className={shared.chartCanvas} role="img" aria-label={`Cobweb plot of the logistic map at r = ${r.toFixed(rDecimals)}: the parabola, the diagonal and the path of the iteration. ${periodText}.`} />
-            </div>
-          </div>
-        </>
-      }
       controls={
         <>
-          <ControlGroup title="Window">
-            <PresetList items={WINDOWS} active={preset} onPick={applyPreset} label="Diagram windows" />
+          {switcher}
+          <Presets label="Diagram windows" items={WINDOWS.map(({ id, name, note }) => ({ id, label: name, hint: note }))} value={preset} onChange={applyPreset} />
+          <PanelSection title="Cursor">
+            <Slider label="Growth rate r" tex="r" value={clamp(r, win.r0, win.r1)} onChange={(v) => setR(v)} min={win.r0} max={win.r1} step={span / 1000} decimals={rDecimals} />
+          </PanelSection>
+          <PanelSection title="Window" summary={`r ${win.r0.toFixed(2)} to ${win.r1.toFixed(2)}`}>
             <ButtonRow>
               <Button size="sm" icon="zoom-in" label="Zoom in" onClick={() => zoom(0.5, r, (win.x0 + win.x1) / 2)} />
               <Button size="sm" icon="zoom-out" label="Zoom out" onClick={() => zoom(2, r, (win.x0 + win.x1) / 2)} />
               <Button size="sm" icon="reset" label="Reset the window" onClick={reset} />
             </ButtonRow>
-            <p className={shared.hintText}>
-              Showing r from {win.r0.toFixed(rDecimals)} to {win.r1.toFixed(rDecimals)} and x from {win.x0.toFixed(3)} to {win.x1.toFixed(3)}. Zooming keeps the 599 iterations and the last 200 plotted, so very deep zooms need more burn-in.
+            <p role="status" aria-live="polite" className={shared.note}>
+              {note || `r from ${win.r0.toFixed(rDecimals)} to ${win.r1.toFixed(rDecimals)}, x from ${win.x0.toFixed(3)} to ${win.x1.toFixed(3)}`}
             </p>
-          </ControlGroup>
-          <ControlGroup title="Cursor">
-            <Slider label="Growth rate r" tex="r" value={clamp(r, win.r0, win.r1)} onChange={(v) => setR(v)} min={win.r0} max={win.r1} step={span / 1000} decimals={rDecimals} />
+          </PanelSection>
+          <PanelSection title="Computation" defaultOpen={false} summary={`${iterations} iterations`}>
+            <Slider label="Starting value" tex="x_0" value={start} onChange={setStart} min={0.01} max={0.99} step={0.01} />
+            <Slider label="Iterations per r" value={iterations} onChange={(v) => setIterations(Math.round(v))} min={250} max={3000} step={1} decimals={0} hint="Deep zooms need more." />
+            <Slider label="Iterates plotted" value={keep} onChange={(v) => setKeep(Math.round(v))} min={20} max={240} step={1} decimals={0} />
             <Slider label="Cobweb steps" value={cobSteps} onChange={(v) => setCobSteps(Math.round(v))} min={1} max={120} step={1} decimals={0} />
-          </ControlGroup>
-          <ControlGroup title="Computation">
-            <Slider label="Starting value" tex="x_0" value={start} onChange={setStart} min={0.01} max={0.99} step={0.01} hint="One start for every r, as in the project (which draws it at random)." />
-            <Slider label="Iterations per r" value={iterations} onChange={(v) => setIterations(Math.round(v))} min={250} max={3000} step={1} decimals={0} hint="The project uses 599." />
-            <Slider label="Iterates plotted" value={keep} onChange={(v) => setKeep(Math.round(v))} min={20} max={240} step={1} decimals={0} hint="The last ones; the project plots 200." />
-            <Toggle label="Fixed point, 2-cycle and r_k lines" checked={overlays} onChange={setOverlays} hint="The legend under the diagram names each line." />
-          </ControlGroup>
+            <Toggle label="Fixed point, 2-cycle and r_k lines" checked={overlays} onChange={setOverlays} />
+          </PanelSection>
         </>
       }
-      footer={
+      readouts={
         <>
-          <p role="status" aria-live="polite" className={shared.hintText}>
-            {note}
-          </p>
-          <p>
-            Each column of the diagram is one value of r: the map is iterated from one start and only the last iterates are drawn, so the picture shows where orbits settle. Period doublings happen at{' '}
-            <Formula tex={String.raw`r_1 = 3,\ r_2 = 1 + \sqrt 6 \approx 3.4495,\ r_3 \approx 3.5441,\ r_4 \approx 3.5644,\ \ldots \to r_\infty \approx ${ACCUMULATION_POINT.toFixed(4)}`} />, each gap about 4.669 times smaller than the last.
-          </p>
-          <p className={shared.keys}>
-            With the diagram focused: <kbd>←</kbd> <kbd>→</kbd> move r (<kbd>Shift</kbd> for larger steps), <kbd>+</kbd> <kbd>-</kbd> zoom, <kbd>0</kbd> reset. Drag a rectangle to zoom to it, double-click to reset, scroll to zoom, tap to choose r.
-          </p>
+          <Readouts label="The map at the chosen r">
+            {!hudShown && <Readout label="Growth rate" tex="r" value={r} decimals={rDecimals} />}
+            {!hudShown && <Readout label="Lyapunov exponent" tex="\lambda" value={info.lam} decimals={3} note={lambdaNote} />}
+            <Readout label="Attractor" value={periodText} />
+            <Readout label="Fixed point" tex="1 - 1/r" value={r > 1 ? fixedPoint(r) : '–'} decimals={4} note={r > 3 ? 'unstable beyond r = 3' : undefined} />
+          </Readouts>
+          <figure className={shared.chartBlock}>
+            <figcaption className={shared.chartTitle}>Lyapunov exponent against r, shaded where positive</figcaption>
+            <div style={{ blockSize: '7.5rem' }}>
+              <canvas ref={lyap.ref} className={shared.chartCanvas} role="img" aria-label={`Lyapunov exponent of the logistic map for r from ${win.r0.toFixed(rDecimals)} to ${win.r1.toFixed(rDecimals)}. It is ${info.lam.toFixed(3)} at r = ${r.toFixed(rDecimals)}.`} />
+            </div>
+          </figure>
+          <figure className={shared.chartBlock}>
+            <figcaption className={shared.chartTitle}>
+              Cobweb at r = {r.toFixed(rDecimals)}: x₀ = {start.toFixed(2)}, {cobSteps} steps
+            </figcaption>
+            <div style={{ blockSize: '15rem' }}>
+              <canvas ref={cob.ref} className={shared.chartCanvas} role="img" aria-label={`Cobweb plot of the logistic map at r = ${r.toFixed(rDecimals)}: the parabola, the diagonal and the path of the iteration. ${periodText}.`} />
+            </div>
+          </figure>
         </>
       }
+      model={
+        <>
+          <p className={shared.formulaCaption}>Fixed points of the logistic map.</p>
+          <div className={shared.formulaRow} role="group" aria-label="Fixed points" tabIndex={0}>
+            <Formula tex={String.raw`x^* = 1 - \tfrac{1}{r}\ (1 < r < 3),\qquad x_{\pm} = \dfrac{r + 1 \pm \sqrt{(r+1)(r-3)}}{2r}\ (r > 3)`} />
+          </div>
+          <p className={shared.formulaCaption}>Period doubling: the gaps shrink by Feigenbaum&rsquo;s constant.</p>
+          <div className={shared.formulaRow} role="group" aria-label="Feigenbaum constant" tabIndex={0}>
+            <Formula tex={String.raw`\delta = \lim_{k\to\infty} \dfrac{r_k - r_{k-1}}{r_{k+1} - r_k} = ${FEIGENBAUM_DELTA.toFixed(4)}\ldots,\qquad r_\infty \approx ${ACCUMULATION_POINT.toFixed(4)}`} />
+          </div>
+        </>
+      }
+      about="Each column of the diagram is one value of r: the map is iterated from one start and only the last iterates are drawn, so the picture shows where orbits settle. The first doublings happen at r = 3, 1 + √6, 3.5441 and 3.5644, each gap about 4.669 times smaller than the last. Where the Lyapunov exponent is positive the orbit is chaotic."
+      keys={[
+        { keys: ['Pointer', 'Tap'], action: 'Choose r' },
+        { keys: ['←', '→'], action: 'Move r (Shift: larger steps)' },
+        { keys: 'Drag', action: 'Zoom to a rectangle' },
+        { keys: ['Scroll', '+', '-'], action: 'Zoom' },
+        { keys: ['Double-click', '0'], action: 'Reset the window' },
+        { keys: 'F', action: 'Full screen' },
+      ]}
     />
   );
 }

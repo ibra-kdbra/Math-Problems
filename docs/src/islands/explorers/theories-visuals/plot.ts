@@ -25,3 +25,16 @@ export interface Rect {
   w: number;
   h: number;
 }
+
+/** Narrowest stage (CSS px) that still has room for the live-values HUD at its top left. */
+export const HUD_MIN_WIDTH = 520;
+
+/**
+ * Room that charts leave free of drawing for what floats over the stage: at the top, the live-values HUD
+ * (wide stages only; narrower ones drop the HUD and list the values in the panel), and at the bottom the
+ * transport bar or, when the panel is a bottom sheet (`docked` false), the Controls button.
+ */
+export function overlayInsets(width: number, transport: boolean, docked: boolean): { top: number; bottom: number; hud: boolean } {
+  const hud = width === 0 || width >= HUD_MIN_WIDTH;
+  return { hud, top: hud ? 104 : 0, bottom: transport || !docked ? 60 : 0 };
+}

@@ -7,9 +7,11 @@ import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent a
 import {
   Button,
   ButtonRow,
-  ControlGroup,
   ExplorerFrame,
   Formula,
+  Legend,
+  PanelSection,
+  Presets,
   Readout,
   Readouts,
   Select,
@@ -26,9 +28,10 @@ import {
   type ExplorerMeta,
   type ExplorerProps,
 } from '../../kit';
-import { PresetList } from '../_dynamics/PresetList';
 import { mulberry32 } from '../_dynamics/rng';
+import { Segmented } from '../_dynamics/Segmented';
 import shared from '../_dynamics/shared.module.css';
+import { useCoarsePointer } from '../_dynamics/useCoarsePointer';
 import { NO_WEBGL, useGL2 } from '../_dynamics/useGL2';
 import {
   DEFAULT_PARAMS,
@@ -55,8 +58,7 @@ import { LifeRenderer, MAX_TYPES } from './render';
 
 export const meta: ExplorerMeta = {
   title: 'Particle life explorer',
-  summary:
-    'Coloured particles on a torus pull on or push away from each other with a strength set by a matrix of numbers. Click a cell of the matrix and watch the colours react: chains, cells, swarms and travelling creatures appear from a few numbers.',
+  summary: 'Coloured particles pull on or push away from each other by a matrix of numbers. Click a cell and watch chains, cells and creatures appear.',
   aspect: '1 / 1',
 };
 
@@ -78,13 +80,13 @@ interface Scene {
 }
 
 const SCENES: Scene[] = [
-  { id: 'cells', name: 'Cells', note: 'Separate cells with membranes: strong self-attraction, mild dislike of the others.', count: 6000, types: 6, seed: 3, matrix: 'cells', layout: 'uniform', params: {}, style: 'disc', trails: 0, palette: 'hue-wheel' },
-  { id: 'chains', name: 'Chains', note: 'Worm-like chains of beads: every type binds to itself and to its two neighbours.', count: 6000, types: 8, seed: 1, matrix: 'chains', layout: 'uniform', params: { rmax: 0.035 }, style: 'glow', trails: 0, palette: 'hue-wheel' },
+  { id: 'cells', name: 'Cells', note: 'Cells with membranes: strong self-attraction, mild dislike of the others.', count: 6000, types: 6, seed: 3, matrix: 'cells', layout: 'uniform', params: {}, style: 'disc', trails: 0, palette: 'hue-wheel' },
+  { id: 'chains', name: 'Chains', note: 'Worm-like chains of beads: each type binds to its neighbours.', count: 6000, types: 8, seed: 1, matrix: 'chains', layout: 'uniform', params: { rmax: 0.035 }, style: 'glow', trails: 0, palette: 'hue-wheel' },
   { id: 'snakes', name: 'Snakes', note: 'Small creatures that crawl: each type follows the next.', count: 6000, types: 6, seed: 2, matrix: 'snakes', layout: 'uniform', params: {}, style: 'disc', trails: 0, palette: 'hue-wheel' },
   { id: 'hunters', name: 'Hunters', note: 'A cycle of predators and prey, drawn with trails.', count: 6000, types: 5, seed: 11, matrix: 'predator-prey', layout: 'uniform', params: {}, style: 'speed', trails: 0.8, palette: 'hue-wheel' },
   { id: 'comets', name: 'Comets', note: 'Directed chains crawl along their length, leaving streaks.', count: 6000, types: 6, seed: 4, matrix: 'chains-2', layout: 'uniform', params: {}, style: 'speed', trails: 0.9, palette: 'hue-wheel' },
   { id: 'beads', name: 'Beads', note: 'A symmetric matrix settles into still strings of beads.', count: 6000, types: 7, seed: 21, matrix: 'symmetric', layout: 'uniform', params: { halfLife: 0.02 }, style: 'glow', trails: 0, palette: 'hue-wheel' },
-  { id: 'rings', name: 'Rings', note: 'Concentric colour blobs grown from a ring start, in the Okabe-Ito palette.', count: 6000, types: 7, seed: 31, matrix: 'chains-3', layout: 'ring', params: {}, style: 'disc', trails: 0, palette: 'okabe-ito' },
+  { id: 'rings', name: 'Rings', note: 'Concentric colour blobs from a ring start, in Okabe-Ito colours.', count: 6000, types: 7, seed: 31, matrix: 'chains-3', layout: 'ring', params: {}, style: 'disc', trails: 0, palette: 'okabe-ito' },
 ];
 
 const SPEEDS = [0.5, 1, 2, 4] as const;
@@ -342,7 +344,7 @@ export default function ParticleLifeExplorer(_props: ExplorerProps) {
     const yMax = 2;
     const toX = (r: number) => pad.l + r * pw;
     const toY = (f: number) => pad.t + ((yMax - clamp(f, -yMax, yMax)) / (2 * yMax)) * ph;
-    ctx.font = '11px ui-monospace, SFMono-Regular, Menlo, monospace';
+    ctx.font = '12px ui-monospace, SFMono-Regular, Menlo, monospace';
     ctx.fillStyle = c.cmuted.css;
     ctx.strokeStyle = c.cgrid.css;
     ctx.lineWidth = 1;
@@ -391,23 +393,13 @@ export default function ParticleLifeExplorer(_props: ExplorerProps) {
 
   const law = LAWS.find((l) => l.id === params.law)!;
   const grid = Math.max(1, Math.min(512, Math.floor(1 / params.rmax)));
+  const coarse = useCoarsePointer();
+  const lookLabel = look === 'disc' ? 'Disc' : look === 'glow' ? 'Glow' : 'Speed';
 
   return (
     <ExplorerFrame
       title={meta.title}
       summary={meta.summary}
-      formulas={
-        <>
-          <div className={shared.formulaStack}>
-            <p className={shared.formulaCaption}>Force on i from a neighbour j at distance d &lt; r_max, r = d / r_max (classic law)</p>
-            <Formula tex={String.raw`F(r, a) = \begin{cases} \dfrac{r}{\beta} - 1 & r < \beta \\[1mm] a\left(1 - \dfrac{\lvert 2r - 1 - \beta\rvert}{1 - \beta}\right) & \beta \le r < 1 \\[1mm] 0 & r \ge 1 \end{cases}\qquad a = M_{t_i t_j}`} />
-          </div>
-          <div className={shared.formulaStack}>
-            <p className={shared.formulaCaption}>Motion: semi-implicit Euler with exponential friction on a torus</p>
-            <Formula tex={String.raw`\mathbf v_i \leftarrow 2^{-\Delta t/t_{1/2}}\mathbf v_i + k\,r_{\max}\Delta t\sum_{j} F\hat{\mathbf u}_{ij},\qquad \mathbf x_i \leftarrow \mathbf x_i + \mathbf v_i\Delta t`} />
-          </div>
-        </>
-      }
       stage={
         <Stage
           label="Particle life: coloured particles attracting and repelling each other on a torus"
@@ -415,8 +407,9 @@ export default function ParticleLifeExplorer(_props: ExplorerProps) {
           className={shared.plate}
           aspect="1 / 1"
           maxHeight="80vh"
+          touch="capture"
           snapshotName="particle-life"
-          overlay={status === 'unsupported' || status === 'failed' ? NO_WEBGL : undefined}
+          overlay={status === 'unsupported' || status === 'failed' ? NO_WEBGL : coarse ? `Drag to ${tool === 'push' ? 'push' : 'pull'} particles. Scroll from outside the picture.` : undefined}
         >
           <canvas
             ref={canvasRef}
@@ -444,39 +437,27 @@ export default function ParticleLifeExplorer(_props: ExplorerProps) {
           subject="simulation"
         />
       }
-      readouts={
-        <>
-          <Readouts label="Live values">
-            <Readout label="Particles" value={fmtCount(stats.count || count)} note={`${types} types`} />
-            <Readout label="Physics" value={stats.stepMs.toFixed(2)} unit="ms per step" note={`${grid} x ${grid} cell grid in a worker`} />
-            <Readout label="Simulated time" value={stats.time.toFixed(1)} unit="s" note={`step ${params.dt} s, ${fmtCount(stats.steps)} steps`} />
-            <Readout label="Mean speed" value={stats.meanSpeed.toFixed(3)} unit="world units per s" />
-          </Readouts>
-          <div className={shared.chartBlock}>
-            <p className={shared.chartTitle}>
-              Force law &ldquo;{law.name}&rdquo; against r: solid radial (positive pulls), dashed tangential; a = +1 blue, 0 grey, &minus;1 orange; shaded: the core, r &lt; &beta;
-            </p>
-            <div className={styles.lawChart}>
-              <canvas ref={lawCanvas.ref} className={shared.chartCanvas} role="img" aria-label={`Force law ${law.name} as a function of the scaled distance, for matrix entries +1, 0 and -1. ${law.note}`} />
-            </div>
-          </div>
-        </>
-      }
+      hud={[
+        { label: 'Particles', value: fmtCount(stats.count || count) },
+        { label: 'Simulated time', value: stats.time, decimals: 2, unit: 's' },
+        { label: 'Mean speed', value: stats.meanSpeed, decimals: 3 },
+      ]}
+      formulas={<Formula tex={String.raw`\mathbf v_i \leftarrow 2^{-\Delta t/t_{1/2}}\mathbf v_i + k\,r_{\max}\Delta t\sum_{j} F(r_{ij}, M_{t_i t_j})\,\hat{\mathbf u}_{ij},\qquad \mathbf x_i \leftarrow \mathbf x_i + \mathbf v_i\Delta t`} />}
       controls={
         <>
-          <ControlGroup title="Scenes">
-            <PresetList items={SCENES} active={scene} onPick={applyScene} label="Scenes" />
-          </ControlGroup>
-          <ControlGroup title="Rules: the attraction matrix">
+          <Presets label="Scenes" items={SCENES.map(({ id, name, note }) => ({ id, label: name, hint: note }))} value={scene} onChange={applyScene} />
+          <PanelSection title="Matrix">
             <MatrixEditor matrix={matrix} types={types} colors={colors} mode={clickMode} onEdit={editCell} />
-            <div className={shared.segment} role="group" aria-label="What a click on a cell does">
-              {(['add', 'subtract', 'zero'] as const).map((m) => (
-                <Button key={m} size="sm" pressed={clickMode === m} onClick={() => setClickMode(m)}>
-                  {m === 'add' ? 'Click adds 0.2' : m === 'subtract' ? 'Click subtracts 0.2' : 'Click sets 0'}
-                </Button>
-              ))}
-            </div>
-            <Select label="Matrix recipe" value={matrixPreset} options={MATRIX_PRESETS.map((p) => ({ value: p.id, label: p.name }))} onChange={(v) => regenerate(v)} hint="Choosing a recipe generates a new matrix; the particles keep moving." />
+            <Segmented
+              label="A click on a cell changes it by"
+              value={clickMode}
+              options={[
+                { value: 'add', label: '+0.2' },
+                { value: 'subtract', label: '−0.2' },
+                { value: 'zero', label: 'Zero' },
+              ]}
+              onChange={setClickMode}
+            />
             <ButtonRow>
               <Button size="sm" onClick={() => regenerate(matrixPreset)} aria-keyshortcuts="M">
                 New matrix
@@ -488,42 +469,71 @@ export default function ParticleLifeExplorer(_props: ExplorerProps) {
                 Scatter again
               </Button>
             </ButtonRow>
-            <Select label="Number of types" value={types} options={[2, 3, 4, 5, 6, 7, 8].map((n) => ({ value: n, label: String(n) }))} onChange={changeTypes} />
-          </ControlGroup>
-          <ControlGroup title="Physics">
-            <Select label="Force law" value={params.law} options={LAWS.map((l) => ({ value: l.id, label: l.name }))} onChange={(v: LawId) => edit('law')(v)} hint={law.note} />
-            <Slider label="Interaction radius" tex="r_{\max}" value={params.rmax} onChange={edit('rmax')} min={0.01} max={0.12} step={0.001} decimals={3} unit="of the world" hint="Smaller is faster to compute; the world is the unit square." />
+            <p role="status" aria-live="polite" className={shared.note}>
+              {note}
+            </p>
+          </PanelSection>
+          <PanelSection title="Physics" defaultOpen={false} summary={law.name}>
+            <Select label="Force law" value={params.law} options={LAWS.map((l) => ({ value: l.id, label: l.name }))} onChange={(v: LawId) => edit('law')(v)} />
+            <Slider label="Interaction radius" tex="r_{\max}" value={params.rmax} onChange={edit('rmax')} min={0.01} max={0.12} step={0.001} decimals={3} unit="of the world" />
             <Slider label="Repulsion radius" tex="\beta" value={params.beta} onChange={edit('beta')} min={0.05} max={0.9} step={0.01} />
-            <Slider label="Friction half-life" tex="t_{1/2}" value={params.halfLife} onChange={edit('halfLife')} min={0.005} max={1} step={0.001} log unit="s" decimals={3} hint="Short: calm, nearly still patterns. Long: lively and chaotic." />
+            <Slider label="Friction half-life" tex="t_{1/2}" value={params.halfLife} onChange={edit('halfLife')} min={0.005} max={1} step={0.001} log unit="s" decimals={3} hint="Short: calm patterns. Long: lively." />
             <Slider label="Force scale" tex="k" value={params.forceScale} onChange={edit('forceScale')} min={0} max={200} step={1} decimals={0} unit="1/s²" />
-            <Toggle label="Wrap around (a torus)" checked={params.wrap} onChange={edit('wrap')} hint="Off: a closed box with bouncing walls." />
-          </ControlGroup>
-          <ControlGroup title="World">
+            <Toggle label="Wrap around (a torus)" checked={params.wrap} onChange={edit('wrap')} />
+            <figure className={shared.chartBlock}>
+              <figcaption className={shared.chartTitle}>Force law “{law.name}” against r = d / r_max; shaded: the core, r &lt; β</figcaption>
+              <div className={styles.lawChart}>
+                <canvas ref={lawCanvas.ref} className={shared.chartCanvas} role="img" aria-label={`Force law ${law.name} as a function of the scaled distance, for matrix entries +1, 0 and -1. ${law.note}`} />
+              </div>
+              <Legend
+                label="Matrix entry"
+                items={[
+                  { color: `var(${SERIES[0]})`, label: 'a = +1', shape: 'line' },
+                  { color: 'var(--color-fg-subtle)', label: 'a = 0', shape: 'line' },
+                  { color: `var(${SERIES[1]})`, label: 'a = −1', shape: 'line' },
+                ]}
+              />
+            </figure>
+          </PanelSection>
+          <PanelSection title="World" defaultOpen={false} summary={`${fmtCount(count)} · ${types} types`}>
             <Slider label="Number of particles" value={count} onChange={(v) => { setScene(null); setCount(Math.round(v / 250) * 250); }} min={500} max={20000} step={250} decimals={0} log />
+            <Select label="Number of types" value={types} options={[2, 3, 4, 5, 6, 7, 8].map((n) => ({ value: n, label: String(n) }))} onChange={changeTypes} />
+            <Select label="Matrix recipe" value={matrixPreset} options={MATRIX_PRESETS.map((p) => ({ value: p.id, label: p.name }))} onChange={(v) => regenerate(v)} hint="A recipe makes a new matrix; the particles keep moving." />
             <Select label="Starting layout" value={layout} options={[{ value: 'uniform', label: 'Uniform' }, { value: 'centered', label: 'Centred blob' }, { value: 'disc', label: 'Disc' }, { value: 'ring', label: 'Ring' }]} onChange={(v: LayoutId) => { setScene(null); setLayout(v); }} />
             <Select label="Pointer drag" value={tool} options={[{ value: 'push', label: 'Pushes particles away' }, { value: 'pull', label: 'Pulls particles in' }]} onChange={setTool} />
-          </ControlGroup>
-          <ControlGroup title="Look">
+          </PanelSection>
+          <PanelSection title="Look" defaultOpen={false} summary={lookLabel}>
             <Select label="Palette" value={palette} options={PALETTES.map((p) => ({ value: p.id, label: p.name }))} onChange={setPalette} />
             <Select label="Particle style" value={look} options={[{ value: 'disc', label: 'Disc' }, { value: 'glow', label: 'Glow (additive)' }, { value: 'speed', label: 'Speed (fast ones turn white)' }]} onChange={setLook} />
             <Slider label="Particle size" value={size} onChange={setSize} min={2} max={10} step={0.5} unit="px" decimals={1} />
-            <Slider label="Trail persistence" value={trails} onChange={setTrails} min={0} max={0.98} step={0.01} hint="Fraction of the image kept each frame; 0 means no trails." />
-          </ControlGroup>
+            <Slider label="Trail persistence" value={trails} onChange={setTrails} min={0} max={0.98} step={0.01} hint="0 means no trails." />
+          </PanelSection>
         </>
       }
-      footer={
+      readouts={
+        <Readouts label="Live values">
+          <Readout label="Physics" value={stats.stepMs.toFixed(2)} unit="ms per step" note={`${grid} × ${grid} cell grid in a worker`} />
+          <Readout label="Steps" value={fmtCount(stats.steps)} note={`step ${params.dt} s, ${types} types`} />
+        </Readouts>
+      }
+      model={
         <>
-          <p role="status" aria-live="polite" className={shared.hintText}>
-            {note}
-          </p>
-          <p>
-            Neighbours are found with a grid of cells at least <Formula tex={String.raw`r_{\max}`} /> wide, so only the 3 x 3 block around a particle is scanned. With a symmetric matrix the pair forces cancel (Newton&rsquo;s third law) and the system settles into still patterns; with an asymmetric one, for example <Formula tex={String.raw`M = \begin{pmatrix}0 & 1\\ -1 & 0\end{pmatrix}`} />, a pair runs off together, which is where moving creatures come from.
-          </p>
-          <p className={shared.keys}>
-            With the picture focused: <kbd>Space</kbd> play or pause, <kbd>M</kbd> new matrix, <kbd>R</kbd> scatter again, <kbd>F</kbd> fullscreen. Drag over the picture to push (or pull) particles; touch works too.
-          </p>
+          <p className={shared.formulaCaption}>Force on i from a neighbour j at distance d &lt; r_max, with r = d / r_max (classic law).</p>
+          <div className={shared.formulaRow} role="group" aria-label="Classic force law" tabIndex={0}>
+            <Formula tex={String.raw`F(r, a) = \begin{cases} \dfrac{r}{\beta} - 1 & r < \beta \\[1mm] a\left(1 - \dfrac{\lvert 2r - 1 - \beta\rvert}{1 - \beta}\right) & \beta \le r < 1 \\[1mm] 0 & r \ge 1 \end{cases}\qquad a = M_{t_i t_j}`} display />
+          </div>
         </>
       }
+      about="A grid of cells at least r_max wide limits each particle to its 3 × 3 neighbourhood. A symmetric matrix makes pair forces cancel (Newton's third law), so patterns settle. An asymmetric one lets a pair run off together, which is where moving creatures come from."
+      keys={[
+        { keys: 'Drag', action: 'Push or pull particles' },
+        { keys: ['Shift', 'Right-click'], action: 'Matrix cell: subtract 0.2' },
+        { keys: ['Alt', 'Middle-click'], action: 'Matrix cell: set to zero' },
+        { keys: 'Space', action: 'Play or pause' },
+        { keys: 'M', action: 'New matrix' },
+        { keys: 'R', action: 'Scatter again' },
+        { keys: 'F', action: 'Full screen' },
+      ]}
     />
   );
 }

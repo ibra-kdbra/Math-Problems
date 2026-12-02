@@ -4,11 +4,11 @@
  * reference as a function of time.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ControlGroup, ExplorerFrame, Formula, Legend, Readout, Readouts, SERIES, Slider, Stage, Transport, useAnimationLoop, useHiDPICanvas, usePlayback, useThemeColors } from '../../kit';
-import { PresetList } from '../_dynamics/PresetList';
+import { ExplorerFrame, Formula, Legend, PanelSection, Presets, Readout, Readouts, SERIES, Slider, Stage, Transport, useAnimationLoop, useHiDPICanvas, usePlayback, useThemeColors } from '../../kit';
 import shared from '../_dynamics/shared.module.css';
-import { niceTicks, decimalsFor, type Rect } from './plot';
+import { niceTicks, decimalsFor, overlayInsets, type Rect } from './plot';
 import { CLASSIC, PROJECT_START, firstExceeding, integrate, separation, type LorenzParams } from './theories';
+import { useDocked } from './useDocked';
 
 const SPEC = { ink: '--stage-ink', muted: '--stage-ink-muted', grid: '--stage-grid', edge: '--stage-edge', rk: SERIES[0], eu: SERIES[1], ref: SERIES[2] } as const;
 const REFINE = 10;
@@ -24,10 +24,10 @@ interface Preset {
 }
 
 const PRESETS: Preset[] = [
-  { id: 'project', name: 'The project script', note: 'dt = 0.01, 10 000 steps from (0, 1, 1.05), classic parameters (2D_Lorenz_Attractor.py).', params: CLASSIC, dt: 0.01, steps: 10000 },
-  { id: 'coarse', name: 'Coarse step', note: 'dt = 0.025: Euler is visibly wrong within a few time units, RK4 still follows.', params: CLASSIC, dt: 0.025, steps: 4000 },
-  { id: 'fine', name: 'Fine step', note: 'dt = 0.001: Euler follows the attractor for much longer; the error scales with dt.', params: CLASSIC, dt: 0.001, steps: 30000 },
-  { id: 'periodic', name: 'Periodic window', note: 'rho = 100.5: a stable limit cycle, so both methods stay close to it for a long time.', params: { sigma: 10, rho: 100.5, beta: 8 / 3 }, dt: 0.01, steps: 10000 },
+  { id: 'project', name: 'Project script', note: 'dt = 0.01, 10 000 steps from (0, 1, 1.05), classic parameters.', params: CLASSIC, dt: 0.01, steps: 10000 },
+  { id: 'coarse', name: 'Coarse step', note: 'dt = 0.025: Euler is visibly wrong within a few time units.', params: CLASSIC, dt: 0.025, steps: 4000 },
+  { id: 'fine', name: 'Fine step', note: 'dt = 0.001: Euler follows the attractor much longer.', params: CLASSIC, dt: 0.001, steps: 30000 },
+  { id: 'periodic', name: 'Periodic', note: 'ρ = 100.5: a stable limit cycle, so both methods stay close.', params: { sigma: 10, rho: 100.5, beta: 8 / 3 }, dt: 0.01, steps: 10000 },
 ];
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
@@ -44,9 +44,13 @@ function range(values: Float64Array, offset: number, pad = 0.06): [number, numbe
   return [lo - p, hi + p];
 }
 
-export function LorenzView({ actions, title, summary }: { actions: ReactNode; title: string; summary: string }) {
+export function LorenzView({ switcher, title, summary }: { switcher: ReactNode; title: string; summary: string }) {
   const stageRef = useRef<HTMLDivElement | null>(null);
   const { ref: canvasRef, get2d, metricsRef, metrics } = useHiDPICanvas();
+  const docked = useDocked(stageRef);
+  const ins = overlayInsets(metrics.width, true, docked);
+  const insRef = useRef(ins);
+  insRef.current = ins;
   const theme = useThemeColors(SPEC);
   const themeRef = useRef(theme);
   themeRef.current = theme;
@@ -97,9 +101,12 @@ export function LorenzView({ actions, title, summary }: { actions: ReactNode; ti
     const upto = Math.round(progress.current * total);
     const stack = W / H < 0.95;
     const gap = 10;
-    const cell = stack ? { w: W, h: (H - 3 * gap) / 4 } : { w: (W - gap) / 2, h: (H - gap) / 2 };
-    const panelRect = (i: number): Rect => (stack ? { x: 0, y: i * (cell.h + gap), w: cell.w, h: cell.h } : { x: (i % 2) * (cell.w + gap), y: Math.floor(i / 2) * (cell.h + gap), w: cell.w, h: cell.h });
-    const font = '11px ui-monospace, SFMono-Regular, Menlo, monospace';
+    // The HUD (top) and the transport bar (bottom) float over the stage: the charts stay clear of them.
+    const top = insRef.current.top;
+    const free = H - top - insRef.current.bottom;
+    const cell = stack ? { w: W, h: (free - 3 * gap) / 4 } : { w: (W - gap) / 2, h: (free - gap) / 2 };
+    const panelRect = (i: number): Rect => (stack ? { x: 0, y: top + i * (cell.h + gap), w: cell.w, h: cell.h } : { x: (i % 2) * (cell.w + gap), y: top + Math.floor(i / 2) * (cell.h + gap), w: cell.w, h: cell.h });
+    const font = '12px ui-monospace, SFMono-Regular, Menlo, monospace';
     const sans = '600 12px Inter, system-ui, sans-serif';
     const stride = Math.max(1, Math.floor(upto / 2500));
 
@@ -247,7 +254,7 @@ export function LorenzView({ actions, title, summary }: { actions: ReactNode; ti
       curve(d.eulerErr, c.eu.css);
       ctx.restore();
     }
-  }, [get2d, metricsRef, dt]);
+  }, [get2d, metricsRef, dt, ins.top, ins.bottom]);
 
   const queued = useRef(0);
   const requestDraw = useCallback(() => {
@@ -301,27 +308,18 @@ export function LorenzView({ actions, title, summary }: { actions: ReactNode; ti
   };
   const T = steps * dt;
   const err = (arr: Float64Array) => arr[Math.min(sampleIndex, arr.length - 1)]!;
+  const hudShown = ins.hud;
+  const eulerNow = err(data.eulerErr);
+  const rkNow = err(data.rkErr);
+  const eulerNote = data.eulerLeaves < 0 ? 'stays below 1 for the whole run' : `passes 1 at t = ${(data.eulerLeaves * dt).toFixed(2)}`;
+  const rkNote = data.rkLeaves < 0 ? 'stays below 1 for the whole run' : `passes 1 at t = ${(data.rkLeaves * dt).toFixed(2)}`;
 
   return (
     <ExplorerFrame
       title={title}
       summary={summary}
-      actions={actions}
-      formulas={
-        <>
-          <div className={shared.formulaStack}>
-            <p className={shared.formulaCaption}>Lorenz system</p>
-            <Formula tex={String.raw`\begin{aligned}\dot x &= \sigma(y - x)\\ \dot y &= x(\rho - z) - y\\ \dot z &= xy - \beta z\end{aligned}`} display />
-          </div>
-          <div className={shared.formulaStack}>
-            <p className={shared.formulaCaption}>The two integrators, step h = {dt.toFixed(3)}</p>
-            <Formula tex={String.raw`\text{Euler:}\ \ \mathbf y_{k+1} = \mathbf y_k + h\,\mathbf f(\mathbf y_k)\qquad (\text{error } O(h))`} />
-            <Formula tex={String.raw`\text{RK4:}\ \ \mathbf y_{k+1} = \mathbf y_k + \tfrac{h}{6}(\mathbf k_1 + 2\mathbf k_2 + 2\mathbf k_3 + \mathbf k_4)\ \ (O(h^4))`} />
-          </div>
-        </>
-      }
       stage={
-        <Stage label="Lorenz attractor integrated by Euler and by Runge-Kutta 4: three projections and the error against time" containerRef={stageRef} aspect="4 / 3" narrowAspect="3 / 5" snapshotName="lorenz-euler-rk4">
+        <Stage label="Lorenz attractor integrated by Euler and by Runge-Kutta 4: three projections and the error against time" containerRef={stageRef} aspect="1 / 1" narrowAspect="3 / 5" snapshotName="lorenz-euler-rk4">
           <canvas
             ref={canvasRef}
             className={shared.canvas}
@@ -343,45 +341,62 @@ export function LorenzView({ actions, title, summary }: { actions: ReactNode; ti
           subject="integration"
         />
       }
+      hud={
+        hudShown
+          ? [
+              { label: 'Time', value: sampleIndex * dt, decimals: 2, unit: `of ${T.toFixed(0)}` },
+              { label: 'Euler error', value: eulerNow, decimals: 4 },
+            ]
+          : undefined
+      }
+      formulas={<Formula tex={String.raw`\text{Euler: } \mathbf y_{k+1} = \mathbf y_k + h\,\mathbf f(\mathbf y_k),\qquad \text{RK4: } \mathbf y_{k+1} = \mathbf y_k + \tfrac{h}{6}(\mathbf k_1 + 2\mathbf k_2 + 2\mathbf k_3 + \mathbf k_4)`} />}
       legend={
         <Legend
           label="Integrators"
           items={[
-            { color: `var(${SERIES[0]})`, label: 'RK4, step h' },
-            { color: `var(${SERIES[1]})`, label: 'Euler, step h' },
-            { color: 'var(--stage-ink-muted)', label: 'Distance 1: the size of the attractor', shape: 'dashed' },
+            { color: `var(${SERIES[0]})`, label: 'RK4' },
+            { color: `var(${SERIES[1]})`, label: 'Euler' },
+            { color: 'var(--stage-ink-muted)', label: 'Distance 1', shape: 'dashed' },
           ]}
         />
       }
-      readouts={
-        <Readouts label="Live values">
-          <Readout label="Time" tex="t" value={sampleIndex * dt} decimals={2} unit={`of ${T.toFixed(0)}`} />
-          <Readout label="Euler against RK4" value={data.spread[Math.min(sampleIndex, data.spread.length - 1)]!} decimals={3} note="distance of the two trajectories now" />
-          <Readout label="Euler error" value={err(data.eulerErr)} decimals={4} note={data.eulerLeaves < 0 ? 'stays below 1 for the whole run' : `passes 1 at t = ${(data.eulerLeaves * dt).toFixed(2)}`} />
-          <Readout label="RK4 error" value={err(data.rkErr)} decimals={6} note={data.rkLeaves < 0 ? 'stays below 1 for the whole run' : `passes 1 at t = ${(data.rkLeaves * dt).toFixed(2)}`} />
-        </Readouts>
-      }
       controls={
         <>
-          <ControlGroup title="Presets">
-            <PresetList items={PRESETS} active={preset} onPick={(id) => apply(PRESETS.find((p) => p.id === id)!)} />
-          </ControlGroup>
-          <ControlGroup title="Integration">
-            <Slider label="Step size" tex="h" value={dt} onChange={edit(setDt)} min={0.001} max={0.03} step={0.001} log decimals={3} unit="time units" hint="Both methods use this step; the reference uses a tenth of it." />
+          {switcher}
+          <Presets label="Presets" items={PRESETS.map(({ id, name, note }) => ({ id, label: name, hint: note }))} value={preset} onChange={(id) => apply(PRESETS.find((p) => p.id === id)!)} />
+          <PanelSection title="Integration" summary={`h = ${dt.toFixed(3)}`}>
+            <Slider label="Step size" tex="h" value={dt} onChange={edit(setDt)} min={0.001} max={0.03} step={0.001} log decimals={3} unit="time units" hint="The reference uses a tenth of it." />
             <Slider label="Number of steps" value={steps} onChange={(v) => edit(setSteps)(Math.round(v))} min={1000} max={30000} step={500} decimals={0} hint={`Total time T = ${T.toFixed(1)}.`} />
-          </ControlGroup>
-          <ControlGroup title="Parameters">
+          </PanelSection>
+          <PanelSection title="Parameters" defaultOpen={false} summary={`σ ${params.sigma}, ρ ${params.rho}`}>
             <Slider label="Prandtl number" tex="\sigma" value={params.sigma} onChange={(v) => edit(setParams)({ ...params, sigma: v })} min={0.5} max={30} step={0.01} />
             <Slider label="Rayleigh number" tex="\rho" value={params.rho} onChange={(v) => edit(setParams)({ ...params, rho: v })} min={0} max={150} step={0.01} />
             <Slider label="Geometry factor" tex="\beta" value={params.beta} onChange={(v) => edit(setParams)({ ...params, beta: v })} min={0.2} max={8} step={0.01} />
-          </ControlGroup>
+          </PanelSection>
         </>
       }
-      footer={
-        <p>
-          Start (0, 1, 1.05) as in <code>2D_Lorenz_Attractor.py</code>. The project integrates with forward Euler (dt = 0.01, 10 000 steps) and compares it with scipy&rsquo;s solvers; here RK4 with the same step and a ten times finer RK4 as the reference play that part. Errors are Euclidean distances; since the system is chaotic they grow roughly like <Formula tex={String.raw`e^{0.9\,t}`} /> until they reach the size of the attractor, about 30.
-        </p>
+      readouts={
+        <Readouts label="Live values">
+          {!hudShown && <Readout label="Time" tex="t" value={sampleIndex * dt} decimals={2} unit={`of ${T.toFixed(0)}`} />}
+          <Readout label="Euler against RK4" value={data.spread[Math.min(sampleIndex, data.spread.length - 1)]!} decimals={3} note="distance of the two trajectories now" />
+          <Readout label="Euler error" value={eulerNow} decimals={4} note={eulerNote} />
+          <Readout label="RK4 error" value={rkNow} decimals={6} note={rkNote} />
+        </Readouts>
       }
+      model={
+        <>
+          <p className={shared.formulaCaption}>The Lorenz system.</p>
+          <div className={shared.formulaRow} role="group" aria-label="Lorenz system" tabIndex={0}>
+            <Formula tex={String.raw`\begin{aligned}\dot x &= \sigma(y - x)\\ \dot y &= x(\rho - z) - y\\ \dot z &= xy - \beta z\end{aligned}`} display />
+          </div>
+          <p className={shared.formulaCaption}>Forward Euler has error O(h), RK4 has error O(h⁴).</p>
+        </>
+      }
+      about="Start (0, 1, 1.05) as in the project script. Both methods use the same step; a ten times finer RK4 is the reference. Errors are Euclidean distances, and since the system is chaotic they grow roughly like e^(0.9 t) until they reach the size of the attractor."
+      keys={[
+        { keys: 'Space', action: 'Play or pause' },
+        { keys: 'F', action: 'Full screen' },
+      ]}
     />
   );
 }

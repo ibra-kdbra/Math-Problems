@@ -7,9 +7,10 @@ import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as
 import {
   Button,
   ButtonRow,
-  ControlGroup,
   ExplorerFrame,
   Formula,
+  PanelSection,
+  Presets,
   Readout,
   Readouts,
   Select,
@@ -24,7 +25,9 @@ import {
   type ExplorerMeta,
   type ExplorerProps,
 } from '../../kit';
+import { Segmented } from '../_dynamics/Segmented';
 import shared from '../_dynamics/shared.module.css';
+import { useCoarsePointer } from '../_dynamics/useCoarsePointer';
 import { NO_WEBGL, useGL2 } from '../_dynamics/useGL2';
 import { MatrixEditor, type ClickMode } from '../particle-life/MatrixEditor';
 import { PhysarumGPU } from './gpu';
@@ -49,9 +52,24 @@ import {
 
 export const meta: ExplorerMeta = {
   title: 'Physarum explorer',
-  summary:
-    'Hundreds of thousands of simple agents follow, reinforce and abandon chemical trails, and branching transport networks emerge. Several species share the world, each attracted to its own trail and drawn to or repelled by the others.',
+  summary: 'Agents follow and leave chemical trails, and branching networks emerge between species.',
   aspect: '1 / 1',
+};
+
+const HINTS: Record<string, string> = {
+  bloom: 'A disc of two species, one chasing the other.',
+  cool: 'Fine, curling filaments in cool blues.',
+  cyclones: 'Huge interlocking swirls from three repelling species.',
+  'dot-grid': 'A nearly regular lattice of dots in two colours.',
+  dunes: 'Broad streams that flow around each other.',
+  maze: 'One species with wide sensors: a labyrinth.',
+  network: 'One species: a fine polygonal transport network.',
+  spots: 'One species whose network breaks into dots.',
+  tangle: 'Four repelling species: a dense tangle.',
+  untitled: 'A blue species chasing a gold one that flees.',
+  veins: 'One species: large smooth cells.',
+  weave: 'Three species in a cycle: repelled by the next, drawn to the previous.',
+  whirlpools: 'Two repelling species: concentric rings and swirls.',
 };
 
 const SIDES = [192, 256, 384, 512] as const;
@@ -292,24 +310,23 @@ export default function PhysarumExplorer(_props: ExplorerProps) {
     const [lo, hi] = speciesRange(i, k, agents);
     return steadyMean(s.decay, hi - lo, model.side * model.side);
   });
-  const presetItems = PRESETS.map((p) => ({ id: p.id, name: p.id, note: p.description }));
+  const coarse = useCoarsePointer();
+  const brushLabel = brush === 'paint' ? 'Paint' : brush === 'erase' ? 'Erase' : 'Off';
+  const overlay =
+    status === 'unsupported' || status === 'failed'
+      ? NO_WEBGL
+      : settling
+        ? 'Growing the network…'
+        : !playback.playing
+          ? 'Paused'
+          : coarse && brush !== 'off'
+            ? 'Drag to paint trail. Scroll from outside the picture.'
+            : undefined;
 
   return (
     <ExplorerFrame
       title={meta.title}
       summary={meta.summary}
-      formulas={
-        <>
-          <div className={shared.formulaStack}>
-            <p className={shared.formulaCaption}>What species i senses, from the trails T_j of all species, and the steady-state mean m_j that normalises them</p>
-            <Formula tex={String.raw`S_i = \sum_j A_{ij}\,\dfrac{T_j}{m_j},\qquad m_j = \dfrac{\lambda_j\,n_j}{(1-\lambda_j)\,W H}`} />
-          </div>
-          <div className={shared.formulaStack}>
-            <p className={shared.formulaCaption}>One step: sense F, L, R, steer, move, deposit, diffuse</p>
-            <Formula tex={String.raw`\mathbf p \leftarrow \mathbf p + v\,\mathbf d,\qquad T_s \leftarrow \lambda_s\,B^{k}(T_s + \text{deposit}),\qquad \text{turn by } \pm\theta \text{ towards the larger of } L, R`} />
-          </div>
-        </>
-      }
       stage={
         <Stage
           label="Physarum: slime-mould trails of several species on a torus"
@@ -317,8 +334,9 @@ export default function PhysarumExplorer(_props: ExplorerProps) {
           className={shared.plate}
           aspect="1 / 1"
           maxHeight="80vh"
+          touch={brush === 'off' ? 'scroll' : 'capture'}
           snapshotName={`physarum-${presetId ?? 'random'}`}
-          overlay={status === 'unsupported' || status === 'failed' ? NO_WEBGL : settling ? 'Growing the network…' : playback.playing ? undefined : 'Paused: press Play to continue.'}
+          overlay={overlay}
         >
           <canvas
             ref={canvasRef}
@@ -352,24 +370,52 @@ export default function PhysarumExplorer(_props: ExplorerProps) {
           subject="simulation"
         />
       }
-      readouts={
-        <Readouts label="Live values">
-          <Readout label="Step" value={sample.steps.toLocaleString('en-GB')} note={`${Math.max(1, Math.round(playback.speed))} per frame`} />
-          <Readout label="Agents" value={agents.toLocaleString('en-GB')} note={`${model.side} x ${model.side} grid, ${(agents / (model.side * model.side)).toFixed(0)} per cell`} />
-          <Readout label="Frame rate" value={sample.fps} decimals={0} unit="fps" />
-          <Readout label="Steady mean trail" tex="m_j" value={means.map((m) => m.toFixed(1)).join(', ')} note="per species; trail is shown in units of 4 m_j" />
-        </Readouts>
-      }
+      hud={[
+        { label: 'Step', value: sample.steps.toLocaleString('en-GB') },
+        { label: 'Agents', value: agents.toLocaleString('en-GB') },
+        { label: 'Frame rate', value: sample.fps, decimals: 0, unit: 'fps' },
+      ]}
+      formulas={<Formula tex={String.raw`S_i = \sum_j A_{ij}\,\dfrac{T_j}{m_j},\qquad \mathbf p \leftarrow \mathbf p + v\,\mathbf d,\qquad T_s \leftarrow \lambda_s\,B(T_s + \text{deposit})`} />}
       controls={
         <>
-          <ControlGroup title="Presets">
-            <Select
-              label="Preset"
-              value={presetId ?? 'custom'}
-              options={[{ value: 'custom', label: 'Custom or random' }, ...PRESETS.map((p) => ({ value: p.id, label: p.id }))]}
-              onChange={(v) => v !== 'custom' && pickPreset(v)}
-              hint={presetItems.find((p) => p.id === presetId)?.note ?? 'A model you edited or drew at random.'}
+          <Presets
+            label="Presets"
+            items={PRESETS.map((p) => ({ id: p.id, label: p.id, hint: HINTS[p.id] ?? p.description }))}
+            value={presetId}
+            onChange={pickPreset}
+          />
+          <PanelSection title="Species" summary={`Species ${'ABCD'[editing]}`}>
+            <Select label="Species to edit" value={editing} options={model.species.map((_, i) => ({ value: i, label: `Species ${'ABCD'[i]}` }))} onChange={setEditing} />
+            <Slider label="Sensor angle" tex="\alpha" value={sp.senseAngle} onChange={editSpecies('senseAngle')} min={5} max={90} step={0.5} unit="°" decimals={1} />
+            <Slider label="Sensor distance" tex="\delta" value={sp.senseReach} onChange={editSpecies('senseReach')} min={1} max={40} step={0.5} unit="cells" decimals={1} />
+            <Slider label="Turn angle" tex="\theta" value={sp.turnAngle} onChange={editSpecies('turnAngle')} min={1} max={90} step={0.5} unit="°" decimals={1} />
+            <Slider label="Step length" tex="v" value={sp.speed} onChange={editSpecies('speed')} min={0.25} max={6} step={0.05} unit="cells" decimals={2} />
+            <Slider label="Decay" tex="\lambda" value={sp.decay} onChange={editSpecies('decay')} min={0.3} max={0.995} step={0.005} decimals={3} />
+          </PanelSection>
+          <PanelSection title="Attraction" defaultOpen={false} summary={`${k} × ${k}`}>
+            <MatrixEditor
+              matrix={model.coupling}
+              types={k}
+              colors={look.colors}
+              mode={clickMode}
+              onEdit={editCoupling}
+              caption="Attraction table: the row species is attracted to (positive) or repelled by (negative) the trail of the column species"
+              help="The row species follows (+) or avoids (−) the column species' trail."
             />
+            <Segmented
+              label="A click on a cell changes it by"
+              value={clickMode}
+              options={[
+                { value: 'add', label: '+0.2' },
+                { value: 'subtract', label: '−0.2' },
+                { value: 'zero', label: 'Zero' },
+              ]}
+              onChange={setClickMode}
+            />
+          </PanelSection>
+          <PanelSection title="World" defaultOpen={false} summary={`${side} × ${side}`}>
+            <Select label="Grid size" value={side} options={SIDES.map((s) => ({ value: s, label: `${s} × ${s} cells, ${((4 * s * s) / 1000).toFixed(0)}k agents` }))} onChange={changeSide} hint="Smaller is faster on weak graphics hardware." />
+            <Select label="Random attraction table" value={table} options={[{ value: 'uniform', label: 'Uniform: 1 on the diagonal, [-1, 0.25] elsewhere' }, { value: 'gaussian', label: 'Gaussian: N(1, 0.25) and N(-1, 0.25)' }]} onChange={setTable} />
             <ButtonRow>
               <Button size="sm" variant="primary" onClick={newRandom} aria-keyshortcuts="N">
                 New random model
@@ -378,67 +424,57 @@ export default function PhysarumExplorer(_props: ExplorerProps) {
                 Restart agents
               </Button>
             </ButtonRow>
-            <Select label="Random attraction table" value={table} options={[{ value: 'uniform', label: 'Uniform: 1 on the diagonal, [-1, 0.25] elsewhere' }, { value: 'gaussian', label: 'Gaussian: N(1, 0.25) and N(-1, 0.25)' }]} onChange={setTable} />
-            <Select label="Grid size" value={side} options={SIDES.map((s) => ({ value: s, label: `${s} x ${s} cells, ${((4 * s * s) / 1000).toFixed(0)}k agents` }))} onChange={changeSide} hint="Four agents per cell, as in the project. Smaller is faster on weak graphics hardware." />
-          </ControlGroup>
-          <ControlGroup title="Style">
+            <p role="status" aria-live="polite" className={shared.note}>
+              {note}
+            </p>
+          </PanelSection>
+          <PanelSection title="Style" defaultOpen={false} summary={palette}>
             <Select label="Palette" value={palette} options={[{ value: 'random', label: 'random' }, ...PALETTE_NAMES.map((n) => ({ value: n, label: n }))]} onChange={changePalette} />
             <Select label="Tone curve" value={tone} options={TONES.map((t) => ({ value: t, label: t }))} onChange={setTone} />
-            <Toggle label="Auto-level" checked={auto} onChange={setAuto} hint="The 0.5th and 99.5th percentiles of each trail map become black and white. Off: fixed levels, full brightness at four times the steady-state mean." />
-            <Slider label="Brightness range" value={level} onChange={setLevel} min={0.4} max={4} step={0.05} decimals={2} hint="Scales the range of brightness; 1 is neutral." />
-            <Slider label="Glow" value={glow} onChange={setGlow} min={0} max={2} step={0.05} decimals={2} hint="A soft halo: the picture plus a blurred copy of it." />
+            <Toggle label="Auto-level" checked={auto} onChange={setAuto} hint="Off: fixed levels, full brightness at four times the mean." />
+            <Slider label="Brightness range" value={level} onChange={setLevel} min={0.4} max={4} step={0.05} decimals={2} />
+            <Slider label="Glow" value={glow} onChange={setGlow} min={0} max={2} step={0.05} decimals={2} />
             <ButtonRow>
               <Button size="sm" onClick={shuffleColours}>
                 Shuffle colours
               </Button>
             </ButtonRow>
-          </ControlGroup>
-          <ControlGroup title="Species">
-            <Select label="Species to edit" value={editing} options={model.species.map((_, i) => ({ value: i, label: `Species ${'ABCD'[i]}` }))} onChange={setEditing} />
-            <Slider label="Sensor angle" tex="\alpha" value={sp.senseAngle} onChange={editSpecies('senseAngle')} min={5} max={90} step={0.5} unit="°" decimals={1} />
-            <Slider label="Sensor distance" tex="\delta" value={sp.senseReach} onChange={editSpecies('senseReach')} min={1} max={40} step={0.5} unit="cells" decimals={1} />
-            <Slider label="Turn angle" tex="\theta" value={sp.turnAngle} onChange={editSpecies('turnAngle')} min={1} max={90} step={0.5} unit="°" decimals={1} />
-            <Slider label="Step length" tex="v" value={sp.speed} onChange={editSpecies('speed')} min={0.25} max={6} step={0.05} unit="cells" decimals={2} />
-            <Slider label="Decay" tex="\lambda" value={sp.decay} onChange={editSpecies('decay')} min={0.3} max={0.995} step={0.005} decimals={3} />
-          </ControlGroup>
-          <ControlGroup title="Attraction table">
-            <MatrixEditor
-              matrix={model.coupling}
-              types={k}
-              colors={look.colors}
-              mode={clickMode}
-              onEdit={editCoupling}
-              caption="Attraction table: the row species is attracted to (positive) or repelled by (negative) the trail of the column species"
-              help="Row species follows (+) or avoids (−) the trail of the column species."
-            />
-            <div className={shared.segment} role="group" aria-label="What a click on a cell does">
-              {(['add', 'subtract', 'zero'] as const).map((m) => (
-                <Button key={m} size="sm" pressed={clickMode === m} onClick={() => setClickMode(m)}>
-                  {m === 'add' ? 'Click adds 0.2' : m === 'subtract' ? 'Click subtracts 0.2' : 'Click sets 0'}
-                </Button>
-              ))}
-            </div>
-          </ControlGroup>
-          <ControlGroup title="Brush">
+          </PanelSection>
+          <PanelSection title="Brush" defaultOpen={false} summary={brushLabel}>
             <Select label="Dragging on the picture" value={brush} options={[{ value: 'paint', label: 'Paints trail (Shift erases)' }, { value: 'erase', label: 'Erases trail' }, { value: 'off', label: 'Does nothing' }]} onChange={setBrush} />
             <Select label="Painted species" value={brushSpecies} options={model.species.map((_, i) => ({ value: i, label: `Species ${'ABCD'[i]}` }))} onChange={setBrushSpecies} />
             <Slider label="Brush size" value={brushRadius} onChange={setBrushRadius} min={3} max={40} step={1} decimals={0} unit="px" />
-          </ControlGroup>
+          </PanelSection>
         </>
       }
-      footer={
+      readouts={
+        <Readouts label="Live values">
+          <Readout label="Steps per frame" value={Math.max(1, Math.round(playback.speed))} decimals={0} note={`${model.side} × ${model.side} grid, ${(agents / (model.side * model.side)).toFixed(0)} agents per cell`} />
+          <Readout label="Steady mean trail" tex="m_j" value={means.map((m) => m.toFixed(1)).join(', ')} note="per species; shown in units of 4 m_j" />
+        </Readouts>
+      }
+      model={
         <>
-          <p role="status" aria-live="polite" className={shared.hintText}>
-            {note}
-          </p>
-          <p>
-            Each step an agent samples the combined trail ahead, ahead-left and ahead-right at distance <Formula tex={String.raw`\delta`} /> and angle <Formula tex={String.raw`\pm\alpha`} />, turns by <Formula tex={String.raw`\theta`} /> towards the stronger side (at random when both sides beat the front), moves, and adds one unit of its species&rsquo; trail. The trail is blurred by a 3 x 3 box filter and multiplied by <Formula tex={String.raw`\lambda`} />; the total of a species tends to <Formula tex={String.raw`\lambda n/(1-\lambda)`} />. At most {MAX_SPECIES} species run here.
-          </p>
-          <p className={shared.keys}>
-            With the picture focused: <kbd>Space</kbd> play or pause, <kbd>R</kbd> restart, <kbd>N</kbd> new random model, <kbd>P</kbd> next palette, <kbd>F</kbd> fullscreen. Drag to paint trail.
-          </p>
+          <p className={shared.formulaCaption}>What species i senses from the trails T_j, normalised by the steady-state mean m_j.</p>
+          <div className={shared.formulaRow} role="group" aria-label="Sensing" tabIndex={0}>
+            <Formula tex={String.raw`S_i = \sum_j A_{ij}\,\dfrac{T_j}{m_j},\qquad m_j = \dfrac{\lambda_j\,n_j}{(1-\lambda_j)\,W H}`} />
+          </div>
+          <p className={shared.formulaCaption}>One step: sense F, L, R, steer, move, deposit, diffuse.</p>
+          <div className={shared.formulaRow} role="group" aria-label="One step" tabIndex={0}>
+            <Formula tex={String.raw`\mathbf p \leftarrow \mathbf p + v\,\mathbf d,\qquad T_s \leftarrow \lambda_s\,B^{k}(T_s + \text{deposit}),\qquad \text{turn by } \pm\theta \text{ towards the larger of } L, R`} />
+          </div>
         </>
       }
+      about={`Each step an agent samples the combined trail ahead, ahead-left and ahead-right, turns towards the stronger side, moves and adds its species' trail. The trail is blurred by a 3 × 3 box filter and multiplied by λ, so a species' total tends to λn/(1−λ). Up to ${MAX_SPECIES} species share the world, coupled by the attraction table.`}
+      keys={[
+        { keys: 'Drag', action: 'Paint trail' },
+        { keys: ['Shift', 'Right-drag'], action: 'Erase trail' },
+        { keys: 'Space', action: 'Play or pause' },
+        { keys: 'R', action: 'Restart the agents' },
+        { keys: 'N', action: 'New random model' },
+        { keys: 'P', action: 'Next palette' },
+        { keys: 'F', action: 'Full screen' },
+      ]}
     />
   );
 }

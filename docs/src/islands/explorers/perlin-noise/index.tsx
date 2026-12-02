@@ -8,9 +8,10 @@ import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as
 import {
   Button,
   ButtonRow,
-  ControlGroup,
   ExplorerFrame,
   Formula,
+  PanelSection,
+  Presets,
   Readout,
   Readouts,
   Select,
@@ -26,7 +27,6 @@ import {
   type ExplorerMeta,
   type ExplorerProps,
 } from '../../kit';
-import { PresetList } from '../_dynamics/PresetList';
 import shared from '../_dynamics/shared.module.css';
 import { NO_WEBGL, useGL2 } from '../_dynamics/useGL2';
 import { NoiseGPU, MAX_OCTAVES } from './gpu';
@@ -34,8 +34,7 @@ import { MODES, PALETTE_IDS, Perlin, RAMPS, colour, defaultPalette, pixelValue, 
 
 export const meta: ExplorerMeta = {
   title: 'Perlin noise lab',
-  summary:
-    'Gradient noise from a permutation table and a quintic fade curve, summed over octaves: clouds, turbulence, ridges, marble and terrain. Change the octaves, persistence and lacunarity, slice the 3D noise and animate it, and check the tiling.',
+  summary: 'Gradient noise from a permutation table, summed over octaves: clouds, turbulence, ridges, marble and terrain. Slice the 3D noise and animate it.',
   aspect: '1 / 1',
 };
 
@@ -55,8 +54,8 @@ const PRESETS: Preset[] = [
   { id: 'marble', name: 'Marble', note: 'Sine stripes bent by turbulence.', s: { mode: 'marble', frequency: 4, octaves: 6 }, seed: 12345 },
   { id: 'ridged', name: 'Ridges', note: 'Sharp crests along the zero set of the noise.', s: { mode: 'ridged', frequency: 5, octaves: 7 }, seed: 12345 },
   { id: 'fire', name: 'Turbulence', note: 'Sum of |noise|: creased, billowy flames.', s: { mode: 'turbulence', frequency: 5, octaves: 7 }, seed: 12345 },
-  { id: 'tile', name: 'Tileable texture', note: 'Wrapped lattice: the 2 x 2 preview shows no seams.', s: { mode: 'terrain', frequency: 4, octaves: 6, tile: true }, seed: 12345 },
-  { id: 'slice', name: '3D slice, animated', note: 'The plane z = const through 3D noise; z advances with time.', s: { mode: 'fbm', frequency: 5, octaves: 5, slice: true }, palette: 'ocean', seed: 12345 },
+  { id: 'tile', name: 'Tileable', note: 'A wrapped lattice: the 2 × 2 preview shows no seams.', s: { mode: 'terrain', frequency: 4, octaves: 6, tile: true }, seed: 12345 },
+  { id: 'slice', name: '3D slice', note: 'A plane through 3D noise; z advances with time.', s: { mode: 'fbm', frequency: 5, octaves: 5, slice: true }, palette: 'ocean', seed: 12345 },
 ];
 
 const DEFAULTS: Settings = { frequency: 8, octaves: 8, persistence: 0.5, lacunarity: 2, mode: 'fbm', shade: false, tile: false, slice: false, z: 0 };
@@ -211,7 +210,7 @@ export default function PerlinExplorer(_props: ExplorerProps) {
     const yMax = Math.max(1, amplitude);
     const toX = (t: number) => pad.l + t * pw;
     const toY = (v: number) => pad.t + ((yMax - v) / (2 * yMax)) * ph;
-    ctx.font = '11px ui-monospace, SFMono-Regular, Menlo, monospace';
+    ctx.font = '12px ui-monospace, SFMono-Regular, Menlo, monospace';
     ctx.fillStyle = c.cmuted.css;
     ctx.strokeStyle = c.cgrid.css;
     ctx.lineWidth = 1;
@@ -275,24 +274,12 @@ export default function PerlinExplorer(_props: ExplorerProps) {
   const swatch = `linear-gradient(90deg, ${ramp.map((s) => `rgb(${s.rgb.map((v) => Math.round(v * 255)).join(' ')}) ${(s.at * 100).toFixed(0)}%`).join(', ')})`;
   const hex = (n: number) => n.toString(16).padStart(2, '0');
   const tableHead = Array.from(perlin.table.slice(0, 8), hex).join(' ');
+  const amplitudeSum = totalAmplitude({ count: settings.octaves, persistence: settings.persistence, lacunarity: settings.lacunarity });
 
   return (
     <ExplorerFrame
       title={meta.title}
       summary={meta.summary}
-      formulas={
-        <>
-          <div className={shared.formulaStack}>
-            <p className={shared.formulaCaption}>Noise: gradient dot products at the cell corners, blended with a quintic fade</p>
-            <Formula tex={String.raw`s(t) = 6t^5 - 15t^4 + 10t^3,\qquad h(i, j) = P[(P[i] + j) \bmod 256]`} />
-            <Formula tex={String.raw`n(\mathbf p) = \operatorname{lerp}_{s}\bigl(\mathbf g_{\mathbf c}\cdot(\mathbf p - \mathbf c)\bigr),\quad n(\text{lattice point}) = 0`} />
-          </div>
-          <div className={shared.formulaStack}>
-            <p className={shared.formulaCaption}>Octave sums with persistence a and lacunarity ℓ</p>
-            <Formula tex={String.raw`\operatorname{fbm} = \sum_{k<n} a^k\, n(\ell^k\mathbf p),\quad \operatorname{turb} = \sum a^k\lvert n\rvert,\quad \operatorname{ridged} = \sum a^k(1 - \lvert n\rvert)^2`} />
-          </div>
-        </>
-      }
       stage={
         <Stage
           label="Noise image"
@@ -318,63 +305,73 @@ export default function PerlinExplorer(_props: ExplorerProps) {
           <Transport playing={playback.playing} onPlayPause={playback.toggle} onReset={() => { zRef.current = 0; setZShown(0); render(); }} speed={playback.speed} onSpeedChange={playback.setSpeed} subject="z animation" />
         ) : undefined
       }
-      readouts={
-        <>
-          <Readouts label="Value under the pointer">
-            <Readout label="Position" value={`(${values.x.toFixed(3)}, ${values.y.toFixed(3)}${settings.slice ? `, ${zShown.toFixed(2)}` : ''})`} note={`lattice cell ${values.cell[0]}, ${values.cell[1]}`} />
-            <Readout label="Noise" tex="n" value={values.noise} decimals={4} note={settings.slice ? 'one octave, 3D: within ±1.0364' : 'one octave, 2D: within ±1'} />
-            <Readout label="Image value" value={values.value} decimals={3} note={`${settings.mode}, mapped to [0, 1] as the project's example does`} />
-            <Readout label="Octaves" value={octaves.length} decimals={0} note={`amplitude sum ${totalAmplitude({ count: settings.octaves, persistence: settings.persistence, lacunarity: settings.lacunarity }).toFixed(3)}`} />
-          </Readouts>
-          <div className={shared.chartBlock}>
-            <p className={shared.chartTitle}>The row under the pointer: each octave (orange, faint) and their sum (blue); the green line is the pointer</p>
-            <div style={{ blockSize: '9rem' }}>
-              <canvas ref={chart.ref} className={shared.chartCanvas} role="img" aria-label="Octaves of the noise along the row under the pointer and their sum" />
-            </div>
-          </div>
-        </>
-      }
+      hud={[
+        { label: 'Noise', value: values.noise, decimals: 4 },
+        { label: 'Image value', value: values.value, decimals: 3 },
+      ]}
+      formulas={<Formula tex={String.raw`s(t) = 6t^5 - 15t^4 + 10t^3,\qquad \operatorname{fbm}(\mathbf p) = \sum_{k<n} a^k\, n(\ell^k\mathbf p)`} />}
       controls={
         <>
-          <ControlGroup title="Presets">
-            <PresetList items={PRESETS} active={preset} onPick={applyPreset} label="Presets" />
-          </ControlGroup>
-          <ControlGroup title="Noise">
+          <Presets label="Presets" items={PRESETS.map(({ id, name, note }) => ({ id, label: name, hint: note }))} value={preset} onChange={applyPreset} />
+          <PanelSection title="Noise">
             <Select label="Mode" value={settings.mode} options={MODES.map((m) => ({ value: m, label: m }))} onChange={(m: Mode) => set('mode')(m)} />
-            <Select label="Dimension" value={settings.slice ? '3d' : '2d'} options={[{ value: '2d', label: '2D noise' }, { value: '3d', label: 'Slice of 3D noise' }]} onChange={(v) => { set('slice')(v === '3d'); if (v === '3d') setAnimate(true); else setAnimate(false); }} hint={settings.tile && settings.slice ? 'Tileable noise is 2D, as in the project; the slice is ignored.' : undefined} />
-            <Slider label="Frequency" value={settings.frequency} onChange={set('frequency')} min={1} max={64} step={0.5} log decimals={1} unit="cells across" hint={settings.tile ? 'Rounded to a whole number of cells so the image tiles.' : undefined} />
+            <Select label="Dimension" value={settings.slice ? '3d' : '2d'} options={[{ value: '2d', label: '2D noise' }, { value: '3d', label: 'Slice of 3D noise' }]} onChange={(v) => { set('slice')(v === '3d'); setAnimate(v === '3d'); }} hint={settings.tile && settings.slice ? 'Tileable noise is 2D; the slice is ignored.' : undefined} />
+            <Slider label="Frequency" value={settings.frequency} onChange={set('frequency')} min={1} max={64} step={0.5} log decimals={1} unit="cells across" hint={settings.tile ? 'Rounded to whole cells so the image tiles.' : undefined} />
             <Slider label="Octaves" value={settings.octaves} onChange={(v) => set('octaves')(Math.round(v))} min={1} max={MAX_OCTAVES} step={1} decimals={0} />
             <Slider label="Persistence" tex="a" value={settings.persistence} onChange={set('persistence')} min={0.1} max={0.9} step={0.01} />
             <Slider label="Lacunarity" tex="\ell" value={settings.lacunarity} onChange={set('lacunarity')} min={1.5} max={4} step={0.05} decimals={2} hint={settings.tile ? 'Rounded to an integer when tiling.' : undefined} />
             {settings.slice && <Slider label="Slice position" tex="z" value={zShown} onChange={(v) => { zRef.current = v; setZShown(v); set('z')(v); }} min={0} max={32} step={0.01} />}
             {settings.slice && <Toggle label="Animate z" checked={animate} onChange={setAnimate} />}
-          </ControlGroup>
-          <ControlGroup title="Seed">
-            <Slider label="Seed" value={seed} onChange={(v) => { setPreset(null); setSeed(Math.round(v)); }} min={0} max={99999} step={1} decimals={0} disabled={reference} hint={`A shuffled permutation from std::mt19937; first entries ${tableHead}`} />
-            <Toggle label="Use Perlin's reference permutation" checked={reference} onChange={(v) => { setPreset(null); setReference(v); }} hint="The permutation published with Improved Noise: noise(3.14, 42, 7) = 0.136919958784." />
+          </PanelSection>
+          <PanelSection title="Seed" defaultOpen={false} summary={reference ? 'reference' : String(seed)}>
+            <Slider label="Seed" value={seed} onChange={(v) => { setPreset(null); setSeed(Math.round(v)); }} min={0} max={99999} step={1} decimals={0} disabled={reference} hint={`First permutation entries: ${tableHead}`} />
+            <Toggle label="Use Perlin's reference permutation" checked={reference} onChange={(v) => { setPreset(null); setReference(v); }} />
             <ButtonRow>
               <Button size="sm" onClick={() => { setPreset(null); setReference(false); setSeed(Math.floor(Math.random() * 100000)); }}>
                 Random seed
               </Button>
             </ButtonRow>
-          </ControlGroup>
-          <ControlGroup title="Look">
+          </PanelSection>
+          <PanelSection title="Look" defaultOpen={false} summary={activePalette}>
             <Select label="Palette" value={palette} options={[{ value: 'auto', label: `Automatic (${defaultPalette(settings.mode)})` }, ...PALETTE_IDS.map((p) => ({ value: p, label: p }))]} onChange={(v: PaletteId | 'auto') => setPalette(v)} />
-            <div aria-hidden="true" style={{ blockSize: '0.75rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--color-border)', background: swatch }} />
-            <Toggle label="Hill shading" checked={settings.shade} onChange={set('shade')} hint="The values read as heights, lit from the upper left." />
-            <Toggle label="Seamless tiling" checked={settings.tile} onChange={(v) => { set('tile')(v); setPreview(v); }} hint="The lattice wraps after a whole number of cells." />
-            <Toggle label="2 x 2 tiling preview" checked={preview} onChange={setPreview} hint="Shows four copies side by side, so a seam would be visible." />
-          </ControlGroup>
+            <div aria-hidden="true" className={shared.ramp} style={{ background: swatch }} />
+            <Toggle label="Hill shading" checked={settings.shade} onChange={set('shade')} />
+            <Toggle label="Seamless tiling" checked={settings.tile} onChange={(v) => { set('tile')(v); setPreview(v); }} />
+            <Toggle label="2 x 2 tiling preview" checked={preview} onChange={setPreview} hint="Four copies side by side, so a seam shows." />
+          </PanelSection>
         </>
       }
-      footer={
+      readouts={
         <>
-          <p>
-            Only <Formula tex={String.raw`i \bmod 256`} /> matters in the hash, so untiled noise repeats every 256 cells. With tiling the cell index is taken modulo the period <Formula tex="T" /> and octave <Formula tex="k" /> uses the period <Formula tex={String.raw`T L^k`} /> with an integer <Formula tex="L" />, so every octave repeats with the period of the image. Images are computed per pixel at the pixel centre, as in the project&rsquo;s <code>example.cpp</code>.
-          </p>
-          <p className={shared.keys}>Move the pointer (or touch) over the picture to read the noise there; <kbd>F</kbd> opens it fullscreen and the camera button saves a PNG.</p>
+          <Readouts label="Value under the pointer">
+            <Readout label="Position" value={`(${values.x.toFixed(3)}, ${values.y.toFixed(3)}${settings.slice ? `, ${zShown.toFixed(2)}` : ''})`} note={`lattice cell ${values.cell[0]}, ${values.cell[1]}`} />
+            <Readout label="Octaves" value={octaves.length} decimals={0} note={`amplitude sum ${amplitudeSum.toFixed(3)}`} />
+          </Readouts>
+          <figure className={shared.chartBlock}>
+            <figcaption className={shared.chartTitle}>The row under the pointer: each octave (faint) and their sum</figcaption>
+            <div style={{ blockSize: '8rem' }}>
+              <canvas ref={chart.ref} className={shared.chartCanvas} role="img" aria-label="Octaves of the noise along the row under the pointer and their sum" />
+            </div>
+          </figure>
         </>
       }
+      model={
+        <>
+          <p className={shared.formulaCaption}>Gradient dot products at the cell corners, blended with a quintic fade.</p>
+          <div className={shared.formulaRow} role="group" aria-label="Noise" tabIndex={0}>
+            <Formula tex={String.raw`h(i, j) = P[(P[i] + j) \bmod 256],\qquad n(\mathbf p) = \operatorname{lerp}_{s}\bigl(\mathbf g_{\mathbf c}\cdot(\mathbf p - \mathbf c)\bigr)`} />
+          </div>
+          <p className={shared.formulaCaption}>Octave sums with persistence a and lacunarity ℓ.</p>
+          <div className={shared.formulaRow} role="group" aria-label="Octave sums" tabIndex={0}>
+            <Formula tex={String.raw`\operatorname{turb} = \sum a^k\lvert n\rvert,\quad \operatorname{ridged} = \sum a^k(1 - \lvert n\rvert)^2`} />
+          </div>
+        </>
+      }
+      about="Each octave adds finer detail with amplitude a^k and frequency ℓ^k. Untiled noise repeats every 256 cells, because only i mod 256 enters the hash. With tiling, every octave repeats with the period of the image."
+      keys={[
+        { keys: ['Pointer', 'Touch'], action: 'Read the noise at a point' },
+        { keys: 'F', action: 'Full screen' },
+      ]}
     />
   );
 }

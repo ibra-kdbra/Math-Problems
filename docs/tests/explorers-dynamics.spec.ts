@@ -4,6 +4,8 @@
  * (no browser), then each explorer on its project page: it renders, its controls change the output,
  * no console errors, axe in both themes, 375 px, reduced motion, without JavaScript.
  */
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { expect as baseExpect, test, type Page } from '@playwright/test';
 import { axeViolations, canvasHasInk, setTheme, watchErrors } from './helpers';
 import * as chaos from '../src/islands/explorers/chaos-equations/chaos';
@@ -1007,6 +1009,17 @@ async function open(page: Page, project: string, path = 'math-chaos') {
   await expect(page.locator(MAIN)).toBeVisible();
 }
 
+/** Opens a panel section (they start closed unless essential) and returns its toggle button. */
+async function openSection(page: Page, name: string) {
+  const button = page.locator('button[aria-expanded][aria-controls]', { hasText: new RegExp(`^${name}`) }).first();
+  if ((await button.getAttribute('aria-expanded')) === 'false') await button.click();
+  await expect(button).toHaveAttribute('aria-expanded', 'true');
+  return button;
+}
+
+/** The pressed preset chip of the panel, if any. */
+const pressedPreset = (page: Page) => page.getByRole('group', { name: /^(Presets|Scenes|Angles to try|Equation presets|Diagram windows)$/ }).locator('[aria-pressed="true"]');
+
 async function pause(page: Page) {
   const button = page.getByRole('button', { name: 'Pause' });
   if (await button.isVisible()) await button.click();
@@ -1033,7 +1046,7 @@ test.describe('every dynamics explorer', () => {
         const errors = watchErrors(page);
         await open(page, e.id);
         await expect(page.getByRole('heading', { level: 3 }).first()).toContainText(e.title.split(':')[0]!.slice(0, 12));
-        await expect(page.locator('[data-explorer-frame] .katex').first()).toBeVisible();
+        await expect(page.locator('[data-explorer-frame] [aria-label="Governing formula"] .katex').first()).toBeVisible();
         await expect.poll(async () => (await pixels(page, MAIN)).ink, { timeout: 30_000 }).toBeGreaterThan(60);
         expect(errors).toEqual([]);
       });
@@ -1069,14 +1082,73 @@ test.describe('every dynamics explorer', () => {
         await expect.poll(async () => (await pixels(page, MAIN)).ink, { timeout: 30_000 }).toBeGreaterThan(40);
       });
 
+      test('is a workbench: presets first, the panel docked beside the stage, the live values over it, full screen with Esc', async ({ page }) => {
+        await open(page, e.id);
+        const frame = page.locator('[data-explorer-frame]');
+        const panel = frame.getByRole('group', { name: 'Controls' });
+        await expect(panel).toBeVisible();
+        const canvas = (await page.locator(MAIN).boundingBox())!;
+        const side = (await panel.boundingBox())!;
+        expect(side.x).toBeGreaterThanOrEqual(canvas.x + canvas.width - 2);
+        // the first control of the panel is a row of preset chips (the multi-view explorer puts its view switch above them)
+        await expect(panel.locator('[aria-pressed]').first()).toBeVisible();
+        await expect(frame.getByRole('group', { name: 'Live values' })).toBeVisible();
+        await expect(frame.getByRole('group', { name: 'Governing formula' })).toBeVisible();
+        // full screen: the page behind stops scrolling, Esc leaves and focus returns to the button
+        await frame.getByRole('button', { name: 'Full screen' }).click();
+        await expect(frame).toHaveAttribute('data-workbench', 'true');
+        await expect(frame.getByRole('button', { name: 'Exit full screen' })).toBeVisible();
+        await page.keyboard.press('Escape');
+        await expect(frame).not.toHaveAttribute('data-workbench', 'true');
+        await expect(frame.getByRole('button', { name: 'Full screen' })).toBeFocused();
+      });
+
+      test('at 390 px the Controls button opens a bottom sheet and Esc closes it', async ({ page }) => {
+        await page.setViewportSize({ width: 390, height: 844 });
+        await open(page, e.id);
+        const frame = page.locator('[data-explorer-frame]');
+        const button = frame.getByRole('button', { name: 'Controls', exact: true });
+        await expect(button).toHaveAttribute('aria-expanded', 'false');
+        await button.click();
+        await expect(button).toHaveAttribute('aria-expanded', 'true');
+        await expect(frame.getByRole('group', { name: 'Controls' })).toBeVisible();
+        await page.keyboard.press('Escape');
+        await expect(button).toHaveAttribute('aria-expanded', 'false');
+      });
+
+      test('the stage keeps page scrolling unless it is a drawing surface (touch capture)', async ({ page }) => {
+        await open(page, e.id);
+        const capture = ['gravity-particles', 'particle-life', 'physarum'].includes(e.id);
+        await expect(page.locator('[data-explorer-frame] [data-touch]').first()).toHaveAttribute('data-touch', capture ? 'capture' : 'scroll');
+      });
+
+      test('no visible text is smaller than 12 px, with every section open', async ({ page }) => {
+        await open(page, e.id);
+        const frame = page.locator('[data-explorer-frame]');
+        const closed = frame.locator('button[aria-expanded="false"][aria-controls]');
+        while ((await closed.count()) > 0) await closed.first().click();
+        const small = await page.evaluate(() => {
+          const out: string[] = [];
+          for (const el of document.querySelectorAll('[data-explorer-frame] *')) {
+            if (el.closest('.katex') || el.closest('svg') || el.closest('[hidden]') || el.closest('[inert]') || el.closest('.sr-only')) continue;
+            const text = [...el.childNodes].some((n) => n.nodeType === 3 && (n.textContent ?? '').trim() !== '');
+            if (!text || el.getClientRects().length === 0) continue;
+            const size = parseFloat(getComputedStyle(el).fontSize);
+            if (size < 11.99) out.push(`${el.tagName.toLowerCase()} ${size}px: ${(el.textContent ?? '').trim().slice(0, 40)}`);
+          }
+          return out;
+        });
+        expect(small).toEqual([]);
+      });
+
       test('with reduced motion it starts paused on a finished picture, and Play still works', async ({ page }) => {
         await page.emulateMedia({ reducedMotion: 'reduce' });
         await open(page, e.id);
         // the logistic map is static; its animated view is the Lorenz integration
         const canvas = e.id === 'theories-visuals' ? '[data-explorer-frame] canvas[aria-label^="Euler and RK4"]' : MAIN;
-        if (e.id === 'theories-visuals') await page.getByRole('button', { name: 'Lorenz: Euler against RK4' }).click();
+        if (e.id === 'theories-visuals') await page.getByRole('button', { name: 'Euler vs RK4', exact: true }).click();
         // the noise lab animates only its 3D slice
-        if (e.id === 'perlin-noise') await page.getByRole('button', { name: /^3D slice, animated/ }).click();
+        if (e.id === 'perlin-noise') await page.getByRole('button', { name: /^3D slice/ }).click();
         await expect(page.getByRole('button', { name: 'Play' }).first()).toBeVisible();
         await expect(page.getByRole('button', { name: 'Pause' })).toHaveCount(0);
         await expect.poll(async () => (await pixels(page, canvas)).ink, { timeout: 60_000 }).toBeGreaterThan(60);
@@ -1085,6 +1157,29 @@ test.describe('every dynamics explorer', () => {
       });
     });
   }
+});
+
+// ---- the source rules of the workbench --------------------------------------------------------------
+
+test.describe('dynamics explorers: source rules', () => {
+  const root = join(process.cwd(), 'src', 'islands', 'explorers');
+  const dirs = ['_dynamics', 'chaos-equations', 'theories-visuals', 'gravity-particles', 'particle-life', 'physarum', 'perlin-noise', 'leaphi'];
+  const files = dirs.flatMap((d) => readdirSync(join(root, d)).map((f) => join(root, d, f)));
+
+  test('canvas text is at least 12 px and no stylesheet uses the 11 px token', () => {
+    for (const file of files) {
+      const text = readFileSync(file, 'utf8');
+      for (const m of text.matchAll(/(\d+(?:\.\d+)?)px (?:Inter|ui-monospace|system-ui)/g)) expect(Number(m[1]), `${file}: ${m[0]}`).toBeGreaterThanOrEqual(12);
+      if (file.endsWith('.css')) expect(text, file).not.toMatch(/--text-2xs/);
+    }
+  });
+
+  test('no explorer uses the old ControlGroup, PresetList or footer paragraphs', () => {
+    for (const file of files.filter((f) => f.endsWith('.tsx'))) {
+      const text = readFileSync(file, 'utf8');
+      expect(text, file).not.toMatch(/ControlGroup|PresetList|footer=/);
+    }
+  });
 });
 
 // ---- chaos equations ------------------------------------------------------------------------------
@@ -1110,7 +1205,7 @@ test.describe('chaos equations explorer', () => {
     await expect(readout(page, 'Code')).toHaveText('KN_KMO');
     await expect(page.getByRole('switch', { name: 'A new random equation after each sweep' })).toHaveAttribute('aria-checked', 'false');
     const before = readout(page, 'Code');
-    await page.getByRole('button', { name: 'New random equation' }).click();
+    await page.getByRole('button', { name: 'New random', exact: true }).click();
     await expect(before).not.toHaveText('KN_KMO');
     await expect(before).toHaveText(/^[_A-Z]{6}$/);
   });
@@ -1121,6 +1216,7 @@ test.describe('chaos equations explorer', () => {
     await page.getByRole('button', { name: /^SJZOAH/ }).click();
     await page.waitForTimeout(300);
     const base = await pixels(page, MAIN);
+    await openSection(page, 'Drawing');
     await page.getByRole('switch', { name: 'Additive glow' }).click();
     await expect.poll(async () => (await pixels(page, MAIN)).hash).not.toBe(base.hash);
     await page.getByRole('combobox', { name: 'Dot size' }).selectOption('10');
@@ -1148,6 +1244,7 @@ test.describe('chaos equations explorer', () => {
     await page.mouse.move(box.x + box.width / 2 + 80, box.y + box.height / 2 + 30, { steps: 5 });
     await page.mouse.up();
     await expect.poll(async () => (await pixels(page, MAIN)).hash).not.toBe(zoomed.hash);
+    await openSection(page, 'View');
     await page.getByRole('button', { name: 'Reset the view' }).click();
   });
 
@@ -1216,7 +1313,7 @@ test.describe('chaos theory explorer', () => {
     await page.getByRole('button', { name: 'Reset the window' }).click();
     await expect.poll(label).toContain('from 2.4');
     // presets
-    await page.getByRole('button', { name: /The period-3 window/ }).click();
+    await page.getByRole('button', { name: /^Period-3 window/ }).click();
     await expect.poll(label).toMatch(/from 3\.8/);
     await expect(readout(page, 'Growth rate')).toContainText('3.8');
     // keyboard
@@ -1236,6 +1333,7 @@ test.describe('chaos theory explorer', () => {
   test('the diagram changes with the iteration count and the plotted iterates; the cobweb and Lyapunov charts exist', async ({ page }) => {
     await open(page, 'theories-visuals');
     const before = await pixels(page, MAIN);
+    await openSection(page, 'Computation');
     await page.getByRole('textbox', { name: 'Iterates plotted, value' }).fill('40');
     await page.getByRole('textbox', { name: 'Iterates plotted, value' }).press('Enter');
     await expect.poll(async () => (await pixels(page, MAIN)).hash).not.toBe(before.hash);
@@ -1255,15 +1353,18 @@ test.describe('chaos theory explorer', () => {
 
   test('Lorenz view: Euler and RK4 are drawn, RK4 stays accurate longer, the step size changes the picture', async ({ page }) => {
     await open(page, 'theories-visuals');
-    await page.getByRole('button', { name: 'Lorenz: Euler against RK4' }).click();
-    await expect(page.getByRole('heading', { level: 3, name: 'Lorenz: Euler against RK4' })).toBeVisible();
+    await page.getByRole('button', { name: 'Euler vs RK4', exact: true }).click();
+    await expect(page.getByRole('heading', { level: 3, name: 'Chaos theory explorer' })).toBeVisible();
+    await expect(page.locator('[data-explorer-frame]').getByText('Forward Euler and Runge-Kutta 4')).toBeVisible();
     await pause(page);
     await page.getByRole('button', { name: 'Restart the integration' }).click();
     await pause(page);
     await expect.poll(async () => (await pixels(page, LORENZ)).ink, { timeout: 15000 }).toBeGreaterThan(100);
     // RK4 leaves the fine reference much later than Euler (project script: dt = 0.01)
-    const eulerNote = (await readout(page, 'Euler error').locator('xpath=ancestor::dd[1]').innerText()).toString();
-    const rkNote = (await readout(page, 'RK4 error').locator('xpath=ancestor::dd[1]').innerText()).toString();
+    // the row of the Values section (the HUD shows the bare number): label, value and the note
+    const row = (label: string) => page.getByRole('region', { name: 'Live values' }).locator(`xpath=.//dt[contains(., "${label}")]/..`).innerText();
+    const eulerNote = await row('Euler error');
+    const rkNote = await row('RK4 error');
     const eulerT = parseFloat(/passes 1 at t = ([\d.]+)/.exec(eulerNote)?.[1] ?? 'NaN');
     const rkT = parseFloat(/passes 1 at t = ([\d.]+)/.exec(rkNote)?.[1] ?? 'NaN');
     expect(eulerT).toBeLessThan(2);
@@ -1272,7 +1373,7 @@ test.describe('chaos theory explorer', () => {
     await page.getByRole('button', { name: /Fine step/ }).click();
     await pause(page);
     await expect.poll(async () => (await pixels(page, LORENZ)).hash).not.toBe(base.hash);
-    const fineNote = (await readout(page, 'Euler error').locator('xpath=ancestor::dd[1]').innerText()).toString();
+    const fineNote = await row('Euler error');
     const fineT = parseFloat(/passes 1 at t = ([\d.]+)/.exec(fineNote)?.[1] ?? 'NaN');
     expect(fineT).toBeGreaterThan(eulerT * 3); // a ten times smaller step: Euler stays accurate much longer
     await expect(page.getByRole('textbox', { name: 'Step size, value' })).toHaveValue('0.001');
@@ -1290,11 +1391,13 @@ test.describe('gravity particles explorer', () => {
     await expect(readout(page, 'Particles')).toHaveText('60,000');
     await pause(page);
     const base = await pixels(page, MAIN);
+    await openSection(page, 'Swarm');
     await page.getByRole('textbox', { name: 'Number of particles, value' }).fill('10000');
     await page.getByRole('textbox', { name: 'Number of particles, value' }).press('Enter');
     await expect(readout(page, 'Particles')).toHaveText('10,000', { timeout: 15000 });
     await expect.poll(async () => (await pixels(page, MAIN)).hash).not.toBe(base.hash);
     const speed = await pixels(page, MAIN);
+    await openSection(page, 'Look');
     await page.getByRole('combobox', { name: 'Colour' }).selectOption('ink');
     await expect.poll(async () => (await pixels(page, MAIN)).hash).not.toBe(speed.hash);
     const ink = await pixels(page, MAIN);
@@ -1310,6 +1413,7 @@ test.describe('gravity particles explorer', () => {
   test('particles gather near the attractor: the share within 60 px grows while the pointer rests', async ({ page }) => {
     await open(page, 'gravity-particles');
     const box = (await page.locator(MAIN).boundingBox())!;
+    await openSection(page, 'Pointer');
     await page.getByRole('switch', { name: 'Autopilot when the pointer is away' }).click();
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     const near = async () => parseFloat((await readout(page, 'Near the attractor').textContent()) ?? '0');
@@ -1350,11 +1454,11 @@ test.describe('particle life explorer', () => {
     await open(page, 'particle-life');
     await expect(page.locator('[data-explorer-frame] table tbody tr')).toHaveCount(6);
     const target = cell(page, 0, 1);
-    await page.getByRole('button', { name: 'Click sets 0' }).click();
+    await page.getByRole('button', { name: 'Zero', exact: true }).click();
     await target.click();
     await expect(target).toHaveText('0.0');
     await expect(target).toHaveAttribute('aria-label', /neutral/);
-    await page.getByRole('button', { name: 'Click adds 0.2' }).click();
+    await page.getByRole('button', { name: '+0.2', exact: true }).click();
     await target.click();
     await expect(target).toHaveText('+0.2');
     await expect(target).toHaveAttribute('aria-label', /attracted/);
@@ -1390,16 +1494,19 @@ test.describe('particle life explorer', () => {
     await pause(page);
     await page.waitForTimeout(800);
     const base = await pixels(page, MAIN);
+    await openSection(page, 'Physics');
     const chart = page.getByRole('img', { name: /Force law classic/ });
     await expect(chart).toBeVisible();
     await page.getByRole('combobox', { name: 'Force law' }).selectOption('swirl');
     await expect(page.getByRole('img', { name: /Force law swirl/ })).toBeVisible();
-    await expect(page.locator('p', { hasText: 'Force law “swirl”' })).toBeVisible();
+    await expect(page.locator('figcaption', { hasText: 'Force law “swirl”' })).toBeVisible();
+    await openSection(page, 'Look');
     await page.getByRole('combobox', { name: 'Palette' }).selectOption('neon');
     await expect.poll(async () => (await pixels(page, MAIN)).hash).not.toBe(base.hash);
     const neon = await pixels(page, MAIN);
     await page.getByRole('combobox', { name: 'Particle style' }).selectOption('glow');
     await expect.poll(async () => (await pixels(page, MAIN)).hash).not.toBe(neon.hash);
+    await openSection(page, 'World');
     await page.getByRole('textbox', { name: 'Number of particles, value' }).fill('2000');
     await page.getByRole('textbox', { name: 'Number of particles, value' }).press('Enter');
     await expect(readout(page, 'Particles')).toContainText('2,000', { timeout: 20_000 });
@@ -1436,6 +1543,7 @@ test.describe('physarum explorer', () => {
 
   async function small(page: Page) {
     await open(page, 'physarum');
+    await openSection(page, 'World');
     await page.getByRole('combobox', { name: 'Grid size' }).selectOption('192');
     await expect(readout(page, 'Agents')).toHaveText('147,456', { timeout: 30_000 });
   }
@@ -1445,9 +1553,9 @@ test.describe('physarum explorer', () => {
     const step = async () => parseInt(((await readout(page, 'Step').textContent()) ?? '0').replace(/,/g, ''), 10);
     await expect.poll(step, { timeout: 60_000 }).toBeGreaterThan(5);
     await expect(page.locator('[data-explorer-frame] table tbody tr')).toHaveCount(3); // weave: three species
-    await page.getByRole('combobox', { name: 'Preset' }).selectOption('network');
+    await page.getByRole('button', { name: 'network', exact: true }).click();
     await expect(page.locator('[data-explorer-frame] table tbody tr')).toHaveCount(1);
-    await page.getByRole('combobox', { name: 'Preset' }).selectOption('tangle');
+    await page.getByRole('button', { name: 'tangle', exact: true }).click();
     await expect(page.locator('[data-explorer-frame] table tbody tr')).toHaveCount(4);
     await expect(readout(page, 'Steady mean trail')).toHaveText(/^\d+\.\d, \d+\.\d, \d+\.\d, \d+\.\d$/);
   });
@@ -1457,6 +1565,7 @@ test.describe('physarum explorer', () => {
     await pause(page);
     await page.waitForTimeout(600);
     const base = await pixels(page, MAIN);
+    await openSection(page, 'Style');
     await page.getByRole('combobox', { name: 'Palette' }).selectOption('ember');
     await expect.poll(async () => (await pixels(page, MAIN)).hash).not.toBe(base.hash);
     const ember = await pixels(page, MAIN);
@@ -1482,12 +1591,13 @@ test.describe('physarum explorer', () => {
   test('editing the attraction table and a species\' sensors changes the model: the table cell and sliders respond', async ({ page }) => {
     await small(page);
     await pause(page);
+    await openSection(page, 'Attraction');
     const target = page.locator('button[data-row="0"][data-col="1"]');
     await expect(target).toHaveText('−0.8');
-    await page.getByRole('button', { name: 'Click sets 0' }).click();
+    await page.getByRole('button', { name: 'Zero', exact: true }).click();
     await target.click();
     await expect(target).toHaveText('0.0');
-    await expect(page.getByRole('combobox', { name: 'Preset' })).toHaveValue('custom');
+    await expect(pressedPreset(page)).toHaveCount(0);
     await page.getByRole('combobox', { name: 'Species to edit' }).selectOption('1');
     const angle = page.getByRole('textbox', { name: 'Sensor angle, value' });
     await angle.fill('33');
@@ -1500,12 +1610,13 @@ test.describe('physarum explorer', () => {
   test('a random model has 2 to 4 species, and is reproducible from its seed through the note', async ({ page }) => {
     await small(page);
     await pause(page);
+    await openSection(page, 'World');
     await page.getByRole('button', { name: 'New random model' }).click();
     const rows = await page.locator('[data-explorer-frame] table tbody tr').count();
     expect(rows).toBeGreaterThanOrEqual(2);
     expect(rows).toBeLessThanOrEqual(4);
     await expect(page.getByRole('status').filter({ hasText: 'Random model, seed 4' })).toBeVisible();
-    await expect(page.getByRole('combobox', { name: 'Preset' })).toHaveValue('custom');
+    await expect(pressedPreset(page)).toHaveCount(0);
   });
 });
 
@@ -1556,6 +1667,7 @@ test.describe('perlin noise lab', () => {
 
   test('other modes match too: ridged, turbulence and a 3D slice, with their palettes', async ({ page }) => {
     await open(page, 'perlin-noise');
+    await openSection(page, 'Look');
     await page.getByRole('combobox', { name: 'Palette' }).selectOption('grey');
     const perlin = noise.Perlin.fromSeed(12345);
     const points: [number, number][] = [[0.2, 0.3], [0.6, 0.6], [0.85, 0.15], [0.35, 0.8]];
@@ -1582,6 +1694,7 @@ test.describe('perlin noise lab', () => {
   test('the seed decides the picture: the same seed gives the same pixels, another seed different ones', async ({ page }) => {
     await open(page, 'perlin-noise');
     const a = await pixels(page, MAIN);
+    await openSection(page, 'Seed');
     const seed = page.getByRole('textbox', { name: 'Seed, value' });
     await seed.fill('777');
     await seed.press('Enter');
@@ -1609,6 +1722,7 @@ test.describe('perlin noise lab', () => {
     await change('Persistence', '0.8');
     await change('Lacunarity', '3');
     await change('Frequency', '20');
+    await openSection(page, 'Look');
     await page.getByRole('combobox', { name: 'Palette' }).selectOption('fire');
     await expect.poll(async () => (await pixels(page, MAIN)).hash).not.toBe(last.hash);
     last = await pixels(page, MAIN);
@@ -1619,6 +1733,7 @@ test.describe('perlin noise lab', () => {
   test('the 2 x 2 tiling preview shows seams unless tiling is on', async ({ page }) => {
     await open(page, 'perlin-noise');
     await page.getByRole('combobox', { name: 'Mode' }).selectOption('fbm');
+    await openSection(page, 'Look');
     await page.getByRole('combobox', { name: 'Palette' }).selectOption('grey');
     await page.getByRole('switch', { name: '2 x 2 tiling preview' }).click();
     await page.waitForTimeout(300);
@@ -1662,7 +1777,7 @@ test.describe('perlin noise lab', () => {
 
   test('the 3D slice animates z: the picture changes while playing and stops when paused', async ({ page }) => {
     await open(page, 'perlin-noise');
-    await page.getByRole('button', { name: /^3D slice, animated/ }).click();
+    await page.getByRole('button', { name: /^3D slice/ }).click();
     await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible();
     // keep the software renderer light: one octave at a low frequency
     for (const [name, value] of [['Octaves', '1'], ['Frequency', '3']] as const) {
@@ -1739,6 +1854,7 @@ test.describe('leaphi explorer', () => {
     const time = page.getByRole('textbox', { name: 'Growth time, value' });
     await time.fill('20');
     await time.press('Enter');
+    await openSection(page, 'Leaf shape');
     const editor = '[data-explorer-frame] canvas[aria-label^="A single leaf"]';
     expect(await canvasHasInk(page, editor, 300)).toBe(true);
     const base = await pixels(page, MAIN);
@@ -1747,6 +1863,7 @@ test.describe('leaphi explorer', () => {
     await width.press('Enter');
     await expect.poll(async () => (await pixels(page, MAIN)).hash).not.toBe(base.hash);
     const wide = await pixels(page, MAIN);
+    await openSection(page, 'Drawing');
     await page.getByRole('switch', { name: 'Fill with triangles' }).click();
     await expect.poll(async () => (await pixels(page, MAIN)).hash).not.toBe(wide.hash);
     const flat = await pixels(page, MAIN);

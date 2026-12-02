@@ -3,7 +3,8 @@
  * exponent, and the Lorenz system integrated by Euler and by RK4, as in Math_Chaos/Theories_Visuals.
  */
 import { useState } from 'react';
-import { Button, ButtonRow, type ExplorerMeta, type ExplorerProps } from '../../kit';
+import type { ExplorerMeta, ExplorerProps } from '../../kit';
+import { Segmented } from '../_dynamics/Segmented';
 import shared from '../_dynamics/shared.module.css';
 import { LogisticView } from './LogisticView';
 import { LorenzView } from './LorenzView';
@@ -11,8 +12,7 @@ import { bifurcationDensity } from './theories';
 
 export const meta: ExplorerMeta = {
   title: 'Chaos theory explorer',
-  summary:
-    'Zoom into the bifurcation diagram of the logistic map, read the cobweb and the Lyapunov exponent at any r, and compare forward Euler with Runge-Kutta 4 on the Lorenz system.',
+  summary: "Zoom into the logistic map's bifurcation diagram and read its cobweb and Lyapunov exponent at any r; compare Euler with RK4 on Lorenz.",
   aspect: '4 / 3',
 };
 
@@ -20,20 +20,23 @@ type View = 'logistic' | 'lorenz';
 
 export default function TheoriesVisualsExplorer(_props: ExplorerProps) {
   const [view, setView] = useState<View>('logistic');
-  const tabs = (
-    <ButtonRow label="Choose the system">
-      <Button size="sm" pressed={view === 'logistic'} onClick={() => setView('logistic')}>
-        Logistic map
-      </Button>
-      <Button size="sm" pressed={view === 'lorenz'} onClick={() => setView('lorenz')}>
-        Lorenz: Euler against RK4
-      </Button>
-    </ButtonRow>
+  const switcher = (
+    <div className={shared.switcher}>
+      <Segmented
+        label="System"
+        value={view}
+        options={[
+          { value: 'logistic', label: 'Logistic map' },
+          { value: 'lorenz', label: 'Euler vs RK4' },
+        ]}
+        onChange={setView}
+      />
+    </div>
   );
   return view === 'logistic' ? (
-    <LogisticView actions={tabs} title={meta.title} summary="The bifurcation diagram of the logistic map: drag a rectangle to zoom, and move over it to choose r and see its cobweb plot and Lyapunov exponent." />
+    <LogisticView switcher={switcher} title={meta.title} summary="Drag a rectangle to zoom, and move over the diagram to choose r and see its cobweb and Lyapunov exponent." />
   ) : (
-    <LorenzView actions={tabs} title="Lorenz: Euler against RK4" summary="The Lorenz equations integrated with forward Euler and with the classical Runge-Kutta method at the same step, from the project's start (0, 1, 1.05), and the error of each against a fine reference." />
+    <LorenzView switcher={switcher} title={meta.title} summary="Forward Euler and Runge-Kutta 4 at the same step from the project's start, with each one's error against a fine reference." />
   );
 }
 
