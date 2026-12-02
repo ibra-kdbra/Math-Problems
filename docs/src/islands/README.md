@@ -46,7 +46,121 @@ export function Fallback() { return <svg role="img" aria-label="...">...</svg>; 
 4. Run `npm run build`. The explorer becomes its own chunk (`dist/_astro/index.*.js`), loaded when its
    section scrolls into view.
 
-Rules every explorer follows (the reference is `explorers/lorenz-attractor/`):
+## The workbench pattern (every explorer)
+
+An explorer is a **workbench**: the stage is the hero, and everything you can change lives inside the frame
+next to it. `ExplorerFrame` provides the layout; the reference implementation is
+`explorers/lorenz-attractor/index.tsx` (the kit gallery, `KitGallery.tsx`, shows every piece).
+
+```
++--------------------------------------------------------------+
+| Title (serif)                                                |  header: title + one sentence
+| One sentence of at most 25 words.            [actions]       |
++--------------------------------------------+-----------------+
+| HUD (2-4 values)         [snapshot][full]  | Controls     >  |  panel: docked at the right,
+|                                            | [Presets]       |  same height as the stage,
+|                  STAGE                     | Parameters   v  |  own scroll, folds to a rail
+|                                            |   sliders       |
+|        [ play | step | reset | 1x ]        | Advanced     >  |
++--------------------------------------------+ Values       v  |
+| legend       slim formula strip            | Model / About / |
++--------------------------------------------+ Keys         >  |
+```
+
+By the frame's own width (container query, so it also works in a narrow column):
+
+| Frame width | Panel | Notes |
+| --- | --- | --- |
+| 44rem and up | docked at the right (18.5rem, 20rem from 64rem), as tall as the stage, scrolls on its own | "Hide controls" folds it to a 3.25rem rail with a "Show controls" button; the choice is remembered (localStorage, try/catch, one key for all explorers) |
+| below 44rem | bottom sheet over the lower part of the stage | a "Controls" button next to the transport opens it, Esc or the close button shuts it, focus moves in and returns |
+| any | full-screen workbench: the stage button (or `F`) | stage + panel fill the viewport, Esc or "Close" leaves, Tab stays inside, focus returns to the button, the page behind does not scroll |
+
+On project pages the Explore section spans the whole main column and, from 1280 px, the column of the
+"On this page" rail (`DocsLayout` slot `wide`), so a typical frame is 900 to 1060 px wide on a laptop.
+
+### Target structure of an explorer
+
+```tsx
+<ExplorerFrame
+  title="Lorenz explorer"                      // 1-3 words
+  summary="One sentence, at most 25 words."
+  stage={<Stage label="..." aspect="4 / 3" narrowAspect="1 / 1"> <canvas .../> </Stage>}
+  transport={<Transport ... />}                // floats over the bottom of the stage
+  hud={[{ label: 'Time', value: t, decimals: 2 }, { label: 'Separation', value: d, decimals: 4 }]}  // 2-4 values
+  formulas={<Formula tex={governingEquation} />}   // ONE slim strip: the governing formula
+  legend={<Legend items={...} />}               // one line under the stage
+  controls={<>                                  // the panel
+    <Presets items={[{ id, label, hint }]} value={preset} onChange={...} />
+    <PanelSection title="Parameters"> <Slider .../> ... </PanelSection>   // essential: open
+    <PanelSection title="Advanced" defaultOpen={false} summary="h = 0.010"> ... </PanelSection>
+  </>}
+  readouts={<Readouts> <Readout .../> </Readouts>}   // more values than the HUD holds: "Values" section
+  model={<>...derived formulas...</>}           // optional "Model" section (closed)
+  about="At most three sentences."              // optional "About this model" (closed)
+  keys={[{ keys: ['←', '→'], action: 'Rotate' }]}  // optional "Keys" list (closed)
+/>
+```
+
+Props of `ExplorerFrame`: `title`, `summary`, `actions` (header buttons or a mode switch), `stage`,
+`transport`, `hud`, `controls`, `readouts`, `model`, `formulas`, `legend`, `about`, `keys`, `panelTitle`
+(default "Controls"). `footer` is the old name of `about`. Only `title` and `stage` are required; with no panel
+content there is no panel, rail or Controls button.
+
+Components you compose inside it:
+
+| Component | Use |
+| --- | --- |
+| `PanelSection` | `title`, `defaultOpen` (default true), `collapsible` (default true), `summary` (shown while closed). Heading + hairline, never a box. Closed sections stay mounted but hidden. |
+| `Presets` | Chips at the top of the panel: `items` of `{ id, label (1-3 words), hint (one short sentence) }`, `value` (null after a manual edit), `onChange`. |
+| `ControlGroup` | Older name: a `PanelSection` that stays open. Replace it with `PanelSection`. |
+| `Transport` | Floats over the stage inside the frame; below 34rem the Play caption collapses to its icon. |
+| `Readouts` / `Readout` | Rows (label left, tabular mono value right, optional one-line `note`). Not for the HUD: pass `hud` items. |
+| `Stage` | `touch` ('scroll' default, 'capture'), `overlay` (a hint pill, top centre), toolbar with snapshot and full screen. |
+
+### Do and don't
+
+- Do put every parameter, preset and option in the panel; nothing goes below the explorer.
+- Do open only the essential section (usually Parameters); fold the rest and give it a `summary`.
+- Do keep the canvas the same shape in every frame size (`aspect`, `narrowAspect`); the frame lets it grow
+  taller where the panel needs room, so draw from `metrics`, never from a fixed pixel size.
+- Do render canvas text at 12 px or more, and values in JetBrains Mono with tabular figures.
+- Do give every control a plain-text label; every pointer gesture needs a button or key alternative.
+- Do not add a card, border or background around a group inside the panel (spacing and the hairline are the
+  separators), a side stripe, a gradient or an eyebrow label.
+- Do not write paragraphs under or beside the stage; derivations belong in the page text.
+- Do not put a `Transport` in `controls` (use `transport`), nor a second fullscreen button (the stage has one).
+- Do not read `window` or `localStorage` at module top level; use `useStoredFlag` (SSR-safe) for a remembered choice.
+- Touch: a vertical swipe on the stage scrolls the page (`touch="scroll"`, the default); horizontal drags and
+  two-finger gestures reach the explorer, and in the full-screen workbench every touch does. Use
+  `touch="capture"` only for a drawing surface, and then say in the hint that a full-screen button exists.
+
+### Text limits
+
+| Element | Limit |
+| --- | --- |
+| Title | 1-3 words ("Lorenz explorer") |
+| Summary | one sentence, at most 25 words |
+| HUD | 2-4 values, label up to 2 words |
+| Slider / toggle / select label | up to 3 words; `hint` only when it prevents a mistake, at most 10 words |
+| Preset label / hint | 1-3 words / one sentence of at most 12 words |
+| Section title | 1-2 words |
+| About this model | at most 3 sentences |
+| Keys | at most 8 rows |
+| Legend | labels of 1-3 words |
+
+### Checklist (an explorer is migrated when every line holds)
+
+1. `ExplorerFrame` with `title` and `summary` within the limits; no `footer` paragraphs, no text under the stage.
+2. Transport in `transport`; 2-4 key values in `hud`; further values in `readouts`.
+3. Presets first, then `PanelSection`s; only the essential one open; every control reachable without scrolling the page.
+4. One governing formula in `formulas` (a single line at 375 px, it may scroll sideways); more in `model`.
+5. At 1440 px the panel is docked beside the stage; at 390 px the Controls button opens a sheet; full screen works (Esc, close, focus returns).
+6. No text below 12 px (also in canvases), no nested boxes, no side stripes, no `touch-action: none` on the stage unless `touch="capture"` is justified.
+7. No horizontal page overflow at 375 px; the skeleton (`meta.aspect`) matches the stage shape.
+8. Tests updated: selectors for sections that start closed open them first; add overflow-at-375, sheet, full-screen cases (see `tests/explorers.spec.ts`, Lorenz section).
+9. axe clean in light and dark; the Impeccable detector (`impeccable detect <url>`) reports nothing on the page.
+
+## Rules every explorer follows (the reference is `explorers/lorenz-attractor/`)
 
 - Module top level must not touch `window`/`document` (the module is imported during the build).
 - Colours come from CSS custom properties through `useThemeColors` (never hard-coded), so the theme switch
@@ -56,15 +170,15 @@ Rules every explorer follows (the reference is `explorers/lorenz-attractor/`):
 - Animation through `useAnimationLoop`: it stops when the stage is off screen, the tab is hidden or
   `running` is false. Start paused with `usePlayback` when the visitor prefers reduced motion (it does this
   by itself) and draw a finished static frame (pre-roll the simulation).
-- Put `<Transport>` in the `transport` slot of `ExplorerFrame` (directly under the stage), so Play is visible
-  together with the picture.
 - Every control has a label (`Slider`, `Select`, `Toggle` require one). Pointer gestures (drag, wheel,
   pinch) always have a button or key alternative.
-- Show the governing equations with `Formula` (KaTeX with the site's macros), label axes and units, and check
+- Show the governing equation with `Formula` (KaTeX with the site's macros), label axes and units, and check
   known values in a test.
 - Heavy work: Web Worker (`useWorker`), WebGL2 or typed-array loops. No third-party requests, no chart or 3D
   libraries.
 - Update readouts at 5 to 10 Hz with `useSampler`, not every frame.
+- The frame uses `position: fixed` in full-screen mode: do not wrap it in an element with `transform`, `filter`,
+  `contain` or `container-type`.
 
 ## Add a live demo
 
@@ -126,19 +240,21 @@ Hooks
 | `useThemeColors(spec, scopeRef?)` | `{ colors, scheme, ready }`; resolves `--tokens` (including `light-dark()`) to `{ css, r, g, b, a, alpha(a), luminance }` and re-reads on theme change. |
 | `useColorScheme()`, `useReducedMotion()`, `usePageVisible()`, `useInView(ref, margin?)` | the underlying signals. |
 | `useSampler(read, { hz?, active?, deps? })` | value sampled at `hz` for readouts. |
+| `useStoredFlag(key, fallback)` | `[value, set]`: a boolean the browser remembers (localStorage in try/catch, SSR-safe). |
 | `useWorker(() => new Worker(new URL('./w.ts', import.meta.url), { type: 'module' }), onMessage?)` | `{ post, request, ready }`; in the worker file use `serveWorker` from `kit/workerHost`. |
 
 Components
 
 | Component | Notes |
 | --- | --- |
-| `ExplorerFrame` | `title, summary, formulas, stage, transport, legend, readouts, controls, footer, actions`. Lays out by its own width (container queries): one column below 52rem, stage + side column above. |
-| `Stage` | Reserved aspect ratio (`aspect`, `narrowAspect`), fullscreen button (also `F`), PNG snapshot (composited on the stage background, canvas or SVG), `toolbar` and `overlay` slots, `containerRef`. Put a `<canvas>` or `<svg>` in it at 100% size. |
+| `ExplorerFrame` | The workbench layout, see above. |
+| `PanelSection`, `Presets` | Panel sections and preset chips, see above. |
+| `Stage` | Reserved aspect ratio (`aspect`, `narrowAspect`), full-screen button (also `F`; inside a frame it opens the workbench), PNG snapshot, `toolbar` and `overlay` slots, `touch`, `containerRef`. Put a `<canvas>` or `<svg>` in it at 100% size. |
 | `Slider` | `label` (plain text, accessible name), optional `tex`, `min/max/step`, `log`, `unit`, `decimals`, `hint`; number field accepts typing (clamped on commit). |
-| `Select`, `Toggle` (switch), `Button` (`primary`/`secondary`/`ghost`, `icon`), `ControlGroup` (fieldset), `ButtonRow` | |
+| `Select`, `Toggle` (switch), `Button` (`primary`/`secondary`/`ghost`, `icon`), `ButtonRow` | |
 | `Transport` | Play/pause, step, restart, speed. |
 | `Formula` | KaTeX `renderToString` with `src/plugins/katex-macros.mjs`; `display` for block formulas. |
-| `Readouts` / `Readout` | Description list of live values (tabular numbers, units, notes). |
+| `Readouts` / `Readout` | Rows of live values for the panel's "Values" section (tabular numbers, units, one-line notes). |
 | `Legend` | Colour key; `color` may be `var(--domain-1)`. |
 | `ExplorerSkeleton` | What the page shows before an explorer loads; used by `ExplorerHost`. |
 

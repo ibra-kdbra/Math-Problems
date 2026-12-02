@@ -10,17 +10,21 @@ export interface ReadoutProps {
   value: ReactNode | number;
   decimals?: number;
   unit?: string;
-  /** Small text under the value (for example a regime or a formula). */
+  /** One short line under the value (a regime, a derived number). Keep it under about 8 words. */
   note?: ReactNode;
-  /** Wider cell (spans two columns). */
+  /** Kept for older explorers; rows no longer need it. */
   wide?: boolean;
 }
 
-/** One live value: label, tabular number, unit. Use inside <Readouts>. */
-export function Readout({ label, tex, value, decimals = 3, unit, note, wide }: ReadoutProps) {
-  const text = typeof value === 'number' ? (Number.isFinite(value) ? value.toFixed(decimals) : '–') : value;
+/** Text of a readout value: numbers use `decimals` (an en dash when not finite), anything else is shown as given. */
+export function formatValue(value: ReactNode | number, decimals = 3): ReactNode {
+  return typeof value === 'number' ? (Number.isFinite(value) ? value.toFixed(decimals) : '\u2013') : value;
+}
+
+/** One live value: label, tabular number, unit. Use inside <Readouts> (the panel's "Values" section). */
+export function Readout({ label, tex, value, decimals = 3, unit, note }: ReadoutProps) {
   return (
-    <div className={styles.readout} data-wide={wide || undefined}>
+    <div className={styles.readout}>
       <dt>
         {label}
         {tex && (
@@ -32,19 +36,19 @@ export function Readout({ label, tex, value, decimals = 3, unit, note, wide }: R
       </dt>
       <dd>
         <span className={styles.value} data-testid="readout-value">
-          {text}
+          {formatValue(value, decimals)}
         </span>
         {unit && <span className={styles.unit}> {unit}</span>}
-        {note && <span className={styles.note}>{note}</span>}
       </dd>
+      {note && <dd className={styles.note}>{note}</dd>}
     </div>
   );
 }
 
 /**
- * Grid of <Readout>s (a description list). Values are not announced as they change (they update
- * several times a second); give the group a `label` and put important state changes in a separate
- * aria-live element.
+ * The rows of a "Values" list (a description list). Values are not announced as they change (they
+ * update several times a second); give the group a `label` and put important state changes in a
+ * separate aria-live element. Give the frame's `readouts` prop one <Readouts>.
  */
 export function Readouts({ children, label = 'Live values' }: { children: ReactNode; label?: string }) {
   return (

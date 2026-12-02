@@ -1,25 +1,43 @@
+/* The drawing area. Inside an ExplorerFrame it is edge to edge (the frame draws the border). */
+
 .stage {
   position: relative;
   container-type: inline-size;
+  min-inline-size: 0;
   overflow: hidden;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
-  background: radial-gradient(120% 120% at 50% 35%, var(--stage-bg-2) 0%, var(--stage-bg) 70%);
+  background: var(--stage-bg);
   color: var(--stage-ink);
-  box-shadow: var(--shadow-sm), inset 0 0 0 1px var(--stage-edge);
+}
+
+.stage[data-framed] {
+  border: 0;
+  border-radius: 0;
 }
 
 .surface {
   aspect-ratio: var(--stage-aspect, 4 / 3);
   max-block-size: var(--stage-max-height, 78vh);
   inline-size: 100%;
-  min-block-size: 14rem;
+  min-inline-size: 0;
+  /* The frame raises the floor (--stage-min-height) so that the controls panel beside the stage has room. */
+  min-block-size: var(--stage-min-height, 14rem);
+}
+
+/* A vertical swipe scrolls the page; horizontal drags and multi-touch gestures reach the explorer. */
+.surface[data-touch='scroll'] {
+  touch-action: pan-y;
+}
+
+.surface[data-touch='capture'],
+.stage[data-workbench] .surface {
   touch-action: none;
 }
 
 @container (max-width: 30rem) {
   .surface {
-    aspect-ratio: var(--stage-aspect-narrow, 1 / 1);
+    aspect-ratio: var(--stage-aspect-narrow, var(--stage-aspect, 1 / 1));
   }
 }
 
@@ -31,6 +49,19 @@
   max-inline-size: none;
 }
 
+/* The full-screen workbench: the stage fills the space the frame gives it. */
+.stage[data-workbench] {
+  block-size: 100%;
+}
+
+.stage[data-workbench] .surface {
+  aspect-ratio: auto;
+  max-block-size: none;
+  min-block-size: 0;
+  block-size: 100%;
+}
+
+/* The browser's own fullscreen (a stage used without a frame). */
 .stage[data-fullscreen] {
   border: 0;
   border-radius: 0;
@@ -44,36 +75,44 @@
   block-size: 100dvh;
 }
 
+/* A short hint or status chip, top centre; it never takes pointer events. */
 .overlay {
   position: absolute;
   inset-block-start: var(--space-3);
-  inset-inline-start: var(--space-3);
-  max-inline-size: calc(100% - 7rem);
+  inset-inline-start: 50%;
+  inline-size: max-content;
+  max-inline-size: calc(100% - 15rem);
+  translate: -50% 0;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--stage-bg) 90%, transparent);
   color: var(--stage-ink-muted);
   font-size: var(--text-xs);
   line-height: var(--leading-snug);
+  text-align: center;
   pointer-events: none;
+}
+
+@container (max-width: 40rem) {
+  .overlay {
+    inset-block-start: auto;
+    inset-block-end: 4.75rem;
+    max-inline-size: calc(100% - 1.5rem);
+  }
 }
 
 .toolbar {
   position: absolute;
   inset-block-start: var(--space-2);
   inset-inline-end: var(--space-2);
+  z-index: 2;
   display: flex;
-  gap: var(--space-1);
+  gap: var(--space-0-5);
   padding: var(--space-0-5);
-  border: 1px solid var(--stage-edge);
   border-radius: var(--radius-md);
-  background: color-mix(in srgb, var(--stage-bg) 72%, transparent);
+  background: color-mix(in srgb, var(--stage-bg) 82%, transparent);
   backdrop-filter: blur(8px);
   color: var(--stage-ink);
-  opacity: 0.85;
-  transition: opacity var(--duration) var(--ease-out);
-}
-
-.stage:hover .toolbar,
-.toolbar:focus-within {
-  opacity: 1;
 }
 
 /* Buttons in the toolbar take the stage's ink so they stay readable on its dark or light surface. */
@@ -85,10 +124,4 @@
   background: var(--stage-hover);
   border-color: var(--stage-edge);
   color: var(--stage-ink);
-}
-
-@media (pointer: coarse) {
-  .toolbar {
-    opacity: 1;
-  }
 }

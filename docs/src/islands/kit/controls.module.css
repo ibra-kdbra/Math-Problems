@@ -66,9 +66,9 @@
 }
 
 .sm {
-  min-block-size: 2.25rem;
+  min-block-size: 2.5rem;
   padding: var(--space-1) var(--space-3);
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
 }
 
 .iconOnly {
@@ -77,13 +77,24 @@
 }
 
 .sm.iconOnly {
-  inline-size: 2.25rem;
+  inline-size: 2.5rem;
+}
+
+.srOnly {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 /* ---- Fields --------------------------------------------------------------------------- */
 .field {
   display: grid;
-  gap: var(--space-1-5);
+  gap: var(--space-0-5);
   min-inline-size: 0;
 }
 
@@ -123,16 +134,23 @@
 
 .number {
   inline-size: calc(var(--chars, 5) * 1ch + 1.2rem);
-  max-inline-size: 11ch;
+  max-inline-size: 12ch;
+  min-block-size: 2rem;
   padding: var(--space-0-5) var(--space-1-5);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
   background: var(--color-surface-2);
   color: var(--color-fg);
   font-family: var(--font-mono);
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
   text-align: end;
+}
+
+@media (pointer: coarse) {
+  .number {
+    min-block-size: 2.5rem;
+  }
 }
 
 .number:hover:not(:disabled) {
@@ -162,11 +180,17 @@
   --thumb: 1.125rem;
   appearance: none;
   inline-size: 100%;
-  block-size: 1.75rem;
+  block-size: 2rem;
   margin: 0;
   background: transparent;
   cursor: pointer;
   touch-action: pan-y;
+}
+
+@media (pointer: coarse) {
+  .range {
+    block-size: 2.75rem;
+  }
 }
 
 .range:disabled {
@@ -272,7 +296,7 @@
   align-items: center;
   column-gap: var(--space-3);
   row-gap: var(--space-1);
-  min-block-size: 2.25rem;
+  min-block-size: 2.5rem;
 }
 
 .toggleRow[data-disabled] {
@@ -285,6 +309,7 @@
 
 .switch {
   position: relative;
+  /* the hit area is larger than the drawn switch */
   inline-size: 2.5rem;
   block-size: 1.5rem;
   padding: 0;
@@ -294,6 +319,12 @@
   cursor: pointer;
   touch-action: manipulation;
   transition: background-color var(--duration) var(--ease-out), border-color var(--duration) var(--ease-out);
+}
+
+.switch::after {
+  content: '';
+  position: absolute;
+  inset: -0.5rem -0.25rem;
 }
 
 .switch[aria-checked='true'] {
@@ -326,33 +357,7 @@
   cursor: pointer;
 }
 
-/* ---- Groups, transport ------------------------------------------------------------------- */
-.group {
-  min-inline-size: 0;
-  margin: 0;
-  padding: var(--space-3) var(--space-4) var(--space-4);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
-}
-
-.groupTitle {
-  padding-inline: var(--space-1-5);
-  margin-inline-start: calc(var(--space-1-5) * -1);
-  color: var(--color-fg-muted);
-  font-family: var(--font-sans);
-  font-size: var(--text-xs);
-  font-weight: 700;
-  letter-spacing: var(--tracking-wide);
-  text-transform: uppercase;
-}
-
-.groupBody {
-  display: grid;
-  gap: var(--space-3);
-  margin-block-start: var(--space-2);
-}
-
+/* ---- Button rows, transport --------------------------------------------------------------- */
 .buttonRow {
   display: flex;
   flex-wrap: wrap;
@@ -366,9 +371,69 @@
   gap: var(--space-2);
 }
 
+/* Over the stage (inside an ExplorerFrame) the controls take the stage's ink on a translucent backdrop. */
+.transport[data-floating] {
+  flex-wrap: nowrap;
+  gap: var(--space-0-5);
+}
+
+.transport[data-floating] .select {
+  padding-inline-start: var(--space-2);
+}
+
+.transport[data-floating] .button {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  color: var(--stage-ink);
+}
+
+.transport[data-floating] .button:hover:not(:disabled) {
+  border-color: var(--stage-edge);
+  background: var(--stage-hover);
+  color: var(--stage-ink);
+}
+
+.transport[data-floating] .primary,
+.transport[data-floating] .primary:hover:not(:disabled) {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+.transport[data-floating] .primary:hover:not(:disabled) {
+  background: var(--color-accent-strong);
+}
+
+.transport[data-floating] .select {
+  border-color: var(--stage-edge);
+  background: transparent;
+  color: var(--stage-ink);
+}
+
+.transport[data-floating] .selectIcon {
+  color: var(--stage-ink-muted);
+}
+
 .transportSpeed {
-  inline-size: 5.5rem;
-  margin-inline-start: auto;
+  inline-size: 5rem;
+}
+
+/* In a narrow frame the Play / Pause caption gives way to the icon (the name stays for screen readers). */
+@container explorer (max-width: 34rem) {
+  .transport .playLabel {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .transport .playButton {
+    inline-size: 2.5rem;
+    padding: 0;
+  }
 }
 
 @media (forced-colors: active) {

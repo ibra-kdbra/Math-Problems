@@ -14,6 +14,7 @@ import KitGallery from '../islands/KitGallery';
   <main id="main" class="gallery" tabindex="-1">
     <h1>Island kit gallery</h1>
     <p>Every component and hook of the explorer toolkit, live. This page is not linked from the site.</p>
+    <h2>The workbench frame and its parts</h2>
     <KitGallery client:load />
   </main>
   <SiteFooter />
@@ -32,6 +33,13 @@ import KitGallery from '../islands/KitGallery';
     font-family: var(--font-serif);
     font-size: var(--text-4xl);
     margin-block-end: var(--space-2);
+  }
+
+  h2 {
+    margin-block-end: var(--space-3);
+    color: var(--color-heading);
+    font-family: var(--font-serif);
+    font-size: var(--text-2xl);
   }
 
   p {

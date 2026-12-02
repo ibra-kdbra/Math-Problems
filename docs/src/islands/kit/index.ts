@@ -5,10 +5,12 @@
  */
 export { Button, type ButtonProps } from './Button';
 export { ControlGroup, ButtonRow } from './ControlGroup';
-export { ExplorerFrame, type ExplorerFrameProps } from './ExplorerFrame';
+export { ExplorerFrame, type ExplorerFrameProps, type HudItem, type KeyHint } from './ExplorerFrame';
 export { Formula, type FormulaProps } from './Formula';
 export { Icon, type IconName } from './Icon';
 export { Legend, type LegendItem } from './Legend';
+export { PanelSection, type PanelSectionProps } from './PanelSection';
+export { Presets, type PresetItem, type PresetsProps } from './Presets';
 export { Readout, Readouts, type ReadoutProps } from './Readout';
 export { Select, type SelectOption, type SelectProps } from './Select';
 export { Slider, type SliderProps } from './Slider';
@@ -22,6 +24,7 @@ export { useInView } from './hooks/useInView';
 export { usePageVisible } from './hooks/usePageVisible';
 export { usePlayback, type Playback, type PlaybackOptions } from './hooks/usePlayback';
 export { useReducedMotion } from './hooks/useReducedMotion';
+export { useStoredFlag } from './hooks/useStoredFlag';
 export { useSampler } from './hooks/useSampler';
 export { SERIES, useColorScheme, useThemeColors, type Theme, type ThemeColor } from './hooks/useThemeColors';
 export { useWorker, type WorkerHandle } from './hooks/useWorker';

@@ -25,10 +25,11 @@ test.describe('kit gallery', () => {
     await expect(page.locator('.katex').first()).toBeVisible();
     await expect(page.getByRole('slider', { name: 'Frequency' })).toBeVisible();
     await expect(page.getByRole('combobox', { name: 'Shape' })).toBeVisible();
+    await page.getByRole('button', { name: /^Display/ }).click(); // a closed section until opened
     await expect(page.getByRole('switch', { name: 'Thick lines' })).toBeVisible();
     await expect(page.getByRole('toolbar', { name: 'simulation playback' })).toBeVisible();
     await expect(page.getByRole('list', { name: 'Legend' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Fullscreen' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Full screen' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Save a PNG snapshot' })).toBeVisible();
     expect(await page.locator('meta[name="robots"]').getAttribute('content')).toBe('noindex');
     expect(await (await request.get('/sitemap-0.xml')).text()).not.toContain('kit-gallery');
@@ -59,7 +60,9 @@ test.describe('kit gallery', () => {
     const stage = page.getByRole('group', { name: 'Wave plot' });
     const box = (await stage.boundingBox())!;
     const surface = (await page.locator(CANVAS).boundingBox())!;
-    expect(Math.abs(surface.width / surface.height - 16 / 9)).toBeLessThan(0.05);
+    // Beside the docked panel the stage keeps at least the frame's floor height; its width is what is left.
+    expect(surface.height).toBeGreaterThanOrEqual(400);
+    expect(surface.width).toBeGreaterThan(450);
     const backing = await page.locator(CANVAS).evaluate((c: HTMLCanvasElement) => ({ w: c.width, h: c.height, dpr: window.devicePixelRatio }));
     expect(backing.w).toBe(Math.round(surface.width * Math.min(backing.dpr, 2)));
     expect(box.width).toBeGreaterThan(300);
@@ -91,6 +94,7 @@ test.describe('kit gallery', () => {
     await page.getByRole('combobox', { name: 'Shape' }).selectOption('saw');
     await expect.poll(() => canvasFingerprint(page, CANVAS)).not.toBe(afterAmp);
 
+    await page.getByRole('button', { name: /^Display/ }).click();
     const toggle = page.getByRole('switch', { name: 'Thick lines' });
     await expect(toggle).toHaveAttribute('aria-checked', 'true');
     await toggle.press('Space');
@@ -127,7 +131,7 @@ test.describe('kit gallery', () => {
   test('the loop pauses when the stage is scrolled out of view and when the tab is hidden', async ({ page }) => {
     await page.setViewportSize({ width: 1000, height: 600 });
     await ready(page);
-    await page.setViewportSize({ width: 1000, height: 300 });
+    await page.setViewportSize({ width: 1000, height: 200 });
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
     await page.waitForTimeout(400);
     const away = await frames(page);
@@ -202,15 +206,64 @@ test.describe('kit gallery', () => {
     await expect(page.getByText('168', { exact: true })).toBeVisible(); // pi(1000)
   });
 
-  test('the snapshot button saves a PNG and fullscreen toggles the stage', async ({ page }) => {
+  test('the snapshot button saves a PNG and full screen opens the workbench (stage and panel)', async ({ page }) => {
     await ready(page);
     const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Save a PNG snapshot' }).click()]);
     expect(download.suggestedFilename()).toBe('kit-gallery.png');
-    const fullscreen = page.getByRole('button', { name: 'Fullscreen' });
-    await fullscreen.click();
-    await expect.poll(() => page.evaluate(() => document.fullscreenElement?.getAttribute('aria-label') ?? '')).toBe('Wave plot');
-    await page.getByRole('button', { name: 'Exit fullscreen' }).click();
-    await expect.poll(() => page.evaluate(() => document.fullscreenElement === null)).toBe(true);
+    await page.getByRole('button', { name: 'Full screen' }).click();
+    const frame = page.locator('[data-explorer-frame]');
+    await expect(frame).toHaveAttribute('data-workbench', 'true');
+    const viewport = page.viewportSize()!;
+    const box = (await frame.boundingBox())!;
+    expect([box.width, box.height]).toEqual([viewport.width, viewport.height]);
+    await expect(page.getByRole('slider', { name: 'Frequency' })).toBeVisible();
+    await page.getByRole('button', { name: 'Exit full screen' }).click();
+    await expect(frame).not.toHaveAttribute('data-workbench', 'true');
+  });
+
+  test('the workbench has a docked, foldable panel, a HUD and a Values section', async ({ page }) => {
+    await page.setViewportSize({ width: 1200, height: 900 });
+    await ready(page);
+    const panel = page.getByRole('group', { name: 'Controls' });
+    await expect(panel).toBeVisible();
+    // Presets first, then the sections; essential open, advanced closed.
+    await expect(panel.getByRole('button', { name: 'Calm' })).toBeVisible();
+    await expect(panel.getByRole('button', { name: /^Wave/ })).toHaveAttribute('aria-expanded', 'true');
+    await expect(panel.getByRole('button', { name: /^Display/ })).toHaveAttribute('aria-expanded', 'false');
+    await expect(panel.getByRole('button', { name: /^Model/ })).toHaveAttribute('aria-expanded', 'false');
+    await expect(panel.getByRole('button', { name: /^About this model/ })).toHaveAttribute('aria-expanded', 'false');
+    await expect(panel.getByRole('button', { name: /^Keys/ })).toHaveAttribute('aria-expanded', 'false');
+    await expect(panel.getByRole('region', { name: 'Values', exact: true })).toContainText('Colour scheme');
+    // The HUD sits over the stage and hides.
+    await expect(page.getByRole('group', { name: 'Live values' })).toContainText('Phase');
+    await page.getByRole('button', { name: 'Hide live values' }).click();
+    await expect(page.getByRole('group', { name: 'Live values' })).not.toContainText('Phase');
+    await page.getByRole('button', { name: 'Show values' }).click();
+    // Fold and unfold the panel.
+    await page.getByRole('button', { name: 'Hide controls' }).click();
+    await expect(page.getByRole('slider', { name: 'Frequency' })).toBeHidden();
+    await page.getByRole('button', { name: 'Show controls' }).click();
+    await expect(page.getByRole('slider', { name: 'Frequency' })).toBeVisible();
+    // A preset moves the sliders; touching one leaves the preset.
+    await page.getByRole('button', { name: 'Busy' }).click();
+    await expect(page.getByRole('textbox', { name: 'Frequency, value' })).toHaveValue('6.0');
+    await expect(page.getByRole('button', { name: 'Busy' })).toHaveAttribute('aria-pressed', 'true');
+    await page.getByRole('textbox', { name: 'Amplitude, value' }).fill('0.2');
+    await page.getByRole('textbox', { name: 'Amplitude, value' }).press('Enter');
+    await expect(page.getByRole('button', { name: 'Busy' })).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  test('on a narrow container the panel is a bottom sheet opened by a Controls button', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await ready(page);
+    await expect(page.getByRole('slider', { name: 'Frequency' })).toBeHidden();
+    const button = page.getByRole('button', { name: 'Controls', exact: true });
+    await button.click();
+    await expect(page.getByRole('slider', { name: 'Frequency' })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('slider', { name: 'Frequency' })).toBeHidden();
+    await expect(button).toBeFocused();
   });
 
   test('controls have visible keyboard focus', async ({ page }) => {
@@ -221,8 +274,10 @@ test.describe('kit gallery', () => {
     const button = page.getByRole('button', { name: 'Pause' });
     await button.focus();
     expect(await button.evaluate((el) => getComputedStyle(el).outlineStyle)).not.toBe('none');
-    // Tab order reaches the controls in reading order: stage tools, transport, then the parameters.
-    await page.getByRole('button', { name: 'Fullscreen' }).focus();
+    // Tab order reaches the controls in reading order: stage tools, the HUD, transport, then the panel.
+    await page.getByRole('button', { name: 'Full screen' }).focus();
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('button', { name: 'Hide live values' })).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(page.getByRole('button', { name: /^(Pause|Play)$/ })).toBeFocused();
   });

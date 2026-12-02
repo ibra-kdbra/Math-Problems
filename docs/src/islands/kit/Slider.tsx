@@ -85,7 +85,11 @@ export function Slider({ label, tex, value, onChange, min, max, step = 0.01, log
               onBlur={(e) => draft !== null && commit(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') commit((e.target as HTMLInputElement).value);
-                if (e.key === 'Escape') setDraft(null);
+                if (e.key === 'Escape' && draft !== null) {
+                  // First Escape only drops the typed text; it must not also close a full-screen workbench.
+                  e.preventDefault();
+                  setDraft(null);
+                }
               }}
             />
             {unit && <span className={styles.unit}>{unit}</span>}

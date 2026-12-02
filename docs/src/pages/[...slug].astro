@@ -101,10 +101,10 @@ const crumbs = project && domain
       <div slot="lead" class="project-lead">
         <ProjectHero id={project.id} title={entry.data.title} description={entry.data.description} docId={entry.id} sourceFile={entry.filePath} />
         <ProjectFacts id={project.id} />
-        <ExploreSection id={project.id} />
       </div>
     )
   }
+  {project && <ExploreSection id={project.id} slot="wide" />}
   <Content components={{ PageMeta: PageIntro, PageTitleBlock }} />
   {project && <ProjectDetails id={project.id} slot="after" />}
 </DocsLayout>
@@ -114,6 +114,6 @@ const crumbs = project && domain
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-6);
-    margin-block-end: var(--space-8);
+    margin-block-end: var(--space-6);
   }
 </style>

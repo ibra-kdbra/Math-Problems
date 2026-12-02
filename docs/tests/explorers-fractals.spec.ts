@@ -940,7 +940,7 @@ test.describe('Mandelbrot explorer', () => {
     await openExplorer(page, MANDEL);
     const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Save a PNG snapshot' }).click()]);
     expect(download.suggestedFilename()).toBe('mandelbrot-explorer.png');
-    await expect(page.getByRole('button', { name: 'Fullscreen' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Full screen' })).toBeVisible();
   });
 
   for (const scheme of ['light', 'dark'] as const) {

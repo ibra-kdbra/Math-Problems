@@ -6,10 +6,11 @@ import { useEffect, useRef, useState } from 'react';
 import {
   Button,
   ButtonRow,
-  ControlGroup,
   ExplorerFrame,
   Formula,
   Legend,
+  PanelSection,
+  Presets,
   Readout,
   Readouts,
   SERIES,
@@ -27,6 +28,12 @@ import {
   useWorker,
 } from './kit';
 
+const PRESETS = [
+  { id: 'calm', label: 'Calm', hint: 'Two slow sine waves.', freq: 1.5, amp: 0.5, wave: 'sine' },
+  { id: 'busy', label: 'Busy', hint: 'Six cycles, large amplitude.', freq: 6, amp: 0.9, wave: 'sine' },
+  { id: 'saw', label: 'Sawtooth', hint: 'A ramp instead of a sine.', freq: 2, amp: 0.6, wave: 'saw' },
+] as const;
+
 const SPEC = { ink: '--stage-ink', a: SERIES[0], b: SERIES[1], grid: '--stage-grid' } as const;
 
 export default function KitGallery() {
@@ -34,6 +41,7 @@ export default function KitGallery() {
   const [amp, setAmp] = useState(0.6);
   const [wave, setWave] = useState<'sine' | 'saw'>('sine');
   const [trails, setTrails] = useState(true);
+  const [preset, setPreset] = useState<(typeof PRESETS)[number]['id'] | null>(null);
   const [limit, setLimit] = useState(1_000_000);
   const [primes, setPrimes] = useState<number | null>(null);
   const playback = usePlayback({ autoplay: true });
@@ -93,14 +101,18 @@ export default function KitGallery() {
   return (
     <ExplorerFrame
       title="Kit gallery"
-      summary="Every component of the island toolkit with live state."
-      formulas={<Formula display tex={String.raw`y(t) = A \sin\!\left(2\pi f\,x + \varphi(t)\right),\qquad \norm{\mathbf v}^2 = \sum_i v_i^2`} />}
+      summary="Every component of the island toolkit, live."
+      formulas={<Formula tex={String.raw`y(t) = A \sin\!\left(2\pi f\,x + \varphi(t)\right),\qquad \norm{\mathbf v}^2 = \sum_i v_i^2`} />}
       stage={
         <Stage label="Wave plot" aspect="16 / 9" narrowAspect="4 / 3" containerRef={stageRef} snapshotName="kit-gallery" overlay={reduced ? 'Reduced motion: paused until you press Play.' : undefined}>
           <canvas ref={ref} role="img" aria-label="Two travelling waves" data-testid="gallery-canvas" />
         </Stage>
       }
       transport={<Transport playing={playback.playing} onPlayPause={playback.toggle} onStep={() => { phase.current += 0.2; draw(); }} onReset={() => { phase.current = 0; draw(); }} speed={playback.speed} onSpeedChange={playback.setSpeed} />}
+      hud={[
+        { label: 'Phase', value: sampled.phase % (2 * Math.PI), decimals: 2, unit: 'rad' },
+        { label: 'Frames drawn', value: String(sampled.frames) },
+      ]}
       legend={
         <Legend
           items={[
@@ -109,33 +121,49 @@ export default function KitGallery() {
           ]}
         />
       }
-      readouts={
-        <Readouts>
-          <Readout label="Phase" tex="\varphi" value={sampled.phase % (2 * Math.PI)} decimals={2} unit="rad" />
-          <Readout label="Frames drawn" value={String(sampled.frames)} />
-          <Readout label="Colour scheme" value={scheme} />
-          <Readout label="Primes below n" value={primes === null ? 'not computed' : primes.toLocaleString('en-GB')} />
-        </Readouts>
-      }
       controls={
         <>
-          <ControlGroup title="Wave">
-            <Slider label="Frequency" tex="f" value={freq} onChange={setFreq} min={0.5} max={6} step={0.1} unit="cycles" />
-            <Slider label="Amplitude" tex="A" value={amp} onChange={setAmp} min={0.05} max={1} step={0.01} hint="Fraction of the stage height." />
-            <Select label="Shape" value={wave} onChange={setWave} options={[{ value: 'sine', label: 'Sine' }, { value: 'saw', label: 'Sawtooth' }]} />
+          <Presets
+            items={PRESETS.map(({ id, label, hint }) => ({ id, label, hint }))}
+            value={preset}
+            onChange={(id) => {
+              const p = PRESETS.find((x) => x.id === id)!;
+              setPreset(id);
+              setFreq(p.freq);
+              setAmp(p.amp);
+              setWave(p.wave);
+            }}
+          />
+          <PanelSection title="Wave">
+            <Slider label="Frequency" tex="f" value={freq} onChange={(v) => { setPreset(null); setFreq(v); }} min={0.5} max={6} step={0.1} unit="cycles" />
+            <Slider label="Amplitude" tex="A" value={amp} onChange={(v) => { setPreset(null); setAmp(v); }} min={0.05} max={1} step={0.01} hint="Fraction of the stage height." />
+            <Select label="Shape" value={wave} onChange={(v) => { setPreset(null); setWave(v); }} options={[{ value: 'sine', label: 'Sine' }, { value: 'saw', label: 'Sawtooth' }]} />
+          </PanelSection>
+          <PanelSection title="Display" defaultOpen={false} summary={trails ? 'thick' : 'thin'}>
             <Toggle label="Thick lines" checked={trails} onChange={setTrails} />
-          </ControlGroup>
-          <ControlGroup title="Web Worker">
+          </PanelSection>
+          <PanelSection title="Web Worker">
             <Slider label="Sieve limit" value={limit} onChange={setLimit} min={1000} max={20_000_000} step={1000} log decimals={0} />
             <ButtonRow>
               <Button onClick={() => worker.request<{ primes: number }>({ n: limit }).then((r) => setPrimes(r.primes))} disabled={!worker.ready}>
                 Count primes
               </Button>
             </ButtonRow>
-          </ControlGroup>
+          </PanelSection>
         </>
       }
-      footer={<p>Footer notes and references go here.</p>}
+      readouts={
+        <Readouts>
+          <Readout label="Colour scheme" value={scheme} />
+          <Readout label="Primes below n" value={primes === null ? 'not computed' : primes.toLocaleString('en-GB')} />
+        </Readouts>
+      }
+      model={<Formula display tex={String.raw`y(t) = A \sin\!\left(2\pi f\,x + \varphi(t)\right)`} />}
+      about="A frame, a stage, transport and a panel, as every explorer uses them. Edit this page to try a component."
+      keys={[
+        { keys: 'Space', action: 'Play or pause' },
+        { keys: 'F', action: 'Full screen' },
+      ]}
     />
   );
 }

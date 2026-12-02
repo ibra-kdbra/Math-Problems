@@ -199,7 +199,7 @@ function drawEquilibria(ctx: CanvasRenderingContext2D, project: Project, params:
   if (eq) {
     points.push({ label: 'C₊', at: eq[0]! }, { label: 'C₋', at: eq[1]! });
   }
-  ctx.font = '600 11px Inter Variable, Inter, system-ui, sans-serif';
+  ctx.font = '600 12px Inter Variable, Inter, system-ui, sans-serif';
   ctx.textBaseline = 'middle';
   for (const { label, at } of points) {
     const p = project(at[0], at[1], at[2]);
@@ -228,7 +228,7 @@ function drawTriad(ctx: CanvasRenderingContext2D, view: View, colors: SceneColor
     ['y', 0, 1, 0],
     ['z', 0, 0, 1],
   ];
-  ctx.font = '600 11px JetBrains Mono Variable, ui-monospace, monospace';
+  ctx.font = '600 12px JetBrains Mono Variable, ui-monospace, monospace';
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'center';
   ctx.lineWidth = 1.4;

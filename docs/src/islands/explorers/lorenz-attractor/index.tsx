@@ -6,11 +6,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import {
   Button,
-  ButtonRow,
-  ControlGroup,
   ExplorerFrame,
   Formula,
   Legend,
+  PanelSection,
+  Presets,
   Readout,
   Readouts,
   SERIES,
@@ -34,7 +34,6 @@ import {
   equilibria,
   hopfRho,
   integrate,
-  regime,
   type LorenzParams,
 } from './lorenz';
 import styles from './lorenz.module.css';
@@ -42,16 +41,16 @@ import { DEFAULT_VIEW, drawScene, type View } from './scene';
 import { SeparationChart } from './SeparationChart';
 
 export const meta: ExplorerMeta = {
-  title: 'Lorenz attractor explorer',
-  summary:
-    'Integrate the Lorenz equations with the classical Runge-Kutta method. Start several trajectories a hair apart, change sigma, rho and beta, and rotate the attractor in 3D.',
+  title: 'Lorenz explorer',
+  summary: 'Start trajectories a hair apart and watch them separate: sensitive dependence on initial conditions, in 3D.',
   aspect: '4 / 3',
 };
 
 interface Preset {
   id: string;
   name: string;
-  note: string;
+  /** One short sentence shown under the chips while the preset is selected. */
+  hint: string;
   params: LorenzParams;
   start: [number, number, number];
   spread: number;
@@ -61,8 +60,8 @@ interface Preset {
 const PRESETS: Preset[] = [
   {
     id: 'classic',
-    name: 'Classic chaos',
-    note: 'σ = 10, ρ = 28, β = 8/3: the strange attractor. Four trajectories start 0.001 apart.',
+    name: 'Classic',
+    hint: 'The strange attractor: σ = 10, ρ = 28, β = 8/3.',
     params: CLASSIC,
     start: [1, 1, 1],
     spread: 0.001,
@@ -70,8 +69,8 @@ const PRESETS: Preset[] = [
   },
   {
     id: 'periodic',
-    name: 'Periodic window',
-    note: 'ρ = 100.5: inside the chaotic range a stable periodic orbit; the trajectories stay together.',
+    name: 'Periodic',
+    hint: 'ρ = 100.5: a stable periodic orbit inside the chaotic range.',
     params: { sigma: 10, rho: 100.5, beta: 8 / 3 },
     start: [1, 1, 1],
     spread: 0.001,
@@ -79,8 +78,8 @@ const PRESETS: Preset[] = [
   },
   {
     id: 'transient',
-    name: 'Transient chaos',
-    note: 'ρ = 21: chaotic for about 70 time units, then every trajectory settles at a wing centre.',
+    name: 'Transient',
+    hint: 'ρ = 21: chaotic for about 70 time units, then it settles.',
     params: { sigma: 10, rho: 21, beta: 8 / 3 },
     start: [1, 1, 1],
     spread: 0.01,
@@ -109,6 +108,14 @@ const PREROLL = 14;
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 const fmt = (v: number, digits = 2) => (Number.isFinite(v) ? v.toFixed(digits) : '–');
 
+/** One short phrase for the Values list (lorenz.ts `regime` has the long form). */
+function regimeLabel(p: LorenzParams): string {
+  if (p.rho < 1) return 'Decays to O';
+  const hopf = hopfRho(p);
+  if (Number.isNaN(hopf) || p.rho < hopf) return 'Settles at C±';
+  return 'Chaotic or periodic';
+}
+
 export default function LorenzExplorer(_props: ExplorerProps) {
   const first = PRESETS[0]!;
   const [params, setParams] = useState<LorenzParams>(first.params);
@@ -121,7 +128,6 @@ export default function LorenzExplorer(_props: ExplorerProps) {
   const [autoRotate, setAutoRotate] = useState(true);
   const [nonce, setNonce] = useState(0);
   const playback = usePlayback({ autoplay: true });
-  const paused = !playback.playing;
 
   const stageRef = useRef<HTMLDivElement | null>(null);
   const { ref: canvasRef, get2d, metricsRef, metrics } = useHiDPICanvas();
@@ -326,7 +332,7 @@ export default function LorenzExplorer(_props: ExplorerProps) {
   const div = divergence(params);
   const series = useMemo(() => Array.from({ length: count }, (_, i) => i), [count]);
 
-  const equations = String.raw`\begin{aligned}\dot x &= \sigma\,(y - x)\\ \dot y &= x\,(\rho - z) - y\\ \dot z &= x y - \beta z\end{aligned}`;
+  const equations = String.raw`\dot x = \sigma\,(y - x),\qquad \dot y = x\,(\rho - z) - y,\qquad \dot z = x y - \beta z`;
   const derived = [
     String.raw`\nabla\!\cdot\!\mathbf f = -(\sigma + 1 + \beta) = ${fmt(div)}`,
     eq
@@ -341,29 +347,8 @@ export default function LorenzExplorer(_props: ExplorerProps) {
     <ExplorerFrame
       title={meta.title}
       summary={meta.summary}
-      formulas={
-        <>
-          <div className={styles.formulaStack}>
-            <p className={styles.formulaCaption}>Equations</p>
-            <Formula tex={equations} display />
-          </div>
-          <div className={styles.formulaStack}>
-            <p className={styles.formulaCaption}>For σ = {fmt(params.sigma)}, ρ = {fmt(params.rho)}, β = {fmt(params.beta, 3)}</p>
-            {derived.map((tex) => (
-              <Formula key={tex} tex={tex} />
-            ))}
-          </div>
-        </>
-      }
       stage={
-        <Stage
-          label="Lorenz attractor, three-dimensional view with several trajectories"
-          containerRef={stageRef}
-          aspect="4 / 3"
-          narrowAspect="1 / 1"
-          snapshotName="lorenz-attractor"
-          overlay={paused && !ticking ? 'Paused: press Play to animate.' : undefined}
-        >
+        <Stage label="Lorenz attractor, three-dimensional view with several trajectories" containerRef={stageRef} aspect="4 / 3" narrowAspect="1 / 1" snapshotName="lorenz-attractor">
           <canvas
             ref={canvasRef}
             className={styles.canvas}
@@ -390,50 +375,31 @@ export default function LorenzExplorer(_props: ExplorerProps) {
           subject="simulation"
         />
       }
+      hud={[
+        { label: 'Time', value: sample.t, decimals: 2 },
+        { label: 'Separation', value: sample.d, decimals: 4 },
+        { label: 'log₁₀ separation', value: Math.log10(sample.d), decimals: 2 },
+      ]}
+      formulas={<Formula tex={equations} />}
       legend={
         <Legend
           label="Trajectories"
-          items={series.map((i) => ({
-            color: `var(${SERIES[i]})`,
-            label: i === 0 ? 'Trajectory 1 (reference)' : `Trajectory ${i + 1}, start offset ${(i * spread).toPrecision(2)}`,
-          }))}
+          items={series.map((i) => ({ color: `var(${SERIES[i]})`, label: i === 0 ? 'Trajectory 1 (reference)' : `Trajectory ${i + 1}` }))}
         />
-      }
-      readouts={
-        <>
-          <Readouts label="Live values">
-            <Readout label="Time" tex="t" value={sample.t} decimals={2} unit="time units" />
-            <Readout label="Separation" tex="d" value={sample.d} decimals={4} note={`closest pair, trajectories ${sample.i + 1} and ${sample.j + 1}; log₁₀ d = ${fmt(Math.log10(sample.d), 2)}`} />
-            <Readout label="Position of trajectory 1" wide value={`(${fmt(sample.x, 2)}, ${fmt(sample.y, 2)}, ${fmt(sample.z, 2)})`} note={regime(params)} />
-          </Readouts>
-          <div className={styles.chartBlock}>
-            <p className={styles.chartTitle}>Separation of the two closest trajectories against time, log scale</p>
-            <SeparationChart simRef={simRef} paramsRef={paramsRef} drawRef={chartDraw} />
-          </div>
-        </>
       }
       controls={
         <>
-          <ControlGroup title="Presets">
-            <div className={styles.presets} role="group" aria-label="Presets">
-              {PRESETS.map((p) => (
-                <button key={p.id} type="button" className={styles.presetButton} aria-pressed={preset === p.id} onClick={() => applyPreset(p)}>
-                  <span className={styles.presetName}>{p.name}</span>
-                  <span className={styles.presetNote}>{p.note}</span>
-                </button>
-              ))}
-            </div>
-          </ControlGroup>
-          <ControlGroup title="Parameters">
+          <Presets
+            items={PRESETS.map(({ id, name, hint }) => ({ id, label: name, hint }))}
+            value={preset}
+            onChange={(id) => applyPreset(PRESETS.find((p) => p.id === id)!)}
+          />
+          <PanelSection title="Parameters">
             <Slider label="Prandtl number" tex="\sigma" value={params.sigma} onChange={changeParam('sigma')} min={0.5} max={30} step={0.01} />
             <Slider label="Rayleigh number" tex="\rho" value={params.rho} onChange={changeParam('rho')} min={0} max={150} step={0.01} />
             <Slider label="Geometry factor" tex="\beta" value={params.beta} onChange={changeParam('beta')} min={0.2} max={8} step={0.01} />
-          </ControlGroup>
-          <ControlGroup title="Integration and trails">
-            <Slider label="Step size" tex="h" value={dt} onChange={setDt} min={0.001} max={0.05} step={0.001} log decimals={3} unit="time units" hint="Runge-Kutta 4. Large steps make the trail polygonal and eventually inaccurate." />
-            <Slider label="Trail length" value={trail} onChange={setTrail} min={1} max={30} step={0.5} decimals={1} unit="time units" />
-          </ControlGroup>
-          <ControlGroup title="Trajectories">
+          </PanelSection>
+          <PanelSection title="Trajectories" defaultOpen={false} summary={`${count} × ${spread.toPrecision(1)}`}>
             <Slider
               label="Number of trajectories"
               value={count}
@@ -460,10 +426,10 @@ export default function LorenzExplorer(_props: ExplorerProps) {
               step={0.001}
               log
               decimals={6}
-              hint="Distance between neighbouring starts. Changing it restarts the run."
+              hint="Changing it restarts the run."
             />
-          </ControlGroup>
-          <ControlGroup title="View">
+          </PanelSection>
+          <PanelSection title="View" defaultOpen={false}>
             <Toggle label="Rotate slowly" checked={autoRotate} onChange={setAutoRotate} />
             <div className={styles.viewPad} role="group" aria-label="Rotate and zoom">
               <Button icon="arrow-left" label="Rotate left" onClick={() => nudge(-0.15, 0)} />
@@ -474,25 +440,52 @@ export default function LorenzExplorer(_props: ExplorerProps) {
               <Button icon="zoom-out" label="Zoom out" onClick={() => nudge(0, 0, 1 / 1.25)} />
               <Button icon="reset" label="Reset the view" onClick={resetView} />
             </div>
-            <ButtonRow>
-              <Button size="sm" onClick={() => restart()}>
-                Restart trajectories
-              </Button>
-            </ButtonRow>
-          </ControlGroup>
+          </PanelSection>
+          <PanelSection title="Integration" defaultOpen={false} summary={`h = ${dt.toFixed(3)}`}>
+            <Slider label="Step size" tex="h" value={dt} onChange={setDt} min={0.001} max={0.05} step={0.001} log decimals={3} unit="time units" hint="Large steps make the trail polygonal and inaccurate." />
+            <Slider label="Trail length" value={trail} onChange={setTrail} min={1} max={30} step={0.5} decimals={1} unit="time units" />
+          </PanelSection>
         </>
       }
-      footer={
+      readouts={
         <>
-          <p>
-            Method: classical Runge-Kutta, <Formula tex={String.raw`\mathbf y_{n+1} = \mathbf y_n + \tfrac{h}{6}(\mathbf k_1 + 2\mathbf k_2 + 2\mathbf k_3 + \mathbf k_4)`} />, as in the project&rsquo;s C++ program. Trajectory 1 is drawn on top;
-            the dashed line in the chart is <Formula tex={String.raw`d_0 e^{\lambda t}`} /> with <Formula tex={String.raw`\lambda \approx 0.906`} />, valid for the classic parameters.
-          </p>
-          <p>
-            Drag to rotate, scroll or pinch to zoom, double-click to reset. With the canvas focused: <kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd> rotate, <kbd>+</kbd> <kbd>-</kbd> zoom, <kbd>0</kbd> reset, <kbd>Space</kbd> play or pause, <kbd>F</kbd> fullscreen.
-          </p>
+          <Readouts label="More values">
+            <Readout label="Trajectory 1" value={`(${fmt(sample.x, 1)}, ${fmt(sample.y, 1)}, ${fmt(sample.z, 1)})`} />
+            <Readout label="Closest pair" value={`${sample.i + 1} and ${sample.j + 1}`} />
+            <Readout label="Regime" value={regimeLabel(params)} />
+          </Readouts>
+          <figure className={styles.chartBlock}>
+            <figcaption className={styles.chartTitle}>log₁₀ of the closest separation against time</figcaption>
+            <SeparationChart simRef={simRef} paramsRef={paramsRef} drawRef={chartDraw} />
+          </figure>
         </>
       }
+      model={
+        <>
+          <div className={styles.formulaRow} role="group" aria-label="Formula" tabIndex={0}>
+            <Formula tex={String.raw`\begin{aligned}\dot x &= \sigma\,(y - x)\\ \dot y &= x\,(\rho - z) - y\\ \dot z &= x y - \beta z\end{aligned}`} display />
+          </div>
+          <p className={styles.formulaCaption}>
+            For σ = {fmt(params.sigma)}, ρ = {fmt(params.rho)}, β = {fmt(params.beta, 3)}
+          </p>
+          {derived.map((tex) => (
+            <div key={tex} className={styles.formulaRow} role="group" aria-label="Formula" tabIndex={0}>
+              <Formula tex={tex} />
+            </div>
+          ))}
+        </>
+      }
+      about="Convection in a fluid layer, reduced to three coupled equations. Nearby trajectories separate exponentially, at rate λ ≈ 0.906 for the classic parameters (the dashed line in the chart), until they fill the attractor. The integrator is classical fourth-order Runge-Kutta, as in the C++ project."
+      keys={[
+        { keys: 'Drag', action: 'Rotate' },
+        { keys: ['Scroll', 'Pinch'], action: 'Zoom' },
+        { keys: 'Double-click', action: 'Reset the view' },
+        { keys: ['←', '→', '↑', '↓'], action: 'Rotate (canvas focused)' },
+        { keys: ['+', '-'], action: 'Zoom' },
+        { keys: '0', action: 'Reset the view' },
+        { keys: 'Space', action: 'Play or pause' },
+        { keys: 'F', action: 'Full screen' },
+      ]}
     />
   );
 }

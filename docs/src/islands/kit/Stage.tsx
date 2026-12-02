@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState, type RefObject, type ReactNode } from 'react';
 import { Button } from './Button';
+import { useFrame } from './frameContext';
 import styles from './stage.module.css';
 
 export interface StageProps {
@@ -17,7 +18,13 @@ export interface StageProps {
   toolbar?: ReactNode;
   /** Content drawn over the surface, for example a hint or a status chip. */
   overlay?: ReactNode;
-  /** Hide the fullscreen / snapshot buttons. */
+  /**
+   * What a finger does on the stage. 'scroll' (default): a vertical swipe scrolls the page, horizontal drags and
+   * two-finger gestures reach the explorer, and everything reaches it in the full-screen workbench. 'capture':
+   * the stage always takes every touch (use only when the picture is a drawing surface, and say so in the hint).
+   */
+  touch?: 'scroll' | 'capture';
+  /** Hide the full-screen / snapshot buttons. */
   fullscreen?: boolean;
   snapshot?: boolean;
   /** File name (without extension) of the PNG snapshot. */
@@ -79,9 +86,10 @@ async function snapshotOf(stage: HTMLElement, override?: () => HTMLCanvasElement
 
 /**
  * The drawing area of an explorer: a figure with a reserved aspect ratio (no layout shift), a
- * fullscreen button and a PNG snapshot button. Put a canvas or SVG inside and size it to 100%.
- * Fullscreen uses the Fullscreen API on the stage only; Esc leaves it. The snapshot is composited
- * on the stage's background colour so it looks the same in light and dark themes.
+ * full-screen button and a PNG snapshot button. Put a canvas or SVG inside and size it to 100%.
+ * Inside an <ExplorerFrame> the full-screen button (and F) open the whole workbench, stage and controls
+ * panel together; on its own the stage uses the Fullscreen API. The snapshot is composited on the
+ * stage's background colour so it looks the same in light and dark themes.
  */
 export function Stage({
   label,
@@ -91,6 +99,7 @@ export function Stage({
   children,
   toolbar,
   overlay,
+  touch = 'scroll',
   fullscreen = true,
   snapshot = true,
   snapshotName = 'explorer',
@@ -100,6 +109,7 @@ export function Stage({
 }: StageProps) {
   const ref = useRef<HTMLDivElement | null>(null);
   const id = useId();
+  const frame = useFrame();
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [canFullscreen, setCanFullscreen] = useState(false);
   const [status, setStatus] = useState('');
@@ -111,7 +121,12 @@ export function Stage({
     return () => document.removeEventListener('fullscreenchange', onChange);
   }, []);
 
-  const toggleFullscreen = useCallback(async () => {
+  const toggleFullscreen = useCallback(async (opener?: HTMLElement | null) => {
+    // Inside an <ExplorerFrame> the stage goes full screen together with the controls panel.
+    if (frame) {
+      frame.toggleWorkbench(opener ?? (document.activeElement as HTMLElement | null));
+      return;
+    }
     const el = ref.current;
     if (!el) return;
     try {
@@ -120,7 +135,7 @@ export function Stage({
     } catch {
       setStatus('Fullscreen is not available here.');
     }
-  }, []);
+  }, [frame]);
 
   const takeSnapshot = useCallback(async () => {
     const el = ref.current;
@@ -140,6 +155,7 @@ export function Stage({
     }
   }, [getSnapshot, snapshotName]);
 
+  const on = frame ? frame.workbench : isFullscreen;
   return (
     <div
       ref={(el) => {
@@ -151,6 +167,8 @@ export function Stage({
       aria-label={label}
       aria-describedby={`${id}-status`}
       data-fullscreen={isFullscreen || undefined}
+      data-framed={frame ? '' : undefined}
+      data-workbench={frame?.workbench ? '' : undefined}
       onKeyDown={(e) => {
         const target = e.target as HTMLElement;
         if (e.key.toLowerCase() === 'f' && !e.ctrlKey && !e.metaKey && !e.altKey && !/^(INPUT|SELECT|TEXTAREA)$/.test(target.tagName)) {
@@ -160,18 +178,20 @@ export function Stage({
       }}
       style={{ ['--stage-aspect' as string]: aspect, ['--stage-aspect-narrow' as string]: narrowAspect ?? aspect, ['--stage-max-height' as string]: maxHeight ?? '78vh' }}
     >
-      <div className={styles.surface}>{children}</div>
+      <div className={styles.surface} data-touch={touch}>
+        {children}
+      </div>
       {overlay && <div className={styles.overlay}>{overlay}</div>}
       <div className={styles.toolbar} role="toolbar" aria-label={`${label}: tools`}>
         {toolbar}
         {snapshot && <Button size="sm" variant="ghost" icon="camera" label="Save a PNG snapshot" onClick={takeSnapshot} />}
-        {fullscreen && canFullscreen && (
+        {fullscreen && (frame || canFullscreen) && (
           <Button
             size="sm"
             variant="ghost"
-            icon={isFullscreen ? 'fullscreen-exit' : 'fullscreen'}
-            label={isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
-            onClick={toggleFullscreen}
+            icon={on ? 'fullscreen-exit' : 'fullscreen'}
+            label={on ? 'Exit full screen' : 'Full screen'}
+            onClick={(e) => void toggleFullscreen(e.currentTarget)}
             aria-keyshortcuts="F"
           />
         )}

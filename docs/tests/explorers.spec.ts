@@ -18,7 +18,16 @@ async function openExplorer(page: Page) {
   await expect(page.locator(CANVAS)).toBeVisible();
 }
 
-const readout = (page: Page, label: string) => page.locator('dl dt', { hasText: label }).locator('xpath=following-sibling::dd[1]//*[@data-testid="readout-value"]');
+/** A live value of the HUD (or the Values section) by its exact label. */
+const readout = (page: Page, label: string) => page.locator('dl dt', { hasText: new RegExp(`^${label}$`) }).locator('xpath=following-sibling::dd[1]//*[@data-testid="readout-value"]');
+
+/** Opens a panel section (they start closed unless essential) and returns its button. */
+async function openSection(page: Page, name: string) {
+  const button = page.getByRole('button', { name: new RegExp(`^${name}`) }).first();
+  if ((await button.getAttribute('aria-expanded')) === 'false') await button.click();
+  await expect(button).toHaveAttribute('aria-expanded', 'true');
+  return button;
+}
 
 test.describe('explorer registry', () => {
   test('an explorer is hydrated only when it scrolls into view and loads as its own chunk', async ({ page }) => {
@@ -37,7 +46,7 @@ test.describe('explorer registry', () => {
     const dist = join(process.cwd(), 'dist', '_astro');
     const holders = readdirSync(dist)
       .filter((f) => f.endsWith('.js'))
-      .filter((f) => readFileSync(join(dist, f), 'utf8').includes('Lorenz attractor explorer'));
+      .filter((f) => readFileSync(join(dist, f), 'utf8').includes('Lorenz explorer'));
     expect(holders.length).toBeGreaterThan(0);
     expect(holders.some((f) => f.startsWith('ExplorerHost'))).toBe(false);
     for (const f of holders) expect(scripts.some((s) => s.endsWith(f))).toBe(true);
@@ -48,8 +57,8 @@ test.describe('explorer registry', () => {
     const page = await context.newPage();
     await page.goto(PAGE);
     const skeleton = page.locator('[data-explorer-skeleton]');
-    await expect(skeleton).toContainText('Lorenz attractor explorer');
-    await expect(skeleton).toContainText('classical Runge-Kutta');
+    await expect(skeleton).toContainText('Lorenz explorer');
+    await expect(skeleton).toContainText('sensitive dependence');
     await expect(skeleton.getByRole('img', { name: /Lorenz attractor, front view/ })).toBeVisible();
     await expect(skeleton.locator('polyline')).not.toHaveCount(0);
     await expect(skeleton).toContainText('needs JavaScript');
@@ -80,7 +89,7 @@ test.describe('Lorenz explorer', () => {
   test('renders, animates and logs no errors', async ({ page }) => {
     const errors = watchErrors(page);
     await openExplorer(page);
-    await expect(page.getByRole('heading', { level: 3, name: 'Lorenz attractor explorer' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 3, name: 'Lorenz explorer' })).toBeVisible();
     await expect(page.locator('[data-explorer-frame] .katex').first()).toBeVisible();
     await expect.poll(() => canvasHasInk(page, CANVAS, 500)).toBe(true);
     const t0 = parseFloat((await readout(page, 'Time').textContent()) ?? '0');
@@ -88,11 +97,15 @@ test.describe('Lorenz explorer', () => {
     expect(errors).toEqual([]);
   });
 
-  test('canvas is sharp and keeps its aspect ratio', async ({ page }) => {
+  test('canvas is sharp and the stage is the hero beside a docked panel', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await openExplorer(page);
     const box = (await page.locator(CANVAS).boundingBox())!;
-    expect(Math.abs(box.width / box.height - 4 / 3)).toBeLessThan(0.05);
+    const panel = (await page.getByRole('group', { name: 'Controls' }).boundingBox())!;
+    expect(box.width).toBeGreaterThan(panel.width * 1.8);
+    expect(box.height).toBeGreaterThan(380);
+    expect(panel.x).toBeGreaterThan(box.x + box.width - 2); // docked at the right of the stage
+    expect(Math.abs(panel.height - box.height)).toBeLessThan(4); // as tall as the stage
     const px = await page.locator(CANVAS).evaluate((c: HTMLCanvasElement) => c.width);
     expect(px).toBe(Math.round(box.width * Math.min(await page.evaluate(() => devicePixelRatio), 2)));
   });
@@ -103,19 +116,24 @@ test.describe('Lorenz explorer', () => {
     await page.getByRole('button', { name: 'Restart the simulation' }).click();
     for (let i = 0; i < 6; i++) await page.getByRole('button', { name: 'Step the simulation forward' }).click();
     const before = await canvasFingerprint(page, CANVAS);
-    const eq = await page.locator('[data-explorer-frame] [class*="formulas"]').innerText();
-    expect(eq).toContain('10.00');
+    const strip = await page.locator('[data-explorer-frame] [class*="caption"]').innerText();
+    expect(strip).toContain('σ');
+    await openSection(page, 'Model');
+    const model = page.getByRole('region', { name: 'Model', exact: true });
+    expect(await model.innerText()).toContain('10.00');
 
     const rho = page.getByRole('textbox', { name: 'Rayleigh number, value' });
     await rho.fill('45');
     await rho.press('Enter');
     await expect(page.getByRole('slider', { name: 'Rayleigh number' })).toHaveValue('45');
-    await expect(page.locator('[data-explorer-frame] [class*="formulas"]')).toContainText('45.00');
-    await expect(page.locator('[data-explorer-frame] [class*="formulas"]')).toContainText('44.00'); // z of C+- is rho - 1
-    await expect(page.locator('[data-explorer-frame] [class*="formulas"]')).toContainText('10.83'); // sqrt(beta (rho - 1))
+    await expect(model).toContainText('45.00');
+    await expect(model).toContainText('44.00'); // z of C+- is rho - 1
+    await expect(model).toContainText('10.83'); // sqrt(beta (rho - 1))
     await page.getByRole('button', { name: 'Step the simulation forward' }).click();
     await expect.poll(() => canvasFingerprint(page, CANVAS)).not.toBe(before);
 
+    await openSection(page, 'Trajectories');
+    await openSection(page, 'Integration');
     for (const name of ['Prandtl number', 'Geometry factor', 'Step size', 'Trail length', 'Number of trajectories', 'Initial separation']) {
       await expect(page.getByRole('slider', { name })).toBeVisible();
     }
@@ -123,18 +141,18 @@ test.describe('Lorenz explorer', () => {
 
   test('presets set the parameters', async ({ page }) => {
     await openExplorer(page);
-    await page.getByRole('button', { name: /Periodic window/ }).click();
+    await page.getByRole('button', { name: /^Periodic/ }).click();
     await expect(page.getByRole('textbox', { name: 'Rayleigh number, value' })).toHaveValue('100.50');
-    await expect(page.getByRole('button', { name: /Periodic window/ })).toHaveAttribute('aria-pressed', 'true');
-    await page.getByRole('button', { name: /Transient chaos/ }).click();
+    await expect(page.getByRole('button', { name: /^Periodic/ })).toHaveAttribute('aria-pressed', 'true');
+    await page.getByRole('button', { name: /^Transient/ }).click();
     await expect(page.getByRole('textbox', { name: 'Rayleigh number, value' })).toHaveValue('21.00');
-    await page.getByRole('button', { name: /Classic chaos/ }).click();
+    await page.getByRole('button', { name: /^Classic/ }).click();
     await expect(page.getByRole('textbox', { name: 'Rayleigh number, value' })).toHaveValue('28.00');
     await expect(page.getByRole('textbox', { name: 'Geometry factor, value' })).toHaveValue('2.67');
     // Editing a parameter leaves the preset.
     await page.getByRole('textbox', { name: 'Prandtl number, value' }).fill('12');
     await page.getByRole('textbox', { name: 'Prandtl number, value' }).press('Enter');
-    await expect(page.getByRole('button', { name: /Classic chaos/ })).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.getByRole('button', { name: /^Classic/ })).toHaveAttribute('aria-pressed', 'false');
   });
 
   test('nearby trajectories separate: the divergence readout grows from its starting value', async ({ page }) => {
@@ -147,6 +165,7 @@ test.describe('Lorenz explorer', () => {
   test('drag rotates, the wheel and buttons zoom, the keyboard works', async ({ page }) => {
     await openExplorer(page);
     await page.getByRole('button', { name: 'Pause' }).click();
+    await openSection(page, 'View');
     await page.getByRole('switch', { name: 'Rotate slowly' }).click();
     await page.waitForTimeout(100);
     const canvas = page.locator(CANVAS);
@@ -200,6 +219,7 @@ test.describe('Lorenz explorer', () => {
     await setTheme(page, 'light');
     await openExplorer(page);
     await page.getByRole('button', { name: 'Pause' }).click();
+    await openSection(page, 'View');
     await page.getByRole('switch', { name: 'Rotate slowly' }).click();
     const light = await canvasFingerprint(page, CANVAS);
     await page.locator('[data-theme-toggle]').click();
@@ -254,6 +274,152 @@ test.describe('Lorenz explorer', () => {
     await openExplorer(page);
     const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Save a PNG snapshot' }).click()]);
     expect(download.suggestedFilename()).toBe('lorenz-attractor.png');
-    await expect(page.getByRole('button', { name: 'Fullscreen' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Full screen' })).toBeVisible();
+  });
+});
+
+test.describe('workbench frame (Lorenz)', () => {
+  test.use({ viewport: { width: 1280, height: 900 } });
+
+  test('the panel folds to a rail, unfolds, and the choice is remembered', async ({ page }) => {
+    await openExplorer(page);
+    const panel = page.getByRole('group', { name: 'Controls' });
+    await expect(panel.getByRole('slider', { name: 'Rayleigh number' })).toBeVisible();
+    const open = (await panel.boundingBox())!.width;
+    await page.getByRole('button', { name: 'Hide controls' }).click();
+    await expect(page.getByRole('slider', { name: 'Rayleigh number' })).toBeHidden();
+    await expect.poll(async () => (await panel.boundingBox())!.width).toBeLessThan(open / 3);
+    await expect(page.getByRole('button', { name: 'Show controls' })).toBeVisible();
+    expect(await page.evaluate(() => localStorage.getItem('mp-explorer-panel-open'))).toBe('0');
+
+    // A reload comes back with the panel folded: the choice is the visitor's.
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.locator('#explorer').scrollIntoViewIfNeeded();
+    await expect(page.locator('[data-explorer="lorenz-attractor"]')).toHaveAttribute('data-state', 'ready');
+    await expect(page.getByRole('button', { name: 'Show controls' })).toBeVisible();
+    await expect(page.getByRole('slider', { name: 'Rayleigh number' })).toBeHidden();
+    await page.getByRole('button', { name: 'Show controls' }).click();
+    await expect(page.getByRole('slider', { name: 'Rayleigh number' })).toBeVisible();
+  });
+
+  test('the HUD shows the key values and can be hidden', async ({ page }) => {
+    await openExplorer(page);
+    const hud = page.getByRole('group', { name: 'Live values' });
+    await expect(hud.getByText('Time', { exact: true })).toBeVisible();
+    await expect(hud.getByText('Separation', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Hide live values' }).click();
+    await expect(hud.getByText('Separation', { exact: true })).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Show values' })).toBeVisible();
+    await page.getByRole('button', { name: 'Show values' }).click();
+    await expect(hud.getByText('Separation', { exact: true })).toBeVisible();
+  });
+
+  test('full-screen workbench: fills the viewport, locks the page, traps focus, Esc returns focus', async ({ page }) => {
+    await openExplorer(page);
+    const opener = page.getByRole('button', { name: 'Full screen' });
+    await opener.focus();
+    await opener.click();
+    const frame = page.locator('[data-explorer-frame]');
+    await expect(frame).toHaveAttribute('data-workbench', 'true');
+    await expect(page.getByRole('dialog', { name: 'Lorenz explorer' })).toBeVisible();
+    const box = (await frame.boundingBox())!;
+    expect(box.width).toBe(1280);
+    expect(box.height).toBe(900);
+    expect(await page.evaluate(() => getComputedStyle(document.documentElement).overflow)).toBe('hidden');
+    await expect(page.getByRole('button', { name: 'Close', exact: true })).toBeFocused();
+    // The panel is still beside the stage and the controls still work.
+    await expect(page.getByRole('slider', { name: 'Rayleigh number' })).toBeVisible();
+    // Tab never leaves the frame.
+    for (let i = 0; i < 60; i++) {
+      await page.keyboard.press('Tab');
+      expect(await page.evaluate(() => Boolean(document.activeElement?.closest('[data-explorer-frame]')))).toBe(true);
+    }
+    await page.keyboard.press('Escape');
+    await expect(frame).not.toHaveAttribute('data-workbench', 'true');
+    await expect(page.getByRole('button', { name: 'Full screen' })).toBeFocused();
+    expect(await page.evaluate(() => getComputedStyle(document.documentElement).overflow)).not.toBe('hidden');
+  });
+
+  test('the close button leaves the workbench, and F opens it from the canvas', async ({ page }) => {
+    await openExplorer(page);
+    await page.locator(CANVAS).focus();
+    await page.keyboard.press('f');
+    await expect(page.locator('[data-explorer-frame]')).toHaveAttribute('data-workbench', 'true');
+    await page.getByRole('button', { name: 'Close', exact: true }).click();
+    await expect(page.locator('[data-explorer-frame]')).not.toHaveAttribute('data-workbench', 'true');
+  });
+
+  test('a typed value is cancelled by the first Escape and does not close the workbench', async ({ page }) => {
+    await openExplorer(page);
+    await page.getByRole('button', { name: 'Full screen' }).click();
+    const field = page.getByRole('textbox', { name: 'Rayleigh number, value' });
+    await field.fill('77');
+    await field.press('Escape');
+    await expect(page.locator('[data-explorer-frame]')).toHaveAttribute('data-workbench', 'true');
+    await expect(field).toHaveValue('28.00');
+    await field.press('Escape');
+    await expect(page.locator('[data-explorer-frame]')).not.toHaveAttribute('data-workbench', 'true');
+  });
+});
+
+test.describe('workbench frame on a phone (Lorenz, 390 px)', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+  test('controls open in a bottom sheet over the stage, from a Controls button', async ({ page }) => {
+    await openExplorer(page);
+    const stage = (await page.getByRole('group', { name: /Lorenz attractor, three-dimensional/ }).boundingBox())!;
+    const button = page.getByRole('button', { name: 'Controls', exact: true });
+    await expect(button).toBeVisible();
+    await expect(button).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.getByRole('slider', { name: 'Rayleigh number' })).toBeHidden();
+    await button.click();
+    await expect(button).toHaveAttribute('aria-expanded', 'true');
+    const slider = page.getByRole('slider', { name: 'Prandtl number' });
+    await expect(slider).toBeVisible();
+    // The sheet lies over the lower part of the stage, not below it.
+    const sheet = (await page.getByRole('group', { name: 'Controls' }).boundingBox())!;
+    expect(sheet.y).toBeGreaterThan(stage.y);
+    expect(sheet.y + sheet.height).toBeLessThanOrEqual(stage.y + stage.height + 1);
+    expect(sheet.width).toBeLessThanOrEqual(390);
+    // A preset changes a parameter while the picture stays on screen.
+    await page.getByRole('button', { name: /^Periodic/ }).click();
+    await page.getByRole('button', { name: 'Close controls' }).click();
+    await expect(page.getByRole('slider', { name: 'Prandtl number' })).toBeHidden();
+    await expect(button).toBeFocused();
+  });
+
+  test('has no horizontal overflow with the sheet open and in full screen', async ({ page }) => {
+    await openExplorer(page);
+    await page.getByRole('button', { name: 'Controls', exact: true }).click();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+    await page.getByRole('button', { name: 'Full screen' }).click();
+    const box = (await page.locator('[data-explorer-frame]').boundingBox())!;
+    expect([box.width, box.height]).toEqual([390, 844]);
+    await expect(page.getByRole('button', { name: 'Close', exact: true })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  });
+
+  test('a vertical swipe on the stage scrolls the page', async ({ page }) => {
+    await openExplorer(page);
+    const touchAction = await page.locator(CANVAS).evaluate((c) => getComputedStyle(c.parentElement!).touchAction);
+    expect(touchAction).toBe('pan-y');
+  });
+});
+
+test.describe('loading placeholder', () => {
+  test('never grows wider than a 375 px screen, whatever the stage shape', async ({ browser }) => {
+    const { sitemapPaths } = await import('./helpers');
+    const context = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 375, height: 800 } });
+    const page = await context.newPage();
+    const wide: string[] = [];
+    for (const path of sitemapPaths()) {
+      await page.goto(path);
+      if ((await page.locator('[data-explorer-skeleton]').count()) === 0) continue;
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      const frame = (await page.locator('[data-explorer-skeleton]').first().boundingBox())!;
+      if (overflow > 0 || frame.width > 375) wide.push(`${path} (${overflow}px)`);
+    }
+    await context.close();
+    expect(wide).toEqual([]);
   });
 });

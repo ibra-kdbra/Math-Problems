@@ -32,7 +32,7 @@ export function SeparationChart({ simRef, paramsRef, drawRef }: { simRef: RefObj
       if (!ctx || !sim || w < 10) return;
       const c = colorsRef.current;
       ctx.clearRect(0, 0, w, h);
-      const left = 42;
+      const left = 48;
       const right = 10;
       const top = 8;
       const bottom = 20;
@@ -55,7 +55,7 @@ export function SeparationChart({ simRef, paramsRef, drawRef }: { simRef: RefObj
       const X = (t: number) => left + ((t - t0) / WINDOW) * pw;
       const Y = (l: number) => top + (1 - (l - lo) / (hi - lo)) * ph;
 
-      ctx.font = '10px JetBrains Mono Variable, ui-monospace, monospace';
+      ctx.font = '12px JetBrains Mono Variable, ui-monospace, monospace';
       ctx.textBaseline = 'middle';
       ctx.textAlign = 'right';
       ctx.lineWidth = 1;

@@ -2,7 +2,8 @@
 /**
  * The "Explore" section of a project page: the project's interactive explorer (a React island in
  * src/islands/explorers/<project-id>/) and its live demo (declared in the manifest), when they
- * exist. Renders nothing for projects that have neither.
+ * exist. Renders nothing for projects that have neither. Placed in DocsLayout's `wide` slot, so it
+ * spans the whole main column (and, from 1280px, the column of the "On this page" rail).
  */
 import Demo from '../../islands/Demo.astro';
 import Explorer from '../../islands/Explorer.astro';
@@ -25,7 +26,6 @@ const demo = project.demo;
     <section id="explore" class="explore" aria-labelledby="explore-title">
       <header class="explore__head">
         <h2 id="explore-title" class="explore__title">{t('project.explore')}</h2>
-        <p class="explore__hint">{t('project.exploreHint')}</p>
       </header>
       <div class="explore__stack">
         {explorer && (
