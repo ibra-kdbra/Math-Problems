@@ -23,6 +23,7 @@ interface Props {
   headings?: TocItem[];
   /** Render the title as the page's H1 (false when the page body has its own H1). */
   renderTitle?: boolean;
+  /** Accepted for compatibility with older callers; titles carry no kicker. */
   eyebrow?: string;
   eyebrowHue?: number;
   crumbs?: Crumb[];
@@ -43,8 +44,6 @@ const {
   description,
   headings = [],
   renderTitle = true,
-  eyebrow,
-  eyebrowHue,
   crumbs = [],
   editUrl,
   filters = {},
@@ -71,7 +70,7 @@ const filterEntries = Object.entries(filters).flatMap(([name, value]) =>
         </div>
         {
           Astro.slots.has('lead') && (
-            <div class="docs-top__narrow" data-pagefind-body={searchable ? '' : undefined}>
+            <div class="docs-top__lead" data-pagefind-body={searchable ? '' : undefined}>
               <slot name="lead" />
             </div>
           )
@@ -84,16 +83,10 @@ const filterEntries = Object.entries(filters).flatMap(([name, value]) =>
           )
         }
       </div>
-      <article class="docs-article" data-pagefind-body={searchable ? '' : undefined} data-page-type={pageType}>
+      <article class:list={['docs-article', { 'docs-article--after-wide': Astro.slots.has('wide') }]} data-pagefind-body={searchable ? '' : undefined} data-page-type={pageType}>
         {
           renderTitle && (
             <header class="page-header">
-              {eyebrow && (
-                <p class="eyebrow page-header__eyebrow">
-                  {eyebrowHue && <span class="dot" style={`--dot-color: var(--domain-${eyebrowHue})`} aria-hidden="true" />}
-                  {eyebrow}
-                </p>
-              )}
               <h1 class="page-title">{title}</h1>
               <p class="lead page-header__lead">{description}</p>
             </header>
@@ -177,7 +170,7 @@ const filterEntries = Object.entries(filters).flatMap(([name, value]) =>
 
   .docs-main {
     min-inline-size: 0;
-    padding-block: var(--space-8) var(--space-16);
+    padding-block: var(--space-6) var(--space-16);
     outline: none;
   }
 
@@ -191,12 +184,13 @@ const filterEntries = Object.entries(filters).flatMap(([name, value]) =>
     min-inline-size: 0;
   }
 
+  /* One left edge for the breadcrumbs, the hero, the facts, the Explore section and the article. */
   .docs-top__narrow,
   .docs-article {
     max-inline-size: var(--content-max);
-    margin-inline: auto;
   }
 
+  .docs-top__lead,
   .docs-top__wide {
     min-inline-size: 0;
   }
@@ -205,12 +199,16 @@ const filterEntries = Object.entries(filters).flatMap(([name, value]) =>
     min-inline-size: 0;
   }
 
-  .page-header {
-    margin-block-end: var(--space-8);
+  .docs-article--after-wide {
+    margin-block-start: var(--space-section);
   }
 
-  .page-header__eyebrow {
-    margin-block-end: var(--space-3);
+  .docs-article--after-wide .page-content > :global(:first-child) {
+    margin-block-start: 0;
+  }
+
+  .page-header {
+    margin-block-end: var(--space-8);
   }
 
   .page-title {
@@ -218,13 +216,12 @@ const filterEntries = Object.entries(filters).flatMap(([name, value]) =>
     font-family: var(--font-serif);
     font-size: var(--text-4xl);
     font-weight: 650;
-    line-height: 1.12;
+    line-height: 1.1;
     letter-spacing: var(--tracking-tight);
   }
 
   .page-header__lead {
     margin-block-start: var(--space-4);
-    max-inline-size: 40rem;
   }
 
   .docs-rail {

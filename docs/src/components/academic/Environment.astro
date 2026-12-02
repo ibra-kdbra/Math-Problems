@@ -39,13 +39,9 @@ const label = t(`env.${kind}` as UIKey);
     --env-bg: var(--env-theorem-bg);
     margin-block: var(--space-6);
     padding: var(--space-4) var(--space-5);
-    border-inline-start: 3px solid var(--env-color);
-    border-radius: 0 var(--radius-md) var(--radius-md) 0;
+    border: 1px solid color-mix(in srgb, var(--env-color) 28%, var(--color-border));
+    border-radius: var(--radius-md);
     background: var(--env-bg);
-  }
-
-  :global([dir='rtl']) .env {
-    border-radius: var(--radius-md) 0 0 var(--radius-md);
   }
 
   .env--definition {
@@ -61,8 +57,8 @@ const label = t(`env.${kind}` as UIKey);
   .env--remark {
     --env-color: var(--env-remark);
     --env-bg: transparent;
-    padding-block: var(--space-1);
-    border-inline-start-width: 2px;
+    padding-block: var(--space-3);
+    border-color: var(--color-border);
   }
 
   .env__head {

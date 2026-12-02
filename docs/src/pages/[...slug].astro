@@ -86,8 +86,6 @@ const crumbs = project && domain
   description={entry.data.description}
   headings={tocItems}
   renderTitle={!hasOwnH1 && !project}
-  eyebrow={domain?.name ?? t('nav.guides')}
-  eyebrowHue={domain?.hue}
   crumbs={crumbs}
   editUrl={editUrl(sourceFile)}
   inlineToc={false}
@@ -111,9 +109,6 @@ const crumbs = project && domain
 
 <style>
   .project-lead {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-6);
-    margin-block-end: var(--space-6);
+    min-inline-size: 0;
   }
 </style>

@@ -1,7 +1,8 @@
 ---
 /**
- * Hero of a project page, generated from the manifest and the page: domain badge, title, summary,
- * hero image, and the primary actions (run the live demo, explore, view the source).
+ * Hero of a project page, generated from the manifest and the page: title, summary and the primary actions
+ * (run the live demo, explore, view the source) with a small picture beside them (the explorer's own static
+ * frame, a screenshot of the demo, or the first picture of the page). The domain is in the breadcrumbs.
  */
 import { Image } from 'astro:assets';
 import { treeUrl } from '../../config';
@@ -22,7 +23,6 @@ interface Props {
 const { id, title, description, docId, sourceFile } = Astro.props;
 const k = await getKnowledge();
 const project = k.projectById.get(id)!;
-const domain = k.domainById.get(project.domain)!;
 const explorerExists = hasExplorer(id);
 const hasDemo = Boolean(project.demo);
 // What the hero shows, in order of preference: the explorer's own static frame, the poster of the live demo
@@ -32,32 +32,29 @@ const media = Fallback ? null : (demoPoster(project) ?? heroMedia(docId, title, 
 const alt = t('project.heroMedia', { name: project.name });
 ---
 
-<header class="project-hero" data-project-hero style={`--hero-hue: var(--domain-${domain.hue})`}>
-  <div class="project-hero__wash" aria-hidden="true"></div>
-  <a class="project-hero__domain" href={domain.url}>
-    <span class="dot" style={`--dot-color: var(--domain-${domain.hue})`} aria-hidden="true"></span>
-    {domain.name}
-  </a>
-  <h1 class="project-hero__title">{title}</h1>
-  <p class="project-hero__lead">{description}</p>
-  <div class="project-hero__actions">
-    {
-      hasDemo && (
-        <a class="button button--primary" href="#live-demo" data-launch-demo={id}>
-          <Icon name="play" />{t('project.runDemo')}
-        </a>
-      )
-    }
-    {
-      explorerExists && (
-        <a class:list={['button', !hasDemo && 'button--primary']} href="#explorer">
-          <Icon name="sparkles" />{t('project.exploreAction')}
-        </a>
-      )
-    }
-    <a class="button" href={treeUrl(project.path)}>
-      <Icon name="code" />{t('page.viewSource')}
-    </a>
+<header class="project-hero" data-project-hero>
+  <div class="project-hero__text">
+    <h1 class="project-hero__title">{title}</h1>
+    <p class="lead project-hero__lead">{description}</p>
+    <div class="project-hero__actions">
+      {
+        hasDemo && (
+          <a class="button button--primary" href="#live-demo" data-launch-demo={id}>
+            <Icon name="play" />{t('project.runDemo')}
+          </a>
+        )
+      }
+      {
+        explorerExists && (
+          <a class:list={['button', !hasDemo && 'button--primary']} href="#explorer">
+            <Icon name="sparkles" />{t('project.exploreAction')}
+          </a>
+        )
+      }
+      <a class="button" href={treeUrl(project.path)}>
+        <Icon name="code" />{t('page.viewSource')}
+      </a>
+    </div>
   </div>
   {
     Fallback && (
@@ -66,7 +63,7 @@ const alt = t('project.heroMedia', { name: project.name });
           <Fallback />
         </div>
         <a class="project-hero__play" href="#explorer" aria-label={t('project.exploreLabel', { name: project.name })}>
-          <span aria-hidden="true"><Icon name="sparkles" size={22} /></span>
+          <span aria-hidden="true"><Icon name="sparkles" size={20} /></span>
         </a>
       </div>
     )
@@ -75,28 +72,21 @@ const alt = t('project.heroMedia', { name: project.name });
     media && (
       <div class="project-hero__media" data-hero-kind={media.kind}>
         {media.kind === 'asset' ? (
-          <>
-            <Image class="project-hero__backdrop" src={media.asset} alt="" aria-hidden="true" widths={[320]} sizes="320px" loading="eager" />
-            <Image
-              class="project-hero__image"
-              src={media.asset}
-              alt={alt}
-              widths={[640, 960, 1280]}
-              sizes="(min-width: 80rem) 46rem, 94vw"
-              loading="eager"
-              fetchpriority="high"
-              decoding="async"
-            />
-          </>
+          <Image
+            class="project-hero__image"
+            src={media.asset}
+            alt={alt}
+            widths={[480, 720]}
+            sizes="(min-width: 80rem) 22rem, 40vw"
+            loading="lazy"
+            decoding="async"
+          />
         ) : (
-          <>
-            <img class="project-hero__backdrop" src={media.src} alt="" aria-hidden="true" loading="eager" />
-            <img class="project-hero__image" src={media.src} alt={alt} loading="eager" decoding="async" />
-          </>
+          <img class="project-hero__image" src={media.src} alt={alt} loading="lazy" decoding="async" />
         )}
         {hasDemo && (
           <a class="project-hero__play" href="#live-demo" data-launch-demo={id} aria-label={t('project.runDemoLabel', { name: project.name })}>
-            <span aria-hidden="true"><Icon name="play" size={22} /></span>
+            <span aria-hidden="true"><Icon name="play" size={20} /></span>
           </a>
         )}
       </div>
@@ -106,48 +96,10 @@ const alt = t('project.heroMedia', { name: project.name });
 
 <style>
   .project-hero {
-    position: relative;
-    isolation: isolate;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    justify-items: start;
-    gap: var(--space-4);
-  }
-
-  .project-hero__wash {
-    position: absolute;
-    z-index: -1;
-    inset: calc(var(--space-8) * -1) calc(var(--gutter) * -1) auto;
-    block-size: 22rem;
-    background:
-      radial-gradient(55% 90% at 12% 0%, color-mix(in srgb, var(--hero-hue) 20%, transparent), transparent 72%),
-      radial-gradient(40% 70% at 95% 10%, color-mix(in srgb, var(--hero-hue) 9%, transparent), transparent 70%);
-    mask-image:
-      linear-gradient(to right, transparent, #000 18%, #000 82%, transparent),
-      linear-gradient(to bottom, transparent, #000 30%, transparent);
-    mask-composite: intersect;
-    pointer-events: none;
-  }
-
-  .project-hero__domain {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-2);
-    padding: var(--space-1) var(--space-3);
-    border: 1px solid color-mix(in srgb, var(--hero-hue) 35%, var(--color-border));
-    border-radius: var(--radius-full);
-    background: color-mix(in srgb, var(--hero-hue) 10%, var(--color-surface));
-    color: var(--color-fg);
-    font-size: var(--text-xs);
-    font-weight: 650;
-    letter-spacing: var(--tracking-wide);
-    text-decoration: none;
-    text-transform: uppercase;
-  }
-
-  .project-hero__domain:hover {
-    border-color: var(--hero-hue);
-    color: var(--color-fg);
+    gap: var(--space-6);
+    align-items: start;
   }
 
   .project-hero__title {
@@ -155,24 +107,20 @@ const alt = t('project.heroMedia', { name: project.name });
     color: var(--color-heading);
     font-family: var(--font-serif);
     font-size: var(--text-4xl);
-    font-weight: 680;
-    line-height: 1.04;
+    font-weight: 650;
+    line-height: 1.1;
     letter-spacing: var(--tracking-tight);
   }
 
   .project-hero__lead {
-    max-inline-size: 38rem;
-    margin: 0;
-    color: var(--color-fg-muted);
-    font-size: var(--text-xl);
-    line-height: var(--leading-snug);
+    margin: var(--space-4) 0 0;
   }
 
   .project-hero__actions {
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-2) var(--space-3);
-    margin-block-start: var(--space-1);
+    margin-block-start: var(--space-6);
   }
 
   .project-hero__actions .button {
@@ -180,68 +128,69 @@ const alt = t('project.heroMedia', { name: project.name });
     padding-inline: var(--space-5);
   }
 
+  /* The picture beside the text is a hint of what runs below; on a phone the Explore section is the next
+     thing to see, so it is left out. */
   .project-hero__media {
     position: relative;
-    inline-size: 100%;
-    aspect-ratio: 16 / 9;
-    margin-block-start: var(--space-3);
+    display: none;
+    aspect-ratio: 16 / 10;
     overflow: hidden;
     border: 1px solid var(--color-border);
-    border-radius: var(--radius-xl);
+    border-radius: var(--radius-lg);
     background: var(--stage-bg);
-    box-shadow: var(--shadow-lg);
   }
 
-  .project-hero__media--explorer {
-    background:
-      radial-gradient(70% 90% at 50% 40%, var(--stage-bg-2), transparent 80%),
-      var(--stage-bg);
+  @media (min-width: 40rem) {
+    .project-hero__media {
+      display: block;
+    }
+  }
+
+  @media (min-width: 64rem) {
+    .project-hero {
+      grid-template-columns: minmax(0, 1fr) 15rem;
+      gap: var(--space-8);
+    }
+  }
+
+  @media (min-width: 80rem) {
+    .project-hero {
+      grid-template-columns: minmax(0, 1fr) 17rem;
+    }
   }
 
   .project-hero__frame {
     display: grid;
     inline-size: 100%;
     block-size: 100%;
-    padding: var(--space-4);
-  }
-
-  .project-hero__backdrop {
-    position: absolute;
-    inset: -10%;
-    inline-size: 120%;
-    block-size: 120%;
-    max-inline-size: none;
-    object-fit: cover;
-    filter: blur(28px) saturate(1.2);
-    opacity: 0.95;
+    padding: var(--space-3);
   }
 
   .project-hero__image {
-    position: relative;
     inline-size: 100%;
     block-size: 100%;
-    object-fit: contain;
+    object-fit: cover;
+    object-position: top center;
   }
 
   .project-hero__play {
     position: absolute;
-    inset-block-end: var(--space-4);
-    inset-inline-end: var(--space-4);
+    inset-block-end: var(--space-2);
+    inset-inline-end: var(--space-2);
     display: grid;
     place-items: center;
-    inline-size: 3.5rem;
-    block-size: 3.5rem;
+    inline-size: 2.5rem;
+    block-size: 2.5rem;
     border-radius: 50%;
     background: var(--color-accent);
     color: var(--color-on-accent);
-    box-shadow: var(--shadow-lg);
-    transition: transform var(--duration) var(--ease-out), background-color var(--duration) var(--ease-out);
+    box-shadow: var(--shadow-sm);
+    transition: background-color var(--duration) var(--ease-out);
   }
 
   .project-hero__play:hover {
     background: var(--color-accent-strong);
     color: var(--color-on-accent);
-    transform: scale(1.06);
   }
 
   .project-hero__play span {

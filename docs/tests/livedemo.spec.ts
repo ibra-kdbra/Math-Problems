@@ -88,17 +88,54 @@ test.describe('LiveDemo island', () => {
     await expect(demo.locator('[data-demo-run]')).toBeFocused();
   });
 
-  test('the poster itself starts the demo, and fullscreen is offered while it runs', async ({ page }) => {
+  test('the poster itself starts the demo, and a full-screen workbench is offered while it runs', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto(d.page, { waitUntil: 'networkidle' });
     await page.locator('#live-demo').scrollIntoViewIfNeeded();
     const demo = page.locator('[data-live-demo="fractal-gh"]');
+    await expect(demo.getByRole('button', { name: 'Full screen' })).toHaveCount(0);
     await demo.locator('[data-demo-poster]').click();
     await expect(demo.locator('iframe')).toBeVisible();
-    await demo.getByRole('button', { name: 'Fullscreen' }).click();
-    await expect.poll(() => page.evaluate(() => document.fullscreenElement !== null)).toBe(true);
-    // Esc (handled by the browser itself, not reachable by synthetic key events) leaves fullscreen.
-    await page.evaluate(() => document.exitFullscreen());
-    await expect.poll(() => page.evaluate(() => document.fullscreenElement === null)).toBe(true);
+    await expect(demo).toHaveAttribute('data-state', 'running', { timeout: 20_000 });
+    const open = demo.getByRole('button', { name: 'Full screen' });
+    await open.click();
+    // The frame fills the window, like the explorer workbench: a close button takes the focus, the page does not scroll.
+    await expect(demo).toHaveAttribute('data-fullscreen', 'true');
+    const box = (await demo.boundingBox())!;
+    expect(Math.round(box.width)).toBe(1280);
+    expect(Math.round(box.height)).toBe(800);
+    const iframeBox = (await demo.locator('iframe').boundingBox())!;
+    expect(iframeBox.height).toBeGreaterThan(650);
+    await expect(demo.getByRole('button', { name: 'Close' })).toBeFocused();
+    expect(await page.evaluate(() => document.documentElement.style.overflow)).toBe('hidden');
+    // Esc leaves it and gives the focus back to the button that opened it.
+    await page.keyboard.press('Escape');
+    await expect(demo).not.toHaveAttribute('data-fullscreen', 'true');
+    await expect(open).toBeFocused();
+    expect(await page.evaluate(() => document.documentElement.style.overflow)).toBe('');
+    // The demo kept running: opening and closing does not reload the frame.
+    await expect(demo).toHaveAttribute('data-state', 'running');
+    // Esc also works while the focus is inside the demo.
+    await open.click();
+    await page.frameLocator('[data-live-demo="fractal-gh"] iframe').locator('canvas').first().click({ position: { x: 5, y: 5 } });
+    await page.keyboard.press('Escape');
+    await expect(demo).not.toHaveAttribute('data-fullscreen', 'true');
+  });
+
+  test('the frame is tall enough for the demo\'s own controls on a wide screen', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/math-chaos/lenia/', { waitUntil: 'networkidle' });
+    await page.locator('#live-demo').scrollIntoViewIfNeeded();
+    const demo = page.locator('[data-live-demo="lenia"]');
+    await demo.locator('[data-demo-run]').click();
+    const frame = page.frameLocator('[data-live-demo="lenia"] iframe');
+    await expect(frame.locator('#world')).toBeVisible();
+    // The app's own panel (its last row of buttons) is inside the frame, not scrolled out of it.
+    await expect.poll(async () => {
+      const handle = await page.locator('[data-live-demo="lenia"] iframe').elementHandle();
+      const inner = (await handle!.contentFrame())!;
+      return inner.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
+    }, { timeout: 20_000 }).toBeLessThanOrEqual(2);
   });
 
   test('the hero button starts the demo and scrolls to it', async ({ page }) => {
@@ -240,7 +277,8 @@ test.describe('project page layout', () => {
     await page.goto('/math-chaos/lorenz-attractor/');
     const hero = page.locator('.project-hero');
     await expect(hero.locator('h1')).toHaveText('Lorenz Attractor');
-    await expect(hero.getByRole('link', { name: /Dynamical systems/ })).toBeVisible();
+    // The domain is in the breadcrumbs, above the title.
+    await expect(page.locator('nav.breadcrumbs').getByRole('link', { name: /Dynamical systems/ })).toBeVisible();
     // The explorer's own static frame stands in for a screenshot.
     await expect(hero.locator('[data-hero-kind="explorer"] svg[role="img"]')).toBeVisible();
     await expect(hero.getByRole('link', { name: 'Explore it' })).toBeVisible();

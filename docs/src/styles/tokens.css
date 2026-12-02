@@ -16,7 +16,7 @@
   --font-sans: 'Inter Variable', Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --font-mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
-  --text-2xs: 0.6875rem;
+  --text-2xs: 0.75rem; /* alias of xs: nothing on the site is set below 12px */
   --text-xs: 0.75rem;
   --text-sm: 0.875rem;
   --text-base: 1rem;
@@ -35,7 +35,7 @@
   --tracking-tight: -0.015em;
   --tracking-wide: 0.06em;
 
-  --measure: 44rem; /* comfortable line length for prose */
+  --measure: 70ch; /* comfortable line length for running text: 65-75 characters */
 
   /* ---- Spacing (4px grid) -------------------------------------------------------------- */
   --space-0-5: 0.125rem;
@@ -53,6 +53,12 @@
   --space-20: 5rem;
   --space-24: 6rem;
 
+  /* Rhythm roles (one scale for every page): tight groups, generous separation, more space above a
+     heading than below it. */
+  --space-stack: var(--space-4); /* between paragraphs, list items of a group */
+  --space-group: var(--space-8); /* between groups inside a section (figures, tables, cards) */
+  --space-section: var(--space-12); /* above a section heading (h2) */
+
   /* ---- Radius ---------------------------------------------------------------------------- */
   --radius-xs: 3px;
   --radius-sm: 5px;
@@ -65,7 +71,7 @@
   --header-height: 3.75rem;
   --sidebar-width: 17.5rem;
   --toc-width: 15rem;
-  --content-max: 46rem;
+  --content-max: 44rem;
   --page-max: 92rem;
   --gutter: clamp(1rem, 0.6rem + 1.6vw, 2rem);
 

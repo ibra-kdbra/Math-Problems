@@ -85,10 +85,8 @@
 .fieldLabel,
 .fieldset legend {
   color: var(--color-heading);
-  font-size: var(--text-xs);
-  font-weight: 700;
-  letter-spacing: var(--tracking-wide);
-  text-transform: uppercase;
+  font-size: var(--text-sm);
+  font-weight: 650;
 }
 
 .search {
@@ -699,10 +697,8 @@
   border: 0;
   color: var(--color-heading);
   font-family: var(--font-sans);
-  font-size: var(--text-xs);
-  font-weight: 700;
-  letter-spacing: var(--tracking-wide);
-  text-transform: uppercase;
+  font-size: var(--text-sm);
+  font-weight: 650;
 }
 
 .groupCount {

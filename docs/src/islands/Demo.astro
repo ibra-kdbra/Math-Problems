@@ -34,7 +34,7 @@ const posterNarrow = !Astro.props.poster && existsSync(narrowFile) ? `/demos/${p
 const src = `/demos/${project.id}/${demo.entry}`;
 ---
 
-<LiveDemo client:visible id={project.id} title={project.name} src={src} poster={poster} posterNarrow={posterNarrow} aspect={demo.aspect} />
+<LiveDemo client:visible id={project.id} title={project.name} src={src} poster={poster} posterNarrow={posterNarrow} />
 
 <script>
   // Starting the demo before its island has hydrated (hero button, poster): remember the request, so

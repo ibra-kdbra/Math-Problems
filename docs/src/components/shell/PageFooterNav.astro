@@ -58,7 +58,7 @@ const next = index >= 0 && index < sequence.length - 1 ? sequence[index + 1] : u
 
 <style>
   .page-end {
-    margin-block-start: var(--space-16);
+    margin-block-start: var(--space-section);
     padding-block-start: var(--space-6);
     border-block-start: 1px solid var(--color-border);
     font-family: var(--font-sans);
@@ -97,7 +97,6 @@ const next = index >= 0 && index < sequence.length - 1 ? sequence[index + 1] : u
     padding: var(--space-4) var(--space-5);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-lg);
-    background: var(--color-surface);
     color: var(--color-fg);
     text-decoration: none;
     transition:
@@ -122,10 +121,8 @@ const next = index >= 0 && index < sequence.length - 1 ? sequence[index + 1] : u
     align-items: center;
     gap: var(--space-1);
     color: var(--color-fg-muted);
-    font-size: var(--text-xs);
-    font-weight: 600;
-    letter-spacing: var(--tracking-wide);
-    text-transform: uppercase;
+    font-size: var(--text-sm);
+    font-weight: 500;
   }
 
   .pager__link--next .pager__dir {

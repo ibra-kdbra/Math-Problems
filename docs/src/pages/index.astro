@@ -79,7 +79,6 @@ const quickstart = [
   'python3 scripts/mp.py run lorenz-attractor    # open it',
 ].join('\n');
 
-const maxProjects = Math.max(...gallery.domains.map((d) => d.projects));
 ---
 
 <BaseLayout title={`${SITE_NAME} · ${t('site.tagline')}`} bareTitle description={SITE_DESCRIPTION} ogType="website" jsonLd={jsonLd} bodyClass="landing">
@@ -89,11 +88,10 @@ const maxProjects = Math.max(...gallery.domains.map((d) => d.projects));
       <LorenzArt class="hero__poster" />
       <div class="hero__inner">
         <div class="hero__text">
-          <p class="eyebrow">{t('landing.eyebrow')}</p>
           <h1 id="hero-title" class="hero__title">Mathematics you can <em>run</em></h1>
           <p class="hero__lead">
-            {k.projects.length} programs that turn academic mathematics into something you can watch, poke and break: strange attractors, fractals,
-            artificial life, ciphers and solvers, each documented with its equations beside the code.
+            {k.projects.length} programs that turn academic mathematics into something you can watch, poke and break, each documented with its
+            equations beside the code.
           </p>
           <div class="hero__actions">
             <a class="button button--primary hero__button" href="#projects">
@@ -106,13 +104,10 @@ const maxProjects = Math.max(...gallery.domains.map((d) => d.projects));
             </a>
             <a class="button button--ghost hero__button" href="/getting-started/introduction/">Start here</a>
           </div>
-          <dl class="hero__stats">
-            <div><dt>{t('landing.stats.projects')}</dt><dd>{k.projects.length}</dd></div>
-            <div><dt>run in your browser</dt><dd>{runnable}</dd></div>
-            <div><dt>{t('landing.stats.concepts')}</dt><dd>{k.concepts.length}</dd></div>
-            <div><dt>{t('landing.stats.domains')}</dt><dd>{k.domains.length}</dd></div>
-            <div><dt>{t('landing.stats.languages')}</dt><dd>{k.languages.length}</dd></div>
-          </dl>
+          <p class="hero__meta">
+            {k.projects.length} projects · {k.concepts.length} concepts · {k.domains.length} domains.
+            {runnable === k.projects.length ? ' All of them run' : ` ${runnable} of them run`} in your browser.
+          </p>
         </div>
       </div>
       <HeroAttractor client:idle />
@@ -122,10 +117,7 @@ const maxProjects = Math.max(...gallery.domains.map((d) => d.projects));
       <div class="band__inner">
         <header class="band__head">
           <h2 id="projects-title">Every project, one gallery</h2>
-          <p>
-            Filter by area of mathematics, search by topic or language, and look for the <strong>Live demo</strong> and <strong>Interactive</strong> badges:
-            those run right in your browser.
-          </p>
+          <p>Filter by area or search. Projects marked <strong>Live demo</strong> or <strong>Interactive</strong> run in your browser.</p>
         </header>
         <ProjectGallery client:visible projects={gallery.projects} domains={gallery.domains} keywords={gallery.keywords} />
       </div>
@@ -135,7 +127,7 @@ const maxProjects = Math.max(...gallery.domains.map((d) => d.projects));
       <div class="band__inner">
         <header class="band__head">
           <h2 id="math-title">Featured mathematics</h2>
-          <p>Three equations from the collection, and the pages where you can watch them work.</p>
+          <p>Three equations from the collection, each with a page where you can watch it work.</p>
         </header>
         <ul class="formulas" role="list">
           {
@@ -151,9 +143,6 @@ const maxProjects = Math.max(...gallery.domains.map((d) => d.projects));
                   </span>
                   <span class="formula__title">{f.title}</span>
                   <span class="formula__note">{f.note}</span>
-                  <span class="formula__more">
-                    Read the page <Icon name="arrow-right" />
-                  </span>
                 </a>
               </li>
             ))
@@ -173,23 +162,15 @@ const maxProjects = Math.max(...gallery.domains.map((d) => d.projects));
             k.domains.map((d) => (
               <li>
                 <a class="domain-card" href={d.url} style={`--hue: var(--domain-${d.hue})`}>
-                  <span class="domain-card__top">
-                    <span class="domain-card__count">{d.projects.length}</span>
-                    <span class="domain-card__unit">{d.projects.length === 1 ? t('landing.project') : t('landing.projects')}</span>
-                  </span>
-                  <span class="domain-card__name">{d.name}</span>
-                  <span class="domain-card__bar" aria-hidden="true">
-                    <span style={`inline-size: ${(d.projects.length / maxProjects) * 100}%`} />
-                  </span>
-                  <span class="domain-card__meta">
-                    {d.concepts.length} {t('landing.stats.concepts')}
-                  </span>
-                  <span class="domain-card__projects">
-                    {d.projects
-                      .slice(0, 3)
-                      .map((p) => p.name)
-                      .join(' · ')}
-                    {d.projects.length > 3 && ' …'}
+                  <span class="domain-card__count">{d.projects.length}</span>
+                  <span class="domain-card__text">
+                    <span class="domain-card__name">
+                      <span class="dot" style="--dot-color: var(--hue)" aria-hidden="true" />
+                      {d.name}
+                    </span>
+                    <span class="domain-card__meta">
+                      {d.projects.length === 1 ? t('landing.project') : t('landing.projects')} · {d.concepts.length} {t('landing.stats.concepts')}
+                    </span>
                   </span>
                 </a>
               </li>
@@ -204,18 +185,6 @@ const maxProjects = Math.max(...gallery.domains.map((d) => d.projects));
         <header class="band__head">
           <h2 id="graph-title">How it fits together</h2>
           <p>{t('landing.graphLead')}</p>
-          <ol class="chain" aria-label="How the pieces connect">
-            <li><strong>{k.projects.length}</strong> programs</li>
-            <li class="chain__arrow" aria-hidden="true">→</li>
-            <li><strong>{k.concepts.length}</strong> concepts</li>
-            <li class="chain__arrow" aria-hidden="true">→</li>
-            <li><strong>{k.domains.length}</strong> domains</li>
-          </ol>
-          <ul class="graph-facts">
-            <li><strong>{k.graph.edges.filter((e) => e.type === 'uses').length}</strong> {t('landing.factUses')}</li>
-            <li><strong>{k.graph.edges.filter((e) => e.type === 'related').length}</strong> {t('landing.factRelated')}</li>
-            <li><strong>{k.concepts.filter((c) => c.usedBy.length > 1).length}</strong> {t('landing.factShared')}</li>
-          </ul>
           <div class="band__actions">
             <a class="button" href="/concepts/"><Icon name="sigma" />{t('nav.concepts')}</a>
           </div>
@@ -251,12 +220,9 @@ const maxProjects = Math.max(...gallery.domains.map((d) => d.projects));
     isolation: isolate;
     display: flex;
     align-items: center;
-    min-block-size: clamp(34rem, calc(100svh - var(--header-height)), 52rem);
+    min-block-size: clamp(32rem, calc(100svh - var(--header-height) - 6rem), 44rem);
     border-block-end: 1px solid var(--color-border);
-    background:
-      radial-gradient(70rem 36rem at 80% 40%, color-mix(in srgb, var(--domain-7) 9%, transparent), transparent 70%),
-      radial-gradient(40rem 26rem at 5% 100%, color-mix(in srgb, var(--domain-1) 7%, transparent), transparent 70%),
-      var(--color-bg);
+    background: var(--color-bg);
     overflow: hidden;
   }
 
@@ -308,12 +274,12 @@ const maxProjects = Math.max(...gallery.domains.map((d) => d.projects));
     inline-size: 100%;
     max-inline-size: var(--page-max);
     margin-inline: auto;
-    padding: var(--space-8) var(--gutter) 21rem;
+    padding: var(--space-10) var(--gutter) 21rem;
   }
 
   @media (min-width: 56rem) {
     .hero__inner {
-      padding-block: var(--space-12) var(--space-16);
+      padding-block: var(--space-12);
     }
   }
 
@@ -322,10 +288,10 @@ const maxProjects = Math.max(...gallery.domains.map((d) => d.projects));
   }
 
   .hero__title {
-    margin-block: var(--space-4) var(--space-5);
+    margin-block: 0 var(--space-5);
     color: var(--color-heading);
     font-family: var(--font-serif);
-    font-size: clamp(2.75rem, 1.2rem + 6.2vw, 5.75rem);
+    font-size: clamp(2.75rem, 1.2rem + 5.4vw, 5rem);
     font-weight: 650;
     line-height: 0.98;
     letter-spacing: -0.03em;
@@ -334,68 +300,36 @@ const maxProjects = Math.max(...gallery.domains.map((d) => d.projects));
 
   .hero__title em {
     padding-inline-end: 0.06em;
-    background: linear-gradient(100deg, var(--domain-1), var(--domain-7) 55%, var(--domain-2));
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-    font-style: italic;
+    color: var(--color-accent);
   }
 
   .hero__lead {
-    max-inline-size: 34rem;
+    max-inline-size: 32rem;
     margin: 0;
     color: var(--color-fg-muted);
     font-family: var(--font-serif);
     font-size: var(--text-xl);
-    line-height: 1.55;
+    line-height: 1.5;
+    text-wrap: pretty;
   }
 
   .hero__actions {
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-3);
-    margin-block-start: var(--space-8);
+    margin-block-start: var(--space-6);
   }
 
   .hero__button {
-    min-block-size: 2.875rem;
+    min-block-size: 2.75rem;
     padding-inline: var(--space-5);
-    font-size: var(--text-base);
+    font-size: var(--text-sm);
   }
 
-  .hero__stats {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-4) var(--space-8);
-    margin: var(--space-10) 0 0;
-    padding-block-start: var(--space-5);
-    border-block-start: 1px solid var(--color-border);
-  }
-
-  .hero__stats div {
-    display: flex;
-    flex-direction: column-reverse;
-  }
-
-  .hero__stats dt {
+  .hero__meta {
+    margin: var(--space-6) 0 0;
     color: var(--color-fg-muted);
-    font-size: var(--text-xs);
-  }
-
-  .hero__stats dd {
-    margin: 0;
-    color: var(--color-heading);
-    font-family: var(--font-serif);
-    font-size: var(--text-3xl);
-    font-weight: 600;
-    line-height: 1.1;
-    font-variant-numeric: lining-nums;
-  }
-
-  @media (max-width: 39.99rem) {
-    .hero__stats {
-      display: none;
-    }
+    font-size: var(--text-sm);
   }
 
   /* ---- Bands ----------------------------------------------------------------------------- */
@@ -411,12 +345,12 @@ const maxProjects = Math.max(...gallery.domains.map((d) => d.projects));
   .band__inner {
     max-inline-size: var(--page-max);
     margin-inline: auto;
-    padding: var(--space-16) var(--gutter);
+    padding: var(--space-12) var(--gutter);
   }
 
   @media (min-width: 64rem) {
     .band__inner {
-      padding-block: var(--space-20);
+      padding-block: var(--space-16);
     }
 
     .band__inner--split {
@@ -439,7 +373,7 @@ const maxProjects = Math.max(...gallery.domains.map((d) => d.projects));
     margin: 0;
     color: var(--color-heading);
     font-family: var(--font-serif);
-    font-size: var(--text-4xl);
+    font-size: var(--text-3xl);
     font-weight: 620;
     line-height: 1.1;
     letter-spacing: var(--tracking-tight);
@@ -447,12 +381,13 @@ const maxProjects = Math.max(...gallery.domains.map((d) => d.projects));
   }
 
   .band__head p {
-    max-inline-size: 42rem;
+    max-inline-size: 36rem;
     margin-block: var(--space-3) var(--space-5);
     color: var(--color-fg-muted);
     font-family: var(--font-serif);
     font-size: var(--text-lg);
-    line-height: 1.6;
+    line-height: 1.5;
+    text-wrap: pretty;
   }
 
   .band__head p strong {
@@ -477,7 +412,6 @@ const maxProjects = Math.max(...gallery.domains.map((d) => d.projects));
   }
 
   .formula {
-    position: relative;
     container-type: inline-size;
     display: flex;
     flex-direction: column;
@@ -485,33 +419,21 @@ const maxProjects = Math.max(...gallery.domains.map((d) => d.projects));
     block-size: 100%;
     padding: var(--space-6);
     border: 1px solid var(--color-border);
-    border-radius: var(--radius-xl);
-    background:
-      radial-gradient(24rem 14rem at 100% 0%, color-mix(in srgb, var(--hue) 10%, transparent), transparent 70%),
-      var(--color-surface);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface);
     color: var(--color-fg);
     text-decoration: none;
     overflow: hidden;
-    transition:
-      border-color var(--duration) var(--ease-out),
-      box-shadow var(--duration-slow) var(--ease-out),
-      transform var(--duration-slow) var(--ease-out);
-  }
-
-  .formula::before {
-    content: '';
-    position: absolute;
-    inset-block-start: 0;
-    inset-inline: 0;
-    block-size: 3px;
-    background: var(--hue);
+    transition: border-color var(--duration) var(--ease-out);
   }
 
   .formula:hover {
     border-color: color-mix(in srgb, var(--hue) 55%, var(--color-border));
-    box-shadow: var(--shadow-md);
     color: var(--color-fg);
-    transform: translateY(-3px);
+  }
+
+  .formula:hover .formula__title {
+    color: var(--color-accent-strong);
   }
 
   .formula__domain {
@@ -519,15 +441,15 @@ const maxProjects = Math.max(...gallery.domains.map((d) => d.projects));
     align-items: center;
     gap: var(--space-1-5);
     color: var(--color-fg-muted);
-    font-size: var(--text-xs);
-    font-weight: 600;
+    font-size: var(--text-sm);
+    font-weight: 550;
   }
 
   .formula__tex {
     display: grid;
     align-items: center;
-    min-block-size: 8.5rem;
-    padding: var(--space-3) 0;
+    min-block-size: 8rem;
+    padding: var(--space-2) 0;
     overflow: hidden;
     /* Shrink with the card so the widest formula always fits: a scrolling box inside a link could
        not be reached by keyboard, and font metrics differ between systems. */
@@ -554,112 +476,64 @@ const maxProjects = Math.max(...gallery.domains.map((d) => d.projects));
     line-height: var(--leading-normal);
   }
 
-  .formula__more {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-2);
-    color: var(--color-accent);
-    font-size: var(--text-sm);
-    font-weight: 650;
-  }
-
-  .formula__more :global(svg) {
-    inline-size: 1em;
-    block-size: 1em;
-    transition: transform var(--duration) var(--ease-out);
-  }
-
-  .formula:hover .formula__more :global(svg) {
-    transform: translateX(4px);
-  }
-
-  /* ---- Domains --------------------------------------------------------------------------- */
+  /* ---- Domains: one row each, the count first --------------------------------------------- */
   .domain-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
-    gap: var(--space-4);
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+    gap: var(--space-1) var(--space-8);
     margin: 0;
     padding: 0;
     list-style: none;
   }
 
   .domain-card {
-    position: relative;
     display: flex;
-    flex-direction: column;
-    gap: var(--space-1-5);
-    block-size: 100%;
-    padding: var(--space-5);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-lg);
-    background: var(--color-surface);
+    align-items: center;
+    gap: var(--space-4);
+    min-block-size: 3.5rem;
+    padding: var(--space-2) var(--space-3);
+    margin-inline: calc(var(--space-3) * -1);
+    border-radius: var(--radius-md);
     color: var(--color-fg);
-    overflow: hidden;
     text-decoration: none;
-    transition:
-      border-color var(--duration-fast) var(--ease-out),
-      box-shadow var(--duration) var(--ease-out),
-      transform var(--duration) var(--ease-out);
-  }
-
-  .domain-card::before {
-    content: '';
-    position: absolute;
-    inset-block-start: 0;
-    inset-inline: 0;
-    block-size: 3px;
-    background: var(--hue);
+    transition: background-color var(--duration-fast) var(--ease-out);
   }
 
   .domain-card:hover {
-    border-color: color-mix(in srgb, var(--hue) 50%, var(--color-border));
-    box-shadow: var(--shadow-md);
+    background: var(--color-surface-2);
     color: var(--color-fg);
-    transform: translateY(-2px);
-  }
-
-  .domain-card__top {
-    display: flex;
-    align-items: baseline;
-    gap: var(--space-2);
   }
 
   .domain-card__count {
+    flex: none;
+    min-inline-size: 2ch;
     color: var(--color-heading);
     font-family: var(--font-serif);
-    font-size: var(--text-4xl);
+    font-size: var(--text-2xl);
     font-weight: 600;
     line-height: 1;
-    font-variant-numeric: lining-nums;
+    text-align: end;
+    font-variant-numeric: lining-nums tabular-nums;
   }
 
-  .domain-card__unit {
-    color: var(--color-fg-muted);
-    font-size: var(--text-sm);
+  .domain-card__text {
+    display: grid;
+    min-inline-size: 0;
   }
 
   .domain-card__name {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
     color: var(--color-heading);
     font-family: var(--font-serif);
-    font-size: var(--text-lg);
+    font-size: var(--text-md);
     font-weight: 620;
     line-height: var(--leading-snug);
   }
 
-  .domain-card__bar {
-    display: block;
-    block-size: 4px;
-    margin-block: var(--space-1);
-    border-radius: var(--radius-full);
-    background: var(--color-surface-3);
-    overflow: hidden;
-  }
-
-  .domain-card__bar span {
-    display: block;
-    block-size: 100%;
-    border-radius: inherit;
-    background: var(--hue);
+  .domain-card:hover .domain-card__name {
+    color: var(--color-accent-strong);
   }
 
   .domain-card__meta {
@@ -667,62 +541,7 @@ const maxProjects = Math.max(...gallery.domains.map((d) => d.projects));
     font-size: var(--text-sm);
   }
 
-  .domain-card__projects {
-    margin-block-start: auto;
-    padding-block-start: var(--space-2);
-    color: var(--color-fg-muted);
-    font-size: var(--text-xs);
-    line-height: var(--leading-snug);
-  }
-
   /* ---- Graph teaser ---------------------------------------------------------------------- */
-  .chain {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-2) var(--space-3);
-    margin: 0 0 var(--space-6);
-    padding: 0;
-    color: var(--color-fg-muted);
-    font-size: var(--text-sm);
-    list-style: none;
-  }
-
-  .chain li {
-    padding: var(--space-1-5) var(--space-3);
-    border: 1px solid var(--color-border-strong);
-    border-radius: var(--radius-full);
-    background: var(--color-surface);
-  }
-
-  .chain .chain__arrow {
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--color-fg-subtle);
-  }
-
-  .chain strong {
-    color: var(--color-heading);
-    font-variant-numeric: tabular-nums;
-  }
-
-  .graph-facts {
-    display: grid;
-    gap: var(--space-2);
-    margin: 0 0 var(--space-6);
-    padding: 0;
-    color: var(--color-fg-muted);
-    list-style: none;
-  }
-
-  .graph-facts strong {
-    color: var(--color-heading);
-    font-family: var(--font-serif);
-    font-size: var(--text-xl);
-    font-weight: 650;
-  }
-
   .quickstart {
     min-inline-size: 0;
   }

@@ -43,15 +43,14 @@
 .toggle {
   display: inline-grid;
   place-items: center;
-  inline-size: 2.25rem;
-  block-size: 2.25rem;
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
   padding: 0;
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-full);
-  background: color-mix(in srgb, var(--color-surface) 80%, transparent);
+  background: var(--color-surface);
   color: var(--color-fg);
   cursor: pointer;
-  backdrop-filter: blur(6px);
   transition:
     background-color var(--duration-fast) var(--ease-out),
     border-color var(--duration-fast) var(--ease-out);

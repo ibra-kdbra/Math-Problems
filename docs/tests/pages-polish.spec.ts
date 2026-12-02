@@ -107,7 +107,7 @@ test.describe('domain pages', () => {
     await expect(cards.first().locator('.project-card__badge', { hasText: 'Interactive' })).toBeVisible();
     // Every project in the domain has something to run, so every card carries a badge.
     for (const card of await cards.all()) await expect(card.locator('.project-card__badge').first()).toBeVisible();
-    await expect(page.locator('.domain-concept').first()).toBeVisible();
+    await expect(page.locator('.concept-links .concept-link').first()).toBeVisible();
     // Pictures load (lazily) when scrolled to.
     await cards.last().scrollIntoViewIfNeeded();
     expect(errors).toEqual([]);

@@ -1,21 +1,58 @@
+/*
+ * The live-demo frame: the same make as the explorer workbench (one border around the whole thing, a header
+ * with a serif title and the actions, a hairline, then the stage), so a page with a demo and a page with an
+ * explorer feel like one product. Inside it only spacing and hairlines, never a box in a box.
+ *
+ * The demos are separate apps inside an iframe and bring their own panels, so the stage is tall: the height
+ * follows the window (capped), and grows once more to the app's own height when that is only a little taller
+ * (see LiveDemo.tsx), so their controls are in view without scrolling inside the frame.
+ */
+
+.root {
+  min-inline-size: 0;
+}
+
 .demo {
   container-type: inline-size;
+  position: relative;
   display: grid;
-  gap: var(--space-3);
-  padding: var(--space-4);
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  min-inline-size: 0;
+  overflow: hidden;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-xl);
-  background: linear-gradient(180deg, var(--color-surface) 0%, var(--color-surface-2) 100%);
-  box-shadow: var(--shadow-md);
+  background: var(--color-surface);
+  color: var(--color-fg);
   font-family: var(--font-sans);
 }
 
+/* ---- Header --------------------------------------------------------------------------------- */
 .header {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  gap: var(--space-3);
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-4);
+}
+
+@container (min-width: 34rem) {
+  .header {
+    padding: var(--space-4) var(--space-5);
+  }
+}
+
+/* On a phone the title is enough: every row of height goes to the demo. */
+@container (max-width: 34rem) {
+  .summary {
+    display: none;
+  }
+}
+
+.heading {
+  flex: 1 1 14rem;
+  min-inline-size: 0;
 }
 
 .title {
@@ -24,17 +61,18 @@
   border: 0;
   color: var(--color-heading);
   font-family: var(--font-serif);
-  font-size: var(--text-2xl);
+  font-size: var(--text-xl);
   font-weight: 650;
   letter-spacing: var(--tracking-tight);
   line-height: var(--leading-tight);
 }
 
 .summary {
-  max-inline-size: 36rem;
-  margin: var(--space-1-5) 0 0;
+  max-inline-size: 44rem;
+  margin: var(--space-1) 0 0;
   color: var(--color-fg-muted);
   font-size: var(--text-sm);
+  line-height: var(--leading-normal);
 }
 
 .bar {
@@ -48,39 +86,34 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-1-5);
-  min-block-size: 2.25rem;
+  min-block-size: 2.5rem;
   padding-inline: var(--space-2);
-  color: var(--color-accent);
-  font-size: var(--text-xs);
+  border-radius: var(--radius-md);
+  color: var(--color-fg-muted);
+  font-size: var(--text-sm);
   font-weight: 600;
   text-decoration: none;
 }
 
 .link:hover {
   color: var(--color-accent-strong);
-  text-decoration: underline;
 }
 
+/* ---- Stage ---------------------------------------------------------------------------------- */
 .viewport {
+  --demo-height: clamp(32rem, calc(100dvh - 9rem), 60rem);
   position: relative;
   overflow: hidden;
-  aspect-ratio: var(--demo-aspect, 16 / 10);
-  min-block-size: 16rem;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
+  block-size: var(--demo-grown, var(--demo-height));
+  min-block-size: 0;
+  border-block-start: 1px solid var(--color-border);
   background: var(--stage-bg);
 }
 
 @container (max-width: 34rem) {
   .viewport {
-    aspect-ratio: var(--demo-aspect-narrow, 4 / 5);
+    --demo-height: clamp(30rem, calc(100dvh - 8rem), 44rem);
   }
-}
-
-.viewport:fullscreen {
-  aspect-ratio: auto;
-  border: 0;
-  border-radius: 0;
 }
 
 .frame {
@@ -89,10 +122,10 @@
   inline-size: 100%;
   block-size: 100%;
   border: 0;
-  background: #000;
+  background: var(--stage-bg);
 }
 
-/* ---- Poster ------------------------------------------------------------------------------ */
+/* ---- Poster --------------------------------------------------------------------------------- */
 .poster {
   position: absolute;
   inset: 0;
@@ -106,29 +139,19 @@
   cursor: pointer;
 }
 
-.posterBackdrop {
-  position: absolute;
-  inset: -8%;
-  inline-size: 116%;
-  block-size: 116%;
-  max-inline-size: none;
-  object-fit: cover;
-  filter: blur(26px) saturate(1.15);
-  opacity: 0.55;
-}
-
 .posterImage {
-  position: relative;
+  display: block;
   inline-size: 100%;
   block-size: 100%;
   max-inline-size: none;
   object-fit: contain;
+  object-position: center;
 }
 
 .posterEmpty {
   position: absolute;
   inset: 0;
-  background: radial-gradient(120% 120% at 50% 35%, var(--stage-bg-2) 0%, var(--stage-bg) 70%);
+  background: var(--stage-bg-2);
 }
 
 .posterPlay {
@@ -141,27 +164,27 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
+  min-block-size: 3rem;
   padding: var(--space-2) var(--space-5) var(--space-2) var(--space-4);
   border-radius: var(--radius-full);
   background: var(--color-accent);
   color: var(--color-on-accent);
   font-size: var(--text-sm);
   font-weight: 650;
-  box-shadow: var(--shadow-lg);
-  transition: transform var(--duration) var(--ease-out), background-color var(--duration) var(--ease-out);
+  box-shadow: var(--shadow-md);
+  transition: background-color var(--duration) var(--ease-out);
 }
 
 .poster:hover .posterPlay,
 .poster:focus-visible .posterPlay {
   background: var(--color-accent-strong);
-  transform: scale(1.05);
 }
 
 .poster:focus-visible {
   outline-offset: -4px;
 }
 
-/* ---- Loading ------------------------------------------------------------------------------ */
+/* ---- Loading -------------------------------------------------------------------------------- */
 .loading {
   position: absolute;
   inset: 0;
@@ -191,10 +214,17 @@
   }
 }
 
-.hint {
-  margin: 0;
-  color: var(--color-fg-subtle);
-  font-size: var(--text-xs);
+/* ---- Full screen: the frame fills the window (the workbench's full-screen mode) --------------- */
+.demo[data-fullscreen] {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  border: 0;
+  border-radius: 0;
+}
+
+.demo[data-fullscreen] .viewport {
+  block-size: auto;
 }
 
 /* Without JavaScript the run buttons do nothing: leave the picture and the plain link. */

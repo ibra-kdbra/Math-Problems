@@ -1,7 +1,8 @@
 ---
 /**
- * Hero of a concept or domain page: a wash in the domain's colour, eyebrow, the page's only H1, a lead
- * paragraph (the definition), a few figures, and a slot for what belongs to the heading (a formula card).
+ * Hero of a concept or domain page: the page's only H1, a lead paragraph (the definition), a few figures in
+ * one line, and a slot for what belongs to the heading (a formula). No kicker, no wash: the breadcrumbs
+ * already say where the page sits and the sidebar marks the domain.
  */
 interface Stat {
   value: string | number;
@@ -11,40 +12,22 @@ interface Stat {
 interface Props {
   title: string;
   lead: string;
-  hue: number;
-  /** Small text above the title: the domain (linked when `eyebrowHref` is given) or the kind of page. */
-  eyebrow: string;
-  eyebrowHref?: string;
   stats?: Stat[];
 }
 
-const { title, lead, hue, eyebrow, eyebrowHref, stats = [] } = Astro.props;
+const { title, lead, stats = [] } = Astro.props;
 ---
 
-<header class="topic-hero" style={`--hero-hue: var(--domain-${hue})`}>
-  <div class="topic-hero__wash" aria-hidden="true"></div>
-  {
-    eyebrowHref ? (
-      <a class="topic-hero__eyebrow" href={eyebrowHref}>
-        <span class="dot" style="--dot-color: var(--hero-hue)" aria-hidden="true" />
-        {eyebrow}
-      </a>
-    ) : (
-      <p class="topic-hero__eyebrow">
-        <span class="dot" style="--dot-color: var(--hero-hue)" aria-hidden="true" />
-        {eyebrow}
-      </p>
-    )
-  }
+<header class="topic-hero">
   <h1 class="topic-hero__title">{title}</h1>
-  <p class="topic-hero__lead">{lead}</p>
+  <p class="lead topic-hero__lead">{lead}</p>
   {
     stats.length > 0 && (
       <dl class="topic-hero__stats">
         {stats.map((s) => (
           <div>
-            <dt>{s.label}</dt>
             <dd>{s.value}</dd>
+            <dt>{s.label}</dt>
           </div>
         ))}
       </dl>
@@ -55,51 +38,11 @@ const { title, lead, hue, eyebrow, eyebrowHref, stats = [] } = Astro.props;
 
 <style>
   .topic-hero {
-    position: relative;
-    isolation: isolate;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     justify-items: start;
     gap: var(--space-4);
-    margin-block-end: var(--space-8);
-  }
-
-  .topic-hero__wash {
-    position: absolute;
-    z-index: -1;
-    inset: calc(var(--space-8) * -1) calc(var(--gutter) * -1) auto;
-    block-size: 20rem;
-    background:
-      radial-gradient(55% 90% at 10% 0%, color-mix(in srgb, var(--hero-hue) 22%, transparent), transparent 72%),
-      radial-gradient(40% 70% at 96% 6%, color-mix(in srgb, var(--hero-hue) 10%, transparent), transparent 70%);
-    mask-image:
-      linear-gradient(to right, transparent, #000 18%, #000 82%, transparent),
-      linear-gradient(to bottom, transparent, #000 30%, transparent);
-    mask-composite: intersect;
-    pointer-events: none;
-  }
-
-  .topic-hero__eyebrow {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-2);
-    margin: 0;
-    padding: var(--space-1) var(--space-3);
-    border: 1px solid color-mix(in srgb, var(--hero-hue) 35%, var(--color-border));
-    border-radius: var(--radius-full);
-    background: color-mix(in srgb, var(--hero-hue) 10%, var(--color-surface));
-    color: var(--color-fg);
-    font-family: var(--font-sans);
-    font-size: var(--text-xs);
-    font-weight: 650;
-    letter-spacing: var(--tracking-wide);
-    text-decoration: none;
-    text-transform: uppercase;
-  }
-
-  a.topic-hero__eyebrow:hover {
-    border-color: var(--hero-hue);
-    color: var(--color-fg);
+    margin-block-end: var(--space-section);
   }
 
   .topic-hero__title {
@@ -107,26 +50,24 @@ const { title, lead, hue, eyebrow, eyebrowHref, stats = [] } = Astro.props;
     color: var(--color-heading);
     font-family: var(--font-serif);
     font-size: var(--text-4xl);
-    font-weight: 680;
-    line-height: 1.04;
+    font-weight: 650;
+    line-height: 1.1;
     letter-spacing: var(--tracking-tight);
     text-wrap: balance;
   }
 
   .topic-hero__lead {
-    max-inline-size: 40rem;
     margin: 0;
-    color: var(--color-fg-muted);
-    font-size: var(--text-xl);
-    line-height: var(--leading-snug);
   }
 
   .topic-hero__stats {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--space-2) var(--space-6);
+    gap: var(--space-1) var(--space-6);
     margin: 0;
+    color: var(--color-fg-muted);
     font-family: var(--font-sans);
+    font-size: var(--text-sm);
   }
 
   .topic-hero__stats div {
@@ -135,17 +76,10 @@ const { title, lead, hue, eyebrow, eyebrowHref, stats = [] } = Astro.props;
     gap: var(--space-1-5);
   }
 
-  .topic-hero__stats dt {
-    order: 2;
-    color: var(--color-fg-muted);
-    font-size: var(--text-sm);
-  }
-
   .topic-hero__stats dd {
     margin: 0;
     color: var(--color-heading);
-    font-size: var(--text-xl);
+    font-weight: 650;
     font-variant-numeric: tabular-nums;
-    font-weight: 700;
   }
 </style>
