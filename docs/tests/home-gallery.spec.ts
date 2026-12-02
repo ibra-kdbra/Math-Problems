@@ -271,7 +271,10 @@ test.describe('layout', () => {
     const xs = await tiles(page).evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().left)));
     expect(new Set(xs).size).toBeGreaterThanOrEqual(3);
     // Sticky: after scrolling deep into the grid the rail is still in view.
-    await page.evaluate(() => window.scrollBy(0, 1500));
+    await page.evaluate(() => {
+      const layout = document.querySelector('[data-gallery-filters]')!.parentElement!;
+      window.scrollTo(0, layout.getBoundingClientRect().top + window.scrollY + 1200);
+    });
     await page.waitForTimeout(200);
     const moved = (await rail.boundingBox())!;
     expect(moved.y).toBeGreaterThanOrEqual(0);

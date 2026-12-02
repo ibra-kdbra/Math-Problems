@@ -1,0 +1,260 @@
+---
+/**
+ * The domain spectrum: one slim bar split into a segment per domain, each as wide as the domain has
+ * projects and filled with the domain's colour. Every segment (and every legend entry) opens the
+ * gallery filtered to that domain. On phones the legend gives way to a one-line summary.
+ */
+import { getKnowledge } from '../../lib/knowledge';
+import { DOMAIN_LABELS as DOMAIN_SHORT } from '../../lib/domain-labels';
+
+const k = await getKnowledge();
+const total = k.projects.length;
+
+const SHORT = DOMAIN_SHORT;
+
+const areas = k.domains
+  .filter((d) => d.projects.length > 0)
+  .map((d) => {
+    const n = d.projects.length;
+    return {
+      id: d.id,
+      hue: d.hue,
+      count: n,
+      short: SHORT[d.id] ?? d.name,
+      href: `/?domain=${d.id}#projects`,
+      name: `${d.name}, ${n} ${n === 1 ? 'project' : 'projects'}`,
+    };
+  });
+
+/** Hovering or focusing one area quiets the colour of every other one, in the bar and the legend alike. */
+const quiet = areas
+  .map((a) => `.spectrum:has([data-hue='${a.hue}']:is(:hover, :has(:focus-visible))) [data-hue]:not([data-hue='${a.hue}']) { --quiet: 0.32; }`)
+  .join('\n');
+---
+
+<nav class="spectrum" aria-label="Projects by area" data-spectrum>
+  <p class="spectrum__caption">
+    <span class="spectrum__total"><strong data-spectrum-total>{total}</strong> projects in <strong>{areas.length}</strong> areas</span>
+    <span class="spectrum__hint">Choose an area to filter the gallery</span>
+  </p>
+  <ul class="spectrum__bar" role="list">
+    {
+      areas.map((a) => (
+        <li class="spectrum__item" data-hue={a.hue} data-count={a.count} style={`flex-grow: ${a.count}`}>
+          <a class="spectrum__segment" href={a.href} aria-label={a.name} data-spectrum-segment={a.id} />
+        </li>
+      ))
+    }
+  </ul>
+  <ul class="spectrum__legend" role="list">
+    {
+      areas.map((a) => (
+        <li data-hue={a.hue}>
+          <a class="spectrum__key" href={a.href} data-spectrum-key={a.id}>
+            <span class="spectrum__dot" aria-hidden="true"></span>
+            <span class="spectrum__label">{a.short}</span>
+            <span class="spectrum__count">{a.count}</span>
+          </a>
+        </li>
+      ))
+    }
+  </ul>
+</nav>
+
+<style is:inline set:html={quiet}></style>
+
+<style>
+  .spectrum {
+    display: grid;
+    gap: var(--space-3);
+    inline-size: 100%;
+  }
+
+  .spectrum [data-hue] {
+    --quiet: 1;
+  }
+
+  .spectrum__caption {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-1) var(--space-6);
+    margin: 0;
+    color: var(--color-fg-muted);
+    font-size: var(--text-sm);
+  }
+
+  .spectrum__total strong {
+    color: var(--color-heading);
+    font-weight: 650;
+    font-variant-numeric: lining-nums tabular-nums;
+  }
+
+  .spectrum__hint {
+    display: none;
+  }
+
+  @media (min-width: 40rem) {
+    .spectrum__hint {
+      display: inline;
+      color: var(--color-fg-subtle);
+    }
+  }
+
+  /* ---- The bar: widths are the project counts; 1px of page colour between segments ---------- */
+  .spectrum__bar {
+    display: flex;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .spectrum__item {
+    flex-basis: 0;
+    flex-shrink: 1;
+    min-inline-size: 0;
+    padding-inline: 1px;
+  }
+
+  .spectrum__item:first-child {
+    padding-inline-start: 0;
+  }
+
+  .spectrum__item:last-child {
+    padding-inline-end: 0;
+  }
+
+  /* The link is a 40px-tall target; the visible bar sits in its middle and grows when pointed at. */
+  .spectrum__segment {
+    position: relative;
+    display: block;
+    block-size: 2.5rem;
+    border-radius: var(--radius-xs);
+    outline: none;
+  }
+
+  .spectrum__segment::before {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    inset-block-start: 50%;
+    block-size: 0.625rem;
+    translate: 0 -50%;
+    border-radius: var(--radius-xs);
+    background: var(--d);
+    opacity: var(--quiet);
+    transition:
+      block-size var(--duration) var(--ease-out),
+      opacity var(--duration) var(--ease-out);
+  }
+
+  .spectrum__item:first-child .spectrum__segment::before {
+    border-start-start-radius: var(--radius-full);
+    border-end-start-radius: var(--radius-full);
+  }
+
+  .spectrum__item:last-child .spectrum__segment::before {
+    border-start-end-radius: var(--radius-full);
+    border-end-end-radius: var(--radius-full);
+  }
+
+  .spectrum__segment:hover::before,
+  .spectrum__segment:focus-visible::before {
+    block-size: 1rem;
+  }
+
+  .spectrum__segment:focus-visible::before {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 3px;
+  }
+
+  @media (min-width: 40rem) {
+    .spectrum__segment::before {
+      block-size: 0.75rem;
+    }
+
+    .spectrum__segment:hover::before,
+    .spectrum__segment:focus-visible::before {
+      block-size: 1.125rem;
+    }
+  }
+
+  /* ---- The legend: dot, short label, count; wraps in even columns ----------------------------- */
+  .spectrum__legend {
+    display: none;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  @media (min-width: 40rem) {
+    .spectrum__legend {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 0 var(--space-6);
+    }
+  }
+
+  @media (min-width: 64rem) {
+    .spectrum__legend {
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+  }
+
+  .spectrum__key {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-block-size: 2.25rem;
+    color: var(--color-fg-muted);
+    font-size: var(--text-sm);
+    line-height: 1.25;
+    text-decoration: none;
+    transition: color var(--duration-fast) var(--ease-out);
+  }
+
+  .spectrum__dot {
+    flex: none;
+    inline-size: 0.625rem;
+    block-size: 0.625rem;
+    border-radius: var(--radius-full);
+    background: var(--d);
+    opacity: var(--quiet);
+    transition: opacity var(--duration) var(--ease-out);
+  }
+
+  .spectrum__label {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .spectrum__count {
+    color: var(--color-fg-subtle);
+    font-variant-numeric: lining-nums tabular-nums;
+  }
+
+  .spectrum__key:hover,
+  .spectrum__key:focus-visible {
+    color: var(--color-heading);
+  }
+
+  .spectrum__key:hover .spectrum__label {
+    text-decoration: underline;
+    text-decoration-color: var(--d);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.25em;
+  }
+
+  .spectrum__key:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 0;
+    border-radius: var(--radius-xs);
+  }
+
+  @media (pointer: coarse) {
+    .spectrum__key {
+      min-block-size: 2.75rem;
+    }
+  }
+</style>
