@@ -7,7 +7,8 @@
 import { Image } from 'astro:assets';
 import { t } from '../../i18n/ui';
 import { hasExplorer, loadExplorer } from '../../islands/registry';
-import { demoPoster, heroMedia } from '../../lib/hero-media';
+import { demoPoster, heroMedia, type HeroMedia } from '../../lib/hero-media';
+import { explorerPoster } from '../../lib/images';
 import { getKnowledge, type Project } from '../../lib/knowledge';
 
 interface Props {
@@ -26,8 +27,13 @@ const domain = k.domainById.get(project.domain)!;
 const Heading = headingLevel;
 
 const explorer = hasExplorer(project.id);
-const Fallback = withMedia && explorer ? (await loadExplorer(project.id)).Fallback : undefined;
-const picture = withMedia && !Fallback ? (demoPoster(project, true) ?? (project.docs ? heroMedia(project.docs, project.name) : null)) : null;
+const poster = withMedia ? explorerPoster(project.id) : undefined;
+const Fallback = withMedia && !poster && explorer ? (await loadExplorer(project.id)).Fallback : undefined;
+const picture: HeroMedia | null = poster
+  ? { kind: 'asset', asset: poster, alt: project.name }
+  : withMedia && !Fallback
+    ? (demoPoster(project, true) ?? (project.docs ? heroMedia(project.docs, project.name) : null))
+    : null;
 ---
 
 <a class="project-card" href={project.url ?? `/graph/?focus=project:${project.id}`} style={`--hue: var(--domain-${domain.hue})`}>

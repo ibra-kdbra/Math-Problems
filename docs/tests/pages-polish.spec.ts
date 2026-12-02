@@ -33,15 +33,17 @@ test.describe('table of contents', () => {
 });
 
 test.describe('project hero', () => {
-  test('prefers the explorer frame, then the demo poster, then the first image of the page', async ({ page }) => {
+  test('prefers the explorer poster, then the demo poster, then the first image of the page', async ({ page }) => {
     await page.goto('/math-chaos/lorenz-attractor/');
     const explorerHero = page.locator('.project-hero [data-hero-kind="explorer"]');
-    await expect(explorerHero.locator('svg[role="img"]')).toBeVisible();
+    const picture = explorerHero.locator('img');
+    await expect(picture).toBeVisible();
+    expect(await picture.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBeGreaterThanOrEqual(300);
     await expect(explorerHero.getByRole('link', { name: /Explore Lorenz Attractor/ })).toHaveAttribute('href', '#explorer');
 
     await page.goto('/math-chaos/genepool/');
     const poster = page.locator('.project-hero [data-hero-kind="public"] img[alt^="Screenshot of"]');
-    expect(await poster.getAttribute('src')).toBe('/demos/genepool/poster.webp');
+    expect(await poster.getAttribute('src')).toMatch(/^\/demos\/genepool\/poster(-card)?\.webp$/);
     expect(await poster.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBeGreaterThanOrEqual(1000);
 
     // Every project now has an explorer or a demo: a page image is only the last resort, so no

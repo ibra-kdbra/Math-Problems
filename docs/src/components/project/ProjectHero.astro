@@ -8,7 +8,8 @@ import { Image } from 'astro:assets';
 import { treeUrl } from '../../config';
 import { t } from '../../i18n/ui';
 import { hasExplorer, loadExplorer } from '../../islands/registry';
-import { demoPoster, heroMedia } from '../../lib/hero-media';
+import { demoPoster, heroMedia, type HeroMedia } from '../../lib/hero-media';
+import { explorerPoster } from '../../lib/images';
 import { getKnowledge } from '../../lib/knowledge';
 import Icon from '../Icon.astro';
 
@@ -25,10 +26,11 @@ const k = await getKnowledge();
 const project = k.projectById.get(id)!;
 const explorerExists = hasExplorer(id);
 const hasDemo = Boolean(project.demo);
-// What the hero shows, in order of preference: the explorer's own static frame, the poster of the live demo
-// (a real screenshot of it running), the first picture of the page.
-const Fallback = explorerExists ? (await loadExplorer(id)).Fallback : undefined;
-const media = Fallback ? null : (demoPoster(project) ?? heroMedia(docId, title, sourceFile));
+// What the hero shows, in order of preference: the explorer's poster (a real picture of it running), the poster
+// of the live demo, the first picture of the page; the explorer's static frame only if it has no poster.
+const poster = explorerPoster(id);
+const Fallback = !poster && explorerExists ? (await loadExplorer(id)).Fallback : undefined;
+const media: HeroMedia | null = poster ? { kind: 'asset', asset: poster, alt: project.name } : Fallback ? null : (demoPoster(project) ?? heroMedia(docId, title, sourceFile));
 const alt = t('project.heroMedia', { name: project.name });
 ---
 
@@ -70,7 +72,7 @@ const alt = t('project.heroMedia', { name: project.name });
   }
   {
     media && (
-      <div class="project-hero__media" data-hero-kind={media.kind}>
+      <div class="project-hero__media" data-hero-kind={poster ? 'explorer' : media.kind}>
         {media.kind === 'asset' ? (
           <Image
             class="project-hero__image"
@@ -84,10 +86,16 @@ const alt = t('project.heroMedia', { name: project.name });
         ) : (
           <img class="project-hero__image" src={media.src} alt={alt} loading="lazy" decoding="async" />
         )}
-        {hasDemo && (
+        {hasDemo ? (
           <a class="project-hero__play" href="#live-demo" data-launch-demo={id} aria-label={t('project.runDemoLabel', { name: project.name })}>
             <span aria-hidden="true"><Icon name="play" size={20} /></span>
           </a>
+        ) : (
+          explorerExists && (
+            <a class="project-hero__play" href="#explorer" aria-label={t('project.exploreLabel', { name: project.name })}>
+              <span aria-hidden="true"><Icon name="sparkles" size={20} /></span>
+            </a>
+          )
         )}
       </div>
     )

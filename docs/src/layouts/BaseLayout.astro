@@ -3,6 +3,10 @@
  * The HTML document: <head> metadata (SEO, Open Graph, JSON-LD, canonical URL), the theme bootstrap
  * that runs before first paint, the global stylesheet and site-wide scripts.
  */
+// The two faces every page shows above the fold, preloaded so text never swaps fonts after it appears (the
+// same hashed files the stylesheet's @font-face rules point at).
+import interLatin from '@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url';
+import serifLatin from '@fontsource-variable/source-serif-4/files/source-serif-4-latin-wght-normal.woff2?url';
 import '../styles/global.css';
 import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from '../config';
 import { dirFor, t } from '../i18n/ui';
@@ -58,6 +62,8 @@ const ld = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="sitemap" href="/sitemap-index.xml" />
     <meta name="generator" content={Astro.generator} />
+    <link rel="preload" href={interLatin} as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href={serifLatin} as="font" type="font/woff2" crossorigin />
     <meta name="theme-color" content="#fbfbfc" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#0f1013" media="(prefers-color-scheme: dark)" />
     <meta name="color-scheme" content="light dark" />
@@ -104,6 +110,9 @@ const ld = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
       set:html={JSON.stringify({
         'album.dialog': t('album.dialog'),
         'album.close': t('album.close'),
+        'album.prev': t('album.prev'),
+        'album.next': t('album.next'),
+        'album.count': t('album.count'),
         'equation.scroll': t('equation.scroll'),
       })}
     />

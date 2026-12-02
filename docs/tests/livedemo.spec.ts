@@ -279,8 +279,8 @@ test.describe('project page layout', () => {
     await expect(hero.locator('h1')).toHaveText('Lorenz Attractor');
     // The domain is in the breadcrumbs, above the title.
     await expect(page.locator('nav.breadcrumbs').getByRole('link', { name: /Dynamical systems/ })).toBeVisible();
-    // The explorer's own static frame stands in for a screenshot.
-    await expect(hero.locator('[data-hero-kind="explorer"] svg[role="img"]')).toBeVisible();
+    // A real picture of the explorer running (its poster) stands beside the title.
+    await expect(hero.locator('[data-hero-kind="explorer"] img')).toBeVisible();
     await expect(hero.getByRole('link', { name: 'Explore it' })).toBeVisible();
     await expect(hero.getByRole('link', { name: 'View source' })).toBeVisible();
     await expect(hero.getByRole('link', { name: 'Run live demo' })).toHaveCount(0);

@@ -219,7 +219,14 @@ frame below 34rem of width, `LiveDemo` `narrowAspect`).
 Posters are real screenshots of the demo running: add a recipe for the project to `scripts/capture-posters.mjs`,
 run `node scripts/capture-posters.mjs <id>` and commit the images it writes to the path in `demo.poster` (plus a
 `-narrow` variant for phones). `prepare-demos.mjs` turns them into `poster.webp`, `poster-sm.webp` (cards) and
-`poster-narrow.webp`.
+`poster-narrow.webp`. A `-card` variant (the running program alone, without the page around it) becomes
+`poster-card.webp`, which heroes, cards and gallery tiles prefer because they crop to 16:10.
+
+Explorers have posters too: a real 16:10 picture of each stage after it has run for a moment, in
+`src/assets/explorers/<id>.webp`. After changing how an explorer looks, run `npm run build` then
+`node scripts/capture-explorer-posters.mjs <id>` (add a recipe there if it needs longer or an interaction to
+look its best) and commit the image. The page hero, the project cards and the home gallery all use one order:
+the explorer poster, the demo poster, then the page's first picture (`src/lib/images.ts`, `hero-media.ts`).
 
 ## The knowledge graph (`src/islands/graph`)
 

@@ -4,8 +4,9 @@
  * here (issue #364).
  */
 @import '@fontsource-variable/inter/index.css';
-@import '@fontsource-variable/source-serif-4/opsz.css';
-@import '@fontsource-variable/source-serif-4/opsz-italic.css';
+/* Weight axis only (about 51 KB a style instead of 120 KB with the optical-size axis). */
+@import '@fontsource-variable/source-serif-4/wght.css';
+@import '@fontsource-variable/source-serif-4/wght-italic.css';
 @import '@fontsource-variable/jetbrains-mono/index.css';
 @import 'katex/dist/katex.min.css';
 @import './tokens.css';
