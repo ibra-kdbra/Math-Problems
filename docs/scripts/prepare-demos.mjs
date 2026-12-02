@@ -100,11 +100,15 @@ function stripThirdParty(html) {
 /**
  * poster.webp (at most 1600 px wide, for the demo frame and the page hero), poster-sm.webp (640 px, for cards)
  * and, when the project has a `<poster>-narrow` image next to its poster, poster-narrow.webp (for the
- * phone-shaped frame; see capture-posters.mjs).
+ * phone-shaped frame; see capture-posters.mjs). A `<poster>-card` image, when present, is the picture
+ * of the running program alone (no page around it): poster-card.webp, which the page hero, the project
+ * cards and the gallery prefer, because they crop to 16:10.
  */
 async function writePoster(source, target) {
   const narrow = source.replace(/(\.[a-z]+)$/, '-narrow$1');
   if (existsSync(narrow)) await sharp(narrow).resize({ width: 800, withoutEnlargement: true }).webp({ quality: 80 }).toFile(target.replace(/poster\.webp$/, 'poster-narrow.webp'));
+  const card = source.replace(/(\.[a-z]+)$/, '-card$1');
+  if (existsSync(card)) await sharp(card).resize({ width: 1280, withoutEnlargement: true }).webp({ quality: 80 }).toFile(target.replace(/poster\.webp$/, 'poster-card.webp'));
   await sharp(source).resize({ width: 1600, withoutEnlargement: true }).webp({ quality: 82 }).toFile(target);
   await sharp(source).resize({ width: 640, withoutEnlargement: true }).webp({ quality: 78 }).toFile(target.replace(/poster\.webp$/, 'poster-sm.webp'));
 }
@@ -140,8 +144,9 @@ for (const { file, data } of manifests) {
   }
   if (poster) hash.update(`poster:${statSync(poster).mtimeMs}`);
   if (poster && existsSync(poster.replace(/(\.[a-z]+)$/, '-narrow$1'))) hash.update(`narrow:${statSync(poster.replace(/(\.[a-z]+)$/, '-narrow$1')).mtimeMs}`);
+  if (poster && existsSync(poster.replace(/(\.[a-z]+)$/, '-card$1'))) hash.update(`card:${statSync(poster.replace(/(\.[a-z]+)$/, '-card$1')).mtimeMs}`);
   hash.update(JSON.stringify(demo));
-  hash.update('prepare-v3'); // bump when this script changes what it writes
+  hash.update('prepare-v4'); // bump when this script changes what it writes
   const digest = hash.digest('hex').slice(0, 16);
 
   const target = join(outRoot, id);

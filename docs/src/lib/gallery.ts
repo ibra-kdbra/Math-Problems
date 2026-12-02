@@ -11,6 +11,7 @@ import { hasExplorer } from '../islands/registry';
 import type { CardImage, GalleryDomain, GalleryProject } from '../islands/home/types';
 import { DOMAIN_BLURBS, domainLabel } from './domain-labels';
 import { heroMedia } from './hero-media';
+import { explorerPoster } from './images';
 import { getKnowledge } from './knowledge';
 
 /** Images that live under public/ (screenshots, clip posters): imported so that they get optimised too. */
@@ -64,27 +65,31 @@ export async function galleryData(): Promise<{ projects: GalleryProject[]; domai
     const domain = k.domainById.get(p.domain)!;
     let image: CardImage | null = null;
     let clip: GalleryProject['clip'] = null;
+    // One order everywhere (hero, cards, tiles): the explorer's poster, the live demo's poster, the first
+    // picture of the page, the poster of its clip.
+    const poster = explorerPoster(p.id);
+    if (poster) image = await thumbnail(poster, p.name);
+    if (!image && p.demo) {
+      const asset = (await publicAsset(`/demos/${p.id}/poster-card.webp`)) ?? (await publicAsset(`/demos/${p.id}/poster.webp`));
+      if (asset) image = await thumbnail(asset, p.name);
+    }
     if (p.docs) {
-      const media = heroMedia(p.docs, p.name);
-      const found = p.docs ? clipFor(p.docs) : null;
+      const found = clipFor(p.docs);
       if (found) clip = { src: found.src, type: 'video/mp4' };
-      const alt = `${p.name}`;
-      if (media?.kind === 'asset') image = await thumbnail(media.asset, alt);
-      else if (media?.kind === 'public') {
-        const asset = await publicAsset(media.src);
-        if (asset) image = await thumbnail(asset, alt);
+      if (!image) {
+        const media = heroMedia(p.docs, p.name);
+        if (media?.kind === 'asset') image = await thumbnail(media.asset, p.name);
+        else if (media?.kind === 'public') {
+          const asset = await publicAsset(media.src);
+          if (asset) image = await thumbnail(asset, p.name);
+        }
       }
       if (!image && found?.poster) {
         const asset = await publicAsset(found.poster);
-        if (asset) image = await thumbnail(asset, alt);
+        if (asset) image = await thumbnail(asset, p.name);
       }
     }
     keywords[p.id] = p.concepts.map((c) => k.conceptById.get(c)?.name ?? c).join(' ');
-    // A live-demo project without a picture of its own shows the poster of its demo.
-    if (!image && p.demo) {
-      const asset = await publicAsset(`/demos/${p.id}/poster.webp`);
-      if (asset) image = await thumbnail(asset, p.name);
-    }
     projects.push({
       id: p.id,
       name: p.name,

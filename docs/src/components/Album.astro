@@ -1,21 +1,23 @@
 ---
 /**
- * Image gallery (issues #361, #369).
+ * Screenshot album: justified rows.
  *
- * - `src` is a site path such as `/imgs/fractal_gh/fractal-0.jpg`. Images that live in
- *   src/assets/imgs/ (same sub-path, any raster extension) go through Astro's image pipeline:
- *   responsive WebP with width/height, lazily loaded. Other paths are served from public/.
- * - A `.gif` with a same-named `.mp4`/`.webm` in public/ renders as a muted, looping video that only
- *   starts when scrolled into view (and not at all with reduced motion).
- * - Thumbnails are buttons that open a <dialog> viewer: Enter/Space open it, Esc closes it, focus
- *   returns to the thumbnail.
- * - A missing image renders a placeholder instead of a broken request.
+ * Every picture keeps its own shape (no letterboxing, no cropping) and the pictures of one row share one
+ * height, so rows line up edge to edge and captions start on one line. Very tall shots (phones) are capped
+ * at 9:16 in the row and shown from the top; the viewer shows them whole.
+ *
+ * - `src` is a site path such as `/imgs/fractal_gh/fractal-0.jpg`, resolved by src/lib/images.ts: an image
+ *   in src/assets/imgs becomes responsive WebP with its size; a `.gif` with a clip in public/ becomes a
+ *   muted video that plays only while on screen (never with reduced motion); anything else is served from
+ *   public/ with its size read at build time. A missing file renders a placeholder.
+ * - `columns` (1-4) is how many typical pictures share a row on a wide page; a phone shows one per row.
+ * - Pictures open in a viewer (src/scripts/media.ts) that steps through the album with the arrow keys,
+ *   the buttons or a swipe; Esc closes it and focus returns to the picture.
  */
-import { existsSync } from 'node:fs';
-import { join } from 'node:path';
-import type { ImageMetadata } from 'astro';
 import { getImage, Image } from 'astro:assets';
+import type { ImageMetadata } from 'astro';
 import { t } from '../i18n/ui';
+import { clipFor, findAsset, inPublic, publicSize } from '../lib/images';
 
 export interface Props {
   title?: string;
@@ -24,192 +26,276 @@ export interface Props {
 }
 
 const { title, images, columns = 3 } = Astro.props;
+const cols = Math.min(Math.max(Math.round(columns), 1), 4);
 
-const assets = import.meta.glob<{ default: ImageMetadata }>('../assets/imgs/**/*.{png,jpg,jpeg,webp,avif}', { eager: true });
-const byStem = new Map<string, ImageMetadata>();
-for (const [path, mod] of Object.entries(assets)) {
-  const stem = path.replace(/^\.\.\/assets/, '').replace(/\.[a-z]+$/i, '');
-  byStem.set(stem, mod.default);
-}
+/** Shapes a row can hold: tall phone shots are shown from the top inside 9:16, panoramas inside 12:5. */
+const MIN_ASPECT = 9 / 16;
+const MAX_ASPECT = 12 / 5;
+const clampAspect = (a: number) => Math.min(Math.max(a, MIN_ASPECT), MAX_ASPECT);
 
-const publicDir = join(process.cwd(), 'public');
-const inPublic = (p: string) => existsSync(join(publicDir, p.replace(/^\//, '')));
-const cols = Math.min(Math.max(columns, 1), 4);
-const sizes = `(min-width: 64rem) ${Math.round(736 / cols)}px, (min-width: 40rem) ${cols > 1 ? '50vw' : '90vw'}, 92vw`;
-
+type Base = { alt: string; caption?: string; aspect: number; clipped: boolean };
 type Item =
-  | { kind: 'image'; asset: ImageMetadata; full: string; alt: string; caption?: string }
-  | { kind: 'public'; src: string; alt: string; caption?: string }
-  | { kind: 'video'; sources: { src: string; type: string }[]; poster?: string; alt: string; caption?: string }
-  | { kind: 'missing'; alt: string; caption?: string };
+  | (Base & { kind: 'image'; asset: ImageMetadata; full: string; width: number; height: number })
+  | (Base & { kind: 'public'; src: string; width: number; height: number })
+  | (Base & { kind: 'video'; sources: { src: string; type: string }[]; poster?: string; width: number; height: number })
+  | (Base & { kind: 'missing' });
 
 const items: Item[] = await Promise.all(
   images.map(async (img, i): Promise<Item> => {
     const alt = img.alt || `${title ?? 'Image'} ${i + 1}`;
-    const stem = img.src.replace(/\.[a-z0-9]+$/i, '');
-    if (/\.gif$/i.test(img.src)) {
-      const sources = [
-        { src: `${stem}.webm`, type: 'video/webm' },
-        { src: `${stem}.mp4`, type: 'video/mp4' },
-      ].filter((s) => inPublic(s.src));
-      if (sources.length) {
-        const poster = inPublic(`${stem}.poster.webp`) ? `${stem}.poster.webp` : undefined;
-        return { kind: 'video', sources, poster, alt, caption: img.caption };
-      }
-    }
-    const asset = byStem.get(stem);
+    const base = (w: number, h: number) => {
+      const natural = w / h;
+      const aspect = clampAspect(natural);
+      return { alt, caption: img.caption, aspect, clipped: Math.abs(aspect - natural) > 0.01 };
+    };
+    const clip = await clipFor(img.src);
+    if (clip) return { kind: 'video', ...base(clip.width, clip.height), ...clip };
+    const asset = findAsset(img.src);
     if (asset) {
-      const full = await getImage({ src: asset, width: Math.min(asset.width, 1800), format: 'webp' });
-      return { kind: 'image', asset, full: full.src, alt, caption: img.caption };
+      const full = await getImage({ src: asset, width: Math.min(asset.width, 2000), format: 'webp' });
+      return { kind: 'image', ...base(asset.width, asset.height), asset, full: full.src, width: asset.width, height: asset.height };
     }
-    if (inPublic(img.src)) return { kind: 'public', src: img.src, alt, caption: img.caption };
-    return { kind: 'missing', alt, caption: img.caption };
+    if (inPublic(img.src)) {
+      const size = (await publicSize(img.src)) ?? { width: 16, height: 10 };
+      return { kind: 'public', ...base(size.width, size.height), src: img.src, ...size };
+    }
+    return { kind: 'missing', alt, caption: img.caption, aspect: 16 / 10, clipped: false };
   }),
 );
+
+// Rows are packed here, where every shape is known: a row closes when one more picture would overshoot
+// the target width by more than the row currently falls short of it. The target is `cols` pictures of the
+// album's typical (median) shape. Each picture then takes its share of the row, so a row's pictures share
+// one height. A row that is well short of the target (the last one, usually) is not stretched.
+const sorted = items.map((it) => it.aspect).sort((a, b) => a - b);
+const typical = sorted.length ? sorted[Math.floor((sorted.length - 1) / 2)]! : 16 / 10;
+const target = cols * typical;
+const rows: (typeof items)[] = [];
+let current: typeof items = [];
+let sum = 0;
+for (const item of items) {
+  if (current.length && sum + item.aspect - target > target - sum) {
+    rows.push(current);
+    current = [];
+    sum = 0;
+  }
+  current.push(item);
+  sum += item.aspect;
+}
+if (current.length) rows.push(current);
+const layout = new Map<(typeof items)[number], { share: number; count: number }>();
+for (const row of rows) {
+  const total = Math.max(
+    row.reduce((s, it) => s + it.aspect, 0),
+    target * 0.75,
+  );
+  for (const it of row) layout.set(it, { share: it.aspect / total, count: row.length });
+}
+// What each picture is actually drawn at: its share of a ~46 rem column on a wide page, the full width on a
+// phone. The browser then fetches the smallest file that is sharp enough.
+const sizesFor = (share: number) => (cols === 1 ? '(min-width: 64rem) 48rem, 94vw' : `(min-width: 64rem) ${Math.max(200, Math.round(share * 740))}px, (min-width: 32rem) ${Math.round(Math.min(1, share * 1.15) * 100)}vw, 94vw`);
+const widths = (w: number) => [320, 480, 640, 960, 1280, 1600].filter((x) => x <= w);
 ---
 
-<div class="album" data-album>
+<section class="album" data-album data-cols={cols}>
   {title && <h2 class="album__title">{title}</h2>}
-  <div class="album__grid" style={`--album-cols: ${cols}`}>
+  <ul class="album__grid" role="list">
     {
       items.map((item) => (
-        <figure class="album__item">
-          {item.kind === 'image' && (
-            <button type="button" class="album__open" data-full={item.full} data-alt={item.alt} aria-label={t('album.open', { alt: item.alt })}>
-              <Image
-                src={item.asset}
-                alt={item.alt}
-                widths={[360, 640, 960, 1280].filter((w) => w <= item.asset.width)}
-                sizes={sizes}
-                format="webp"
-                loading="lazy"
-                decoding="async"
-                class="album-media"
-              />
-            </button>
-          )}
-          {item.kind === 'public' && (
-            <button type="button" class="album__open" data-full={item.src} data-alt={item.alt} aria-label={t('album.open', { alt: item.alt })}>
-              <img src={item.src} alt={item.alt} loading="lazy" decoding="async" class="album-media" />
-            </button>
-          )}
-          {item.kind === 'video' && (
-            <video
-              class="album-media album__video"
-              muted
-              loop
-              playsinline
-              controls
-              preload="none"
-              poster={item.poster}
-              aria-label={item.alt}
-              width="960"
-              height="540"
-              data-autoplay
-            >
-              {item.sources.map((s) => (
-                <source src={s.src} type={s.type} />
-              ))}
-            </video>
-          )}
-          {item.kind === 'missing' && (
-            <div class="album__missing" role="img" aria-label={item.alt}>
-              <span>{t('album.missing')}</span>
-            </div>
-          )}
-          {(item.caption || item.kind === 'video') && <figcaption>{item.caption ?? item.alt}</figcaption>}
-        </figure>
+        <li
+          class="album__item"
+          style={`--a: ${item.aspect.toFixed(4)}; --share: ${layout.get(item)!.share.toFixed(5)}; --count: ${layout.get(item)!.count}`}
+          data-clipped={item.clipped || undefined}
+        >
+          <figure class="album__figure">
+            {item.kind === 'image' && (
+              <button
+                type="button"
+                class="album__open album__frame"
+                data-full={item.full}
+                data-alt={item.alt}
+                data-caption={item.caption}
+                data-width={item.width}
+                data-height={item.height}
+                aria-label={t('album.open', { alt: item.alt })}
+              >
+                <Image src={item.asset} alt={item.alt} widths={widths(item.asset.width)} sizes={sizesFor(layout.get(item)!.share)} format="webp" loading="lazy" decoding="async" class="album__media" />
+              </button>
+            )}
+            {item.kind === 'public' && (
+              <button
+                type="button"
+                class="album__open album__frame"
+                data-full={item.src}
+                data-alt={item.alt}
+                data-caption={item.caption}
+                data-width={item.width}
+                data-height={item.height}
+                aria-label={t('album.open', { alt: item.alt })}
+              >
+                <img src={item.src} alt={item.alt} width={item.width} height={item.height} loading="lazy" decoding="async" class="album__media" />
+              </button>
+            )}
+            {item.kind === 'video' && (
+              <div class="album__frame">
+                <video
+                  class="album__media album__video"
+                  muted
+                  loop
+                  playsinline
+                  controls
+                  preload="none"
+                  poster={item.poster}
+                  aria-label={item.alt}
+                  width={item.width}
+                  height={item.height}
+                  data-autoplay
+                >
+                  {item.sources.map((s) => (
+                    <source src={s.src} type={s.type} />
+                  ))}
+                </video>
+              </div>
+            )}
+            {item.kind === 'missing' && (
+              <div class="album__frame album__missing" role="img" aria-label={item.alt}>
+                <span>{t('album.missing')}</span>
+              </div>
+            )}
+            {item.caption && <figcaption class="album__caption">{item.caption}</figcaption>}
+          </figure>
+        </li>
       ))
     }
-  </div>
-</div>
+  </ul>
+</section>
 
 <style>
   .album {
+    container: album / inline-size;
     margin-block: var(--space-8);
   }
 
   .album__title {
-    margin-block-end: var(--space-4) !important;
+    margin-block: 0 var(--space-4) !important;
   }
 
+  /* Justified rows, packed at build time: each picture's width is its share of the row's width (the row
+     minus its gaps, minus 1px so rounding never wraps), and its frame keeps its own aspect, so the pictures
+     of one row share one height. */
   .album__grid {
-    display: grid;
-    grid-template-columns: repeat(var(--album-cols), minmax(0, 1fr));
-    gap: var(--space-3);
-  }
-
-  @media (max-width: 40rem) {
-    .album__grid {
-      grid-template-columns: 1fr;
-    }
-  }
-
-  @media (min-width: 40rem) and (max-width: 63.999rem) {
-    .album__grid {
-      grid-template-columns: repeat(min(var(--album-cols), 2), minmax(0, 1fr));
-    }
+    --gap: var(--space-3);
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-4) var(--gap);
+    max-inline-size: none !important;
+    margin: 0;
+    padding: 0;
+    list-style: none;
   }
 
   .album__item {
-    margin: 0 !important;
+    flex: none;
+    inline-size: calc((100cqi - (var(--count) - 1) * var(--gap) - 1px) * var(--share));
     min-inline-size: 0;
+    margin: 0 !important;
+    padding: 0;
   }
 
-  .album__open {
+  .album__item::before {
+    content: none !important;
+  }
+
+  .album__figure {
+    margin: 0 !important;
+  }
+
+  .album__frame {
+    position: relative;
     display: block;
     inline-size: 100%;
+    aspect-ratio: var(--a);
     padding: 0;
     border: 1px solid var(--color-border);
     border-radius: var(--radius-md);
     background: var(--color-surface-2);
     overflow: hidden;
+  }
+
+  .album__open {
     cursor: zoom-in;
-    transition:
-      border-color var(--duration-fast) var(--ease-out),
-      box-shadow var(--duration) var(--ease-out);
+    transition: border-color var(--duration-fast) var(--ease-out);
   }
 
   .album__open:hover {
-    border-color: var(--color-accent-border);
-    box-shadow: var(--shadow-md);
+    border-color: var(--color-border-strong);
   }
 
-  .album__open :global(img) {
+  .album__open:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+
+  .album__frame :global(.album__media) {
     display: block;
     inline-size: 100%;
-    block-size: auto;
+    block-size: 100%;
+    margin: 0 !important;
     border: 0 !important;
     border-radius: 0 !important;
-    transition: transform var(--duration-slow) var(--ease-out);
+    object-fit: cover;
   }
 
-  .album__open:hover :global(img) {
-    transform: scale(1.015);
+  .album__item[data-clipped] :global(.album__media) {
+    object-position: top center;
   }
 
   .album__video {
-    inline-size: 100%;
-    block-size: auto;
-    aspect-ratio: 16 / 9;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
     background: var(--color-surface-2);
   }
 
   .album__missing {
     display: grid;
     place-items: center;
-    aspect-ratio: 16 / 10;
-    border: 1px dashed var(--color-border-strong);
-    border-radius: var(--radius-md);
-    background: var(--color-surface-2);
+    border-style: dashed;
+    border-color: var(--color-border-strong);
     color: var(--color-fg-muted);
     font-family: var(--font-sans);
     font-size: var(--text-sm);
   }
 
-  figcaption {
-    text-align: center;
+  .album__caption {
+    max-inline-size: none !important;
+    margin: var(--space-2) 0 0 !important;
+    color: var(--color-fg-muted);
+    font-family: var(--font-sans);
+    font-size: var(--text-sm);
+    line-height: var(--leading-snug);
+    text-align: start !important;
+  }
+
+  /* One picture per row: centred, never taller than about two thirds of a laptop screen. */
+  .album[data-cols='1'] .album__item {
+    flex: 1 1 100%;
+  }
+
+  .album[data-cols='1'] .album__figure {
+    inline-size: min(100%, calc(var(--a) * 34rem));
+    margin-inline: auto !important;
+  }
+
+  /* Narrow columns and phones: one picture per row, tall shots kept to 3:4. */
+  @container album (max-width: 30rem) {
+    .album__item {
+      flex: 1 1 100%;
+    }
+
+    .album__frame {
+      aspect-ratio: max(var(--a), 0.75);
+    }
+
+    .album[data-cols='1'] .album__figure {
+      inline-size: 100%;
+    }
   }
 </style>

@@ -5,7 +5,9 @@
  * accessible list view below the island (graph.astro) links every node without JavaScript.
  */
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { useReducedMotion, useThemeColors } from '../kit';
+// Direct imports, not the kit barrel: the barrel also brings the formula renderer (KaTeX), which the graph never uses.
+import { useReducedMotion } from '../kit/hooks/useReducedMotion';
+import { useThemeColors } from '../kit/hooks/useThemeColors';
 import { GraphEngine, type GraphColors } from './engine';
 import { GraphIcon } from './icons';
 import { Panel, type Relation } from './Panel';
