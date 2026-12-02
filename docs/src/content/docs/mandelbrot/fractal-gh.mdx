@@ -32,7 +32,7 @@ export const fractalControls = [
 </div>
 
 <TextBlock size="lg" maxWidth="3xl" isProse invertInDark>
-Dive into the Mandelbrot set with mouse, keyboard or fingers. Plain HTML, CSS and JavaScript, no libraries or build step; Web Workers keep the page responsive and the address describes the view, so a link can be shared.
+Explore the Mandelbrot set with mouse, keyboard or fingers. Plain HTML, CSS and JavaScript with Web Workers, and links that share a view.
 </TextBlock>
 
 <Album title="Launch page and views of the set" images={fractalghSamples} columns={2} />
@@ -48,7 +48,7 @@ python3 -m http.server 8000
 ```
 
 <TextBlock size="sm" maxWidth="3xl" isProse invertInDark>
-All paths are relative, so the app also works from a sub-folder or straight from disk (without Web Workers). `404.html` sends a missing URL on static hosts to the folder that holds the app.
+It also works from a sub-folder or straight from disk (without Web Workers).
 </TextBlock>
 
 ## Controls
@@ -56,14 +56,14 @@ All paths are relative, so the app also works from a sub-folder or straight from
 <ControlsTable controls={fractalControls} />
 
 <TextBlock size="sm" maxWidth="3xl" isProse invertInDark>
-A toolbar repeats the actions for touch screens. The maximum escape time is 224 by default. The view survives a return to the launch page, so you can relaunch the same place with a higher escape time.
+The maximum escape time is 224 by default.
 </TextBlock>
 
-**The address bar.** While you explore, the address carries the view:
+**The address bar** carries the view:
 
 `#x=-0.74364&y=0.13182&w=0.0001&m=1792&s=1&p=fire`
 
-These are the centre $x + iy$, the width $w$, the maximum escape time $m$, smooth colouring `s` and the scheme `p`. Only plain decimals are accepted, with the centre within 4 of the origin and the width between $10^{-14}$ and 100; anything else is ignored.
+These are the centre $x + iy$, the width $w$, the maximum escape time $m$, smooth colouring `s` and the scheme `p`. Only plain decimals are accepted, with the centre within 4 of the origin and the width between $10^{-14}$ and 100.
 
 ## The mathematics
 
@@ -80,9 +80,9 @@ $$
 n(c) = \min\bigl(M,\ \min\{\, n \ge 1 : |z_n| > 2 \,\}\bigr)
 $$
 
-where $M$ is the maximum escape time. Once $|z_n| > 2$ (with $|c| \le 2$), $|z_{n+1}| \ge |z_n|^2 - |c| > |z_n|$ and the orbit escapes; a point with $|c| > 2$ escapes at the first step. Points with $n(c) = M$ are drawn dark green; escape times of 2 or less are black. So $c = -2$ is in the set: its orbit is $0, -2, 2, 2, \dots$
+where $M$ is the maximum escape time. Once $|z_n| > 2$ the orbit escapes. Points with $n(c) = M$ are drawn dark green; escape times of 2 or less are black.
 
-**Shortcuts for the inside.** The main cardioid and the period-2 disc never escape. With $q = (x - \tfrac14)^2 + y^2$ they are the points where
+**Shortcuts for the inside.** The main cardioid and the period-2 disc never escape. With $q = (x - \tfrac14)^2 + y^2$ they are
 
 $$
 q\,\bigl(q + x - \tfrac14\bigr) \le \tfrac14 y^2
@@ -90,15 +90,14 @@ q\,\bigl(q + x - \tfrac14\bigr) \le \tfrac14 y^2
 (x + 1)^2 + y^2 \le \tfrac{1}{16},
 $$
 
-so no iteration is needed. Brent's cycle test catches other interior points: once the orbit returns to within $10^{-15}$ of its position at the last power-of-two step, it is on an attracting cycle. At $M = 1792$ the shortcuts cut a full draw of the whole set from 3.6 s to 0.4 s.
+Brent's cycle test catches other interior points: once the orbit returns to within $10^{-15}$ of its position at the last power-of-two step, it is on an attracting cycle.
 
-**Smooth colouring.** Integer escape times make bands, so an escaping point is iterated to $|z_n| > 256$ and gets
+**Smooth colouring.** An escaping point is iterated to $|z_n| > 256$ and gets
 
 $$
 \nu = n - \log_2 \ln |z_n| .
 $$
 
-This does not depend on the bailout radius and has no jumps.
 </TextBlock>
 
 ## Colour schemes
@@ -111,37 +110,30 @@ $$
 \to \text{magenta} \to \text{red} \to \text{yellow} \to \text{white}
 $$
 
-Each of the 7 segments ramps one channel. With $s = M/7$ escape times per segment, escape time $n$ lies in segment $\lfloor n/s \rfloor$ at level $\lfloor 256\,(n \bmod s)/s \rfloor$. A segment has at most 256 levels, so $M$ is at most $7 \cdot 256 = 1792$, at least 14, and rounded down to a multiple of 7. A larger $M$ stretches the same path over more escape times, so it changes the colouring as well as the detail.
+Each of the 7 segments ramps one channel, with $s = M/7$ escape times per segment and at most 256 levels, so $M$ is at most $7 \cdot 256 = 1792$, at least 14, and rounded down to a multiple of 7.
 
-`classic` has seven cases that each hold two channels at 0 or 255 and ramp the third. `fire`, `ice`, `rainbow` and `grey` are cyclic gradients with periods of 64, 64, 48 and 32 escape times.
+`fire`, `ice`, `rainbow` and `grey` are cyclic gradients with periods of 64, 64, 48 and 32 escape times.
 </TextBlock>
 
 ## View and limits
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-The default view, $-2.1 \le x \le 0.8$ and $-1.2 \le y \le 1.2$, is widened along one axis to match the canvas. Zooming in stops when a pixel would be narrower than 16 units in the last place (about $3.5 \cdot 10^{-15}$ near the origin, roughly $10^{12}$ magnification on a 1000 px canvas), and the page says so. Zooming out stops at width 100.
+The default view is $-2.1 \le x \le 0.8$, $-1.2 \le y \le 1.2$, widened along one axis to match the canvas. Zooming in stops when a pixel would be narrower than 16 units in the last place (roughly $10^{12}$ magnification on a 1000 px canvas); zooming out stops at width 100.
 </TextBlock>
 
 ## How it draws
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-1. A canvas of 120,000 pixels or more gets two passes: one sample per 8 × 8 block (1/64 of the work), then every pixel.
-2. Workers pick up bands of rows as they get free. A new request cancels the queue.
-3. During a drag, pinch or wheel turn the last picture is moved and scaled at once; the new view is computed when the gesture ends.
+1. A canvas of 120,000 pixels or more gets two passes: one sample per 8 × 8 block, then every pixel.
+2. Workers pick up bands of rows as they get free; a new request cancels the queue.
+3. During a gesture the last picture is moved and scaled at once; the new view is computed when it ends.
 4. Without workers the same bands run on the page, one per timer tick.
 </TextBlock>
-
-Headless Chromium on a shared 4-core machine at 1600 × 1000 pixels, integer colouring:
-
-| View | plain loop, main thread | engine, main thread | engine, 4 workers |
-| --- | --- | --- | --- |
-| whole set, $M = 1792$ | 3572 ms | 373 ms | 435 ms |
-| seahorse valley, width $10^{-4}$, $M = 1792$ | 1288 ms | 1397 ms | 1080 ms |
 
 ## Using the renderer
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-`js/engine.js` holds the numbers (no DOM), `js/mandelbrot.js` is the renderer, `js/progressive.js` and `js/worker.js` draw in the background, and `js/viewstate.js` handles the address.
+`js/engine.js` holds the numbers, `js/mandelbrot.js` is the renderer, `js/progressive.js` and `js/worker.js` draw in the background, `js/viewstate.js` handles the address.
 </TextBlock>
 
 ```js
@@ -154,12 +146,12 @@ const background = new mandelbrot.Fractal(canvas, { renderer });
 ```
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-`update(options)` applies the options it is given, in this order, and redraws once. All are optional.
+`update(options)` applies the options it is given, in this order, and redraws once.
 </TextBlock>
 
 | Option | Effect |
 | --- | --- |
-| `distortion: bool` | `true` shows rectangles as given even if their shape differs from the canvas; `false` (default) widens them to fit |
+| `distortion: bool` | `true` keeps rectangles as given; `false` (default) widens them to fit |
 | `pxWidth`, `pxHeight` | Resize the canvas (1 to 8192 each, at most 36 million pixels), refitting the last requested rectangle |
 | `defaults: true` | Default view and maximum escape time, which also become the starting options |
 | `resetToDefaultCords`, `resetCords`, `resetMaxEscapeTime: true` | Default view / starting view / starting maximum escape time |
@@ -178,5 +170,5 @@ node --test tests/*.test.js
 ```
 
 <TextBlock size="sm" maxWidth="3xl" isProse invertInDark>
-The unit tests compare 9,000 points with a plain loop and check palettes, view rules and the address format. A Playwright smoke test (skipped without Playwright) drives the app in headless Chromium.
+The unit tests compare 9,000 points with a plain loop. A Playwright smoke test (skipped without Playwright) drives the app in headless Chromium.
 </TextBlock>

@@ -12,7 +12,7 @@ import { ColoringMandelbrotSamples } from '../../../data/albumImages.ts'
 </div>
 
 <TextBlock size="lg" maxWidth="3xl" weight="medium" isProse invertInDark>
-A desktop viewer for the Mandelbrot set. It draws progressively on every CPU thread: a coarse picture appears in milliseconds and sharpens while you look. Drag, zoom, switch between six colour schemes and save the result as PNG.
+A desktop viewer for the Mandelbrot set that draws progressively on every CPU thread, with six colour schemes and PNG export.
 </TextBlock>
 
 <Album title="Colored Samples" images={ColoringMandelbrotSamples} columns={1} />
@@ -26,9 +26,9 @@ $$
 z_{n+1} = z_n^2 + c, \qquad z_0 = 0
 $$
 
-and count the steps until $|z_n|^2 > 4$. Beyond radius 2 the orbit must escape, because $|z_{n+1}| \ge |z_n|^2 - |c| > |z_n|$ for $|c| \le 2$. A point that survives the iteration limit $N$ (250 at the start) is drawn black. The first view has side 2.5, centred on $-0.5$.
+and count the steps until $|z_n|^2 > 4$, after which the orbit must escape. A point that survives the iteration limit $N$ (250 at the start) is drawn black. The first view has side 2.5, centred on $-0.5$.
 
-**Shortcuts that change no answer.** The main cardioid and the period-2 disc never escape. With $q = (x - \tfrac14)^2 + y^2$ they are the points where
+**Shortcuts.** The main cardioid and the period-2 disc never escape. With $q = (x - \tfrac14)^2 + y^2$ they are
 
 $$
 q\,\bigl(q + x - \tfrac14\bigr) \le \tfrac14 y^2
@@ -36,35 +36,33 @@ q\,\bigl(q + x - \tfrac14\bigr) \le \tfrac14 y^2
 (x + 1)^2 + y^2 \le \tfrac1{16},
 $$
 
-so they are marked inside without iterating. Other interior points are caught by Brent's cycle test: the orbit is compared with its position at the last power-of-two step, and once it returns to within $10^{-17}$ it is on an attracting cycle.
+Brent's cycle test catches other interior points: once the orbit returns to within $10^{-17}$ of its position at the last power-of-two step, it is on an attracting cycle.
 </TextBlock>
 
 ## Colouring
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-The `bands` scheme gives a point that escapes after $n$ steps the hue $H = n \bmod 360$ degrees, with saturation $S = 0.8$ and value $V = 1$. The hue runs through red, yellow, green, cyan, blue and magenta every 360 iterations, converted to RGB by the standard HSV formula with each channel scaled to 0-255.
+The `bands` scheme gives a point that escapes after $n$ steps the hue $H = n \bmod 360$ degrees, with saturation $S = 0.8$ and value $V = 1$.
 
-**Smooth colouring.** Integer counts make visible bands, so an escaping point is iterated to $|z_n| > 256$ and gets
+**Smooth colouring.** An escaping point is iterated to $|z_n| > 256$ and gets
 
 $$
 \nu = n - \log_2 \ln |z_n| .
 $$
 
-One more step subtracts exactly 1 from $\log_2 \ln|z|$, so $\nu$ does not depend on the bailout radius and has no jumps.
-
 - `smooth` (default): hue $H = \nu \bmod 360$, a continuous `bands`.
 - `rainbow`: the hue turns 8 degrees per step.
 - `fire`, `ice`, `grey`: cyclic gradients with a period of 64, 64 and 32 steps.
 
-**Supersampling.** With `A` or `--samples N` the last pass averages $N \times N$ samples on a regular grid inside each pixel. The cost is $N^2$ times higher.
+**Supersampling.** With `A` or `--samples N` the last pass averages $N \times N$ samples per pixel, at $N^2$ times the cost.
 </TextBlock>
 
 ## How a picture is drawn
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-1. Up to three passes: one sample per 8 × 8 block (1/64 of the work), then every pixel, then the supersampled pixels.
-2. Each pass is cut into 32 × 32 tiles from the centre outwards that worker threads take one at a time.
-3. A drag, zoom or key drops waiting tiles and ignores late ones. The old picture is moved and scaled at once, so there is no gap.
+1. Up to three passes: one sample per 8 × 8 block, then every pixel, then the supersampled pixels.
+2. Each pass is cut into 32 × 32 tiles, from the centre outwards, that worker threads take one at a time.
+3. A drag, zoom or key drops waiting tiles; the old picture is moved and scaled at once.
 </TextBlock>
 
 ## Build and run
@@ -102,9 +100,8 @@ You need a C++17 compiler (GCC, Clang or MSVC) and CMake 3.25 or newer. CMake do
   </TabItem>
 </Tabs>
 
-- Useful switches: `-DMANDELBROT_BUILD_APP=OFF` builds only the tested core (no SFML, no display), `-DMANDELBROT_BUILD_TESTS=OFF` skips the tests, `-DFETCHCONTENT_SOURCE_DIR_SFML=<checkout>` builds offline.
-- Presets in `CMakePresets.json` (configure, build and test): `default`, `debug`, `sanitize` (AddressSanitizer and UndefinedBehaviorSanitizer), `core` and `core-sanitize` (tests only, no SFML) and `msvc`.
-- Targets `format`, `format-check` and `tidy` run clang-format and clang-tidy. The code builds without warnings under `-Wall -Wextra -Wpedantic -Wshadow` (`/W4` on MSVC).
+- Switches: `-DMANDELBROT_BUILD_APP=OFF` builds only the tested core (no SFML), `-DMANDELBROT_BUILD_TESTS=OFF` skips the tests, `-DFETCHCONTENT_SOURCE_DIR_SFML=<checkout>` builds offline.
+- Presets in `CMakePresets.json`: `default`, `debug`, `sanitize`, `core`, `core-sanitize` and `msvc`.
 - On MSVC and Apple Silicon `long double` is a plain 64-bit `double`, so the deepest zoom is about $2 \cdot 10^{-12}$ instead of $10^{-15}$.
 
 ## Options and keys
@@ -145,20 +142,8 @@ You need a C++17 compiler (GCC, Clang or MSVC) and CMake 3.25 or newer. CMake do
   ]}
 />
 
-Zooming out stops at four times the first view. The overlay font is the file named by `MANDELBROT_FONT`, else a system monospace font; without one, or with `--no-system-font`, a built-in 5 × 7 pixel font is used.
-
-## Performance
-
-<TextBlock size="sm" maxWidth="3xl" isProse invertInDark>
-600 × 600 pixels, one thread, on a shared 4-core machine. The plain loop skips the shortcuts; the pictures are identical.
-</TextBlock>
-
-| View (limit) | plain loop | `bands` | `smooth` |
-| --- | --- | --- | --- |
-| whole set (250) | 122 ms | 41 ms | 68 ms |
-| seahorse valley, side 0.002 (1000) | 160 ms | 171 ms | 225 ms |
-| around the main cardioid, side 0.6 (1000) | 1620 ms | 7 ms | 7 ms |
+Zooming out stops at four times the first view. The overlay font is the file named by `MANDELBROT_FONT`, else a system monospace font, else a built-in pixel font.
 
 ## Tests
 
-The core headers in `src/` have no SFML dependency, so the tests need no display. They compare the renderer with a plain loop (9,000 points, 1 to 8 threads) and run clean under both sanitizers.
+The tests need no display: they compare the renderer with a plain loop (9,000 points, 1 to 8 threads).

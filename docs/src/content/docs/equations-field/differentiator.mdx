@@ -6,10 +6,10 @@ description: Differentiates a formula symbolically, expands it in a Taylor serie
 import { GroupName, TextBlock, Aside, Steps, Album, ControlsTable } from '../../../components/components'
 
 export const differentiatorImages = [
-  { src: '/imgs/differentiator/log-top.png', alt: 'The HTML log: the input formula, its expression tree and the first derivative rules with typeset formulas' },
-  { src: '/imgs/differentiator/log-rules.png', alt: 'The log: simplification steps, the simplified derivative and the picture of its expression tree' },
-  { src: '/imgs/differentiator/log-phone.png', alt: 'The same log on a phone-width screen: the rules stay readable and the formulas scroll sideways inside their box' },
-  { src: '/imgs/differentiator/article.png', alt: 'Two pages of the LaTeX article: the function, the derivatives, the Taylor polynomial with its coefficient table, the tangent and the graph' },
+  { src: '/imgs/differentiator/log-top.png', alt: 'The HTML log' },
+  { src: '/imgs/differentiator/log-rules.png', alt: 'The log' },
+  { src: '/imgs/differentiator/log-phone.png', alt: 'The same log on a phone-width screen' },
+  { src: '/imgs/differentiator/article.png', alt: 'Two pages of the LaTeX article' },
 ];
 
 export const logLevels = [
@@ -27,7 +27,7 @@ export const logLevels = [
 </div>
 
 <TextBlock size="lg" weight="medium" maxWidth="3xl" isProse invertInDark>
-A C++20 program that reads a formula in $x$, differentiates and simplifies it, expands it in a Taylor series around a point and finds the tangent there. It writes a LaTeX article (compiled to PDF when `pdflatex` is installed) and an HTML log that shows every rule applied, with typeset formulas and pictures of the expression trees.
+A C++20 program that differentiates a formula in $x$, expands it in a Taylor series around a point and finds the tangent there. It writes a LaTeX article and an HTML log of every rule applied.
 </TextBlock>
 
 <Album title="The HTML log and the LaTeX article" images={differentiatorImages} columns={2} />
@@ -46,28 +46,24 @@ $$
 (u^w)' = u^{w-1}\left(w\,u' + u\,w'\ln u\right).
 $$
 
-The first case stays separate because $(x-3)^2$ has the derivative $2(x-3)$ everywhere, while the general rule would bring in $\ln(x-3)$.
+The first case stays separate so that $(x-3)^2$ does not bring in $\ln(x-3)$.
 
-**Simplification.** Numbers are exact fractions while they fit in 64 bits. Sums merge equal terms ($x + x + 2x = 4x$). Products collect a coefficient and powers, add exponents of equal bases and cancel across the fraction bar ($x^3/x = x^2$), and distribute whole-number powers ($(2x)^3 = 8x^3$). Neutral elements vanish ($u^0 = 1$, $u^1 = u$, $0 \cdot u = 0$), $\ln(e^u) = u$, and a function of a number is evaluated when the result is a whole number. Wherever the original expression is finite, the simplified one has the same value.
+**Simplification.** Numbers are exact fractions while they fit in 64 bits. Sums merge equal terms, products collect coefficients and powers and cancel across the fraction bar ($x^3/x = x^2$), neutral elements vanish, and $\ln(e^u) = u$.
 
-**Taylor coefficients.** The coefficients $c_k = f^{(k)}(a)/k!$ come from arithmetic on power series in $t = x - a$, truncated after $t^n$, not from the symbolic derivatives, whose size grows exponentially with $k$. A constant is $(c, 0, \dots)$ and $x$ is $(a, 1, 0, \dots)$. Products and elementary functions have recurrences:
+**Taylor coefficients.** The coefficients $c_k = f^{(k)}(a)/k!$ come from arithmetic on power series in $t = x - a$, truncated after $t^n$, because the symbolic derivatives grow exponentially in size. Products and elementary functions have recurrences:
 
 $$
 (uv)_k = \sum_{j=0}^{k} u_j v_{k-j}, \qquad w = g(u),\ w' = h\,u' \implies w_k = \frac{1}{k}\sum_{j=1}^{k} j\,u_j\,h_{k-j},
 $$
 
-with $h = w$ for $\exp$, $h = \cos u$ for $\sin$, $h = 1 + \tan^2 u$ for $\tan$ and $h = 1/\sqrt{1-u^2}$ for $\arcsin$. Outside the domain the coefficients are NaN and the article says there is no expansion of that order.
+with $h = w$ for $\exp$, $h = \cos u$ for $\sin$, $h = 1 + \tan^2 u$ for $\tan$ and $h = 1/\sqrt{1-u^2}$ for $\arcsin$.
 
-**Tangent.** With $f(a)$ from the expression and $f'(a)$ from the simplified derivative: the line $y = f'(a)(x-a) + f(a)$ if $f'(a)$ is finite, the vertical line $x = a$ if it is infinite, and no tangent if $f(a)$ is not finite or $f'(a)$ is NaN.
-
-<Aside>
-Points outside the domain are not errors. For `ln(x)` at 0 the article says $f$ is not defined there; for `x^(1/3)` at 0 the tangent is the vertical line $x = 0$; for `x^x` at 0 the function is defined ($0^0 = 1$) but the derivative is not.
-</Aside>
+**Tangent.** The line $y = f'(a)(x-a) + f(a)$ if $f'(a)$ is finite, the vertical line $x = a$ if it is infinite, and none if $f(a)$ is not finite or $f'(a)$ is NaN.
 
 ## Run it
 
 <Steps>
-1. Build (release, `-O2`) and run the tests (sanitized unit tests, a command-line check, a SymPy comparison and one article compilation):
+1. Build and run the tests:
 
     ```bash
     cd Equations_Field/Differentiator
@@ -75,13 +71,13 @@ Points outside the domain are not errors. For `ln(x)` at 0 the article says $f$ 
     make test
     ```
 
-2. Differentiate an example. `make run` copies `assets/*.math` into `build/` and runs there, writing `main.tex` (and `main.pdf` with TeX Live) and `program_log.html`:
+2. Run an example (writes `main.tex`, `main.pdf` and `program_log.html` into `build/`):
 
     ```bash
     make run ARGS="trig.math -D3 -S4 -P1"
     ```
 
-3. Or call it directly, with an expression on the command line or on standard input:
+3. Or call it directly:
 
     ```bash
     ./build/release/differentiator -e "x^x" -P1 -o article
@@ -90,7 +86,7 @@ Points outside the domain are not errors. For `ln(x)` at 0 the article says $f$ 
     ```
 </Steps>
 
-Requirements: a C++20 compiler and GNU `make`. Optional: Graphviz for the tree pictures (otherwise the log shows nested lists) and TeX Live with pgfplots for the PDF (otherwise only `main.tex` is written); `make install-deps` installs both. `make test` also needs Python 3 with `venv` and network access to install SymPy (`SKIP_SYMPY=1` skips it). For `simple.math` the program prints
+Requirements: a C++20 compiler and GNU `make`. Optional: Graphviz for tree pictures and TeX Live with pgfplots for the PDF (`make install-deps` installs both). `make test` also needs Python 3 and network access for SymPy (`SKIP_SYMPY=1` skips it). For `simple.math` the program prints
 
 ```text
 f(x) = (7-x)*(x-3)^2+x^2
@@ -102,7 +98,7 @@ Tangent at 0: y = -51*x+63
 
 ## Options and input
 
-The expression is the first line of the input file (default `simple.math`) that is neither blank nor a `#` comment; `-` reads standard input. A value may follow its flag directly (`-D3`) or as the next argument.
+The expression is the first line of the input file (default `simple.math`) that is neither blank nor a `#` comment; `-` reads standard input.
 
 | Option | Meaning | Default |
 | --- | --- | --- |
@@ -113,20 +109,20 @@ The expression is the first line of the input file (default `simple.math`) that 
 | `-e EXPR` | use `EXPR` instead of a file | |
 | `-o DIR` | write all files into `DIR`, created if needed | current folder |
 | `--no-pdf` | do not run `pdflatex` | |
-| `--print` | print the results as text instead of writing the article and log | |
+| `--print` | print the results as text | |
 | `--dot FILE` | also write the expression tree in Graphviz format | |
 | `--log FILE`, `--no-log` | the log file, or no log | `DIR/program_log.html` |
 | `--trees FMT` | tree pictures in the log: `png`, `svg` or `none` | `png` |
 
 The exit status is 0 on success, 1 for an unreadable file, a syntax error, a failed `pdflatex` run or an unwritable file, and 2 for a wrong option.
 
-**Input syntax.** Numbers (`2`, `.5`, `1e-3`) are exact fractions, so `0.25` is 1/4. `x` is the variable; any other lower-case letter is a constant that counts as 0 where a number is needed. `pi` and `e` are constants. The operators `+ - * / ^` have the usual precedence, `^` is right associative (`2^3^2` = 512) and `-x^2` is $-(x^2)$. The functions are `sin cos tan asin acos atan sinh cosh tanh exp ln sqrt`. There is no implicit multiplication (`2*x`, not `2x`). Errors name the column, with a caret under the input.
+**Input syntax.** Numbers are exact fractions (`0.25` is 1/4). `x` is the variable, `pi` and `e` are constants, and any other lower-case letter counts as 0. The operators `+ - * / ^` have the usual precedence, `^` is right associative and `-x^2` is $-(x^2)$. Functions: `sin cos tan asin acos atan sinh cosh tanh exp ln sqrt`. There is no implicit multiplication (`2*x`, not `2x`).
 
 ## The outputs
 
-**The article** (`main.tex`) shows the function and its simplified form, the derivatives up to order `-D`, the Taylor polynomial of order `-S` with a table of coefficients, the tangent, a table comparing $f$, the polynomial and the tangent near $a$, and a graph on $[a-3, a+3]$. Derivatives with more than 4000 nodes are left out with a note.
+**The article** (`main.tex`) shows the function, its derivatives up to order `-D`, the Taylor polynomial of order `-S` with a coefficient table, the tangent, and a graph on $[a-3, a+3]$. Derivatives with more than 4000 nodes are left out.
 
-**The log** (`program_log.html`) is one self-contained page (MathML, inline styles, no scripts, no network requests) that follows the system theme and fits a phone. It shows the input as a tree, every rule applied (a differentiation step names the rule and shows `d/dx(sub-expression) = result`; a simplification step shows `before → after`), the simplified derivative, the Taylor coefficients and the tangent. `-I<n>` chooses how much is logged:
+**The log** (`program_log.html`) is one self-contained page showing every rule applied. `-I<n>` chooses how much is logged:
 
 <ControlsTable controls={logLevels} />
 
@@ -134,4 +130,4 @@ Trees are drawn by `dot` into `log_assets/`; trees above 80 nodes (PNG) or 300 n
 
 ## Limits
 
-Expression nodes are interned, so a derivative shares everything it can with its source and each result is computed once. A graph of 82 nodes that stands for a tree with $2^{40}$ leaves is differentiated in microseconds. Inputs are limited to 100 000 characters and depth 1000 per expression and 1 MiB per file; one derivative order may create 1 500 000 new nodes before it is left out with a note.
+Inputs are limited to 100 000 characters and depth 1000 per expression and 1 MiB per file; one derivative order may create 1 500 000 new nodes before it is left out with a note.

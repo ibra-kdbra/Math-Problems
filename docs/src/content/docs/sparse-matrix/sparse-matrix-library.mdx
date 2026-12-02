@@ -11,12 +11,12 @@ import { GroupName, TextBlock } from '../../../components/components'
 </div>
 
 <TextBlock size="lg" maxWidth="3xl" weight="medium" isProse invertInDark>
-A header-only C++17 library for large sparse linear systems $Ax = b$. Matrices are assembled in coordinate form and computed in compressed sparse row (CSR) form; five Krylov methods solve them, each with an optional preconditioner. Everything is in namespace `SMM` behind one header, `include/sparse_matrix_math.h`.
+A header-only C++17 library for large sparse systems $Ax = b$: five Krylov solvers with optional preconditioners. Everything is in namespace `SMM` behind `include/sparse_matrix_math.h`.
 </TextBlock>
 
 ## Quick start
 
-The problem $-u'' = 1$ on $(0, 1)$ with $u(0) = u(1) = 0$, discretised with central differences on $n$ interior points, is the tridiagonal system $-u_{i-1} + 2u_i - u_{i+1} = h^2$ with $h = 1/(n+1)$. The solution $u(x) = x(1-x)/2$ is a quadratic, for which the difference quotient is exact, so Conjugate Gradient reproduces it at every node:
+The problem $-u'' = 1$ on $(0, 1)$ with $u(0) = u(1) = 0$ becomes the tridiagonal system $-u_{i-1} + 2u_i - u_{i+1} = h^2$ with $h = 1/(n+1)$. Its solution $u(x) = x(1-x)/2$ is reproduced exactly at every node:
 
 ```cpp
 #include "sparse_matrix_math.h"
@@ -51,52 +51,43 @@ int main() {
 }
 ```
 
-Compile with `g++ -std=c++17 -I include example.cpp`, or link the CMake target `sparse_matrix_math`.
+Compile with `g++ -std=c++17 -I include example.cpp`.
 
 ## The mathematics
 
-**Storage.** `TripletMatrix<T>` keeps entries $(i, j, a_{ij})$; `addEntry(i, j, v)` adds $v$ to the entry at $(i, j)$, as finite element assembly does. `CSRMatrix<T>` keeps `values` and `columnIndices` row by row and `rowOffsets` ($m + 1$ elements), where row $i$ occupies the positions $\mathrm{rowOffsets}[i] \le k < \mathrm{rowOffsets}[i+1]$. The product
+**Storage.** `TripletMatrix<T>` holds entries $(i, j, a_{ij})$ and `addEntry(i, j, v)` adds $v$ to an entry, as finite element assembly does. `CSRMatrix<T>` keeps `values`, `columnIndices` and `rowOffsets`, so
 
 $$
 (Ax)_i = \sum_{k=\mathrm{rowOffsets}[i]}^{\mathrm{rowOffsets}[i+1]-1} \mathrm{values}[k]\; x_{\mathrm{columnIndices}[k]}
 $$
 
-costs $O(\mathrm{nnz})$, reads memory in order and has independent rows, so it parallelises easily. The class also offers $A^T x$, $A^T$, $sA$ and $A \pm B$.
+costs $O(\mathrm{nnz})$. The class also offers $A^T x$, $A^T$, $sA$ and $A \pm B$.
 
-**Krylov solvers.** Every iterate lies in $x_k \in x_0 + \mathcal{K}_k(A, r_0)$, where $\mathcal{K}_k(A, r_0) = \operatorname{span}\{r_0, Ar_0, \dots, A^{k-1} r_0\}$ and $r_0 = b - Ax_0$. The methods differ in the condition that picks $x_k$.
-
-**Conjugate Gradient** (symmetric positive definite $A$) minimises the energy norm of the error. With a preconditioner $M$, $z_k = M^{-1} r_k$ (without one, $z_k = r_k$):
+**Krylov solvers.** Every iterate lies in $x_0 + \mathcal{K}_k(A, r_0)$ with $\mathcal{K}_k = \operatorname{span}\{r_0, Ar_0, \dots, A^{k-1} r_0\}$ and $r_0 = b - Ax_0$. **Conjugate Gradient** (symmetric positive definite $A$) minimises the energy norm of the error. With a preconditioner $M$, $z_k = M^{-1} r_k$ (without one, $z_k = r_k$):
 
 $$
 \alpha_k = \frac{(r_k, z_k)}{(p_k, Ap_k)}, \quad x_{k+1} = x_k + \alpha_k p_k, \quad r_{k+1} = r_k - \alpha_k A p_k, \quad
 \beta_k = \frac{(r_{k+1}, z_{k+1})}{(r_k, z_k)}, \quad p_{k+1} = z_{k+1} + \beta_k p_k .
 $$
 
-For definite $A$ and $M$, $(p_k, Ap_k)$ and $(r_k, z_k)$ keep their sign, so `ConjugateGradient` stops with `DIVERGED` as soon as one changes sign.
+`ConjugateGradient` stops with `DIVERGED` if $(p_k, Ap_k)$ or $(r_k, z_k)$ changes sign.
 
-- **BiCG** (general $A$) imposes $r_k \perp \mathcal{K}_k(A^T, r_0)$ with a second sequence using $A^T$. Nothing is minimised, so the residual may oscillate, and it breaks down when a denominator vanishes.
-- **BiCGSymmetric** is BiCG for $A = A^T$ with one product per step. It runs the CG recurrences without the sign checks, so it continues on symmetric indefinite systems.
-- **CGS** squares the BiCG residual polynomial, $r_k = \varphi_k(A)^2 r_0$, and avoids $A^T$. It often converges twice as fast, but amplifies irregularities.
-- **BiCGStab** uses $r_k = \psi_k(A)\,\varphi_k(A)\, r_0$ with $\psi_k(t) = \prod_{j<k}(1 - \omega_j t)$, choosing each $\omega_j$ to minimise the residual norm, which smooths convergence.
+- **BiCG** (general $A$) imposes $r_k \perp \mathcal{K}_k(A^T, r_0)$ using $A^T$; it can break down.
+- **BiCGSymmetric**: the CG recurrences without sign checks, so it handles symmetric indefinite $A$.
+- **CGS** squares the BiCG residual polynomial and avoids $A^T$.
+- **BiCGStab** adds a minimising factor $\psi_k(t) = \prod_{j<k}(1 - \omega_j t)$, which smooths convergence.
 
-| Function | Matrix | Products per iteration |
-| --- | --- | --- |
-| `ConjugateGradient(a, b, x0, x, maxIterations, eps, [M], [info])` | symmetric definite | $1\times A$ |
-| `BiCGSymmetric(a, b, x, maxIterations, eps, [M], [info])` | symmetric | $1\times A$ |
-| `BiCG(...)` | general | $1\times A$, $1\times A^T$ |
-| `ConjugateGradientSquared(...)`, `BiCGStab(...)` | general | $2\times A$ |
-
-`x` holds the initial guess and receives the result. `maxIterations < 0` means as many iterations as the matrix has rows. `eps` is an absolute bound on $\lVert b - Ax \rVert_2$; pass `rtol * norm(b)` for a relative one. Before reporting success a solver recomputes $b - Ax$ explicitly, because the updated residual drifts, and restarts from the current $x$ if the tolerance is missed. An optional `SolverInfo*` receives the iteration count and the last residual norm.
-
-| `SolverStatus` | Meaning |
+| Function | Matrix |
 | --- | --- |
-| `SUCCESS` | $\lVert b - Ax \rVert_2 \le \varepsilon$, confirmed with an explicit residual |
-| `MAX_ITERATIONS_REACHED` | the limit was reached with the residual still above $\varepsilon$ |
-| `DIVERGED` | breakdown, a sign change in `ConjugateGradient`, or a NaN or infinite residual |
-| `PRECONDITIONER_FAILED` | the preconditioner's `init()` failed or was never called |
-| `INVALID_ARGUMENT` | the matrix is not square, or `eps` is negative or NaN |
+| `ConjugateGradient(a, b, x0, x, maxIterations, eps, [M], [info])` | symmetric definite |
+| `BiCGSymmetric(a, b, x, maxIterations, eps, [M], [info])` | symmetric |
+| `BiCG(...)`, `ConjugateGradientSquared(...)`, `BiCGStab(...)` | general |
 
-**Preconditioners.** A preconditioner $M \approx A$ for which $Mz = r$ is cheap gives the same solution with a better clustered spectrum. With $A = L + D + U$ (strictly lower, diagonal, strictly upper):
+`x` holds the initial guess and receives the result. `maxIterations < 0` means as many iterations as rows. `eps` is an absolute bound on $\lVert b - Ax \rVert_2$. Before reporting success a solver recomputes $b - Ax$ explicitly and restarts if the tolerance is missed. An optional `SolverInfo*` receives the iteration count and the last residual norm.
+
+`SolverStatus`: `SUCCESS` (residual confirmed explicitly), `MAX_ITERATIONS_REACHED`, `DIVERGED` (breakdown, sign change in CG, NaN or infinite residual), `PRECONDITIONER_FAILED` (`init()` failed or was never called), `INVALID_ARGUMENT` (non-square matrix, negative or NaN `eps`).
+
+**Preconditioners.** $M \approx A$ with $Mz = r$ cheap. With $A = L + D + U$ (strictly lower, diagonal, strictly upper):
 
 | `SolverPreconditioner` | Class | $M$ | Requires |
 | --- | --- | --- | --- |
@@ -106,9 +97,7 @@ For definite $A$ and $M$, $(p_k, Ap_k)$ and $(r_k, z_k)$ keep their sign, so `Co
 | `IC0` | `IC0Preconditioner<T>` | $\hat L \hat L^T$ | symmetric, positive pivots |
 | `ILU0` | `ILU0Preconditioner<T>` | $\hat L \hat U$ | non zero pivots |
 
-Symmetric Gauss-Seidel is a forward sweep then a backward one, and suits CG. IC(0) (incomplete Cholesky) and ILU(0) are factorisations restricted to the sparsity pattern of $A$, with $(\hat L \hat L^T)_{ij} = a_{ij}$ or $(\hat L \hat U)_{ij} = a_{ij}$ there. On a tridiagonal matrix there is no fill-in, so both are exact and every method converges in one step.
-
-Each class has `init()` (0 on success), `apply` for $M^{-1}$ and `applyTranspose` for $M^{-T}$. `matrix.getPreconditioner<...>()` returns one with `init()` already called.
+IC(0) and ILU(0) are factorisations restricted to the sparsity pattern of $A$. Each class has `init()` (0 on success), `apply` and `applyTranspose`; `matrix.getPreconditioner<...>()` returns one already initialised.
 
 ```cpp
 const auto sgs = a.getPreconditioner<SMM::SolverPreconditioner::SYMMETRIC_GAUSS_SEIDEL>();
@@ -122,16 +111,16 @@ SMM::BiCGStab(a, b, y, -1, 1e-8, sgs);
 
 ## Files and the solve_mtx program
 
-`SMM::loadMatrix(path, matrix)` fills a `CSRMatrix<T>` or `TripletMatrix<T>` and returns a `MatrixLoadStatus`, choosing the format by extension: `.mtx` (Matrix Market, `coordinate` or `array`, with `real`, `double`, `integer` or `pattern` values and `general`, `symmetric` or `skew-symmetric` symmetry) or `.smmdt` (`rows cols` followed by `{{a, b}, {c, d}}`). Symmetric files store one triangle and the mirror image is added; repeated entries are summed; complex and Hermitian files are refused. `saveMatrixMarket` writes `coordinate real general` with enough digits to read back the same bits, and `loadVector` and `saveVector` use one-column matrices. `data/` holds two examples on a $20 \times 20$ grid: the 5-point Laplacian and an upwind discretisation of $-\Delta u + 20u_x + 10u_y$.
+`SMM::loadMatrix(path, matrix)` fills a `CSRMatrix<T>` or `TripletMatrix<T>` by extension: `.mtx` (Matrix Market, `coordinate` or `array`; `real`, `double`, `integer` or `pattern`; `general`, `symmetric` or `skew-symmetric`) or `.smmdt` (`rows cols` then `{{a, b}, {c, d}}`). Repeated entries are summed; complex and Hermitian files are refused. `saveMatrixMarket`, `loadVector` and `saveVector` write and read the same formats. `data/` holds two $20 \times 20$ grid examples: the 5-point Laplacian and an upwind discretisation of $-\Delta u + 20u_x + 10u_y$.
 
-`examples/solve_mtx.cpp` solves $Ax = b$ for a loaded matrix. Without `--rhs` it uses $b = A\mathbf{1}$, so the error is printed too. The exit status is 0 for `SUCCESS`, 1 for another solver status and 2 for usage or file errors.
+`examples/solve_mtx.cpp` solves $Ax = b$; without `--rhs` it uses $b = A\mathbf{1}$. Exit status: 0 `SUCCESS`, 1 another solver status, 2 usage or file error.
 
 | Option | Meaning |
 | --- | --- |
 | `--solver NAME` | `cg` (default), `bicgsym`, `bicg`, `cgs` or `bicgstab` |
 | `--precond NAME` | `none` (default), `jacobi`, `sgs`, `ic0` or `ilu0` |
 | `--rhs FILE`, `--x0 FILE` | right-hand side and initial guess (default 0), one-column `.mtx` files |
-| `--rtol R`, `--atol EPS` | stop at $\lVert b - Ax \rVert \le R \lVert b \rVert$ (default $10^{-10}$, $10^{-5}$ with `--float`), or at an absolute `EPS` |
+| `--rtol R`, `--atol EPS` | relative (default $10^{-10}$, $10^{-5}$ with `--float`) or absolute tolerance on $\lVert b - Ax \rVert$ |
 | `--max-iter N`, `--out FILE`, `--float` | iteration limit ($-1$: the number of rows); write $x$ as a Matrix Market file; single precision |
 
 ```bash
@@ -144,7 +133,6 @@ residual    ||b - A x|| = 5.98e-10, relative 6.37e-11
 error       max |x_i - 1| = 6.07e-11
 ```
 
-On this matrix CG needs 41 iterations without a preconditioner (and with Jacobi, since the diagonal is constant), 27 with symmetric Gauss-Seidel and 23 with IC(0).
 
 ## Build, test and install
 
@@ -158,14 +146,12 @@ ctest --test-dir build --output-on-failure
 
 | CMake option | Default | Effect |
 | --- | --- | --- |
-| `SMM_WITH_MULTITHREADING` | `ON` | define `SMM_MULTITHREADING` and link oneTBB (`apt install libtbb-dev`; built from source when missing) |
-| `SMM_WITH_TESTS`, `SMM_WITH_EXAMPLES` | `OFF` | build the tests and `solve_mtx`, or only `solve_mtx` |
-| `SMM_WITH_INSTALL` | `OFF` | generate the install target and CMake package |
-| `SMM_SCIPY_TESTS` | `AUTO` | run the SciPy comparison when numpy and scipy import (`ON` requires it, `OFF` skips it) |
+| `SMM_WITH_MULTITHREADING` | `ON` | link oneTBB (`apt install libtbb-dev`; built from source when missing) |
+| `SMM_WITH_TESTS`, `SMM_WITH_EXAMPLES` | `OFF` | build tests and `solve_mtx`, or only `solve_mtx` |
+| `SMM_WITH_INSTALL` | `OFF` | generate the install target |
+| `SMM_SCIPY_TESTS` | `AUTO` | SciPy comparison (`ON` requires it, `OFF` skips it) |
 
-With multithreading, products, dot products, vector updates and the Jacobi preconditioner run on oneTBB threads in chunks of 4096 rows, and dot products use `tbb::parallel_deterministic_reduce`, so solves are bit-identical from run to run. Triangular solves, factorisations and $A^Tx$ stay sequential, and for small matrices threading can cost more than it gains.
-
-The tests run every solver with every applicable preconditioner on definite, indefinite and non-symmetric systems against Gaussian elimination in `long double`, cover every `SolverStatus`, build the README examples and compare solutions and iteration counts with SciPy. To install, run `cmake -S . -B build-install -DSMM_WITH_INSTALL=ON` and `cmake --install build-install --prefix /usr/local`; other projects then use `find_package(sparse_matrix_math 2.0 CONFIG REQUIRED)` and link `sparse_matrix_math::sparse_matrix_math`.
+Multithreaded solves are bit-identical between runs. To install, run `cmake -S . -B build-install -DSMM_WITH_INSTALL=ON` and `cmake --install build-install --prefix /usr/local`, then use `find_package(sparse_matrix_math 2.0 CONFIG REQUIRED)` and link `sparse_matrix_math::sparse_matrix_math`.
 
 **Limits.** Indices are `int`, so at most $2^{31} - 1$ rows, columns and stored entries. IC(0) reads only the lower triangle and assumes a symmetric matrix. Matrix Market numbers are parsed with `strtod`, which assumes the C locale's decimal point.
 

@@ -7,13 +7,11 @@ order: 4
 import { Theorem, Definition, Proof, Example, Algorithm, Figure, Callout, Ref, Chart, Steps, Badge } from '../../../components/components'
 import ContrastTable from '../../../components/ContrastTable.astro'
 
-Every component below is shown with its source, so you can copy and adapt it.
-
 ## Pages and manifests
 
-A page is an `.mdx` file under `docs/src/content/docs/`; its address is its path (`math-chaos/lorenz-attractor.mdx` is `/math-chaos/lorenz-attractor/`). Front matter needs a `title` and a one-sentence `description`; `navLabel`, `order`, `toc: false` and `draft: true` are optional.
+A page is an `.mdx` file under `docs/src/content/docs/`; its address is its path. Front matter needs a `title` and a one-sentence `description`; `navLabel`, `order`, `toc: false` and `draft: true` are optional.
 
-A page documents a project when the project's `project.yaml` names it in `docs`. The site then files the page under the project's domain, shows the facts panel and the explorer or demo, appends the build, run and test commands as **Run it yourself**, and draws the page's neighbourhood in the knowledge graph. None of this is written by hand: edit the manifest, not the page.
+A page documents a project when the project's `project.yaml` names it in `docs`. The site then adds the domain, the facts panel, the explorer or demo, the build, run and test commands (**Run it yourself**) and the knowledge graph. Edit the manifest, not the page.
 
 ```yaml title="Math_Chaos/Lorenz-Attractor/project.yaml"
 id: lorenz-attractor
@@ -23,9 +21,9 @@ related: [theories-visuals]
 docs: math-chaos/lorenz-attractor
 ```
 
-Concepts come from `knowledge/concepts.yaml`; each gets a page under [/concepts/](/concepts/) that links every project using it.
+Concepts come from `knowledge/concepts.yaml`; each gets a page under [/concepts/](/concepts/).
 
-**Shape of a project page.** A lead of one or two sentences (what the project is, why it is interesting); **The mathematics** (the key formulas, each with a sentence or two); **How it works** (the algorithm as a short numbered list); optionally **Results** (one figure or table). Keep paragraphs to three sentences, and do not restate an explorer's controls or the generated commands.
+**Shape of a project page.** A lead of one or two sentences; **The mathematics** (key formulas, each with a sentence or two); **How it works** (a short numbered list); optionally **Results** (one figure or table). Keep paragraphs to three sentences, and do not restate an explorer's controls or the generated commands.
 
 ## Mathematics
 
@@ -37,7 +35,7 @@ $$
 \frac{\mathrm{d}z}{\mathrm{d}t} = x y - \beta z .
 $$
 
-KaTeX renders formulas at build time, and a formula it cannot parse stops the build with the file and the error. These macros are available everywhere:
+KaTeX renders at build time; a formula it cannot parse stops the build. These macros are available everywhere:
 
 | Macro | Result | Macro | Result |
 | --- | --- | --- | --- |
@@ -48,7 +46,7 @@ KaTeX renders formulas at build time, and a formula it cannot parse stops the bu
 
 ## Theorems, proofs and algorithms
 
-Definitions, theorems, lemmas, propositions, corollaries, examples and remarks share one counter per page. Give a block an `id` to link to it with `<Ref to="..." />`. `<Theorem>` and its relatives take an optional `name`; `<Definition>` takes `term`. `<Proof>` ends with ∎, and `collapsible` makes it a disclosure that starts closed.
+Definitions, theorems, lemmas, propositions, corollaries, examples and remarks share one counter per page. An `id` lets `<Ref to="..." />` link to a block. `<Theorem>` takes an optional `name`, `<Definition>` takes `term`, and `<Proof>` takes `collapsible`.
 
 <Definition term="Greatest common divisor" id="def-gcd">
 For integers $a$ and $b$, not both zero, $\gcd(a, b)$ is the largest integer that divides both.
@@ -59,7 +57,7 @@ Repeatedly replacing $(a, b)$ by $(b, a \bmod b)$ reaches $b = 0$ after finitely
 </Theorem>
 
 <Proof of="of Theorem 2" collapsible>
-The second component strictly decreases and stays non-negative, so the process stops. Any common divisor of $a$ and $b$ divides $a \bmod b = a - qb$, and conversely, so by <Ref to="def-gcd" /> the gcd never changes, and $\gcd(a, 0) = \abs{a}$.
+The second component strictly decreases, so the process stops. Common divisors of $a$ and $b$ and of $b$ and $a \bmod b$ coincide, so by <Ref to="def-gcd" /> the gcd never changes.
 </Proof>
 
 <Example>
@@ -72,7 +70,7 @@ $\gcd(252, 105)$: $(252, 105) \to (105, 42) \to (42, 21) \to (21, 0)$, so the an
 <Proof of="of Theorem 2" collapsible>… by <Ref to="def-gcd" /> …</Proof>
 ```
 
-For an algorithm, write the steps as a numbered list; nest a list to indent a loop or branch body.
+Write an algorithm's steps as a numbered list; nest a list for a loop body.
 
 <Algorithm caption="Euclid's algorithm" input="integers $a, b \ge 0$, not both zero" output="$\gcd(a, b)$" complexity="$\bigO{\log \min(a, b)}$ iterations" id="alg-euclid">
 1. **while** $b \neq 0$ **do**
@@ -80,17 +78,9 @@ For an algorithm, write the steps as a numbered list; nest a list to indent a lo
 2. **return** $a$
 </Algorithm>
 
-```mdx
-<Algorithm caption="Euclid's algorithm" input="integers $a, b \ge 0$" output="$\gcd(a, b)$">
-1. **while** $b \neq 0$ **do**
-   1. $(a, b) \gets (b,\ a \bmod b)$
-2. **return** $a$
-</Algorithm>
-```
-
 ## Figures and diagrams
 
-`<Figure>` numbers and captions what it wraps; with `src` it shows an image, resized and converted to WebP at build time. `<Album>` shows a set of screenshots in a keyboard-friendly viewer, and an animated `.gif` is replaced by a lightweight video when a same-named `.mp4` exists.
+`<Figure>` numbers and captions an image (`src`) or whatever it wraps. `<Album>` shows screenshots in a keyboard-friendly viewer.
 
 <Figure src="/imgs/fractal_gh/fractal-3.jpg" alt="A zoom into the boundary of the Mandelbrot set, coloured by escape time" caption="Escape-time colouring near the boundary of the Mandelbrot set, drawn by the [Fractal-gh](/mandelbrot/fractal-gh/) project." id="fig-mandelbrot" />
 
@@ -99,7 +89,7 @@ For an algorithm, write the steps as a numbered list; nest a list to indent a lo
 <Album title="Screenshots" columns={2} images={[{ src: '/imgs/fractal_gh/fractal-0.jpg', alt: '…' }]} />
 ```
 
-A fenced `mermaid` block becomes an SVG diagram at build time, styled for both themes. Start it with `accTitle` and `accDescr` so it has a text alternative.
+A fenced `mermaid` block becomes an SVG diagram; start it with `accTitle` and `accDescr` for a text alternative.
 
 ````markdown
 ```mermaid
@@ -113,7 +103,7 @@ flowchart LR
 
 ## Charts
 
-`<Chart type="line | scatter | phase">` is drawn at build time and becomes interactive in the browser: hover for values, toggle series, open the data table. Data comes from a JSON file in `src/data/charts/`, or from `series={[{ name, points }]}` computed in the page.
+`<Chart type="line | scatter | phase">` is interactive (hover, toggle series, data table). Data comes from a JSON file in `src/data/charts/` or from `series={[{ name, points }]}`.
 
 <Chart
   type="line"
@@ -134,11 +124,7 @@ flowchart LR
 
 ## Notes, steps, tabs and badges
 
-<Callout type="tip" title="Keep pages honest">
-Link to a file in the repository instead of pasting a copy that can drift; the facts panel already links to the source directory.
-</Callout>
-
-`<Callout>` (older name `<Aside>`) takes `type` (`note`, `tip`, `caution`, `danger`) and an optional `title`. `<Steps>` wraps a numbered list, `<Tabs>` with `<TabItem label="...">` offers alternatives, and `<Badge text="C++17" variant="note" />` marks a short fact inline: <Badge text="C++17" variant="note" /> <Badge text="builds in CI" variant="success" />. Older project pages also use `<GroupName>` (the domain label above the title), `<TextBlock>` (a styled lead), `<ControlsTable controls={[{ key, description }]} />` (keys and mouse of a desktop program), `<CommandChecklist commands={[{ label, code }]} />`, `<Card>` and `<CardGrid>`.
+`<Callout>` (older name `<Aside>`) takes `type` (`note`, `tip`, `caution`, `danger`) and an optional `title`. `<Steps>` wraps a numbered list, `<Tabs>` with `<TabItem label="...">` offers alternatives, and `<Badge text="C++17" variant="note" />` marks a fact inline: <Badge text="C++17" variant="note" />. Project pages also use `<GroupName>` (domain label above the title), `<TextBlock>` (styled prose), `<ControlsTable controls={[{ key, description }]} />` (keys of a desktop program), `<CommandChecklist commands={[{ label, code }]} />`, `<Card>` and `<CardGrid>`.
 
 <Steps>
 
@@ -150,17 +136,17 @@ Link to a file in the repository instead of pasting a copy that can drift; the f
 
 ## Explorers and live demos
 
-Interactivity is a React island, hydrated lazily where it appears, with a static fallback that works without JavaScript. A project page needs no editing for it: if the folder `src/islands/explorers/<project-id>/` exists, the page gets an **Explore** section with the explorer, and if the manifest declares a `demo`, that section also offers the live demo (a poster and a "Run live demo" button; the iframe starts only after the click). To place either inside the MDX, use `<Explorer id="..." />` or `<Demo id="..." />` from `src/islands/`.
+Interactivity is a React island with a static fallback. If the folder `src/islands/explorers/<project-id>/` exists, the page gets an **Explore** section automatically, and a manifest `demo` adds a live demo. To place either inside the MDX, use `<Explorer id="..." />` or `<Demo id="..." />` from `src/islands/`.
 
-An explorer is a folder with an `index.tsx` that exports a default component, a `meta` (`title`, one-sentence `summary`, stage `aspect`) and optionally a `Fallback` picture. It is built from the kit in `src/islands/kit` (`ExplorerFrame`, `Stage`, `Slider`, `Select`, `Toggle`, `Transport`, `Formula`, `Readouts` and the canvas, animation, theme and worker hooks), with the mathematics in plain TypeScript modules that tests can import. `src/islands/README.md` holds the rules (no `window` at module top level, colours from tokens, labelled controls with keyboard alternatives to gestures, size budgets) and the test checklist; `/kit-gallery/` shows every kit component live.
+An explorer is a folder with an `index.tsx` exporting a default component, a `meta` (`title`, `summary`, stage `aspect`) and optionally a `Fallback`. It uses the kit in `src/islands/kit`, with the mathematics in plain TypeScript modules. `src/islands/README.md` holds the rules (no `window` at module top level, colours from tokens, labelled controls with keyboard alternatives) and the test checklist; `/kit-gallery/` shows every kit component.
 
 ## Design tokens
 
-Colours, type, spacing, radii, shadows and motion are CSS custom properties in `docs/src/styles/tokens.css`, defined once for both themes with `light-dark()`. Every text and background pair must reach WCAG AA (4.5:1) in light and dark; the table is computed from the token file at build time, and the build fails if a pair drops below it.
+Colours, type, spacing, radii, shadows and motion are CSS custom properties in `docs/src/styles/tokens.css`, defined for both themes with `light-dark()`. Every text and background pair must reach WCAG AA (4.5:1) in light and dark, or the build fails.
 
 <ContrastTable />
 
-The domain colours in the graph and sidebar follow a fixed order:
+Domain colours follow a fixed order:
 
 <ul class="token-swatches">
   <li style="--sw: var(--domain-1)">Dynamical systems</li>
