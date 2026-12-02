@@ -31,22 +31,26 @@ const { items } = Astro.props;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--space-1);
+    gap: var(--space-0-5) var(--space-1-5);
     margin: 0 0 var(--space-5);
     padding: 0;
     list-style: none;
     color: var(--color-fg-muted);
     font-family: var(--font-sans);
-    font-size: var(--text-xs);
+    font-size: var(--text-sm);
   }
 
   .breadcrumbs li + li::before {
     content: '/';
-    margin-inline-end: var(--space-1);
+    margin-inline-end: var(--space-1-5);
     color: var(--color-fg-subtle);
   }
 
+  /* A 24px-tall target for each crumb, without moving the text. */
   .breadcrumbs a {
+    display: inline-block;
+    margin-block: calc(var(--space-1) * -1);
+    padding-block: var(--space-1);
     color: var(--color-fg-muted);
     text-decoration: none;
   }

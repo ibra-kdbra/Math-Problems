@@ -1,12 +1,12 @@
 ---
 /**
  * Project facts strip generated from the project's manifest (issue #375): status, languages, build system,
- * licence, upstream credit, concepts, and links to the page editor and the knowledge graph. A flat strip
+ * license, upstream credit, concepts, and links to the page editor and the knowledge graph. A flat strip
  * between two hairlines, not a card.
  */
 import { t } from '../../i18n/ui';
 import { getKnowledge } from '../../lib/knowledge';
-import { buildSystemLabel, licenceUrl } from '../../lib/format';
+import { buildSystemLabel, licenseUrl } from '../../lib/format';
 import Icon from '../Icon.astro';
 
 interface Props {
@@ -40,9 +40,9 @@ const upstream = project.upstream;
         <dd>{buildSystemLabel(project.build.system)}</dd>
       </div>
       <div>
-        <dt>{t('project.licence')}</dt>
+        <dt>{t('project.license')}</dt>
         <dd>
-          {licenceUrl(project.license) ? <a href={licenceUrl(project.license)}>{project.license}</a> : project.license}
+          {licenseUrl(project.license) ? <a href={licenseUrl(project.license)}>{project.license}</a> : project.license}
         </dd>
       </div>
       <div class="facts__upstream">
@@ -181,8 +181,9 @@ const upstream = project.upstream;
     .facts__chips :global(.chip) {
       flex: none;
     }
+  }
 
-    .facts__link {
+  .facts__link {
     display: inline-flex;
     align-items: center;
     gap: var(--space-1-5);

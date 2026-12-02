@@ -16,8 +16,8 @@ export function buildSystemLabel(system: string): string {
   return BUILD_SYSTEMS[system] ?? system;
 }
 
-/** SPDX page for a licence identifier, when it is a plain SPDX id. */
-export function licenceUrl(id: string): string | undefined {
+/** SPDX page for a license identifier, when it is a plain SPDX id. */
+export function licenseUrl(id: string): string | undefined {
   if (!/^[A-Za-z0-9.+-]+$/.test(id) || id.startsWith('LicenseRef-') || id === 'NOASSERTION') return undefined;
   return `https://spdx.org/licenses/${id}.html`;
 }

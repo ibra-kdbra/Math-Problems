@@ -1,20 +1,35 @@
 ---
 /**
- * Site footer, on every page: the brand and the size of the collection (counted from the data), the
- * eleven areas with their colours, and the ways around the site and the repository. Five columns
- * on a desktop, two on a tablet, one stacked list on a phone.
+ * Site footer. Two variants share one set of columns:
+ *  - "full" (the home page and the stand-alone pages): a closing band with the line, one sentence and
+ *    two actions, then a slim strip of the eleven domain colours, the link columns and a bottom bar.
+ *  - "docs" (inside the documentation shell, in the column to the right of the sidebar): the same
+ *    columns without the band, so it fits the content column and never goes under the sidebar.
+ * The layout follows the footer's own width (container queries), so the same markup serves a
+ * 1440px page, a 776px content column and a phone.
  */
 import { ISSUES_URL, LICENSE_URL, REPO_URL, SITE_NAME, blobUrl } from '../../config';
 import { getKnowledge } from '../../lib/knowledge';
 import { t } from '../../i18n/ui';
 import { DOMAIN_LABELS as DOMAIN_SHORT } from '../../lib/domain-labels';
+import Icon from '../Icon.astro';
 import Logo from './Logo.astro';
 
+interface Props {
+  variant?: 'full' | 'docs';
+}
+
+const { variant = 'full' } = Astro.props;
 const k = await getKnowledge();
 
-const SHORT = DOMAIN_SHORT;
-
-const areas = k.domains.map((d) => ({ id: d.id, hue: d.hue, label: SHORT[d.id] ?? d.name, name: d.name, url: d.url }));
+const areas = k.domains.map((d) => ({
+  id: d.id,
+  hue: d.hue,
+  count: Math.max(d.projects.length, 1),
+  label: DOMAIN_SHORT[d.id] ?? d.name,
+  name: d.name,
+  url: d.url,
+}));
 
 const explore = [
   { label: 'Projects', href: '/#projects' },
@@ -28,27 +43,56 @@ const guides = [
   { label: 'Writing pages', href: '/getting-started/writing-pages/' },
 ];
 const project = [
-  { label: t('footer.source'), href: REPO_URL },
+  { label: 'Repository', href: REPO_URL },
   { label: t('footer.issues'), href: ISSUES_URL },
   { label: 'Contributing guide', href: blobUrl('CONTRIBUTING.md') },
+  { label: 'Roadmap', href: blobUrl('ROADMAP.md') },
 ];
+const columns = [
+  { key: 'explore', title: 'Explore', links: explore },
+  { key: 'guides', title: 'Guides', links: guides },
+  { key: 'project', title: 'Project', links: project },
+];
+const stats = `${k.projects.length} projects · ${k.concepts.length} concepts · ${k.domains.length} domains`;
 ---
 
-<footer class="site-footer" data-site-footer>
+<footer class="site-footer" data-site-footer data-variant={variant}>
   <div class="site-footer__inner">
-    <div class="site-footer__grid">
-      <div class="site-footer__brand" data-footer-col="brand">
-        <a class="site-footer__logo" href="/" aria-label={`${SITE_NAME}, home`}>
-          <Logo size={28} />
-          <span>{SITE_NAME}</span>
-        </a>
-        <p class="site-footer__tagline">Mathematics you can run.</p>
-        <p class="site-footer__stats" data-footer-stats>
-          {k.projects.length} projects · {k.concepts.length} concepts · {k.domains.length} domains
-        </p>
-        <p class="site-footer__licence">Original work under the <a href={LICENSE_URL}>MIT licence</a></p>
-      </div>
+    {
+      variant === 'full' ? (
+        <div class="site-footer__band">
+          <div class="site-footer__band-copy">
+            <p class="site-footer__tagline">Mathematics you can run.</p>
+          </div>
+          <div class="site-footer__band-action">
+            <p class="site-footer__lede">
+              {k.projects.length} original projects, each with the mathematics explained, an interactive page and source you can build and run yourself.
+            </p>
+            <div class="site-footer__actions">
+              <a class="button button--primary" href="/#projects">
+                Browse the projects <Icon name="arrow-right" />
+              </a>
+              <a class="button" href={REPO_URL}>
+                <Icon name="github" /> Source on GitHub
+              </a>
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div class="site-footer__lead">
+          <p class="site-footer__tagline">Mathematics you can run.</p>
+        </div>
+      )
+    }
 
+    <div class="site-footer__spectrum">
+      <ul class="site-footer__strip" role="list" aria-hidden="true">
+        {areas.map((a) => <li data-hue={a.hue} style={`flex-grow: ${a.count}`} />)}
+      </ul>
+      <p class="site-footer__stats" data-footer-stats>{stats}</p>
+    </div>
+
+    <div class="site-footer__grid">
       <nav class="site-footer__col site-footer__col--areas" aria-labelledby="footer-areas" data-footer-col="areas">
         <p class="site-footer__title" id="footer-areas">Areas</p>
         <ul class="site-footer__list site-footer__list--areas" role="list">
@@ -56,7 +100,7 @@ const project = [
             areas.map((a) => (
               <li data-hue={a.hue}>
                 <a href={a.url} title={a.name}>
-                  <span class="site-footer__dot" aria-hidden="true"></span>
+                  <span class="site-footer__dot" aria-hidden="true" />
                   {a.label}
                 </a>
               </li>
@@ -65,122 +109,172 @@ const project = [
         </ul>
       </nav>
 
-      <nav class="site-footer__col" aria-labelledby="footer-explore" data-footer-col="explore">
-        <p class="site-footer__title" id="footer-explore">Explore</p>
-        <ul class="site-footer__list" role="list">
-          {explore.map((l) => <li><a href={l.href}>{l.label}</a></li>)}
-        </ul>
-      </nav>
-
-      <nav class="site-footer__col" aria-labelledby="footer-guides" data-footer-col="guides">
-        <p class="site-footer__title" id="footer-guides">Guides</p>
-        <ul class="site-footer__list" role="list">
-          {guides.map((l) => <li><a href={l.href}>{l.label}</a></li>)}
-        </ul>
-      </nav>
-
-      <nav class="site-footer__col" aria-labelledby="footer-project" data-footer-col="project">
-        <p class="site-footer__title" id="footer-project">Project</p>
-        <ul class="site-footer__list" role="list">
-          {project.map((l) => <li><a href={l.href}>{l.label}</a></li>)}
-        </ul>
-      </nav>
+      {
+        columns.map((c) => (
+          <nav class="site-footer__col" aria-labelledby={`footer-${c.key}`} data-footer-col={c.key}>
+            <p class="site-footer__title" id={`footer-${c.key}`}>{c.title}</p>
+            <ul class="site-footer__list" role="list">
+              {c.links.map((l) => <li><a href={l.href}>{l.label}</a></li>)}
+            </ul>
+          </nav>
+        ))
+      }
     </div>
 
     <div class="site-footer__bottom">
-      <p>© 2026 ibra-kdbra</p>
-      <p>MIT licence</p>
+      <p class="site-footer__legal">
+        <a class="site-footer__mark" href="/" aria-label={`${SITE_NAME}, home`}><Logo size={20} /></a>
+        <span>© 2026 ibra-kdbra</span>
+        <span class="site-footer__sep" aria-hidden="true">·</span>
+        <span>Original work under the <a href={LICENSE_URL}>MIT License</a></span>
+      </p>
+      <a class="site-footer__top" href="#top" data-footer-top>
+        Back to top <Icon name="arrow-up" size={16} />
+      </a>
     </div>
   </div>
 </footer>
 
 <style>
   .site-footer {
+    container-type: inline-size;
     border-block-start: 1px solid var(--color-border);
-    background: var(--color-surface-2);
     color: var(--color-fg-muted);
     font-size: var(--text-sm);
+  }
+
+  .site-footer[data-variant='full'] {
+    background: var(--color-surface-2);
   }
 
   .site-footer__inner {
     max-inline-size: var(--page-max);
     margin-inline: auto;
-    padding: var(--space-12) var(--gutter) var(--space-6);
+    padding: var(--space-12) var(--gutter) var(--space-4);
   }
 
-  .site-footer__grid {
+  .site-footer[data-variant='docs'] .site-footer__inner {
+    padding-inline: 0;
+    padding-block: var(--space-8) var(--space-4);
+  }
+
+  /* ---- Closing band (full variant) ------------------------------------------------------------- */
+  .site-footer__band {
     display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-8);
+    gap: var(--space-6);
+    padding-block: var(--space-6) var(--space-10);
   }
 
-  @media (min-width: 40rem) {
-    .site-footer__grid {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: var(--space-10) var(--space-8);
-    }
-
-    .site-footer__brand,
-    .site-footer__col--areas {
-      grid-column: 1 / -1;
-    }
-  }
-
-  @media (min-width: 64rem) {
-    .site-footer__grid {
-      grid-template-columns: minmax(0, 1.5fr) minmax(0, 2fr) repeat(3, minmax(0, 1fr));
-      gap: var(--space-8) var(--space-10);
-    }
-
-    .site-footer__brand,
-    .site-footer__col--areas {
-      grid-column: auto;
-    }
-  }
-
-  /* ---- Brand ----------------------------------------------------------------------------------- */
-  .site-footer__brand {
-    display: grid;
-    align-content: start;
-    gap: var(--space-2);
-  }
-
-  .site-footer__logo {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-3);
-    justify-self: start;
-    min-block-size: 2.5rem;
+  .site-footer__tagline {
+    margin: 0;
     color: var(--color-heading);
     font-family: var(--font-serif);
     font-size: var(--text-xl);
     font-weight: 650;
-    text-decoration: none;
+    line-height: 1.2;
+    letter-spacing: var(--tracking-tight);
   }
 
-  .site-footer__tagline {
-    margin: var(--space-2) 0 0;
-    color: var(--color-heading);
-    font-family: var(--font-serif);
-    font-size: var(--text-lg);
+  .site-footer[data-variant='full'] .site-footer__tagline {
+    max-inline-size: 14ch;
+    font-size: var(--text-5xl);
+    line-height: 1.05;
+    letter-spacing: -0.025em;
+    text-wrap: balance;
   }
 
-  .site-footer__stats,
-  .site-footer__licence {
+  .site-footer__band-action {
+    display: grid;
+    align-content: end;
+    gap: var(--space-5);
+  }
+
+  .site-footer__lede {
+    max-inline-size: 38ch;
     margin: 0;
+    color: var(--color-fg-muted);
+    font-size: var(--text-md);
+    line-height: var(--leading-normal);
+    text-wrap: pretty;
+  }
+
+  .site-footer__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+  }
+
+  .site-footer__actions .button {
+    min-block-size: 2.75rem;
+    padding-inline: var(--space-5);
+  }
+
+  @container (min-width: 52rem) {
+    .site-footer__band {
+      grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+      align-items: end;
+      gap: var(--space-12);
+      padding-block: var(--space-10) var(--space-12);
+    }
+  }
+
+  /* ---- Docs variant lead line --------------------------------------------------------------- */
+  .site-footer__lead {
+    padding-block-end: var(--space-4);
+  }
+
+  /* ---- The strip: the eleven domain colours, as wide as each domain has projects ------------- */
+  .site-footer__spectrum {
+    display: grid;
+    gap: var(--space-3);
+  }
+
+  .site-footer__strip {
+    display: flex;
+    gap: 2px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .site-footer__strip li {
+    flex-basis: 0;
+    flex-shrink: 1;
+    min-inline-size: 0;
+    block-size: 0.5rem;
+    border-radius: var(--radius-xs);
+    background: var(--d);
+  }
+
+  .site-footer__strip li:first-child {
+    border-start-start-radius: var(--radius-full);
+    border-end-start-radius: var(--radius-full);
+  }
+
+  .site-footer__strip li:last-child {
+    border-start-end-radius: var(--radius-full);
+    border-end-end-radius: var(--radius-full);
+  }
+
+  .site-footer[data-variant='docs'] .site-footer__strip li {
+    block-size: 0.375rem;
   }
 
   .site-footer__stats {
+    margin: 0;
+    color: var(--color-fg-subtle);
+    font-size: var(--text-xs);
     font-variant-numeric: lining-nums tabular-nums;
   }
 
-  .site-footer__licence a {
-    color: var(--color-fg);
-    text-decoration-color: var(--color-border-strong);
-    text-underline-offset: 0.25em;
+  /* ---- Columns --------------------------------------------------------------------------------- */
+  .site-footer__grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-8);
+    margin-block-start: var(--space-8);
   }
 
-  /* ---- Columns --------------------------------------------------------------------------------- */
   .site-footer__title {
     margin: 0 0 var(--space-2);
     color: var(--color-heading);
@@ -195,23 +289,42 @@ const project = [
     list-style: none;
   }
 
-  /* Eleven areas: two columns on a phone and a desktop column, three across a tablet. */
+  /* The eleven areas: two columns on a phone, three while the footer is a content column. */
   .site-footer__list--areas {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     column-gap: var(--space-4);
   }
 
-  @media (min-width: 40rem) {
+  @container (min-width: 36rem) {
+    .site-footer__grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: var(--space-8) var(--space-6);
+    }
+
+    .site-footer__col--areas {
+      grid-column: 1 / -1;
+    }
+
     .site-footer__list--areas {
       grid-template-columns: repeat(3, minmax(0, 1fr));
       column-gap: var(--space-6);
     }
   }
 
-  @media (min-width: 64rem) {
+  /* A wide footer: the areas take the first column pair, then the three lists. */
+  @container (min-width: 64rem) {
+    .site-footer__grid {
+      grid-template-columns: minmax(0, 2.4fr) repeat(3, minmax(0, 1fr));
+      gap: var(--space-8) var(--space-10);
+    }
+
+    .site-footer__col--areas {
+      grid-column: auto;
+    }
+
     .site-footer__list--areas {
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      column-gap: var(--space-5);
+      column-gap: var(--space-6);
     }
   }
 
@@ -254,20 +367,63 @@ const project = [
     }
   }
 
-  /* ---- Bottom row ------------------------------------------------------------------------------ */
+  /* ---- Bottom bar ------------------------------------------------------------------------------ */
   .site-footer__bottom {
     display: flex;
     flex-wrap: wrap;
+    align-items: center;
     justify-content: space-between;
     gap: var(--space-1) var(--space-6);
-    margin-block-start: var(--space-10);
-    padding-block-start: var(--space-5);
+    margin-block-start: var(--space-8);
+    padding-block-start: var(--space-3);
     border-block-start: 1px solid var(--color-border);
     color: var(--color-fg-subtle);
     font-size: var(--text-xs);
   }
 
-  .site-footer__bottom p {
+  .site-footer__legal {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-2);
     margin: 0;
+  }
+
+  .site-footer__mark {
+    display: inline-flex;
+    margin-inline-end: var(--space-1);
+  }
+
+  .site-footer__legal a:not(.site-footer__mark) {
+    color: var(--color-fg-muted);
+    text-decoration-color: var(--color-border-strong);
+    text-underline-offset: 0.25em;
+  }
+
+  .site-footer__legal a:not(.site-footer__mark):hover {
+    color: var(--color-heading);
+  }
+
+  .site-footer__top {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-block-size: 2.5rem;
+    padding-inline: var(--space-2);
+    color: var(--color-fg-muted);
+    font-weight: 550;
+    text-decoration: none;
+  }
+
+  .site-footer__top:hover {
+    color: var(--color-heading);
+    text-decoration: underline;
+    text-underline-offset: 0.3em;
+  }
+
+  @media (max-width: 29.999rem) {
+    .site-footer__legal .site-footer__sep {
+      display: none;
+    }
   }
 </style>

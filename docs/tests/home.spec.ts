@@ -104,7 +104,7 @@ test.describe('hero', () => {
     await expect(page.locator('.hero__poster')).toBeVisible();
     await expect(page.locator('.hero__poster')).not.toHaveCSS('opacity', '0');
     await expect(page.getByRole('button', { name: /background animation/ })).toHaveCount(0);
-    await expect(page.getByRole('link', { name: 'Browse the projects' })).toBeVisible();
+    await expect(page.locator('.hero').getByRole('link', { name: 'Browse the projects' })).toBeVisible();
     expect(errors).toEqual([]);
   });
 
@@ -114,7 +114,7 @@ test.describe('hero', () => {
     await page.goto('/');
     await expect(page.locator('h1')).toHaveText('Mathematics you can run');
     await expect(page.locator('.hero__poster')).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Browse the projects' })).toHaveAttribute('href', '#projects');
+    await expect(page.locator('.hero').getByRole('link', { name: 'Browse the projects' })).toHaveAttribute('href', '#projects');
     await expect(page.locator('[data-project-card]')).toHaveCount(PROJECTS);
     await expect(page.locator('[data-project-card] a[href^="/"]')).toHaveCount(PROJECTS);
     await expect(page.locator('.start')).toHaveCount(3);
@@ -196,7 +196,7 @@ test.describe('the rest of the page', () => {
 
   test('the primary actions go where they say', async ({ page }) => {
     await page.goto('/');
-    await page.getByRole('link', { name: 'Browse the projects' }).click();
+    await page.locator('.hero').getByRole('link', { name: 'Browse the projects' }).click();
     await expect(page).toHaveURL(/#projects$/);
     await expect(page.locator('#projects')).toBeInViewport();
     await page.goto('/');
@@ -287,21 +287,32 @@ test.describe('domain spectrum', () => {
 test.describe('footer', () => {
   const COLUMNS = ['areas', 'explore', 'guides', 'project'];
 
-  test('shows the brand, the counts from the data and every link, on the home page and under a docs page', async ({ page, request }) => {
+  test('shows the line, the counts from the data and every link, on the home page and under a docs page', async ({ page, request }) => {
     for (const path of ['/', '/getting-started/quickstart/']) {
       await page.goto(path);
       const footer = page.locator('footer.site-footer');
       await expect(footer.locator('.site-footer__tagline')).toHaveText('Mathematics you can run.');
       await expect(footer.locator('[data-footer-stats]')).toHaveText('33 projects · 81 concepts · 11 domains');
-      await expect(footer.getByRole('link', { name: 'MIT licence' })).toHaveAttribute('href', /github\.com\/ibra-kdbra\/Math-Problems\/blob\/main\/LICENSE$/);
+      await expect(footer.getByRole('link', { name: 'MIT License' })).toHaveAttribute('href', /github\.com\/ibra-kdbra\/Math-Problems\/blob\/main\/LICENSE$/);
       await expect(footer).toContainText('© 2026 ibra-kdbra');
-      await expect(footer.getByRole('link', { name: 'Source on GitHub' })).toHaveAttribute('href', /github\.com\/ibra-kdbra\/Math-Problems$/);
+      await expect(footer).toContainText('Original work under the MIT License');
+      await expect(footer.getByRole('link', { name: 'Repository' })).toHaveAttribute('href', /github\.com\/ibra-kdbra\/Math-Problems$/);
       await expect(footer.getByRole('link', { name: 'Report an issue' })).toHaveAttribute('href', /\/issues$/);
       await expect(footer.getByRole('link', { name: 'Contributing guide' })).toHaveAttribute('href', /\/blob\/main\/CONTRIBUTING\.md$/);
+      await expect(footer.getByRole('link', { name: 'Back to top' })).toBeVisible();
       for (const name of ['Projects', 'Knowledge graph', 'Concept index', 'Introduction', 'Quickstart', 'The Math-Problems Journey', 'Writing pages']) {
         await expect(footer.getByRole('link', { name, exact: true })).toBeVisible();
       }
     }
+    // The closing band (home page only): the two actions go where they say.
+    await page.goto('/');
+    const band = page.locator('footer.site-footer[data-variant="full"]');
+    await expect(band.getByRole('link', { name: 'Browse the projects' })).toHaveAttribute('href', '/#projects');
+    await expect(band.getByRole('link', { name: 'Source on GitHub' })).toHaveAttribute('href', /github\.com\/ibra-kdbra\/Math-Problems$/);
+    await expect(band.locator('.site-footer__strip li')).toHaveCount(11);
+    await page.goto('/getting-started/quickstart/');
+    await expect(page.locator('footer.site-footer[data-variant="docs"]')).toHaveCount(1);
+    await expect(page.locator('footer.site-footer .site-footer__actions')).toHaveCount(0);
     // Internal links resolve.
     await page.goto('/');
     const internal = await page
@@ -328,24 +339,24 @@ test.describe('footer', () => {
     for (const r of rows) expect((await request.get(r.href)).status(), r.href).toBe(200);
   });
 
-  test('at 1440px the columns sit side by side; at 768px there are two; at 375px they stack, without overflow', async ({ page }) => {
+  test('at 1440px the columns sit side by side; at 768px the areas lead and three columns follow; at 375px they stack, without overflow', async ({ page }) => {
     const lefts = async () =>
       page.evaluate(
         (cols) => cols.map((c) => Math.round(document.querySelector(`footer [data-footer-col="${c}"]`)!.getBoundingClientRect().left)),
-        ['brand', ...COLUMNS],
+        COLUMNS,
       );
     const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/');
     const wide = await lefts();
-    expect(new Set(wide).size).toBe(5);
+    expect(new Set(wide).size).toBe(4);
     expect(wide).toEqual([...wide].sort((a, b) => a - b));
     expect(await overflow()).toBeLessThanOrEqual(0);
 
     await page.setViewportSize({ width: 768, height: 900 });
     const tablet = await lefts();
-    expect(new Set(tablet).size).toBe(2);
+    expect(new Set(tablet).size).toBe(3);
     expect(await overflow()).toBeLessThanOrEqual(0);
 
     await page.setViewportSize({ width: 375, height: 812 });
@@ -360,16 +371,20 @@ test.describe('footer', () => {
     }
   });
 
-  test('a docs page keeps the footer under the whole page, in both themes, with nothing serious from axe', async ({ page }) => {
+  test('a docs page keeps the footer in the content column, right of the sidebar, in both themes, with nothing serious from axe', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     for (const scheme of ['light', 'dark'] as const) {
       await setTheme(page, scheme);
       await page.goto('/math-chaos/lorenz-attractor/');
       const footer = page.locator('footer.site-footer');
       await footer.scrollIntoViewIfNeeded();
-      const [f, vw] = await Promise.all([footer.boundingBox(), page.evaluate(() => document.documentElement.clientWidth)]);
-      expect(f!.x).toBe(0);
-      expect(Math.round(f!.width)).toBe(vw);
+      const [f, s, vw] = await Promise.all([
+        footer.boundingBox(),
+        page.locator('.sidebar').boundingBox(),
+        page.evaluate(() => document.documentElement.clientWidth),
+      ]);
+      expect(f!.x).toBeGreaterThanOrEqual(s!.x + s!.width);
+      expect(f!.x + f!.width).toBeLessThanOrEqual(vw);
       await expect(footer).toHaveCSS('border-top-width', '1px');
       expect(await axeViolations(page), `axe (${scheme})`).toEqual([]);
     }

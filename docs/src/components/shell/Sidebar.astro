@@ -12,6 +12,10 @@ import Icon from '../Icon.astro';
 const nav = await getNavigation();
 const current = normalisePath(Astro.url.pathname);
 const isCurrent = (href: string) => normalisePath(href) === current;
+const inGroup = (g: (typeof nav.groups)[number]) => g.links.some((l) => isCurrent(l.href)) || Boolean(g.href && isCurrent(g.href));
+// The guides open on a guide page, and wherever no group holds the page (the concept index, the graph);
+// on a project or domain page the page's own group opens alone, so the current link is on screen.
+const guidesOpen = nav.groups.every((g) => g.key === 'guides' || !inGroup(g));
 ---
 
 <div class="sidebar-backdrop" data-nav-backdrop hidden></div>
@@ -31,7 +35,7 @@ const isCurrent = (href: string) => normalisePath(href) === current;
     </ul>
     {
       nav.groups.map((group) => {
-        const open = group.key === 'guides' || group.links.some((l) => isCurrent(l.href)) || (group.href && isCurrent(group.href));
+        const open = inGroup(group) || (group.key === 'guides' && guidesOpen);
         return (
           <details class="sidebar__group" open={open} data-nav-group={group.key}>
             <summary>
@@ -192,9 +196,13 @@ const isCurrent = (href: string) => normalisePath(href) === current;
 
   /* Desktop: a sticky column. */
   @media (min-width: 64rem) {
+    /* Pinned under the header at the full remaining height for the whole page, the footer included
+       (the shell lets this column span every row); it scrolls inside itself and never hands its
+       scroll to the page. */
     .sidebar {
       position: sticky;
       inset-block-start: var(--header-height);
+      align-self: start;
       block-size: calc(100dvh - var(--header-height));
       overflow-y: auto;
       overscroll-behavior: contain;
@@ -238,7 +246,7 @@ const isCurrent = (href: string) => normalisePath(href) === current;
     }
 
     .sidebar__scroll {
-      padding: var(--space-4) var(--space-3) var(--space-8);
+      padding: var(--space-4) var(--space-3) calc(var(--space-8) + env(safe-area-inset-bottom));
     }
 
     .sidebar-backdrop {

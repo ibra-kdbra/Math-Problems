@@ -94,6 +94,8 @@ const crumbs = project && domain
   ogImage={`/og/${entry.id}.png`}
   pageType={project ? 'Project' : 'Guide'}
   hue={domain?.hue}
+  lead={!!project}
+  wide={!!project}
 >
   {
     project && (
