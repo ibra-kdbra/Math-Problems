@@ -263,9 +263,9 @@
   z-index: 3;
   inline-size: max-content;
   max-inline-size: min(15rem, calc(100% - 8.75rem));
-  padding: 0 var(--space-3) var(--space-2);
+  padding: var(--space-1-5) 2.25rem var(--space-1-5) var(--space-3);
   border-radius: var(--radius-md);
-  background: color-mix(in srgb, var(--stage-bg) 92%, transparent);
+  background: color-mix(in srgb, var(--stage-bg) 90%, transparent);
   backdrop-filter: blur(8px);
   color: var(--stage-ink);
 }
@@ -276,39 +276,34 @@
   backdrop-filter: none;
 }
 
+/* The heading is for assistive technology only; the box itself is the label "live values". */
 .hudHead {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  min-block-size: 2rem;
+  display: contents;
 }
 
 .hudTitle {
-  color: var(--stage-ink);
-  font-size: var(--text-xs);
-  font-weight: 600;
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .hudButton {
-  position: relative;
+  position: absolute;
+  inset-block-start: 0.125rem;
+  inset-inline-end: 0.125rem;
   display: grid;
   place-items: center;
   inline-size: 2rem;
   block-size: 2rem;
-  margin-inline-end: calc(var(--space-2) * -1);
   padding: 0;
   border: 0;
   border-radius: var(--radius-sm);
   background: transparent;
   color: var(--stage-ink-muted);
   cursor: pointer;
-}
-
-.hudButton::after {
-  content: '';
-  position: absolute;
-  inset: -0.25rem;
 }
 
 .hudButton:hover {
@@ -339,7 +334,7 @@
 
 .hudList {
   display: grid;
-  gap: var(--space-1);
+  gap: 0.125rem;
   margin: 0;
 }
 
@@ -347,7 +342,8 @@
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: var(--space-4);
+  gap: var(--space-3);
+  min-block-size: 1.5rem;
 }
 
 .hudItem dt {
@@ -584,5 +580,22 @@
 @keyframes pulse {
   50% {
     opacity: 0.45;
+  }
+}
+
+/* Small stages (phones, the narrow column): the live values shrink so the picture stays the hero. */
+@container explorer (max-width: 33.99rem) {
+  .hud {
+    max-inline-size: min(11.5rem, calc(100% - 7.5rem));
+    padding-block: var(--space-1);
+  }
+
+  .hudItem {
+    gap: var(--space-2);
+    min-block-size: 1.25rem;
+  }
+
+  .hudItem dd {
+    font-size: var(--text-xs);
   }
 }
