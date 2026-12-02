@@ -1,8 +1,11 @@
 /**
  * The symbolic and cryptographic explorers on their project pages: differentiator, equa-plot, jpeg-codec,
- * dnslib, cryptographic-clang, cryptography-analysis and solvatore. Each one renders, reacts to its controls,
- * logs no errors, passes axe in both themes, fits a 375 px screen, honours reduced motion and shows a static
- * picture without JavaScript. The mathematics is checked in explorers-symbolic-math.spec.ts.
+ * dnslib, cryptographic-clang, cryptography-analysis and solvatore, all workbenches: the main picture on the
+ * stage, the inputs in the panel, the secondary views behind a segmented control over the stage. Each one
+ * renders, reacts to its controls, logs no errors, passes axe in both themes, fits a 375 px screen, honours
+ * reduced motion, opens its panel beside the stage (a sheet on a phone), goes full screen, keeps its text at
+ * 12 px or more and shows a static picture without JavaScript. The mathematics is checked in
+ * explorers-symbolic-math.spec.ts.
  */
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
@@ -21,7 +24,7 @@ const SPECS: Spec[] = [
   { id: 'equa-plot', path: '/equations-field/equa-plot/', title: 'Equa Plot explorer', picture: '[data-explorer-frame] canvas[role="img"]' },
   { id: 'jpeg-codec', path: '/encoder-decoder/img-encoding/', title: 'JPEG explorer', picture: '[data-explorer-frame] canvas[role="img"]' },
   { id: 'dnslib', path: '/encoder-decoder/dnslib/', title: 'DNS message explorer', picture: '[data-explorer-frame] svg[data-stage-surface]' },
-  { id: 'cryptographic-clang', path: '/security-algorithms/cryptographic-clang/', title: 'Cryptography explorer: AES rounds', picture: '[data-explorer-frame] svg[data-stage-surface]' },
+  { id: 'cryptographic-clang', path: '/security-algorithms/cryptographic-clang/', title: 'Cryptography explorer', picture: '[data-explorer-frame] svg[data-stage-surface]' },
   { id: 'cryptography-analysis', path: '/security-algorithms/cryptography-analysis/', title: 'Benchmark explorer', picture: '[data-explorer-frame] svg[data-stage-surface]' },
   { id: 'solvatore', path: '/security-algorithms/solvatore/', title: 'Division property explorer', picture: '[data-explorer-frame] svg[data-stage-surface]' },
 ];
@@ -95,33 +98,111 @@ for (const spec of SPECS) {
   });
 }
 
+/** Switch the stage to another view with the segmented control over it (View, Chart). */
+const showView = (page: Page, name: string, group = 'View') => page.getByRole('group', { name: group, exact: true }).getByRole('button', { name, exact: true }).click();
+/** Open a closed section of the panel by its title (its button also carries a summary). */
+const openSection = async (page: Page, title: RegExp) => {
+  const toggle = page.getByRole('button', { name: title });
+  if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
+};
+
+for (const spec of SPECS) {
+  test.describe(`${spec.id}: the workbench`, () => {
+    test('desktop: the panel sits beside the stage, full screen opens and closes', async ({ page }) => {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await openExplorer(page, spec);
+      const panel = (await page.getByRole('group', { name: 'Controls', exact: true }).boundingBox())!;
+      const box = (await frame(page).boundingBox())!;
+      expect(panel.x).toBeGreaterThan(box.x + box.width * 0.6); // docked at the right of the stage
+      expect(panel.width).toBeLessThan(box.width * 0.4);
+      const opener = page.getByRole('button', { name: 'Full screen' });
+      await opener.focus();
+      await opener.click();
+      await expect(frame(page)).toHaveAttribute('data-workbench', 'true');
+      await expect(page.getByRole('button', { name: 'Exit full screen' })).toBeVisible();
+      await expect(page.getByRole('group', { name: 'Controls', exact: true })).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(frame(page)).not.toHaveAttribute('data-workbench', 'true');
+      await expect(page.getByRole('button', { name: 'Full screen' })).toBeFocused();
+    });
+
+    test('phone: the controls open in a sheet from a Controls button', async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await openExplorer(page, spec);
+      const button = page.getByRole('button', { name: 'Controls', exact: true });
+      await expect(button).toBeVisible();
+      await button.click();
+      await expect(button).toHaveAttribute('aria-expanded', 'true');
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+      await page.getByRole('button', { name: 'Close controls' }).click();
+      await expect(button).toBeFocused();
+    });
+
+    test('no text below 12 px in the frame, in the panel or in a drawing', async ({ page }) => {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await openExplorer(page, spec);
+      const small = await frame(page).evaluate((root) => {
+        const found: string[] = [];
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+        for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+          const text = n.textContent?.trim();
+          const el = n.parentElement;
+          if (!text || !el || el.closest('.katex, .sr-only, [hidden], [inert]')) continue;
+          const rect = el.getBoundingClientRect();
+          if (rect.width === 0 || rect.height === 0) continue;
+          let size = parseFloat(getComputedStyle(el).fontSize);
+          if (el instanceof SVGElement) {
+            const m = (el as unknown as SVGGraphicsElement).getScreenCTM();
+            size *= m ? Math.hypot(m.a, m.b) : 1;
+          }
+          if (size < 11.95) found.push(`${size.toFixed(1)}px: ${text.slice(0, 30)}`);
+        }
+        return found.slice(0, 8);
+      });
+      expect(small).toEqual([]);
+    });
+  });
+}
+
 test.describe('differentiator', () => {
   test.use({ viewport: { width: 1280, height: 1800 } });
   const SPEC = SPECS[0]!;
   const results = (page: Page) => page.locator('[data-testid="differentiator-results"]');
   const tex = (page: Page) => results(page).locator('annotation').allTextContents();
+  const formula = (page: Page) => page.getByRole('textbox', { name: 'f(x) =' });
 
   test('the default formula gives its derivatives, Taylor polynomial and tangent', async ({ page }) => {
     await openExplorer(page, SPEC);
+    await showView(page, 'Results');
     const all = (await tex(page)).join('\n');
     expect(all).toContain("f'(x) =");
     expect(all).toContain("f''(x) =");
     expect(all).toContain('T_{5}(x)');
     expect(all).toContain('y = ');
+    // the first derivative is also the formula strip under the stage
+    await expect(page.getByRole('group', { name: 'Governing formula' })).toContainText("f′(x)");
   });
 
   test('a typed formula: the README example gives the project’s polynomial', async ({ page }) => {
     await openExplorer(page, SPEC);
-    const field = page.getByRole('textbox', { name: 'f(x) =' });
-    await field.fill('(x - 3)^2 * (7 - x) + x^2');
+    await formula(page).fill('(x - 3)^2 * (7 - x) + x^2');
     await page.getByRole('slider', { name: 'Expansion point' }).fill('0');
+    await showView(page, 'Results');
     await expect(results(page)).toContainText('f(x)');
     await expect.poll(async () => (await tex(page)).join('\n')).toContain('63-51x+14x^{2}-x^{3}');
   });
 
+  test('examples are chips: one sets the formula and the expansion point', async ({ page }) => {
+    await openExplorer(page, SPEC);
+    await page.getByRole('button', { name: 'Cubic', exact: true }).click();
+    await expect(formula(page)).toHaveValue('(x - 3)^2 * (7 - x) + x^2');
+    await expect(page.getByRole('group', { name: 'Live values' })).toContainText('Point a');
+  });
+
   test('derivative rules are named, with the rule in KaTeX', async ({ page }) => {
     await openExplorer(page, SPEC);
-    await page.getByRole('textbox', { name: 'f(x) =' }).fill('sin(x)*x');
+    await formula(page).fill('sin(x)*x');
+    await showView(page, 'Steps');
     await expect(page.getByText('Product rule').first()).toBeVisible();
     await expect(page.getByText('Chain rule for sin').first()).toBeVisible();
     await expect(page.locator('[class*="stepRule"] .katex').first()).toBeVisible();
@@ -129,12 +210,13 @@ test.describe('differentiator', () => {
 
   test('errors carry their column and the last good result stays', async ({ page }) => {
     await openExplorer(page, SPEC);
-    const field = page.getByRole('textbox', { name: 'f(x) =' });
+    const field = formula(page);
     await field.fill('sin(x');
     const error = page.locator('[class*="textError"]');
     await expect(error).toContainText('expected');
     await expect(error).toContainText('column 6');
     await expect(error).toContainText('^');
+    await showView(page, 'Results');
     await expect(results(page)).toContainText('f(x)'); // the previous result is still shown
     await field.fill('2x');
     await expect(error).toContainText('column 2');
@@ -142,7 +224,8 @@ test.describe('differentiator', () => {
 
   test('the tree is drawn and a step highlights its sub-tree', async ({ page }) => {
     await openExplorer(page, SPEC);
-    await page.getByRole('textbox', { name: 'f(x) =' }).fill('sin(x)*x');
+    await formula(page).fill('sin(x)*x');
+    await showView(page, 'Steps');
     const tree = page.locator('[data-testid="expression-tree"] svg');
     await expect(tree).toBeVisible();
     expect(await tree.locator('g[class*="treeNode"]').count()).toBeGreaterThanOrEqual(4);
@@ -151,27 +234,37 @@ test.describe('differentiator', () => {
     await expect(tree.locator('[data-on]').first()).toBeVisible();
   });
 
+  test('the simplification rewrites are listed in their own view', async ({ page }) => {
+    await openExplorer(page, SPEC);
+    await showView(page, 'Simplify');
+    await expect(page.getByRole('list', { name: /Simplification rewrites/ })).toBeVisible();
+  });
+
   test('order and point change the polynomial and the plot', async ({ page }) => {
     await openExplorer(page, SPEC);
-    await page.getByRole('textbox', { name: 'f(x) =' }).fill('exp(x)');
+    await formula(page).fill('exp(x)');
     const before = await canvasFingerprint(page, SPEC.picture);
     await page.getByRole('slider', { name: 'Taylor order' }).fill('2');
     await expect.poll(() => canvasFingerprint(page, SPEC.picture)).not.toBe(before);
     await page.getByRole('slider', { name: 'Expansion point' }).fill('0');
+    await showView(page, 'Results');
     await expect.poll(async () => (await tex(page)).join('\n')).toContain('T_{2}(x) = 1+x+\\frac{1}{2}x^{2}');
-    await page.getByRole('button', { name: 'Taylor coefficients' }).click();
     await expect(page.locator('table').filter({ hasText: 'f(k)(a)' }).first()).toBeVisible();
   });
 
   test('plot toggles, fit and keyboard pan change the picture', async ({ page }) => {
     await openExplorer(page, SPEC);
     const before = await canvasFingerprint(page, SPEC.picture);
+    await openSection(page, /^Curves/);
     await page.getByRole('switch', { name: 'Tangent' }).click();
     await expect.poll(() => canvasFingerprint(page, SPEC.picture)).not.toBe(before);
     const mid = await canvasFingerprint(page, SPEC.picture);
     await page.locator(SPEC.picture).focus();
     await page.keyboard.press('ArrowLeft');
     await expect.poll(() => canvasFingerprint(page, SPEC.picture)).not.toBe(mid);
+    const panned = await canvasFingerprint(page, SPEC.picture);
+    await page.getByRole('button', { name: 'Zoom in' }).click();
+    await expect.poll(() => canvasFingerprint(page, SPEC.picture)).not.toBe(panned);
   });
 });
 
@@ -203,6 +296,7 @@ test.describe('equa-plot', () => {
 
   test('parameters get sliders that move the curve', async ({ page }) => {
     await openExplorer(page, SPEC);
+    // the Parameters example opens the Parameters section with a slider for a and for b
     await page.getByRole('button', { name: 'Parameters', exact: true }).click();
     await expect(page.getByRole('slider', { name: 'a', exact: true })).toBeVisible();
     await expect(page.getByRole('slider', { name: 'b', exact: true })).toBeVisible();
@@ -227,20 +321,28 @@ test.describe('equa-plot', () => {
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await page.mouse.wheel(0, -400);
     await expect.poll(async () => readoutValue(page, 'x range').textContent()).not.toBe(xRange);
+    await openSection(page, /^View/);
     await page.getByRole('textbox', { name: 'x min' }).fill('-1');
     await page.getByRole('textbox', { name: 'x min' }).press('Enter');
     await page.getByRole('textbox', { name: 'x max' }).fill('1');
     await page.getByRole('textbox', { name: 'x max' }).press('Enter');
-    await expect.poll(async () => readoutValue(page, 'x range').textContent()).toContain('[\u22121, 1]');
+    await expect.poll(async () => readoutValue(page, 'x range').textContent()).toContain('[−1, 1]');
     await page.getByRole('button', { name: 'Reset view' }).click();
-    await expect.poll(async () => readoutValue(page, 'x range').textContent()).toContain('[\u221210, 10]');
+    await expect.poll(async () => readoutValue(page, 'x range').textContent()).toContain('[−10, 10]');
+  });
+
+  test('the values at the cursor are in the HUD', async ({ page }) => {
+    await openExplorer(page, SPEC);
+    const box = (await page.locator(SPEC.picture).boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2 + 40, box.y + box.height / 2);
+    await expect.poll(async () => readoutValue(page, 'f1').textContent()).not.toBe('–');
   });
 
   test('examples replace the functions and set parameters', async ({ page }) => {
     await openExplorer(page, SPEC);
-    await page.getByRole('button', { name: 'Fourier sum' }).click();
+    await page.getByRole('button', { name: 'Fourier sum', exact: true }).click();
     await expect(page.getByRole('textbox', { name: 'f1(x) =' })).toHaveValue(/for \(var k/);
-    await page.getByRole('button', { name: 'Gamma' }).click();
+    await page.getByRole('button', { name: 'Gamma', exact: true }).click();
     await expect(page.getByRole('textbox', { name: 'f1(x) =' })).toHaveValue('gamma(x)');
   });
 });
@@ -266,6 +368,7 @@ test.describe('jpeg-codec', () => {
     await sizeAt('10');
     await page.waitForTimeout(300);
     expect(await psnr()).toBeLessThan(highPsnr - 5);
+    await showView(page, 'Block');
     for (const name of ['DCT coefficients', 'Quantised coefficients', 'Reconstructed block', 'Error']) {
       await expect(page.getByRole('table', { name: new RegExp(name) }).locator('td')).toHaveCount(64);
     }
@@ -275,10 +378,21 @@ test.describe('jpeg-codec', () => {
     await openExplorer(page, SPEC);
     await page.getByRole('slider', { name: 'Quality' }).fill('100');
     await page.waitForTimeout(400);
+    await showView(page, 'Block');
     const errors = page.getByRole('table', { name: /^Error/ }).locator('td');
     const values = (await errors.allTextContents()).map((t) => Number(t.replace('−', '-')));
     expect(Math.max(...values.map(Math.abs))).toBeLessThanOrEqual(1.5);
+    await showView(page, 'Picture');
     expect(parseFloat((await readoutValue(page, 'PSNR').textContent()) ?? '0')).toBeGreaterThan(35); // 4:2:0 subsampling of the sharp colour edges limits it
+  });
+
+  test('the code view lists the run-length and Huffman symbols of the block', async ({ page }) => {
+    await openExplorer(page, SPEC);
+    await showView(page, 'Code');
+    const rows = page.getByRole('group', { name: 'Run-length and Huffman code of the block' }).locator('tbody tr');
+    expect(await rows.count()).toBeGreaterThan(1);
+    await expect(rows.first()).toContainText('DC difference');
+    await expect(rows.last()).toContainText('End of block');
   });
 
   test('draw a block: the DC coefficient of a flat block is 8 times its level shift', async ({ page }) => {
@@ -317,7 +431,7 @@ test.describe('jpeg-codec', () => {
     const label = page.getByText(/^Block column/);
     const before = await label.textContent();
     const box = (await page.locator(SPEC.picture).boundingBox())!;
-    await page.mouse.click(box.x + box.width * 0.3, box.y + box.height * 0.4);
+    await page.mouse.click(box.x + box.width * 0.4, box.y + box.height * 0.5);
     await expect.poll(async () => label.textContent()).not.toBe(before);
   });
 });
@@ -345,12 +459,13 @@ test.describe('dnslib', () => {
     await page.locator(`${SPEC.picture} g`).filter({ hasText: /^1a$/ }).first().hover();
     await expect(detail).toContainText('Header, ID');
     await expect(detail).toContainText('6699');
-    // the field table lists a pointer and hovering its row shows the explanation
+    expect(await page.locator(`${SPEC.picture} path[marker-end]`).count()).toBeGreaterThan(0);
+    // the Fields view lists a pointer and hovering its row shows the explanation
+    await showView(page, 'Fields');
     const row = page.locator('tr', { hasText: 'pointer' }).first();
     await row.hover();
     await expect(detail).toContainText('Pointer:');
     await expect(detail).toContainText('has the top two bits 11');
-    expect(await page.locator(`${SPEC.picture} path[marker-end]`).count()).toBeGreaterThan(0);
   });
 
   test('editing the form: an invalid record is reported, a type change fills the syntax', async ({ page }) => {
@@ -363,7 +478,9 @@ test.describe('dnslib', () => {
     await page.getByLabel('Record 2 type').selectOption('MX');
     await expect(data).toHaveValue('10 mail.example.org');
     await page.getByRole('button', { name: 'Query with EDNS' }).click();
+    await openSection(page, /^EDNS\(0\)/);
     await expect(page.getByRole('switch', { name: 'Add an OPT record' })).toHaveAttribute('aria-checked', 'true');
+    await showView(page, 'Fields');
     await expect(page.locator('tr', { hasText: 'UDP payload size' }).first()).toBeVisible();
   });
 
@@ -371,11 +488,13 @@ test.describe('dnslib', () => {
     await openExplorer(page, SPEC);
     await page.getByRole('button', { name: 'Decode hex' }).click();
     await expect(page.getByRole('status').filter({ hasText: /^Decoding these bytes/ })).toHaveCount(0);
+    await showView(page, 'Dig');
     await expect(page.getByLabel('The decoded message, in the layout of dig')).toContainText('www.example.org.');
     await page.getByRole('button', { name: 'Pointer to itself' }).click();
     const alert = page.getByRole('alert');
     await expect(alert).toContainText('Error at byte 12');
     await expect(alert).toContainText('compression pointer does not point backwards');
+    await showView(page, 'Bytes');
     await expect(page.locator(`${SPEC.picture} g[data-error]`)).toHaveCount(1);
     await page.getByRole('button', { name: 'Trailing byte' }).click();
     await expect(page.getByRole('alert')).toContainText('trailing data after the last record');
@@ -389,7 +508,7 @@ test.describe('dnslib', () => {
 test.describe('cryptographic-clang', () => {
   test.use({ viewport: { width: 1280, height: 2200 } });
   const SPEC = SPECS[4]!;
-  const tab = (page: Page, name: string) => page.getByRole('group', { name: 'Algorithm' }).getByRole('button', { name });
+  const tab = (page: Page, name: string) => page.getByRole('group', { name: 'Algorithm' }).getByRole('button', { name, exact: true });
 
   test('AES: the FIPS-197 vectors are recognised and the rounds can be stepped', async ({ page }) => {
     await openExplorer(page, SPEC);
@@ -420,21 +539,29 @@ test.describe('cryptographic-clang', () => {
     const bits = Number(await readoutValue(page, 'Differing output bits').textContent());
     expect(bits).toBeGreaterThan(40);
     expect(bits).toBeLessThan(90);
+    await showView(page, 'Spread');
+    await expect(page.getByRole('img', { name: /Number of differing bits between the two encryptions/ })).toBeVisible();
     await page.getByRole('textbox', { name: 'Key (hex)' }).fill('0011');
-    await expect(page.getByText(/The key has 2 bytes; it needs 16 or 24 or 32/)).toBeVisible();
+    await expect(page.getByText(/The key has 2 bytes; it needs 16 or 24 or 32/).first()).toBeVisible();
     await page.getByRole('textbox', { name: 'Key (hex)' }).fill('zz');
-    await expect(page.getByText('The key must be hexadecimal')).toBeVisible();
+    await expect(page.getByText('The key must be hexadecimal').first()).toBeVisible();
+  });
+
+  test('AES: the key schedule lists every round key', async ({ page }) => {
+    await openExplorer(page, SPEC);
+    await showView(page, 'Keys');
+    await expect(page.getByRole('table', { name: 'Key schedule: the round keys' }).locator('tbody tr')).toHaveCount(11);
   });
 
   test('textbook RSA: p = 61, q = 53, e = 17 and the warnings', async ({ page }) => {
     await openExplorer(page, SPEC);
     await tab(page, 'Textbook RSA').click();
-    await expect(page.getByRole('heading', { level: 3, name: /textbook RSA/ })).toBeVisible();
     await page.getByRole('button', { name: /p = 61, q = 53/ }).click();
     await expect(readoutValue(page, 'Modulus')).toHaveText('3233');
     await expect(readoutValue(page, 'Totient')).toHaveText('3120');
     await expect(page.getByRole('status').filter({ hasText: 'Encrypt' })).toContainText('2790');
     await expect(page.getByRole('status').filter({ hasText: 'Encrypt' })).toContainText('the message again');
+    await showView(page, 'Pitfalls');
     await expect(page.getByText('Deterministic.')).toBeVisible();
     await expect(page.getByText('Malleable.')).toBeVisible();
     await page.getByRole('textbox', { name: 'Prime p' }).fill('60');
@@ -442,6 +569,14 @@ test.describe('cryptographic-clang', () => {
     await page.getByRole('textbox', { name: 'Prime p' }).fill('61');
     await page.getByRole('textbox', { name: 'Message m (a number below n)' }).fill('4000');
     await expect(page.getByRole('alert').first()).toContainText('smaller than the modulus');
+  });
+
+  test('textbook RSA: the steps view shows square-and-multiply and the Euclidean algorithm', async ({ page }) => {
+    await openExplorer(page, SPEC);
+    await tab(page, 'Textbook RSA').click();
+    await showView(page, 'Steps');
+    await expect(page.getByRole('table', { name: 'Square and multiply steps' })).toBeVisible();
+    await expect(page.getByRole('table', { name: 'Extended Euclidean algorithm' })).toBeVisible();
   });
 
   test('signature: accepted, then rejected after a change', async ({ page }) => {
@@ -458,11 +593,13 @@ test.describe('cryptographic-clang', () => {
 
   test('OAEP: a new seed gives another ciphertext, a wrong label fails', async ({ page }) => {
     await openExplorer(page, SPEC);
-    await tab(page, 'OAEP encryption').click();
+    await tab(page, 'OAEP').click();
     await expect(page.getByRole('status').filter({ hasText: 'Decryption succeeds' })).toContainText('attack at dawn');
+    await showView(page, 'Ciphertext');
     const cipher = page.getByLabel('Ciphertext in hexadecimal', { exact: true });
     const first = await cipher.textContent();
     expect(first).toHaveLength(512);
+    await openSection(page, /^Seed/);
     await page.getByRole('button', { name: 'New random seed' }).click();
     await expect.poll(async () => cipher.textContent()).not.toBe(first);
     await expect(page.getByText(/Completely different/)).toBeVisible();
@@ -471,8 +608,16 @@ test.describe('cryptographic-clang', () => {
     await page.getByRole('button', { name: /Decrypting with the wrong label/ }).click();
     await page.getByRole('button', { name: 'Flip one ciphertext bit' }).click();
     await expect(page.getByRole('status').filter({ hasText: 'Decryption fails' })).toBeVisible();
-    await page.getByRole('textbox', { name: 'Message' }).fill('x'.repeat(200));
+    await page.getByRole('textbox', { name: 'Message', exact: true }).fill('x'.repeat(200));
     await expect(page.getByText(/200 bytes: at most 190/)).toBeVisible();
+  });
+
+  test('changing the algorithm keeps the full-screen workbench open', async ({ page }) => {
+    await openExplorer(page, SPEC);
+    await page.getByRole('button', { name: 'Full screen' }).click();
+    await tab(page, 'Signature').click();
+    await expect(frame(page)).toHaveAttribute('data-workbench', 'true');
+    await expect(page.getByRole('status').filter({ hasText: 'Verification succeeds' })).toBeVisible();
   });
 });
 
@@ -480,10 +625,12 @@ test.describe('cryptography-analysis', () => {
   test.use({ viewport: { width: 1280, height: 2000 } });
   const SPEC = SPECS[5]!;
   const rows = (page: Page) => page.getByRole('group', { name: 'Data table' }).locator('tbody tr');
+  const table = (page: Page) => page.getByRole('button', { name: 'Show the values as a table' });
 
   test('times: ML-KEM is the fastest to encapsulate and the table lists the same algorithms', async ({ page }) => {
     await openExplorer(page, SPEC);
     await expect(readoutValue(page, 'Fastest')).toHaveText('ML-KEM-512');
+    await table(page).click();
     expect(await rows(page).count()).toBe(Number(await readoutValue(page, 'Algorithms').textContent()));
     await expect(rows(page).first()).toContainText('ML-KEM-512');
     await expect(page.getByLabel('The selected algorithm')).toContainText('median 6.40');
@@ -491,14 +638,17 @@ test.describe('cryptography-analysis', () => {
 
   test('filters: classical only, a category and groups change what is shown', async ({ page }) => {
     await openExplorer(page, SPEC);
+    await table(page).click();
     const all = await rows(page).count();
-    await page.getByLabel('Kind').selectOption('classical');
+    await page.getByRole('group', { name: 'Kind' }).getByRole('button', { name: 'Classical' }).click();
     await expect.poll(() => rows(page).count()).toBeLessThan(all);
     for (const t of await rows(page).locator('td:first-child').allTextContents()) expect(t).toMatch(/RSA|ECDSA/);
-    await page.getByLabel('Kind').selectOption('all');
+    await page.getByRole('group', { name: 'Kind' }).getByRole('button', { name: 'All' }).click();
+    await openSection(page, /^Security level/);
     await page.getByRole('button', { name: 'category 5' }).click();
     await expect.poll(() => rows(page).count()).toBeLessThan(all);
     await page.getByRole('button', { name: 'category 5' }).click();
+    await openSection(page, /^Groups/);
     await page.getByRole('button', { name: 'FrodoKEM' }).click();
     await expect.poll(() => rows(page).count()).toBeLessThan(all);
     await expect(rows(page).filter({ hasText: 'FrodoKEM' })).toHaveCount(0);
@@ -515,16 +665,25 @@ test.describe('cryptography-analysis', () => {
 
   test('sizes and the classical against post-quantum plot', async ({ page }) => {
     await openExplorer(page, SPEC);
-    await page.getByRole('button', { name: 'Sizes' }).click();
+    await showView(page, 'Sizes', 'Chart');
+    await table(page).click();
     await expect(page.getByRole('group', { name: 'Data table' }).locator('th', { hasText: 'Public key' })).toBeVisible();
-    await expect(readoutValue(page, 'Smallest public key')).toBeVisible();
-    await page.getByRole('button', { name: 'Time against bytes' }).click();
+    await table(page).click();
+    await expect(readoutValue(page, 'Smallest key')).toBeVisible();
+    await showView(page, 'Trade-off', 'Chart');
     const picture = page.locator(SPEC.picture);
     expect(await picture.locator('circle').count()).toBeGreaterThan(5);
     expect(await picture.locator('rect[rx="2"]').count()).toBeGreaterThan(2); // classical algorithms are squares
     const before = await svgFingerprint(page, SPEC.picture);
     await page.getByLabel('Task').selectOption('signature');
     await expect.poll(() => svgFingerprint(page, SPEC.picture)).not.toBe(before);
+  });
+
+  test('the arrow keys move through the algorithms and the selected one is described', async ({ page }) => {
+    await openExplorer(page, SPEC);
+    await page.getByRole('img', { name: /median time per algorithm/ }).focus();
+    await page.keyboard.press('ArrowDown');
+    await expect(page.getByLabel('The selected algorithm')).toContainText('ML-KEM-768');
   });
 
   test('values come from the committed results; a CSV of the filtered rows can be saved', async ({ page }) => {
@@ -545,6 +704,7 @@ test.describe('solvatore', () => {
   test('one constant bit and 4 rounds: output bits 0, 4, 8 and 12 are balanced', async ({ page }) => {
     await openExplorer(page, SPEC);
     await expect(status(page)).toContainText('4 output bits are balanced: 0, 4, 8, 12');
+    await showView(page, 'Bits');
     await expect(page.getByRole('button', { name: 'bit 0 balanced' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'bit 1 trail exists' })).toBeVisible();
   });
@@ -564,7 +724,8 @@ test.describe('solvatore', () => {
 
   test('a trail is drawn for an unbalanced bit and none for a balanced one', async ({ page }) => {
     await openExplorer(page, SPEC);
-    await page.getByRole('button', { name: 'bit 5 trail exists' }).click();
+    await showView(page, 'Bits');
+    await page.getByRole('button', { name: 'bit 5 trail exists' }).click(); // opens its trail
     await page.getByRole('slider', { name: 'Round shown' }).fill('4');
     await expect(page.getByText(/Round 4 of the trail/)).toBeVisible();
     await expect(page.locator(`${SPEC.picture} circle[data-target]`)).toHaveCount(1);
@@ -572,12 +733,14 @@ test.describe('solvatore', () => {
     await page.getByRole('slider', { name: 'Round shown' }).fill('2');
     await expect(page.getByText(/Round 2 of the trail/)).toBeVisible();
     await expect.poll(() => svgFingerprint(page, SPEC.picture)).not.toBe(last);
+    await showView(page, 'Bits');
     await page.getByRole('button', { name: 'bit 4 balanced' }).click();
     await expect(page.getByText(/is balanced after 4 rounds: no division trail/)).toBeVisible();
   });
 
   test('the check by encryption confirms the balanced bits for every key', async ({ page }) => {
     await openExplorer(page, SPEC);
+    await showView(page, 'Check');
     await page.getByRole('button', { name: 'Run the check' }).click();
     const table = page.getByRole('region', { name: 'Check by encryption' }).locator('tbody tr');
     await expect(table).toHaveCount(16);
@@ -588,6 +751,7 @@ test.describe('solvatore', () => {
 
   test('the scan lists every single constant bit and selecting a cell loads it', async ({ page }) => {
     await openExplorer(page, SPEC);
+    await showView(page, 'Bits');
     await page.getByRole('button', { name: /Scan 16 bits/ }).click();
     const scan = page.getByRole('region', { name: 'Scan of single constant bits' });
     await expect(scan.locator('tbody tr')).toHaveCount(5, { timeout: 30_000 });
@@ -601,6 +765,7 @@ test.describe('solvatore', () => {
 
   test('the rules and the S-box table are shown with KaTeX', async ({ page }) => {
     await openExplorer(page, SPEC);
+    await showView(page, 'Rules');
     await expect(page.getByText('COPY', { exact: true })).toBeVisible();
     await expect(page.getByText('AND', { exact: true })).toBeVisible();
     expect(await page.locator('[aria-label="The rules"] .katex').count()).toBeGreaterThanOrEqual(4);

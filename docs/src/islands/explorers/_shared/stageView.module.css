@@ -1,0 +1,175 @@
+/* Pieces for stages that show more than one picture: the view switch and the scrolling HTML pane. Tokens only. */
+
+.switch {
+  display: inline-flex;
+  align-items: stretch;
+  gap: var(--space-0-5);
+  max-inline-size: 100%;
+  padding: var(--space-0-5);
+  border-radius: var(--radius-md);
+}
+
+.switch button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 2.5rem;
+  min-inline-size: 2.5rem;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+
+/* On the stage: ink on the translucent dock, the selected view in the accent colour. */
+.switch[data-tone='stage'] button {
+  color: var(--stage-ink);
+}
+
+.switch button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.switch button:has(svg + span) {
+  gap: var(--space-1-5);
+}
+
+.switch[data-tone='stage'] button:hover:not(:disabled) {
+  background: var(--stage-hover);
+}
+
+.switch[data-tone='stage'] button[aria-pressed='true'],
+.switch[data-tone='stage'] button[aria-pressed='true']:hover:not(:disabled) {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+/* On the frame's surface: plain tabs with an underline for the selected one, not a box. */
+.switch[data-tone='panel'] {
+  gap: var(--space-1);
+  padding: 0;
+  border-radius: 0;
+}
+
+.switch[data-tone='panel'] button {
+  border-radius: 0;
+  border-block-end: 2px solid transparent;
+  color: var(--color-fg-muted);
+}
+
+.switch[data-tone='panel'] button:hover:not([aria-pressed='true']) {
+  border-block-end-color: var(--color-border-strong);
+  color: var(--color-fg);
+}
+
+.switch[data-tone='panel'] button[aria-pressed='true'] {
+  border-block-end-color: var(--color-accent);
+  color: var(--color-accent-strong);
+}
+
+@container explorer (max-width: 33.99rem) {
+  .switch button {
+    padding: 0 var(--space-2);
+  }
+}
+
+/* ---- The pane: an HTML view that fills the stage ------------------------------------------------ */
+.pane {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--stage-bg);
+  color: var(--stage-ink);
+  font-size: var(--text-sm);
+  outline-offset: -3px;
+  /* Clear of the toolbar (top right), the HUD (top left) and the dock (bottom). */
+  --clear-top: 3.5rem;
+  --clear-bottom: 5rem;
+}
+
+.pane[data-hud='1'] {
+  --clear-top: 5rem;
+}
+
+.pane[data-hud='2'] {
+  --clear-top: 6.5rem;
+}
+
+.pane[data-hud='3'] {
+  --clear-top: 8.25rem;
+}
+
+.pane[data-hud='4'] {
+  --clear-top: 10rem;
+}
+
+@container (max-width: 33.99rem) {
+  .pane {
+    --clear-bottom: 7.75rem;
+  }
+}
+
+.paneBody {
+  display: grid;
+  align-content: start;
+  gap: var(--space-4);
+  min-inline-size: min-content;
+  padding: var(--clear-top) var(--space-4) var(--clear-bottom);
+}
+
+.pane[data-center] .paneBody {
+  justify-items: center;
+}
+
+.pane :focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+/* ---- A long value in the panel's Values list ----------------------------------------------------- */
+.longReadout {
+  display: grid;
+  gap: var(--space-0-5);
+  min-inline-size: 0;
+}
+
+.longReadout dt {
+  color: var(--color-fg-muted);
+  font-size: var(--text-sm);
+  line-height: 1.35;
+}
+
+.longReadout dd {
+  margin: 0;
+  min-inline-size: 0;
+}
+
+.longValue {
+  color: var(--color-heading);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  font-weight: 550;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  word-break: break-all;
+}
+
+.longReadout dd.longNote {
+  color: var(--color-fg-subtle);
+  font-size: var(--text-xs);
+  line-height: 1.4;
+}

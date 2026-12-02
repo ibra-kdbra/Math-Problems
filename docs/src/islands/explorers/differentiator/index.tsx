@@ -1,18 +1,19 @@
 /**
- * Differentiator explorer: type a formula and see how the C++ program treats it. The expression tree,
- * the derivative step by step (each rule named and typeset), the simplified result, the Taylor
- * polynomial and the tangent at a chosen point, and a plot of f, f', the Taylor polynomial and the
- * tangent. The calculus is a TypeScript port of the project's parser, differentiator, simplifier and
- * power-series arithmetic (see the other files in this folder), so both give the same results.
+ * Differentiator explorer: type a formula and see how the C++ program treats it. The stage shows the plot
+ * of f, f', the Taylor polynomial and the tangent, and, one click away, the typeset results, the expression
+ * tree with the derivation rule by rule, and the simplification rewrites. The calculus is a TypeScript port
+ * of the project's parser, differentiator, simplifier and power-series arithmetic (see the other files in
+ * this folder), so both give the same results.
  */
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import {
   Button,
   ButtonRow,
-  ControlGroup,
   ExplorerFrame,
   Formula,
   Legend,
+  PanelSection,
+  Presets,
   Readout,
   Readouts,
   SERIES,
@@ -26,7 +27,7 @@ import {
   type ExplorerProps,
 } from '../../kit';
 import { TextField } from '../_shared/TextField';
-import shared from '../_shared/shared.module.css';
+import { StagePane, ViewSwitch } from '../_shared/StageView';
 import { clamp, fromPx, short, type View2D } from '../_shared/plot';
 import type { Node } from './expr';
 import { ExprTree } from './ExprTree';
@@ -40,20 +41,19 @@ import styles from './differentiator.module.css';
 
 export const meta: ExplorerMeta = {
   title: 'Differentiator explorer',
-  summary:
-    'Type a formula in x: see its expression tree, the derivative step by step with every rule named, the simplified result, the Taylor polynomial and the tangent at a point, and a plot of all of them. The calculus is the C++ project’s own, ported to TypeScript.',
+  summary: 'Type a formula in x to see its derivative, expression tree, rule-by-rule derivation, Taylor polynomial and tangent, plotted together.',
   aspect: '4 / 3',
 };
 
-const EXAMPLES: { formula: string; point: number; note: string }[] = [
-  { formula: 'sin(x) + cos(x^2) / 3', point: 0.7, note: 'The project’s trig example' },
-  { formula: '(x - 3)^2 * (7 - x) + x^2', point: 0, note: 'The README example' },
-  { formula: 'x^x', point: 1, note: 'General power rule' },
-  { formula: 'atan(x)', point: 0, note: 'Inverse function' },
-  { formula: 'exp(-x^2)', point: 0, note: 'Chain rule' },
-  { formula: 'x^(1/3)', point: 1, note: 'Exact fractions' },
-  { formula: 'tan(x)', point: 0.5, note: 'Poles' },
-  { formula: 'sqrt(x) + ln(x)', point: 2, note: 'Domain' },
+const EXAMPLES: { id: string; label: string; formula: string; point: number; note: string }[] = [
+  { id: 'trig', label: 'Trig mix', formula: 'sin(x) + cos(x^2) / 3', point: 0.7, note: 'The project’s trig example.' },
+  { id: 'readme', label: 'Cubic', formula: '(x - 3)^2 * (7 - x) + x^2', point: 0, note: 'The README example.' },
+  { id: 'xx', label: 'x^x', formula: 'x^x', point: 1, note: 'The general power rule.' },
+  { id: 'atan', label: 'atan', formula: 'atan(x)', point: 0, note: 'An inverse function.' },
+  { id: 'gauss', label: 'Gaussian', formula: 'exp(-x^2)', point: 0, note: 'The chain rule.' },
+  { id: 'cbrt', label: 'Cube root', formula: 'x^(1/3)', point: 1, note: 'Exact fractions.' },
+  { id: 'tan', label: 'tan', formula: 'tan(x)', point: 0.5, note: 'Poles in the plot.' },
+  { id: 'dom', label: 'sqrt + ln', formula: 'sqrt(x) + ln(x)', point: 2, note: 'Domain edges.' },
 ];
 
 const SPEC = {
@@ -67,9 +67,15 @@ const SPEC = {
   d2: SERIES[4],
 } as const;
 
-type Detail = 'tree' | 'simplify' | 'taylor';
+type View = 'plot' | 'results' | 'derive' | 'simplify';
 type TreeChoice = 'typed' | 'source' | 'raw' | 'result';
 const MAX_STEPS = 40;
+const VIEWS = [
+  { id: 'plot', label: 'Plot' },
+  { id: 'results', label: 'Results' },
+  { id: 'derive', label: 'Steps' },
+  { id: 'simplify', label: 'Simplify' },
+] as const;
 
 function ordinal(order: number) {
   return order === 1 ? 'first' : order === 2 ? 'second' : order === 3 ? 'third' : `${order}th`;
@@ -77,9 +83,7 @@ function ordinal(order: number) {
 
 function StepView({ step, onActive, active }: { step: Rewrite; onActive: (n: Node | null) => void; active: boolean }) {
   const info = ruleInfo(step.rule);
-  const parts = step.parts
-    .map(([name, node]) => `${name} = ${typeset(node)}`)
-    .join(String.raw`,\quad `);
+  const parts = step.parts.map(([name, node]) => `${name} = ${typeset(node)}`).join(String.raw`,\quad `);
   const show = parts.length < 400 ? parts : '';
   return (
     <li
@@ -87,7 +91,7 @@ function StepView({ step, onActive, active }: { step: Rewrite; onActive: (n: Nod
       tabIndex={0}
       data-active={active || undefined}
       data-rule={step.rule}
-      style={{ marginInlineStart: `${Math.min(step.depth, 6) * 0.75}rem`, overflowX: 'auto' }}
+      style={{ marginInlineStart: `${Math.min(step.depth, 6) * 0.75}rem` }}
       onMouseEnter={() => onActive(step.before)}
       onMouseLeave={() => onActive(null)}
       onFocus={() => onActive(step.before)}
@@ -114,7 +118,7 @@ function StepView({ step, onActive, active }: { step: Rewrite; onActive: (n: Nod
 function SimplifyView({ step }: { step: Rewrite }) {
   const rules = [step.rule, ...step.also].map((r) => ruleInfo(r).title);
   return (
-    <li className={styles.step} tabIndex={0} style={{ overflowX: 'auto' }} data-rule={step.rule}>
+    <li className={styles.step} tabIndex={0} data-rule={step.rule}>
       <div className={styles.stepHead}>
         <p className={styles.stepTitle}>{rules.join(', ')}</p>
       </div>
@@ -128,11 +132,12 @@ function SimplifyView({ step }: { step: Rewrite }) {
 export default function DifferentiatorExplorer(_props: ExplorerProps) {
   const first = EXAMPLES[0]!;
   const [text, setText] = useState(first.formula);
+  const [example, setExample] = useState<string | null>(first.id);
   const [dOrder, setDOrder] = useState(2);
   const [tOrder, setTOrder] = useState(5);
   const [point, setPoint] = useState(first.point);
   const [show, setShow] = useState({ f: true, d1: true, d2: false, taylor: true, tangent: true });
-  const [detail, setDetail] = useState<Detail>('tree');
+  const [view, setView] = useState<View>('plot');
   const [treeChoice, setTreeChoice] = useState<TreeChoice>('source');
   const [stepOrder, setStepOrder] = useState(1);
   const [showTrivial, setShowTrivial] = useState(false);
@@ -154,7 +159,7 @@ export default function DifferentiatorExplorer(_props: ExplorerProps) {
   const theme = useThemeColors(SPEC);
   const themeRef = useRef(theme);
   themeRef.current = theme;
-  const view = useRef<View2D>({ cx: first.point, cy: 0, sx: 80, sy: 80 });
+  const view2d = useRef<View2D>({ cx: first.point, cy: 0, sx: 80, sy: 80 });
   const fitted = useRef<Node | null>(null);
 
   // ---- plot -------------------------------------------------------------------------------
@@ -178,7 +183,7 @@ export default function DifferentiatorExplorer(_props: ExplorerProps) {
     if (!ctx || !t.ready || width === 0) return;
     const c = t.colors;
     const pointValue = fns && details ? fns.f(details.expansion.point) : NaN;
-    drawPlot(ctx, view.current, width, height, { grid: c.grid.css, axis: c.muted.css, label: c.muted.css, ink: c.ink.css }, curves(), details ? { x: details.expansion.point, y: pointValue, color: c.tangent.css } : null, cursor);
+    drawPlot(ctx, view2d.current, width, height, { grid: c.grid.css, axis: c.muted.css, label: c.muted.css, ink: c.ink.css }, curves(), details ? { x: details.expansion.point, y: pointValue, color: c.tangent.css } : null, cursor);
   }, [get2d, metricsRef, curves, fns, details, cursor]);
 
   const queued = useRef(0);
@@ -197,18 +202,18 @@ export default function DifferentiatorExplorer(_props: ExplorerProps) {
     if (!fns || !structure || m.width === 0) return;
     if (fitted.current === structure.input) return;
     fitted.current = structure.input;
-    view.current = fitView(fns.f, point, 4, m.width, m.height);
+    view2d.current = fitView(fns.f, point, 4, m.width, m.height);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fns, structure, metrics.width, metrics.height]);
 
   useEffect(() => {
     draw();
-  }, [draw, metrics, theme.colors, theme.scheme]);
+  }, [draw, metrics, theme.colors, theme.scheme, view]);
 
   const refit = useCallback(() => {
     const m = metricsRef.current;
     if (!fns || m.width === 0) return;
-    view.current = fitView(fns.f, point, 4, m.width, m.height);
+    view2d.current = fitView(fns.f, point, 4, m.width, m.height);
     requestDraw();
   }, [fns, point, metricsRef, requestDraw]);
 
@@ -221,7 +226,7 @@ export default function DifferentiatorExplorer(_props: ExplorerProps) {
       const { width, height } = metricsRef.current;
       const ax = px ?? width / 2;
       const ay = py ?? height / 2;
-      const v = view.current;
+      const v = view2d.current;
       const [wx, wy] = fromPx(v, width, height, ax, ay);
       v.sx = clamp(v.sx * factor, 1e-3, 1e7);
       v.sy = clamp(v.sy * factor, 1e-3, 1e7);
@@ -233,7 +238,7 @@ export default function DifferentiatorExplorer(_props: ExplorerProps) {
   );
   const pan = useCallback(
     (dxPx: number, dyPx: number) => {
-      const v = view.current;
+      const v = view2d.current;
       v.cx -= dxPx / v.sx;
       v.cy += dyPx / v.sy;
       requestDraw();
@@ -255,7 +260,7 @@ export default function DifferentiatorExplorer(_props: ExplorerProps) {
     const prev = pointers.current.get(e.pointerId);
     if (!prev) {
       const { width, height } = metricsRef.current;
-      setCursor(fromPx(view.current, width, height, e.clientX - rect.left, 0)[0]);
+      setCursor(fromPx(view2d.current, width, height, e.clientX - rect.left, 0)[0]);
       return;
     }
     const next = { x: e.clientX, y: e.clientY };
@@ -278,7 +283,8 @@ export default function DifferentiatorExplorer(_props: ExplorerProps) {
     if (wasTap) {
       const rect = e.currentTarget.getBoundingClientRect();
       const { width, height } = metricsRef.current;
-      const x = fromPx(view.current, width, height, e.clientX - rect.left, 0)[0];
+      const x = fromPx(view2d.current, width, height, e.clientX - rect.left, 0)[0];
+      setExample(null);
       setPoint(clamp(Number(x.toFixed(2)), -10, 10));
     }
   };
@@ -314,11 +320,10 @@ export default function DifferentiatorExplorer(_props: ExplorerProps) {
   // ---- text results ----------------------------------------------------------------------------
   const resultRows = useMemo(() => {
     if (!structure) return [];
-    const rows: { name: string; label: string; tex: string }[] = [];
-    const typed = typeset(structure.input);
-    rows.push({ name: 'f(x)', label: 'The function', tex: `f(x) = ${typed}` });
-    if (structure.simplified !== structure.input) rows.push({ name: 'simplified', label: 'The function, simplified', tex: `f(x) = ${typeset(structure.simplified)}` });
-    for (const stage of structure.stages) rows.push({ name: `f${'′'.repeat(Math.min(stage.order, 3))}${stage.order > 3 ? `(${stage.order})` : ''}`, label: `Derivative of order ${stage.order}`, tex: `${derivativeTex(stage.order)} = ${typeset(stage.simplified)}` });
+    const rows: { key: string; label: string; tex: string }[] = [];
+    rows.push({ key: 'f', label: 'The function', tex: `f(x) = ${typeset(structure.input)}` });
+    if (structure.simplified !== structure.input) rows.push({ key: 'fs', label: 'Simplified', tex: `f(x) = ${typeset(structure.simplified)}` });
+    for (const stage of structure.stages) rows.push({ key: `d${stage.order}`, label: `Derivative ${stage.order}`, tex: `${derivativeTex(stage.order)} = ${typeset(stage.simplified)}` });
     return rows;
   }, [structure]);
 
@@ -336,165 +341,171 @@ export default function DifferentiatorExplorer(_props: ExplorerProps) {
 
   // ---- live values -----------------------------------------------------------------------------
   const a = details?.expansion.point ?? point;
-  const taylorAt = (x: number) => (details ? details.taylorFn(x) : NaN);
   const probe = cursor ?? a + 1;
   const fProbe = fns ? fns.f(probe) : NaN;
-  const tProbe = taylorAt(probe);
+  const tProbe = details ? details.taylorFn(probe) : NaN;
+  const firstDerivative = structure?.stages[0];
 
-  const taylorFormula = String.raw`T_n(x) = \sum_{k=0}^{n} \frac{f^{(k)}(a)}{k!}\,(x-a)^k,\qquad y = f(a) + f'(a)\,(x-a)`;
+  const taylorFormula = String.raw`T_n(x) = \sum_{k=0}^{n} \frac{f^{(k)}(a)}{k!}\,(x-a)^k`;
   const treeLabels: Record<TreeChoice, string> = {
     typed: 'As typed',
-    source: stage && stage.order > 1 ? `Differentiated: f${'\u2032'.repeat(Math.min(stage.order - 1, 3))}` : 'Differentiated: simplified f',
+    source: stage && stage.order > 1 ? `Differentiated: f${'′'.repeat(Math.min(stage.order - 1, 3))}` : 'Differentiated: simplified f',
     raw: 'Derivative, before simplifying',
     result: 'Derivative, simplified',
   };
   const stageOptions = structure ? structure.stages.map((s) => ({ value: s.order, label: `Order ${s.order}` })) : [{ value: 1, label: 'Order 1' }];
+  const onPlot = view === 'plot';
+  const choose = (ex: (typeof EXAMPLES)[number]) => {
+    setText(ex.formula);
+    setPoint(ex.point);
+    setExample(ex.id);
+    setStepOrder(1);
+    setHighlight(null);
+  };
 
   return (
     <ExplorerFrame
       title={meta.title}
       summary={meta.summary}
-      formulas={
-        <div className={styles.results} data-testid="differentiator-results">
-          {resultRows.map((row) => (
-            <div key={row.name + row.tex.slice(0, 20)} className={styles.resultRow}>
-              <span className={styles.resultName}>{row.label}</span>
-              <div className={styles.resultBody} tabIndex={0} role="group" aria-label={`${row.label} (typeset)`}>
-                <Formula tex={row.tex} />
-              </div>
-            </div>
-          ))}
-          {structure && details && (
-            <>
-              <div className={styles.resultRow}>
-                <span className={styles.resultName}>Taylor polynomial, order {tOrder}</span>
-                <div className={styles.resultBody} tabIndex={0} role="group" aria-label="Taylor polynomial (typeset)">
-                  <Formula tex={String.raw`T_{${tOrder}}(x) = ${details.polynomialTex}`} />
-                </div>
-              </div>
-              <div className={styles.resultRow}>
-                <span className={styles.resultName}>Tangent at a = {short(a, 4)}</span>
-                <div className={styles.resultBody} tabIndex={0} role="group" aria-label="Tangent line (typeset)">
-                  {details.tangentTex ? <Formula tex={details.tangentTex} /> : <span className={styles.muted}>{details.tangentMessage}</span>}
-                </div>
-              </div>
-            </>
-          )}
-          {structure?.omittedReason && <p className={styles.note}>Higher derivatives are left out: {structure.omittedReason}.</p>}
-          <div className={styles.resultBody}>
-            <Formula tex={taylorFormula} />
-          </div>
-        </div>
-      }
       stage={
         <Stage
-          label="Plot of the function, its derivative, the Taylor polynomial and the tangent"
+          label="The function, its derivative, the Taylor polynomial and the tangent"
           containerRef={stageRef}
           aspect="4 / 3"
-          narrowAspect="1 / 1"
+          narrowAspect="4 / 5"
           snapshotName="differentiator-plot"
+          snapshot={onPlot}
+          toolbar={
+            onPlot ? (
+              <>
+                <Button size="sm" variant="ghost" icon="zoom-in" label="Zoom in" onClick={() => zoomAt(1.25)} />
+                <Button size="sm" variant="ghost" icon="zoom-out" label="Zoom out" onClick={() => zoomAt(1 / 1.25)} />
+                <Button size="sm" variant="ghost" icon="reset" label="Fit the view" onClick={refit} />
+              </>
+            ) : undefined
+          }
         >
-          <canvas
-            ref={canvasRef}
-            className={styles.canvas}
-            role="img"
-            tabIndex={0}
-            aria-label="Plot of f, f prime, the Taylor polynomial and the tangent. Arrow keys pan, plus and minus zoom, zero fits the view."
-            onPointerDown={onPointerDown}
-            onPointerMove={onPointerMove}
-            onPointerUp={onPointerUp}
-            onPointerCancel={onPointerUp}
-            onPointerLeave={() => setCursor(null)}
-            onDoubleClick={refit}
-            onKeyDown={onKeyDown}
-          />
-        </Stage>
-      }
-      legend={
-        <Legend
-          label="Curves"
-          items={[
-            { color: `var(${SERIES[0]})`, label: 'f(x)' },
-            { color: `var(${SERIES[1]})`, label: "f′(x)" },
-            { color: `var(${SERIES[2]})`, label: `Taylor polynomial, order ${tOrder}` },
-            { color: `var(${SERIES[3]})`, label: 'Tangent at a', shape: 'dashed' },
-            ...(show.d2 ? [{ color: `var(${SERIES[4]})`, label: "f″(x)", shape: 'dashed' as const }] : []),
-          ]}
-        />
-      }
-      readouts={
-        <>
-          <Readouts label="Values at the point and at the cursor">
-            <Readout label="Point" tex="a" value={a} decimals={3} />
-            <Readout label="Value" tex="f(a)" value={details?.expansion.value ?? NaN} decimals={5} />
-            <Readout label="Slope" tex="f'(a)" value={details?.expansion.slope ?? NaN} decimals={5} />
-            <Readout label={cursor === null ? 'Probe at a + 1: f' : 'Cursor: f'} tex="f(x)" value={fProbe} decimals={5} note={`x = ${short(probe, 4)}`} />
-            <Readout label="Taylor polynomial" tex="T_n(x)" value={tProbe} decimals={5} />
-            <Readout label="Taylor error" tex="|f - T_n|" value={Math.abs(fProbe - tProbe)} decimals={6} />
-          </Readouts>
-          <section className={shared.card} aria-label="How the result was obtained">
-            <div className={styles.panel}>
-              <div className={styles.panelHead}>
-                <div className={shared.tabs} role="group" aria-label="Details">
-                  {([
-                    ['tree', 'Tree and derivation'],
-                    ['simplify', 'Simplification'],
-                    ['taylor', 'Taylor coefficients'],
-                  ] as const).map(([id, label]) => (
-                    <button key={id} type="button" className={shared.tab} aria-pressed={detail === id} onClick={() => setDetail(id)}>
-                      {label}
-                    </button>
-                  ))}
-                </div>
-                {detail !== 'taylor' && structure && (
-                  <div style={{ minInlineSize: '9rem' }}>
-                    <Select label="Derivative shown" value={Math.min(stepOrder, structure.stages.length)} options={stageOptions} onChange={setStepOrder} />
+          <div className={styles.plotBox} data-hidden={!onPlot || undefined}>
+            <canvas
+              ref={canvasRef}
+              className={styles.canvas}
+              role="img"
+              tabIndex={0}
+              aria-label="Plot of f, f prime, the Taylor polynomial and the tangent. Arrow keys pan, plus and minus zoom, zero fits the view."
+              onPointerDown={onPointerDown}
+              onPointerMove={onPointerMove}
+              onPointerUp={onPointerUp}
+              onPointerCancel={onPointerUp}
+              onPointerLeave={() => setCursor(null)}
+              onDoubleClick={refit}
+              onKeyDown={onKeyDown}
+            />
+          </div>
+          {view === 'results' && (
+            <StagePane label="Results, typeset" testId="differentiator-results">
+              <dl className={styles.results}>
+                {resultRows.map((row) => (
+                  <div key={row.key + row.tex.slice(0, 24)} className={styles.resultRow}>
+                    <dt className={styles.resultName}>{row.label}</dt>
+                    <dd className={styles.resultBody} tabIndex={0} role="group" aria-label={`${row.label} (typeset)`}>
+                      <Formula tex={row.tex} />
+                    </dd>
                   </div>
-                )}
-              </div>
-              {detail === 'tree' && structure && treeRoot && (
-                <>
-                  <div className={shared.chips} role="group" aria-label="Which expression tree to draw">
-                    {(['typed', 'source', 'raw', 'result'] as const).map((id) => (
-                      <button key={id} type="button" className={shared.chip} aria-pressed={treeChoice === id} onClick={() => setTreeChoice(id)}>
-                        {treeLabels[id]}
-                      </button>
-                    ))}
-                  </div>
-                  <ExprTree root={treeRoot} highlight={highlight} caption={treeLabels[treeChoice]} />
-                  <p className={styles.note}>
-                    Operators are drawn as pills, functions in green, the variable in blue. Hover or focus a step below to see which part of the
-                    tree it differentiates (in the tree of the differentiated expression).
-                  </p>
-                  <h4 className={styles.stepTitle}>
-                    Derivation of the {stage ? ordinal(stage.order) : 'first'} derivative ({deriveSteps.length} rules)
-                  </h4>
-                  {deriveSteps.length === 0 ? (
-                    <p className={styles.note}>The expression has no steps to show.</p>
-                  ) : (
-                    <ol className={styles.steps} aria-label="Differentiation rules in the order they are applied, outermost first">
-                      {(showAll ? deriveSteps : deriveSteps.slice(0, MAX_STEPS)).map((s) => (
-                        <StepView key={s.sequence} step={s} active={highlight === s.before} onActive={setHighlight} />
-                      ))}
-                    </ol>
-                  )}
-                  {deriveSteps.length > MAX_STEPS && (
-                    <ButtonRow>
-                      <Button size="sm" onClick={() => setShowAll(!showAll)}>
-                        {showAll ? 'Show fewer steps' : `Show all ${deriveSteps.length} steps`}
-                      </Button>
-                    </ButtonRow>
-                  )}
-                  {stage && (
-                    <div className={styles.resultBody} tabIndex={0} role="group" aria-label="The simplified derivative (typeset)">
-                      <Formula tex={String.raw`\text{then simplified:}\quad ${derivativeTex(stage.order)} = ${typeset(stage.simplified)}`} />
+                ))}
+                {structure && details && (
+                  <>
+                    <div className={styles.resultRow}>
+                      <dt className={styles.resultName}>Taylor, order {tOrder}</dt>
+                      <dd className={styles.resultBody} tabIndex={0} role="group" aria-label="Taylor polynomial (typeset)">
+                        <Formula tex={String.raw`T_{${tOrder}}(x) = ${details.polynomialTex}`} />
+                      </dd>
                     </div>
-                  )}
+                    <div className={styles.resultRow}>
+                      <dt className={styles.resultName}>Tangent at a = {short(a, 4)}</dt>
+                      <dd className={styles.resultBody} tabIndex={0} role="group" aria-label="Tangent line (typeset)">
+                        {details.tangentTex ? <Formula tex={details.tangentTex} /> : <span className={styles.muted}>{details.tangentMessage}</span>}
+                      </dd>
+                    </div>
+                  </>
+                )}
+              </dl>
+              {structure?.omittedReason && <p className={styles.note}>Higher derivatives are left out: {structure.omittedReason}.</p>}
+              {details && (
+                <div className={styles.block}>
+                  <h4 className={styles.blockTitle}>Taylor coefficients</h4>
+                  <div className={styles.tableScroll}>
+                    <table className={styles.table}>
+                      <thead>
+                        <tr>
+                          <th scope="col">k</th>
+                          <th scope="col">
+                            <Formula tex={String.raw`f^{(k)}(a)`} />
+                          </th>
+                          <th scope="col">
+                            <Formula tex={String.raw`c_k = f^{(k)}(a)\,/\,k!`} />
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {details.coefficients.map((c) => (
+                          <tr key={c.k}>
+                            <td>{c.k}</td>
+                            <td className={styles.num}>{short(c.derivative, 8)}</td>
+                            <td className={styles.num}>{c.text}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+            </StagePane>
+          )}
+          {view === 'derive' && (
+            <StagePane label="Expression tree and derivation">
+              {structure && treeRoot && (
+                <>
+                  <div className={styles.block}>
+                    <h4 className={styles.blockTitle}>{treeLabels[treeChoice]}</h4>
+                    <ExprTree root={treeRoot} highlight={highlight} caption={treeLabels[treeChoice]} />
+                  </div>
+                  <div className={styles.block}>
+                    <h4 className={styles.blockTitle}>
+                      Rules for the {stage ? ordinal(stage.order) : 'first'} derivative ({deriveSteps.length})
+                    </h4>
+                    {deriveSteps.length === 0 ? (
+                      <p className={styles.note}>The expression has no steps to show.</p>
+                    ) : (
+                      <ol className={styles.steps} aria-label="Differentiation rules in the order they are applied, outermost first">
+                        {(showAll ? deriveSteps : deriveSteps.slice(0, MAX_STEPS)).map((s) => (
+                          <StepView key={s.sequence} step={s} active={highlight === s.before} onActive={setHighlight} />
+                        ))}
+                      </ol>
+                    )}
+                    {deriveSteps.length > MAX_STEPS && (
+                      <ButtonRow>
+                        <Button size="sm" onClick={() => setShowAll(!showAll)}>
+                          {showAll ? 'Show fewer steps' : `Show all ${deriveSteps.length} steps`}
+                        </Button>
+                      </ButtonRow>
+                    )}
+                    {stage && (
+                      <div className={styles.resultBody} tabIndex={0} role="group" aria-label="The simplified derivative (typeset)">
+                        <Formula tex={String.raw`\text{then simplified:}\quad ${derivativeTex(stage.order)} = ${typeset(stage.simplified)}`} />
+                      </div>
+                    )}
+                  </div>
                 </>
               )}
-              {detail === 'simplify' && structure && (
-                <>
-                  <h4 className={styles.stepTitle}>{stage ? `Simplifying the derivative of order ${stage.order}` : 'Simplifying the input'} ({simplifySteps.length} rewrites)</h4>
+            </StagePane>
+          )}
+          {view === 'simplify' && (
+            <StagePane label="Simplification rewrites">
+              {structure && (
+                <div className={styles.block}>
+                  <h4 className={styles.blockTitle}>
+                    {stage ? `Simplifying derivative ${stage.order}` : 'Simplifying the input'} ({simplifySteps.length})
+                  </h4>
                   {simplifySteps.length === 0 ? (
                     <p className={styles.note}>Nothing to simplify: the expression is already in its canonical form.</p>
                   ) : (
@@ -511,100 +522,112 @@ export default function DifferentiatorExplorer(_props: ExplorerProps) {
                       </Button>
                     </ButtonRow>
                   )}
-                </>
-              )}
-              {detail === 'taylor' && details && (
-                <div className={styles.tableScroll} tabIndex={0} role="group" aria-label="Taylor coefficients table">
-                  <table className={styles.table}>
-                    <thead>
-                      <tr>
-                        <th scope="col">k</th>
-                        <th scope="col">f<sup>(k)</sup>(a)</th>
-                        <th scope="col">c<sub>k</sub> = f<sup>(k)</sup>(a) / k!</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {details.coefficients.map((c) => (
-                        <tr key={c.k}>
-                          <td>{c.k}</td>
-                          <td className={styles.num}>{short(c.derivative, 8)}</td>
-                          <td className={styles.num}>{c.text}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
                 </div>
               )}
-            </div>
-          </section>
-        </>
+            </StagePane>
+          )}
+        </Stage>
+      }
+      transport={<ViewSwitch label="View" items={VIEWS} value={view} onChange={setView} />}
+      hud={
+        onPlot
+          ? [
+              { label: 'Point a', value: a, decimals: 2 },
+              { label: 'f(a)', value: details?.expansion.value ?? NaN, decimals: 4 },
+              { label: 'f′(a)', value: details?.expansion.slope ?? NaN, decimals: 4 },
+            ]
+          : undefined
+      }
+      formulas={
+        firstDerivative ? (
+          <Formula tex={`${derivativeTex(1)} = ${typeset(firstDerivative.simplified)}`} />
+        ) : (
+          <Formula tex={String.raw`f'(x) = \lim_{h\to 0}\frac{f(x+h)-f(x)}{h}`} />
+        )
+      }
+      legend={
+        onPlot ? (
+          <Legend
+            label="Curves"
+            items={[
+              { color: `var(${SERIES[0]})`, label: 'f(x)' },
+              { color: `var(${SERIES[1]})`, label: 'f′(x)' },
+              { color: `var(${SERIES[2]})`, label: `Taylor, order ${tOrder}` },
+              { color: `var(${SERIES[3]})`, label: 'Tangent at a', shape: 'dashed' },
+              ...(show.d2 ? [{ color: `var(${SERIES[4]})`, label: 'f″(x)', shape: 'dashed' as const }] : []),
+            ]}
+          />
+        ) : undefined
       }
       controls={
         <>
-          <ControlGroup title="Formula">
+          <Presets
+            items={EXAMPLES.map(({ id, label, formula, note }) => ({ id, label, hint: `${formula}: ${note}` }))}
+            value={example}
+            onChange={(id) => choose(EXAMPLES.find((x) => x.id === id)!)}
+            label="Examples"
+          />
+          <PanelSection title="Formula">
             <TextField
               label="f(x) ="
               name="formula"
               value={text}
               onChange={(v) => {
                 setText(v);
+                setExample(null);
                 setHighlight(null);
               }}
               error={base.error ? base.error.shown : null}
-              hint="Operators + - * / ^, functions sin cos tan asin acos atan sinh cosh tanh exp ln sqrt, constants pi and e. Write 2*x, not 2x."
+              hint="+ − * / ^, sin cos tan asin acos atan sinh cosh tanh exp ln sqrt, pi, e. Write 2*x, not 2x."
             />
-            <div className={shared.chips} role="group" aria-label="Examples">
-              {EXAMPLES.map((ex) => (
-                <button
-                  key={ex.formula}
-                  type="button"
-                  className={shared.chip}
-                  title={ex.note}
-                  aria-pressed={text === ex.formula}
-                  onClick={() => {
-                    setText(ex.formula);
-                    setPoint(ex.point);
-                    setStepOrder(1);
-                    setHighlight(null);
-                  }}
-                >
-                  {ex.formula}
-                </button>
-              ))}
-            </div>
-          </ControlGroup>
-          <ControlGroup title="Expansion">
-            <Slider label="Expansion point" tex="a" value={point} onChange={setPoint} min={-10} max={10} step={0.05} decimals={2} hint="The Taylor polynomial and the tangent are taken here. Clicking the plot also sets it." />
+          </PanelSection>
+          <PanelSection title="Expansion">
+            <Slider label="Expansion point" tex="a" value={point} onChange={(v) => { setExample(null); setPoint(v); }} min={-10} max={10} step={0.05} decimals={2} hint="Clicking the plot sets it too." />
             <Slider label="Taylor order" tex="n" value={tOrder} onChange={(v) => setTOrder(Math.round(v))} min={0} max={20} step={1} decimals={0} />
-            <Slider label="Derivatives computed" value={dOrder} onChange={(v) => setDOrder(Math.round(v))} min={1} max={4} step={1} decimals={0} hint="Each order is simplified before the next is taken, as in the program." />
-          </ControlGroup>
-          <ControlGroup title="Plot">
+          </PanelSection>
+          <PanelSection title="Curves" defaultOpen={false} summary="f, f′, T, tangent">
             <Toggle label="f(x)" checked={show.f} onChange={(v) => setShow({ ...show, f: v })} />
             <Toggle label="First derivative" checked={show.d1} onChange={(v) => setShow({ ...show, d1: v })} />
             <Toggle label="Second derivative" checked={show.d2} onChange={(v) => setShow({ ...show, d2: v })} />
             <Toggle label="Taylor polynomial" checked={show.taylor} onChange={(v) => setShow({ ...show, taylor: v })} />
             <Toggle label="Tangent" checked={show.tangent} onChange={(v) => setShow({ ...show, tangent: v })} />
-            <ButtonRow>
-              <Button size="sm" onClick={refit}>
-                Fit the view
-              </Button>
-              <Button size="sm" icon="zoom-in" label="Zoom in" onClick={() => zoomAt(1.25)} />
-              <Button size="sm" icon="zoom-out" label="Zoom out" onClick={() => zoomAt(1 / 1.25)} />
-            </ButtonRow>
-            <Toggle label="Show trivial steps (constants, x′ = 1, reordering)" checked={showTrivial} onChange={setShowTrivial} />
-          </ControlGroup>
+          </PanelSection>
+          <PanelSection title="Derivation" defaultOpen={false} summary={`order ${Math.min(stepOrder, structure?.stages.length ?? 1)} of ${dOrder}`}>
+            <Slider label="Derivatives computed" value={dOrder} onChange={(v) => setDOrder(Math.round(v))} min={1} max={4} step={1} decimals={0} hint="Each order is simplified before the next." />
+            <Select label="Derivative shown" value={Math.min(stepOrder, structure?.stages.length ?? 1)} options={stageOptions} onChange={setStepOrder} />
+            <Select
+              label="Expression tree"
+              value={treeChoice}
+              options={(['typed', 'source', 'raw', 'result'] as const).map((id) => ({ value: id, label: treeLabels[id] }))}
+              onChange={setTreeChoice}
+            />
+            <Toggle label="Show trivial steps" checked={showTrivial} onChange={setShowTrivial} hint="Constants, x′ = 1, reordering." />
+          </PanelSection>
         </>
       }
-      footer={
+      readouts={
+        <Readouts label="Values at the cursor">
+          <Readout label={cursor === null ? 'f at a + 1' : 'f at the cursor'} tex="f(x)" value={fProbe} decimals={5} note={`x = ${short(probe, 4)}`} />
+          <Readout label="Taylor polynomial" tex="T_n(x)" value={tProbe} decimals={5} />
+          <Readout label="Taylor error" tex="|f - T_n|" value={Math.abs(fProbe - tProbe)} decimals={6} />
+        </Readouts>
+      }
+      model={
         <>
-          <p>
-            Method, as in the C++ program: the text is parsed into an interned tree (equal sub-trees are one node), each derivative is built by the
-            rules in the table above, simplified bottom-up (exact fractions, like terms, equal bases) and differentiated again. The Taylor
-            coefficients come from power-series arithmetic on the original formula, not from the derivatives, so high orders stay cheap. Plot:
-            drag to pan, scroll to zoom, click to move the point a; with the canvas focused, <kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd> pan, <kbd>+</kbd> <kbd>-</kbd> zoom, <kbd>0</kbd> fits the view.
-          </p>
+          <Formula tex={taylorFormula} display />
+          <Formula tex={String.raw`y = f(a) + f'(a)\,(x-a)`} display />
         </>
       }
+      about="Each formula is parsed into an interned tree, differentiated by the C++ rules, simplified bottom-up and differentiated again. Taylor coefficients come from power-series arithmetic on the original formula, so high orders stay cheap."
+      keys={[
+        { keys: 'Drag', action: 'Pan the plot' },
+        { keys: ['Scroll', 'Pinch'], action: 'Zoom' },
+        { keys: 'Click', action: 'Move the point a' },
+        { keys: ['←', '→', '↑', '↓'], action: 'Pan (plot focused)' },
+        { keys: ['+', '-'], action: 'Zoom' },
+        { keys: '0', action: 'Fit the view' },
+        { keys: 'F', action: 'Full screen' },
+      ]}
     />
   );
 }

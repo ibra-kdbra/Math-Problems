@@ -1,15 +1,12 @@
 .chart {
   display: block;
-  inline-size: 100%;
-  block-size: 100%;
+  max-inline-size: none;
   font-family: var(--font-sans);
 }
 
-.stageBody {
-  inline-size: 100%;
-  block-size: 100%;
-  overflow: hidden;
-  outline-offset: -3px;
+.chartBox {
+  min-inline-size: 0;
+  outline-offset: 4px;
 }
 
 .gridLine {
@@ -19,18 +16,18 @@
 
 .tick {
   fill: var(--stage-ink-muted);
-  font-size: 9.5px;
+  font-size: 12px;
 }
 
 .axisTitle {
   fill: var(--stage-ink-muted);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
 }
 
 .rowLabel {
   fill: var(--stage-ink);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .rowLabelActive {
@@ -38,13 +35,12 @@
 }
 
 .rowBackground {
-  fill: var(--color-accent-soft);
-  opacity: 0.55;
+  fill: var(--stage-hover);
 }
 
 .valueLabel {
   fill: var(--stage-ink);
-  font-size: 9.5px;
+  font-size: 12px;
   font-family: var(--font-mono);
 }
 
@@ -56,14 +52,14 @@
 
 .pointText {
   fill: #fff;
-  font-size: 8px;
+  font-size: 12px;
   font-weight: 700;
   pointer-events: none;
 }
 
 .pointLabel {
   fill: var(--stage-ink);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 650;
   paint-order: stroke;
   stroke: var(--stage-bg);
@@ -73,7 +69,34 @@
 .chips {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-1-5);
+  gap: var(--space-2);
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 2.5rem;
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-full);
+  background: var(--color-surface);
+  color: var(--color-fg);
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  font-weight: 550;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.chip:hover {
+  border-color: var(--color-accent-border);
+  background: var(--color-accent-soft);
+}
+
+.chip[aria-pressed='true'] {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+  color: var(--color-accent-strong);
 }
 
 .swatch {
@@ -91,24 +114,21 @@
 
 .detail {
   display: grid;
-  gap: var(--space-1);
-  padding: var(--space-3);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
+  gap: var(--space-0-5);
+  min-block-size: 5.5rem;
+  color: var(--stage-ink);
   font-size: var(--text-sm);
-  min-block-size: 6.5rem;
 }
 
 .detailTitle {
   margin: 0;
-  color: var(--color-heading);
+  color: var(--stage-ink);
   font-weight: 650;
 }
 
 .detailLine {
   margin: 0;
-  color: var(--color-fg-muted);
+  color: var(--stage-ink-muted);
   font-size: var(--text-xs);
 }
 
@@ -121,35 +141,18 @@
 
 .table th,
 .table td {
-  padding: var(--space-1) var(--space-2);
-  border-block-end: 1px solid var(--color-border);
+  padding: var(--space-1-5) var(--space-3);
+  border-block-end: 1px solid var(--stage-edge);
   text-align: start;
   white-space: nowrap;
 }
 
 .table th {
-  position: sticky;
-  inset-block-start: 0;
-  background: var(--color-surface);
-}
-
-.table th button {
-  all: unset;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  color: var(--color-fg-muted);
-  font-weight: 650;
-  cursor: pointer;
-}
-
-.table th button:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
+  color: var(--stage-ink-muted);
 }
 
 .table tr[data-active] td {
-  background: var(--color-accent-soft);
+  background: var(--stage-hover);
 }
 
 .table td.num {
@@ -158,12 +161,8 @@
 }
 
 .scroll {
-  overflow: auto;
+  overflow-x: auto;
   max-inline-size: 100%;
-  max-block-size: 22rem;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
 }
 
 .note {
@@ -173,15 +172,19 @@
   line-height: var(--leading-snug);
 }
 
+.envDetails summary {
+  min-block-size: 2.5rem;
+  color: var(--color-fg-muted);
+  font-size: var(--text-xs);
+  cursor: pointer;
+}
+
 .env {
   margin: 0;
-  padding: var(--space-3);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-code-bg);
-  color: var(--color-code-fg);
+  padding: var(--space-2) 0;
+  color: var(--color-fg-muted);
   font-family: var(--font-mono);
-  font-size: var(--text-2xs);
+  font-size: var(--text-xs);
   line-height: 1.5;
   overflow: auto;
   white-space: pre-wrap;
@@ -190,14 +193,6 @@
 .fallbackSvg {
   inline-size: 100%;
   block-size: 100%;
-}
-
-.formulaStack {
-  display: grid;
-  gap: var(--space-2);
-  min-inline-size: 0;
-  position: relative;
-  overflow-x: auto;
 }
 
 .stack {

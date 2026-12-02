@@ -25,11 +25,18 @@ export interface BarItem {
   text: string;
 }
 
-const ROW = 24;
+/**
+ * The charts are drawn in pixels at the width they are given (a viewBox as wide as the svg), so their
+ * text is exactly 12 px and never scaled down. Rows are tall enough for it.
+ */
+const ROW = 26;
+const TOP = 28;
+const BOTTOM = 56;
 
-/** Chart sizes: a wide layout, and a narrower one so that the text stays readable on a phone. */
-export const dims = (narrow: boolean) => ({ W: narrow ? 400 : 720, LABEL: narrow ? 120 : 170, RIGHT: narrow ? 96 : 110 });
-const TOP = 26;
+export const dims = (width: number) => {
+  const W = Math.max(340, Math.floor(width));
+  return { W, LABEL: Math.min(176, Math.max(128, Math.round(W * 0.24))), RIGHT: 132 };
+};
 
 /** Decades covering [lo, hi]. */
 function decades(lo: number, hi: number): number[] {
@@ -38,10 +45,12 @@ function decades(lo: number, hi: number): number[] {
   return out;
 }
 
-export function chartHeight(rows: number, extra = 0) {
-  return TOP + rows * ROW + 34 + extra;
+export function chartHeight(rows: number) {
+  return TOP + rows * ROW + BOTTOM;
 }
 
+export const sizeChartHeight = (rows: number) => TOP + rows * SIZE_ROW + BOTTOM;
+const SIZE_ROW = 56;
 
 interface AxisProps {
   ticks: number[];
@@ -49,40 +58,41 @@ interface AxisProps {
   height: number;
   format: (v: number) => string;
   title: string;
+  width: number;
 }
 
-function Axis({ ticks, x, height, format, title, narrow }: AxisProps & { narrow: boolean }) {
-  const { W, LABEL, RIGHT } = dims(narrow);
+function Axis({ ticks, x, height, format, title, width }: AxisProps) {
+  const { W, LABEL, RIGHT } = dims(width);
   return (
     <g>
       {ticks.map((t) => (
         <g key={t}>
-          <line className={styles.gridLine} x1={x(t)} x2={x(t)} y1={TOP - 6} y2={height - 28} />
-          <text className={styles.tick} x={x(t)} y={height - 14} textAnchor="middle">
+          <line className={styles.gridLine} x1={x(t)} x2={x(t)} y1={TOP - 6} y2={height - BOTTOM + 8} />
+          <text className={styles.tick} x={x(t)} y={height - BOTTOM + 24} textAnchor="middle">
             {format(t)}
           </text>
         </g>
       ))}
-      <text className={styles.axisTitle} x={LABEL + (W - LABEL - RIGHT) / 2} y={height - 2} textAnchor="middle">
+      <text className={styles.axisTitle} x={LABEL + (W - LABEL - RIGHT) / 2} y={height - 8} textAnchor="middle">
         {title}
       </text>
     </g>
   );
 }
 
-function ItemLabel({ item, y, active }: { item: Pick<BarItem, 'label' | 'group' | 'classical'>; y: number; active: boolean }) {
+function ItemLabel({ item, y, active, rowH = ROW }: { item: Pick<BarItem, 'label' | 'group' | 'classical'>; y: number; active: boolean; rowH?: number }) {
   return (
     <g>
-      <rect x={6} y={y + 6} width={10} height={10} rx={item.classical ? 1.5 : 5} fill={GROUP_COLOR[item.group]} />
-      <text className={[styles.rowLabel, active ? styles.rowLabelActive : ''].join(' ')} x={22} y={y + 15}>
+      <rect x={6} y={y + rowH / 2 - 5} width={10} height={10} rx={item.classical ? 1.5 : 5} fill={GROUP_COLOR[item.group]} />
+      <text className={[styles.rowLabel, active ? styles.rowLabelActive : ''].join(' ')} x={22} y={y + rowH / 2 + 4}>
         {item.label}
       </text>
     </g>
   );
 }
 
-export function BarChart({ items, log, active, onActive, title, unit, narrow }: { items: BarItem[]; log: boolean; active: number; onActive: (i: number) => void; title: string; unit: string; narrow: boolean }) {
-  const { W, LABEL, RIGHT } = dims(narrow);
+export function BarChart({ items, log, active, onActive, title, unit, width }: { items: BarItem[]; log: boolean; active: number; onActive: (i: number) => void; title: string; unit: string; width: number }) {
+  const { W, LABEL, RIGHT } = dims(width);
   const height = chartHeight(items.length);
   const { x, ticks, format } = useMemo(() => {
     const maxV = Math.max(...items.map((i) => i.high ?? i.value), 1);
@@ -103,8 +113,8 @@ export function BarChart({ items, log, active, onActive, title, unit, narrow }: 
   }, [items, log, unit, W, LABEL, RIGHT]);
   const base = LABEL;
   return (
-    <svg className={styles.chart} viewBox={`0 0 ${W} ${height}`} preserveAspectRatio="xMidYMin meet" data-stage-surface>
-      <Axis ticks={ticks} x={x} height={height} format={format} narrow={narrow} title={`${title}${log ? ' (logarithmic scale)' : ''}`} />
+    <svg className={styles.chart} width={W} height={height} viewBox={`0 0 ${W} ${height}`} data-stage-surface>
+      <Axis ticks={ticks} x={x} height={height} format={format} width={width} title={`${title}${log ? ' (logarithmic scale)' : ''}`} />
       {items.map((item, i) => {
         const y = TOP + i * ROW;
         const isActive = i === active;
@@ -112,14 +122,14 @@ export function BarChart({ items, log, active, onActive, title, unit, narrow }: 
           <g key={item.key} onPointerEnter={() => onActive(i)} onPointerDown={() => onActive(i)}>
             {isActive && <rect className={styles.rowBackground} x={0} y={y} width={W} height={ROW} />}
             <ItemLabel item={item} y={y} active={isActive} />
-            <rect x={base} y={y + 5} width={Math.max(2, x(item.value) - base)} height={ROW - 10} rx={2.5} fill={GROUP_COLOR[item.group]} opacity={isActive ? 1 : 0.82} />
+            <rect x={base} y={y + 6} width={Math.max(2, x(item.value) - base)} height={ROW - 12} rx={2.5} fill={GROUP_COLOR[item.group]} opacity={isActive ? 1 : 0.82} />
             {item.high !== undefined && item.high > item.value && (
               <g className={styles.whisker}>
                 <line x1={x(item.value)} x2={x(item.high)} y1={y + ROW / 2} y2={y + ROW / 2} />
-                <line x1={x(item.high)} x2={x(item.high)} y1={y + 6} y2={y + ROW - 6} />
+                <line x1={x(item.high)} x2={x(item.high)} y1={y + 7} y2={y + ROW - 7} />
               </g>
             )}
-            <text className={styles.valueLabel} x={x(item.high ?? item.value) + 6} y={y + 16}>
+            <text className={styles.valueLabel} x={x(item.high ?? item.value) + 6} y={y + ROW / 2 + 4}>
               {item.text}
             </text>
           </g>
@@ -142,13 +152,12 @@ export interface SizeItem {
 const SIZE_COLORS = ['var(--domain-1)', 'var(--domain-8)', 'var(--domain-3)'];
 export const SIZE_NAMES = ['Public key', 'Secret key', 'Ciphertext or signature'];
 
-export function SizeChart({ items, log, active, onActive, narrow }: { items: SizeItem[]; log: boolean; active: number; onActive: (i: number) => void; narrow: boolean }) {
-  const { W, LABEL, RIGHT } = dims(narrow);
-  const rowH = 38;
-  const height = TOP + items.length * rowH + 34;
+export function SizeChart({ items, log, active, onActive, width }: { items: SizeItem[]; log: boolean; active: number; onActive: (i: number) => void; width: number }) {
+  const { W, LABEL, RIGHT } = dims(width);
+  const height = sizeChartHeight(items.length);
   const x = useMemo(() => {
     const maxV = Math.max(...items.flatMap((i) => [i.publicKey, i.secretKey, i.output]), 1);
-    const innerW = W - LABEL - RIGHT;
+    const innerW = W - LABEL - RIGHT + 40;
     if (log) {
       const lo = 1;
       const hi = Math.ceil(Math.log10(maxV * 1.2));
@@ -162,20 +171,20 @@ export function SizeChart({ items, log, active, onActive, narrow }: { items: Siz
     return { f: (v: number) => LABEL + (v / top) * innerW, ticks: t };
   }, [items, log, W, LABEL, RIGHT]);
   return (
-    <svg className={styles.chart} viewBox={`0 0 ${W} ${height}`} preserveAspectRatio="xMidYMin meet" data-stage-surface>
-      <Axis ticks={x.ticks} x={x.f} height={height} format={tickBytes} narrow={narrow} title={`Bytes${log ? ' (logarithmic scale)' : ''}`} />
+    <svg className={styles.chart} width={W} height={height} viewBox={`0 0 ${W} ${height}`} data-stage-surface>
+      <Axis ticks={x.ticks} x={x.f} height={height} format={tickBytes} width={width} title={`Bytes${log ? ' (logarithmic scale)' : ''}`} />
       {items.map((item, i) => {
-        const y = TOP + i * rowH;
+        const y = TOP + i * SIZE_ROW;
         const isActive = i === active;
         const values = [item.publicKey, item.secretKey, item.output];
         return (
           <g key={item.key} onPointerEnter={() => onActive(i)} onPointerDown={() => onActive(i)}>
-            {isActive && <rect className={styles.rowBackground} x={0} y={y} width={W} height={rowH} />}
-            <ItemLabel item={item} y={y + 7} active={isActive} />
+            {isActive && <rect className={styles.rowBackground} x={0} y={y} width={W} height={SIZE_ROW} />}
+            <ItemLabel item={item} y={y} active={isActive} rowH={SIZE_ROW} />
             {values.map((v, k) => (
               <g key={k}>
-                <rect x={LABEL} y={y + 4 + k * 10} width={Math.max(2, x.f(v) - LABEL)} height={8} rx={2} fill={SIZE_COLORS[k]} opacity={isActive ? 1 : 0.85} />
-                <text className={styles.valueLabel} x={x.f(v) + 5} y={y + 12 + k * 10} style={{ fontSize: 8.5 }}>
+                <rect x={LABEL} y={y + 4 + k * 16} width={Math.max(2, x.f(v) - LABEL)} height={11} rx={2} fill={SIZE_COLORS[k]} opacity={isActive ? 1 : 0.85} />
+                <text className={styles.valueLabel} x={x.f(v) + 5} y={y + 14 + k * 16}>
                   {formatBytes(v)}
                 </text>
               </g>
@@ -198,13 +207,13 @@ export interface PointItem {
   time: number;
 }
 
-export function Scatter({ items, active, onActive, xTitle, yTitle, narrow }: { items: PointItem[]; active: number; onActive: (i: number) => void; xTitle: string; yTitle: string; narrow: boolean }) {
-  const { W } = dims(narrow);
-  const H = narrow ? 420 : 440;
-  const L = narrow ? 56 : 62;
-  const R = 20;
+export function Scatter({ items, active, onActive, xTitle, yTitle, width }: { items: PointItem[]; active: number; onActive: (i: number) => void; xTitle: string; yTitle: string; width: number }) {
+  const { W } = dims(width);
+  const H = 400;
+  const L = 74;
+  const R = 22;
   const T = 16;
-  const B = 44;
+  const B = 56;
   const { fx, fy, xt, yt } = useMemo(() => {
     const xs = items.map((i) => i.bytes);
     const ys = items.map((i) => i.time);
@@ -218,13 +227,13 @@ export function Scatter({ items, active, onActive, xTitle, yTitle, narrow }: { i
       xt: Array.from({ length: xhi - xlo + 1 }, (_, i) => 10 ** (xlo + i)),
       yt: Array.from({ length: yhi - ylo + 1 }, (_, i) => 10 ** (ylo + i)),
     };
-  }, [items, W, H, L]);
+  }, [items, W]);
   return (
-    <svg className={styles.chart} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid meet" data-stage-surface>
+    <svg className={styles.chart} width={W} height={H} viewBox={`0 0 ${W} ${H}`} data-stage-surface>
       {xt.map((t) => (
         <g key={`x${t}`}>
           <line className={styles.gridLine} x1={fx(t)} x2={fx(t)} y1={T} y2={H - B} />
-          <text className={styles.tick} x={fx(t)} y={H - B + 14} textAnchor="middle">
+          <text className={styles.tick} x={fx(t)} y={H - B + 18} textAnchor="middle">
             {tickBytes(t)}
           </text>
         </g>
@@ -232,12 +241,12 @@ export function Scatter({ items, active, onActive, xTitle, yTitle, narrow }: { i
       {yt.map((t) => (
         <g key={`y${t}`}>
           <line className={styles.gridLine} x1={L} x2={W - R} y1={fy(t)} y2={fy(t)} />
-          <text className={styles.tick} x={L - 6} y={fy(t) + 3} textAnchor="end">
+          <text className={styles.tick} x={L - 8} y={fy(t) + 4} textAnchor="end">
             {formatTime(t)}
           </text>
         </g>
       ))}
-      <text className={styles.axisTitle} x={L + (W - L - R) / 2} y={H - 8} textAnchor="middle">
+      <text className={styles.axisTitle} x={L + (W - L - R) / 2} y={H - 10} textAnchor="middle">
         {xTitle}
       </text>
       <text className={styles.axisTitle} x={14} y={T + (H - B - T) / 2} textAnchor="middle" transform={`rotate(-90 14 ${T + (H - B - T) / 2})`}>
@@ -250,14 +259,14 @@ export function Scatter({ items, active, onActive, xTitle, yTitle, narrow }: { i
         const color = GROUP_COLOR[p.group];
         return (
           <g key={p.key} onPointerEnter={() => onActive(i)} onPointerDown={() => onActive(i)}>
-            {p.classical ? <rect x={cx - 6.5} y={cy - 6.5} width={13} height={13} rx={2} fill={color} stroke="var(--stage-bg)" strokeWidth={isActive ? 2.5 : 1.2} /> : <circle cx={cx} cy={cy} r={7} fill={color} stroke="var(--stage-bg)" strokeWidth={isActive ? 2.5 : 1.2} />}
+            {p.classical ? <rect x={cx - 8} y={cy - 8} width={16} height={16} rx={2} fill={color} stroke="var(--stage-bg)" strokeWidth={isActive ? 2.5 : 1.2} /> : <circle cx={cx} cy={cy} r={9} fill={color} stroke="var(--stage-bg)" strokeWidth={isActive ? 2.5 : 1.2} />}
             {p.category && (
-              <text className={styles.pointText} x={cx} y={cy + 3} textAnchor="middle">
+              <text className={styles.pointText} x={cx} y={cy + 4} textAnchor="middle">
                 {p.category}
               </text>
             )}
             {isActive && (
-              <text className={styles.pointLabel} x={cx + (cx > W - 190 ? -11 : 11)} y={cy - 9} textAnchor={cx > W - 190 ? 'end' : 'start'}>
+              <text className={styles.pointLabel} x={cx + (cx > W - 190 ? -13 : 13)} y={cy - 11} textAnchor={cx > W - 190 ? 'end' : 'start'}>
                 {p.label}
               </text>
             )}

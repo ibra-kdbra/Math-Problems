@@ -1,7 +1,12 @@
+.hexBox {
+  min-inline-size: 0;
+  outline-offset: 2px;
+}
+
 .hex {
   display: block;
-  inline-size: 100%;
-  block-size: 100%;
+  max-inline-size: none;
+  margin-inline: auto;
   outline-offset: -3px;
   font-family: var(--font-mono);
   user-select: none;
@@ -53,7 +58,7 @@
 
 .ascii {
   fill: var(--stage-ink-muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .asciiOn {
@@ -63,7 +68,7 @@
 
 .gutter {
   fill: var(--stage-ink-muted);
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .arrow {
@@ -117,26 +122,29 @@
   font-size: var(--text-xs);
 }
 
+.statusBlock {
+  display: grid;
+  gap: var(--space-1-5);
+  min-inline-size: 0;
+}
+
 .detail {
   display: grid;
-  gap: var(--space-1);
-  min-block-size: 5.5rem;
-  padding: var(--space-3);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
+  gap: var(--space-0-5);
+  min-block-size: 4.5rem;
+  color: var(--stage-ink);
   font-size: var(--text-sm);
 }
 
 .detailTitle {
   margin: 0;
-  color: var(--color-heading);
+  color: var(--stage-ink);
   font-weight: 650;
 }
 
 .detailLine {
   margin: 0;
-  color: var(--color-fg-muted);
+  color: var(--stage-ink-muted);
   font-size: var(--text-xs);
   overflow-wrap: anywhere;
 }
@@ -147,50 +155,38 @@
 
 .error {
   margin: 0;
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-danger);
-  border-radius: var(--radius-md);
-  background: var(--color-danger-bg);
   color: var(--color-danger);
   font-size: var(--text-sm);
+  font-weight: 600;
   overflow-wrap: anywhere;
 }
 
 .ok {
   margin: 0;
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-border);
-  border-inline-start: 3px solid var(--color-success);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-  color: var(--color-fg-muted);
+  color: var(--stage-ink-muted);
   font-size: var(--text-xs);
 }
 
 .fields {
-  inline-size: 100%;
   border-collapse: collapse;
   font-size: var(--text-xs);
 }
 
 .fields th,
 .fields td {
-  padding: var(--space-1) var(--space-2);
-  border-block-end: 1px solid var(--color-border);
+  padding: var(--space-1-5) var(--space-3);
+  border-block-end: 1px solid var(--stage-edge);
   text-align: start;
   vertical-align: top;
 }
 
 .fields th {
-  position: sticky;
-  inset-block-start: 0;
-  background: var(--color-surface);
-  color: var(--color-fg-muted);
+  color: var(--stage-ink-muted);
   font-weight: 650;
 }
 
 .fields tr[data-active] td {
-  background: var(--color-accent-soft);
+  background: var(--stage-hover);
 }
 
 .fields td.mono {
@@ -202,38 +198,45 @@
   cursor: default;
 }
 
-.scroll {
-  overflow: auto;
-  max-inline-size: 100%;
-  max-block-size: 22rem;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-}
-
 .pre {
   margin: 0;
-  padding: var(--space-3);
-  overflow: auto;
-  max-block-size: 20rem;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-code-bg);
-  color: var(--color-code-fg);
+  padding: 0;
+  color: var(--stage-ink);
   font-family: var(--font-mono);
   font-size: var(--text-xs);
-  line-height: 1.5;
+  line-height: 1.55;
   tab-size: 8;
 }
 
-.recordCard {
+.record {
   display: grid;
   gap: var(--space-2);
   min-inline-size: 0;
-  padding: var(--space-3);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
+  padding-block-start: var(--space-3);
+  border-block-start: 1px solid var(--color-border);
+}
+
+.record:first-of-type {
+  padding-block-start: 0;
+  border-block-start: 0;
+}
+
+.recordHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.recordTitle {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: var(--color-heading);
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  font-weight: 650;
+  letter-spacing: 0;
+  text-transform: none;
 }
 
 .row2 {
@@ -251,12 +254,4 @@
 .fallbackSvg {
   inline-size: 100%;
   block-size: 100%;
-}
-
-.formulaStack {
-  display: grid;
-  gap: var(--space-2);
-  min-inline-size: 0;
-  position: relative;
-  overflow-x: auto;
 }

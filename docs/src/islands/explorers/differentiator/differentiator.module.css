@@ -1,90 +1,101 @@
+.plotBox {
+  position: absolute;
+  inset: 0;
+}
+
+.plotBox[data-hidden] {
+  visibility: hidden;
+}
+
 .canvas {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
   cursor: grab;
   outline-offset: -3px;
-  touch-action: none;
 }
 
 .canvas:active {
   cursor: grabbing;
 }
 
+/* ---- results -------------------------------------------------------------------------------- */
 .results {
   display: grid;
   gap: var(--space-3);
   min-inline-size: 0;
+  margin: 0;
 }
 
 .resultRow {
   display: grid;
-  grid-template-columns: minmax(5.5rem, auto) minmax(0, 1fr);
+  grid-template-columns: 9rem minmax(0, 1fr);
   align-items: baseline;
   gap: var(--space-3);
   min-inline-size: 0;
 }
 
 .resultName {
-  color: var(--color-fg-muted);
+  color: var(--stage-ink-muted);
   font-size: var(--text-xs);
   font-weight: 650;
 }
 
 .resultBody {
-  min-inline-size: 0;
   position: relative;
+  min-inline-size: 0;
+  margin: 0;
   overflow-x: auto;
   padding-block: var(--space-1);
-  color: var(--color-fg);
+  color: var(--stage-ink);
   font-size: var(--text-md);
 }
 
-@media (max-width: 30rem) {
+@container (max-width: 33.99rem) {
   .resultRow {
     grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-0-5);
+    gap: 0;
   }
 }
 
 .muted {
-  color: var(--color-fg-muted);
+  color: var(--stage-ink-muted);
   font-size: var(--text-sm);
 }
 
 .note {
   margin: 0;
-  color: var(--color-fg-subtle);
+  color: var(--stage-ink-muted);
   font-size: var(--text-xs);
   line-height: var(--leading-snug);
 }
 
-.panel {
+.block {
   display: grid;
-  gap: var(--space-3);
+  gap: var(--space-2);
   min-inline-size: 0;
 }
 
-.panelHead {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2) var(--space-4);
+.blockTitle {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: var(--stage-ink);
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  font-weight: 650;
+  letter-spacing: 0;
+  text-transform: none;
 }
 
 /* ---- expression tree ------------------------------------------------------------------- */
 .treeScroll {
-  overflow: auto;
-  max-inline-size: 100%;
-  max-block-size: 28rem;
-  padding: var(--space-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--stage-bg);
+  min-inline-size: 0;
   color: var(--stage-ink);
 }
 
 .tree {
   display: block;
-  margin-inline: auto;
   max-inline-size: none;
   font-family: var(--font-mono);
   font-size: 12px;
@@ -177,10 +188,9 @@
   }
 }
 
-/* ---- derivation steps ------------------------------------------------------------------ */
+/* ---- derivation steps: a list separated by hairlines, not boxes ---------------------------------- */
 .steps {
   display: grid;
-  gap: var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -190,20 +200,16 @@
   display: grid;
   gap: var(--space-1);
   min-inline-size: 0;
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-border);
-  border-inline-start: 3px solid var(--color-accent-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
+  padding: var(--space-2) var(--space-2);
+  border-block-end: 1px solid var(--stage-edge);
+  border-radius: var(--radius-sm);
   cursor: default;
 }
 
 .step:hover,
 .step:focus-within,
 .step[data-active] {
-  border-color: var(--color-accent-border);
-  border-inline-start-color: var(--color-accent);
-  background: var(--color-accent-soft);
+  background: var(--stage-hover);
 }
 
 .stepHead {
@@ -217,54 +223,38 @@
   margin: 0;
   font-size: var(--text-sm);
   font-weight: 650;
-  color: var(--color-heading);
+  color: var(--stage-ink);
 }
 
 .stepRule {
-  color: var(--color-fg-muted);
+  color: var(--stage-ink-muted);
   font-size: var(--text-xs);
 }
 
 .stepMath {
   min-inline-size: 0;
-  overflow-x: visible;
+  overflow-x: auto;
   padding-block: var(--space-0-5);
   font-size: var(--text-sm);
 }
 
-.stepButton {
-  all: unset;
-  display: block;
-  box-sizing: border-box;
-  min-inline-size: 0;
-  inline-size: 100%;
-  cursor: pointer;
-}
-
-.stepButton:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
-  border-radius: var(--radius-sm);
-}
-
 /* ---- Taylor table ---------------------------------------------------------------------- */
 .table {
-  inline-size: 100%;
   border-collapse: collapse;
-  font-size: var(--text-sm);
+  font-size: var(--text-xs);
   font-variant-numeric: tabular-nums;
 }
 
 .table th,
 .table td {
   padding: var(--space-1-5) var(--space-3);
-  border-block-end: 1px solid var(--color-border);
+  border-block-end: 1px solid var(--stage-edge);
   text-align: start;
   white-space: nowrap;
 }
 
 .table th {
-  color: var(--color-fg-muted);
+  color: var(--stage-ink-muted);
   font-size: var(--text-xs);
   font-weight: 650;
 }

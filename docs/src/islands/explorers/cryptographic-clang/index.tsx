@@ -1,55 +1,51 @@
 /**
- * Cryptography explorer: the algorithms of the project's C library, one tab each. AES shows the 4x4
- * state through every round with the key schedule and an avalanche experiment; the RSA tabs show a
+ * Cryptography explorer: the algorithms of the project's C library, one mode each. AES shows the 4x4
+ * state through every round with the key schedule and an avalanche experiment; the RSA modes show a
  * textbook key from small primes with square-and-multiply, a PKCS#1 v1.5 signature and RSA-OAEP under
  * the project's 2048-bit test key. Every value is checked against the standards and the C code.
+ *
+ * One frame serves every mode (so full screen survives a change of algorithm); each mode is a hook that
+ * returns the parts of the frame, and only the active one computes anything.
  */
-import { useState } from 'react';
-import type { ExplorerMeta, ExplorerProps } from '../../kit';
-import shared from '../_shared/shared.module.css';
-import { AES_META, AesMode } from './AesMode';
-import { OAEP_META, OaepMode } from './OaepMode';
-import { SIGN_META, SignMode } from './SignMode';
-import { TEXTBOOK_META, TextbookMode } from './TextbookMode';
+import { Fragment, useState } from 'react';
+import { ExplorerFrame, type ExplorerMeta, type ExplorerProps } from '../../kit';
+import { ViewSwitch } from '../_shared/StageView';
+import { AES_META, useAesMode } from './AesMode';
+import { OAEP_META, useOaepMode } from './OaepMode';
+import { SIGN_META, useSignMode } from './SignMode';
+import { TEXTBOOK_META, useTextbookMode } from './TextbookMode';
 import styles from './crypto.module.css';
 
 export const meta: ExplorerMeta = {
   title: 'Cryptography explorer',
-  summary:
-    'AES round by round with the key schedule and an avalanche experiment, checked against FIPS-197, and RSA: a textbook key from small primes, a PKCS#1 v1.5 signature and RSA-OAEP encryption, with the textbook-RSA warning explained.',
-  aspect: '3 / 2',
+  summary: 'AES round by round, and RSA: a textbook key, a PKCS#1 v1.5 signature and OAEP encryption, each checked against the standards and the C code.',
+  aspect: '4 / 3',
 };
 
 type Mode = 'aes' | 'textbook' | 'sign' | 'oaep';
 
-const TABS: [Mode, string][] = [
-  ['aes', 'AES rounds'],
-  ['textbook', 'Textbook RSA'],
-  ['sign', 'Signature'],
-  ['oaep', 'OAEP encryption'],
-];
+const MODES = [
+  { id: 'aes', label: 'AES' },
+  { id: 'textbook', label: 'Textbook RSA' },
+  { id: 'sign', label: 'Signature' },
+  { id: 'oaep', label: 'OAEP' },
+] as const;
 
 export default function CryptoExplorer(_props: ExplorerProps) {
   const [mode, setMode] = useState<Mode>('aes');
-  const tabs = (
-    <div className={shared.tabs} role="group" aria-label="Algorithm">
-      {TABS.map(([id, label]) => (
-        <button key={id} type="button" className={shared.tab} aria-pressed={mode === id} onClick={() => setMode(id)}>
-          {label}
-        </button>
-      ))}
-    </div>
+  const aes = useAesMode(mode === 'aes');
+  const textbook = useTextbookMode(mode === 'textbook');
+  const sign = useSignMode(mode === 'sign');
+  const oaep = useOaepMode(mode === 'oaep');
+  const frame = { aes, textbook, sign, oaep }[mode];
+  return (
+    <ExplorerFrame
+      title={meta.title}
+      actions={<ViewSwitch label="Algorithm" tone="panel" items={MODES} value={mode} onChange={setMode} />}
+      {...frame}
+      controls={<Fragment key={mode}>{frame.controls}</Fragment>}
+    />
   );
-  switch (mode) {
-    case 'aes':
-      return <AesMode tabs={tabs} />;
-    case 'textbook':
-      return <TextbookMode tabs={tabs} />;
-    case 'sign':
-      return <SignMode tabs={tabs} />;
-    case 'oaep':
-      return <OaepMode tabs={tabs} />;
-  }
 }
 
 export { AES_META, OAEP_META, SIGN_META, TEXTBOOK_META };

@@ -1,25 +1,20 @@
+/* The division property explorer: drawings and tables on the stage, so they use the stage's ink. Tokens only. */
+
 .svg {
   display: block;
-  inline-size: 100%;
-  block-size: 100%;
+  max-inline-size: none;
   font-family: var(--font-sans);
 }
 
 .title {
   fill: var(--stage-ink);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 650;
 }
 
 .note {
   fill: var(--stage-ink-muted);
-  font-size: 9px;
-}
-
-.noteMono {
-  fill: var(--stage-ink-muted);
-  font-size: 9px;
-  font-family: var(--font-mono);
+  font-size: 12px;
 }
 
 .node {
@@ -36,14 +31,6 @@
 .node[data-target] {
   stroke: var(--domain-2);
   stroke-width: 2.5;
-}
-
-.cellBox {
-  fill: none;
-  stroke: var(--stage-ink-muted);
-  stroke-width: 1;
-  stroke-dasharray: 3 3;
-  rx: 6;
 }
 
 .sbox {
@@ -73,18 +60,45 @@
   stroke-width: 1.6;
 }
 
+.sboxList {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-0-5) var(--space-5);
+  margin: 0;
+  padding: 0;
+  color: var(--stage-ink-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  list-style: none;
+}
+
+/* ---- output bits ------------------------------------------------------------------------------ */
+.block {
+  display: grid;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+
+.blockTitle {
+  margin: 0;
+  color: var(--stage-ink);
+  font-size: var(--text-sm);
+  font-weight: 650;
+}
+
 .outGrid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--space-1-5);
-  max-inline-size: 22rem;
+  max-inline-size: 26rem;
 }
 
 .out {
   display: grid;
   gap: 1px;
   place-items: center;
-  min-block-size: 2.75rem;
+  min-block-size: 3rem;
   padding: var(--space-1);
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-sm);
@@ -113,9 +127,10 @@
 
 .out small {
   color: var(--color-fg-muted);
-  font-size: 0.65rem;
+  font-size: var(--text-xs);
 }
 
+/* ---- the input bits, in the panel ----------------------------------------------------------------- */
 .bitGrid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -143,14 +158,8 @@
   font-weight: 700;
 }
 
-.card {
-  display: grid;
-  gap: var(--space-2);
-  min-inline-size: 0;
-}
-
+/* ---- tables ------------------------------------------------------------------------------------- */
 .table {
-  inline-size: 100%;
   border-collapse: collapse;
   font-size: var(--text-xs);
   font-variant-numeric: tabular-nums;
@@ -158,14 +167,14 @@
 
 .table th,
 .table td {
-  padding: var(--space-1) var(--space-2);
-  border-block-end: 1px solid var(--color-border);
+  padding: var(--space-1-5) var(--space-3);
+  border-block-end: 1px solid var(--stage-edge);
   text-align: start;
   white-space: nowrap;
 }
 
 .table th {
-  color: var(--color-fg-muted);
+  color: var(--stage-ink-muted);
   font-weight: 650;
 }
 
@@ -175,20 +184,18 @@
 }
 
 .table tr[data-active] td {
-  background: var(--color-accent-soft);
+  background: var(--stage-hover);
 }
 
 .heat {
-  inline-size: 100%;
   border-collapse: separate;
   border-spacing: 2px;
-  table-layout: fixed;
-  font-size: 0.68rem;
+  font-size: var(--text-xs);
   font-variant-numeric: tabular-nums;
 }
 
 .heat th {
-  color: var(--color-fg-muted);
+  color: var(--stage-ink-muted);
   font-weight: 600;
   text-align: center;
 }
@@ -202,8 +209,8 @@
   all: unset;
   display: block;
   box-sizing: border-box;
-  inline-size: 100%;
-  padding-block: var(--space-1);
+  min-inline-size: 2rem;
+  padding-block: var(--space-1-5);
   border-radius: 3px;
   background: var(--heat, var(--color-surface-2));
   color: var(--color-fg);
@@ -217,51 +224,44 @@
 }
 
 .scroll {
-  overflow: auto;
+  overflow-x: auto;
   max-inline-size: 100%;
-  max-block-size: 20rem;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
+}
+
+/* ---- messages: plain text, not a box ---------------------------------------------------------------- */
+.good,
+.caution {
+  margin: 0;
+  max-inline-size: 84ch;
+  font-size: var(--text-sm);
+  line-height: var(--leading-snug);
 }
 
 .good {
-  margin: 0;
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-border);
-  border-inline-start: 4px solid var(--color-success);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-  font-size: var(--text-sm);
+  color: var(--stage-ink);
 }
 
 .caution {
-  margin: 0;
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-border);
-  border-inline-start: 4px solid var(--color-caution);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-  font-size: var(--text-sm);
+  color: var(--color-caution);
 }
 
 .small {
   margin: 0;
-  color: var(--color-fg-muted);
+  max-inline-size: 64ch;
+  color: var(--stage-ink-muted);
   font-size: var(--text-xs);
   line-height: var(--leading-snug);
 }
 
 .chart {
   display: block;
-  inline-size: 100%;
-  block-size: auto;
+  max-inline-size: none;
   font-family: var(--font-sans);
 }
 
 .chart text {
-  fill: var(--color-fg-muted);
-  font-size: 9px;
+  fill: var(--stage-ink-muted);
+  font-size: 12px;
 }
 
 .chartBar {
@@ -275,15 +275,12 @@
 .rules {
   display: grid;
   gap: var(--space-2);
-  padding: var(--space-3);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
+  min-inline-size: 0;
 }
 
 .ruleRow {
   display: grid;
-  grid-template-columns: minmax(6rem, auto) minmax(0, 1fr);
+  grid-template-columns: minmax(4rem, auto) minmax(0, 1fr);
   align-items: baseline;
   gap: var(--space-3);
   min-inline-size: 0;
@@ -292,7 +289,7 @@
 }
 
 .ruleName {
-  color: var(--color-heading);
+  color: var(--stage-ink);
   font-size: var(--text-sm);
   font-weight: 650;
 }
@@ -300,12 +297,4 @@
 .fallbackSvg {
   inline-size: 100%;
   block-size: 100%;
-}
-
-.formulaStack {
-  display: grid;
-  gap: var(--space-2);
-  min-inline-size: 0;
-  position: relative;
-  overflow-x: auto;
 }

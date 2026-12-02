@@ -1,26 +1,49 @@
 .canvas {
+  display: block;
   cursor: crosshair;
   outline-offset: -3px;
-  touch-action: none;
 }
 
 .canvas:active {
   cursor: grabbing;
 }
 
-.fnCard {
+/* One function: a dot in the curve's colour, then its field and switches. No box. */
+.fn {
+  position: relative;
   display: grid;
-  gap: var(--space-2);
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: var(--space-2);
+  row-gap: var(--space-1);
   min-inline-size: 0;
-  padding: var(--space-3);
-  border: 1px solid var(--color-border);
-  border-inline-start: 4px solid var(--fn-color, var(--color-accent));
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
 }
 
-.fnCard[data-hidden] {
-  opacity: 0.7;
+.fn::before {
+  content: '';
+  grid-row: 1;
+  inline-size: 0.625rem;
+  block-size: 0.625rem;
+  margin-block-start: 0.4375rem;
+  border-radius: 50%;
+  background: var(--fn-color, var(--color-accent));
+}
+
+.fn > * {
+  grid-column: 2;
+}
+
+.fn > .fnRemove {
+  grid-column: auto;
+}
+
+.fnRemove {
+  position: absolute;
+  inset-block-start: -0.625rem;
+  inset-inline-end: -0.5rem;
+}
+
+.fn[data-hidden]::before {
+  opacity: 0.35;
 }
 
 .fnTools {
@@ -44,7 +67,7 @@
   gap: var(--space-2);
 }
 
-.numberGrid {
+.numGrid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-2) var(--space-3);
@@ -92,35 +115,14 @@
   font-size: var(--text-xs);
 }
 
-.probe {
+.hintLine {
   margin: 0;
-  color: var(--color-fg-muted);
-  font-size: var(--text-xs);
-}
-
-.fallbackSvg {
-  inline-size: 100%;
-  block-size: 100%;
-}
-
-.formulaStack {
-  display: grid;
-  gap: var(--space-1);
-  min-inline-size: 0;
-  position: relative;
-  overflow-x: auto;
-}
-
-.help {
-  display: grid;
-  gap: var(--space-2);
   color: var(--color-fg-muted);
   font-size: var(--text-xs);
   line-height: var(--leading-snug);
 }
 
-.help code {
-  font-family: var(--font-mono);
-  font-size: 0.95em;
-  color: var(--color-fg);
+.fallbackSvg {
+  inline-size: 100%;
+  block-size: 100%;
 }

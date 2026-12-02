@@ -8,10 +8,11 @@ import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent a
 import {
   Button,
   ButtonRow,
-  ControlGroup,
   ExplorerFrame,
   Formula,
   Legend,
+  PanelSection,
+  Presets,
   Readout,
   Readouts,
   SERIES,
@@ -26,6 +27,7 @@ import {
 } from '../../kit';
 import { TextField } from '../_shared/TextField';
 import shared from '../_shared/shared.module.css';
+import { DockTools } from '../_shared/StageView';
 import { clamp, drawAxes, fromPx, short, toPx, type View2D } from '../_shared/plot';
 import { compile, describeError, isValidParameterName, type Compiled, type Parameter } from './language';
 import { DERIVATIVE_JUMP_RESOLUTION, centralDifference, robustYRange, sampleFunction, type Polyline } from './sampling';
@@ -33,9 +35,8 @@ import styles from './equa-plot.module.css';
 
 export const meta: ExplorerMeta = {
   title: 'Equa Plot explorer',
-  summary:
-    'Plot formulas in the project’s own language: comparisons, logic, if/else, variables, loops and sum or avg, with sliders for parameters. Pan and zoom: every view is resampled, and curves break at poles and jumps.',
-  aspect: '3 / 2',
+  summary: 'Plot formulas in the project’s own language, with sliders for parameters. Every view is resampled, so curves stay smooth and break at poles.',
+  aspect: '4 / 3',
 };
 
 interface FnState {
@@ -51,22 +52,24 @@ interface ParamState extends Parameter {
 }
 
 interface Example {
+  id: string;
   name: string;
+  hint: string;
   formulas: string[];
   params?: ParamState[];
   view?: [number, number, number, number];
 }
 
 const EXAMPLES: Example[] = [
-  { name: 'sinc and tan', formulas: ['sin(x)/x', 'tan(x)'] },
-  { name: 'Piecewise', formulas: ['x < 0 ? -x : x^2', 'floor(x)'], view: [-4, 4, -2, 6] },
-  { name: 'Parameters', formulas: ['a*sin(b*x)'], params: [{ name: 'a', value: 2, min: -4, max: 4 }, { name: 'b', value: 0.5, min: 0.1, max: 6 }], view: [-10, 10, -5, 5] },
-  { name: 'Fourier sum', formulas: ['s := 0; for (var k := 1; k <= 9; k += 2) s += sin(k*x)/k; s'], view: [-8, 8, -2, 2] },
-  { name: 'Newton loop', formulas: ['g := x; for (var i := 0; i < 20; i += 1) g := (g + x/g)/2; g', 'sqrt(x)'], view: [-1, 9, -1, 4] },
-  { name: 'Gamma', formulas: ['gamma(x)'], view: [-5, 5, -6, 6] },
-  { name: 'Switch', formulas: ['switch { case x < -2: -1; case x < 2: x/2; default: 1; }', 'sum(1, 2, x)'], view: [-6, 6, -3, 4] },
-  { name: 'Gap by if', formulas: ['if (x > 0) log(x);', 'sqrt(1 - x^2)'], view: [-3, 5, -3, 3] },
-  { name: 'sin(1/x)', formulas: ['sin(1/x)'], view: [-0.5, 0.5, -1.5, 1.5] },
+  { id: 'sinc', name: 'sinc and tan', hint: 'tan breaks at every pole.', formulas: ['sin(x)/x', 'tan(x)'] },
+  { id: 'piecewise', name: 'Piecewise', hint: 'A conditional and floor.', formulas: ['x < 0 ? -x : x^2', 'floor(x)'], view: [-4, 4, -2, 6] },
+  { id: 'params', name: 'Parameters', hint: 'a and b get sliders.', formulas: ['a*sin(b*x)'], params: [{ name: 'a', value: 2, min: -4, max: 4 }, { name: 'b', value: 0.5, min: 0.1, max: 6 }], view: [-10, 10, -5, 5] },
+  { id: 'fourier', name: 'Fourier sum', hint: 'A for loop adds five odd harmonics.', formulas: ['s := 0; for (var k := 1; k <= 9; k += 2) s += sin(k*x)/k; s'], view: [-8, 8, -2, 2] },
+  { id: 'newton', name: 'Newton loop', hint: 'Twenty Newton steps against sqrt.', formulas: ['g := x; for (var i := 0; i < 20; i += 1) g := (g + x/g)/2; g', 'sqrt(x)'], view: [-1, 9, -1, 4] },
+  { id: 'gamma', name: 'Gamma', hint: 'The gamma function with its poles.', formulas: ['gamma(x)'], view: [-5, 5, -6, 6] },
+  { id: 'switch', name: 'Switch', hint: 'A switch statement and sum().', formulas: ['switch { case x < -2: -1; case x < 2: x/2; default: 1; }', 'sum(1, 2, x)'], view: [-6, 6, -3, 4] },
+  { id: 'gap', name: 'Gap by if', hint: 'An if without else leaves a gap.', formulas: ['if (x > 0) log(x);', 'sqrt(1 - x^2)'], view: [-3, 5, -3, 3] },
+  { id: 'sin1x', name: 'sin(1/x)', hint: 'Infinitely many oscillations at 0.', formulas: ['sin(1/x)'], view: [-0.5, 0.5, -1.5, 1.5] },
 ];
 
 const SPEC = {
@@ -124,6 +127,8 @@ export default function EquaPlotExplorer(_props: ExplorerProps) {
   const [lineWidth, setLineWidth] = useState(2.25);
   const [newName, setNewName] = useState('');
   const [nameError, setNameError] = useState('');
+  const [example, setExample] = useState<string | null>('sinc');
+  const [paramsKey, setParamsKey] = useState(0);
 
   const stageRef = useRef<HTMLDivElement | null>(null);
   const { ref: canvasRef, get2d, metricsRef, metrics } = useHiDPICanvas();
@@ -420,6 +425,8 @@ export default function EquaPlotExplorer(_props: ExplorerProps) {
   // ---- editing ----------------------------------------------------------------------------------
   const updateFn = (id: number, patch: Partial<FnState>) => setFns((list) => list.map((f) => (f.id === id ? { ...f, ...patch } : f)));
   const applyExample = (ex: Example) => {
+    setExample(ex.id);
+    setParamsKey((k) => k + 1);
     setFns(ex.formulas.map(makeFn));
     setParams(ex.params ?? []);
     lastGood.current.clear();
@@ -457,25 +464,30 @@ export default function EquaPlotExplorer(_props: ExplorerProps) {
     return items;
   });
 
+  const live3 = probeValues.filter((p) => p.visible).slice(0, 3);
+  const hudItems = [
+    { label: 'x', value: live.cx === null ? '–' : short(live.cx, 5) },
+    ...live3.map((p) => ({ label: `f${p.i + 1}`, value: live.cx === null ? '–' : short(p.value, 5) })),
+  ];
+  const paramSummary = params.length ? params.map((p) => p.name).join(', ') : 'none';
+
   return (
     <ExplorerFrame
       title={meta.title}
       summary={meta.summary}
-      formulas={
-        <div className={styles.formulaStack} tabIndex={0} role="group" aria-label="Governing formulas">
-          <p className={styles.probe}>Derivative overlay: central difference, with a step that balances truncation against rounding error</p>
-          <Formula display tex={String.raw`f'(x) \approx \dfrac{f(x+h)-f(x-h)}{2h},\qquad h = \varepsilon^{1/3}\max(1,|x|),\quad \varepsilon = 2^{-52}`} />
-          <p className={styles.probe}>A chord is refined while the curve&rsquo;s midpoint M is further from it than 0.5 px</p>
-          <Formula display tex={String.raw`d = \dfrac{\lvert (B-A)\times(M-A)\rvert}{\lVert B-A\rVert} > \tau = 0.5\ \text{px}`} />
-        </div>
-      }
       stage={
         <Stage
           label="Plot of the formulas"
           containerRef={stageRef}
-          aspect="16 / 10"
-          narrowAspect="1 / 1"
+          aspect="4 / 3"
+          narrowAspect="4 / 5"
           snapshotName="equa-plot"
+          toolbar={
+            <>
+              <Button size="sm" variant="ghost" icon="zoom-in" label="Zoom in" onClick={() => zoomAt(1.25)} />
+              <Button size="sm" variant="ghost" icon="zoom-out" label="Zoom out" onClick={() => zoomAt(1 / 1.25)} />
+            </>
+          }
         >
           <canvas
             ref={canvasRef}
@@ -511,51 +523,49 @@ export default function EquaPlotExplorer(_props: ExplorerProps) {
           )}
         </Stage>
       }
-      legend={<Legend label="Functions" items={legendItems} />}
-      readouts={
-        <>
-          <Readouts label="View and sampling">
-            <Readout label="x range" value={`[${short(live.x0, 5)}, ${short(live.x1, 5)}]`} wide />
-            <Readout label="y range" value={`[${short(live.y0, 5)}, ${short(live.y1, 5)}]`} wide />
-            <Readout label="Pieces drawn" value={live.pieces} decimals={0} note="curves split at poles, jumps and domain edges" />
-            <Readout label="Evaluations" value={live.evaluations} decimals={0} unit={`in ${live.ms.toFixed(1)} ms`} />
-          </Readouts>
-          <p className={styles.probe} role="status" aria-live="off">
-            {live.cx === null
-              ? 'Move the pointer over the plot to read the values.'
-              : `At x = ${short(live.cx, 6)}: ${probeValues.filter((p) => p.visible).map((p) => `f${p.i + 1} = ${short(p.value, 6)}`).join(', ')}`}
-          </p>
-        </>
+      transport={
+        <DockTools
+          label="View"
+          items={[
+            { label: 'Fit', text: 'Fit', onClick: fit },
+            { label: 'Reset view', text: 'Reset', onClick: reset },
+          ]}
+        />
       }
+      hud={hudItems}
+      formulas={<Formula tex={String.raw`f'(x) \approx \dfrac{f(x+h)-f(x-h)}{2h},\qquad h = \varepsilon^{1/3}\max(1,|x|)`} />}
+      legend={<Legend label="Functions" items={legendItems} />}
       controls={
         <>
-          <ControlGroup title="Examples">
-            <div className={shared.chips} role="group" aria-label="Examples">
-              {EXAMPLES.map((ex) => (
-                <button key={ex.name} type="button" className={shared.chip} onClick={() => applyExample(ex)}>
-                  {ex.name}
-                </button>
-              ))}
-            </div>
-          </ControlGroup>
-          <ControlGroup title="Functions">
+          <Presets
+            items={EXAMPLES.map(({ id, name, hint }) => ({ id, label: name, hint }))}
+            value={example}
+            onChange={(id) => applyExample(EXAMPLES.find((x) => x.id === id)!)}
+            label="Examples"
+          />
+          <PanelSection title="Functions" summary={`${fns.length}`}>
             {fns.map((f, i) => {
               const c = compiled[i]!;
               return (
-                <div key={f.id} className={styles.fnCard} style={{ ['--fn-color' as string]: `var(${SERIES[i % 8]})` }} data-hidden={!f.visible || undefined}>
+                <div key={f.id} className={styles.fn} style={{ ['--fn-color' as string]: `var(${SERIES[i % 8]})` }} data-hidden={!f.visible || undefined}>
                   <TextField
                     label={`f${i + 1}(x) =`}
                     name={`formula-${i + 1}`}
                     rows={f.text.includes('\n') || f.text.length > 44 ? 3 : undefined}
                     value={f.text}
-                    onChange={(v) => updateFn(f.id, { text: v })}
+                    onChange={(v) => {
+                      setExample(null);
+                      updateFn(f.id, { text: v });
+                    }}
                     error={c.ok ? null : describeError(f.text, c.error)}
                   />
                   <div className={styles.fnTools}>
                     <Toggle label="Show" checked={f.visible} onChange={(v) => updateFn(f.id, { visible: v })} />
                     <Toggle label="Derivative" checked={f.deriv} onChange={(v) => updateFn(f.id, { deriv: v })} />
-                    {fns.length > 1 && <Button size="sm" variant="ghost" icon="reset" label={`Remove f${i + 1}`} onClick={() => setFns((l) => l.filter((g) => g.id !== f.id))} />}
                   </div>
+                  {fns.length > 1 && (
+                    <Button className={styles.fnRemove} size="sm" variant="ghost" icon="close" label={`Remove f${i + 1}`} onClick={() => setFns((l) => l.filter((g) => g.id !== f.id))} />
+                  )}
                 </div>
               );
             })}
@@ -567,9 +577,9 @@ export default function EquaPlotExplorer(_props: ExplorerProps) {
                 Export CSV
               </Button>
             </ButtonRow>
-          </ControlGroup>
-          <ControlGroup title="Parameters">
-            {params.length === 0 && <p className={styles.probe}>Name a value, such as a or freq, and use it in a formula; its slider appears here.</p>}
+          </PanelSection>
+          <PanelSection key={`params-${paramsKey}`} title="Parameters" defaultOpen={params.length > 0} summary={paramSummary}>
+            {params.length === 0 && <p className={styles.hintLine}>Name a value, such as a or freq, use it in a formula and its slider appears here.</p>}
             {params.map((p) => (
               <div key={p.name} className={styles.paramRow}>
                 <Slider
@@ -581,7 +591,7 @@ export default function EquaPlotExplorer(_props: ExplorerProps) {
                   decimals={3}
                   onChange={(v) => setParams((l) => l.map((q) => (q.name === p.name ? { ...q, value: v } : q)))}
                 />
-                <Button size="sm" variant="ghost" icon="reset" label={`Remove parameter ${p.name}`} onClick={() => setParams((l) => l.filter((q) => q.name !== p.name))} />
+                <Button size="sm" variant="ghost" icon="close" label={`Remove parameter ${p.name}`} onClick={() => setParams((l) => l.filter((q) => q.name !== p.name))} />
               </div>
             ))}
             <div className={styles.addParam}>
@@ -605,43 +615,47 @@ export default function EquaPlotExplorer(_props: ExplorerProps) {
                 {nameError}
               </p>
             )}
-          </ControlGroup>
-          <ControlGroup title="View and quality">
-            <div className={styles.numGrid} style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 'var(--space-2) var(--space-3)' }}>
+          </PanelSection>
+          <PanelSection title="View" defaultOpen={false} summary={equal ? 'equal axes' : 'free axes'}>
+            <div className={styles.numGrid}>
               <NumberField label="x min" value={live.x0} onCommit={(v) => { const r = rangeNow(); setRange(v, r.x1, r.y0, r.y1); }} />
               <NumberField label="x max" value={live.x1} onCommit={(v) => { const r = rangeNow(); setRange(r.x0, v, r.y0, r.y1); }} />
               <NumberField label="y min" value={live.y0} onCommit={(v) => { const r = rangeNow(); setRange(r.x0, r.x1, v, r.y1); }} />
               <NumberField label="y max" value={live.y1} onCommit={(v) => { const r = rangeNow(); setRange(r.x0, r.x1, r.y0, v); }} />
             </div>
-            <ButtonRow>
-              <Button size="sm" onClick={reset} aria-keyshortcuts="R">
-                Reset view
-              </Button>
-              <Button size="sm" onClick={fit} aria-keyshortcuts="F">
-                Fit
-              </Button>
-              <Button size="sm" icon="zoom-in" label="Zoom in" onClick={() => zoomAt(1.25)} />
-              <Button size="sm" icon="zoom-out" label="Zoom out" onClick={() => zoomAt(1 / 1.25)} />
-            </ButtonRow>
-            <Toggle label="Equal axes" checked={equal} onChange={toggleEqual} hint="The same number of pixels per unit on both axes: circles stay round." />
-            <Slider label="Sampling detail" value={detail} onChange={setDetail} min={0.5} max={4} step={0.1} decimals={1} unit="samples per pixel" log />
+            <Toggle label="Equal axes" checked={equal} onChange={toggleEqual} hint="Circles stay round." />
+          </PanelSection>
+          <PanelSection title="Quality" defaultOpen={false} summary={`${detail.toFixed(1)} per px, ${lineWidth} px`}>
+            <Slider label="Sampling detail" value={detail} onChange={setDetail} min={0.5} max={4} step={0.1} decimals={1} unit="per pixel" log />
             <Slider label="Line width" value={lineWidth} onChange={setLineWidth} min={1} max={5} step={0.25} decimals={2} unit="px" />
-          </ControlGroup>
+          </PanelSection>
         </>
       }
-      footer={
-        <div className={styles.help}>
-          <p>
-            <strong>Language.</strong> Arithmetic <code>+ - * / % ^</code>; comparisons <code>&lt; &lt;= &gt; &gt;= == !=</code> giving 1 or 0; logic <code>and or not xor</code> (short-circuit); conditionals{' '}
-            <code>c ? a : b</code>, <code>if (c) a; else b;</code>, <code>switch</code>; statements and variables <code>a := 3; a*x</code>; loops <code>for</code> and <code>while</code> (at most 2000 passes in total); about 60 functions,
-            among them <code>sum avg min max median clamp gamma erf</code>. A condition is true when it is neither 0 nor NaN, so a domain error is never true. A conditional without else is NaN, which leaves a gap.
-          </p>
-          <p>
-            Drag to pan, scroll to zoom (over an axis: that axis only), Shift + drag to zoom into a box, double-click to fit. With the plot focused: <kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd> pan, <kbd>+</kbd> <kbd>-</kbd> zoom, <kbd>R</kbd> reset, <kbd>F</kbd> fit (the lowest and highest 2 % of the points do not count, so poles do not blow the range up), <kbd>F</kbd>{' '}
-            is also fullscreen when a button of the stage has focus.
-          </p>
-        </div>
+      readouts={
+        <Readouts label="View and sampling">
+          <Readout label="x range" value={`[${short(live.x0, 5)}, ${short(live.x1, 5)}]`} />
+          <Readout label="y range" value={`[${short(live.y0, 5)}, ${short(live.y1, 5)}]`} />
+          <Readout label="Pieces drawn" value={live.pieces} decimals={0} note="split at poles, jumps and domain edges" />
+          <Readout label="Evaluations" value={live.evaluations} decimals={0} unit={`in ${live.ms.toFixed(1)} ms`} />
+        </Readouts>
       }
+      model={
+        <>
+          <Formula display tex={String.raw`f'(x) \approx \dfrac{f(x+h)-f(x-h)}{2h},\quad h = \varepsilon^{1/3}\max(1,|x|),\ \varepsilon = 2^{-52}`} />
+          <p className={styles.hintLine}>A chord is refined while the curve’s midpoint M is further from it than 0.5 px:</p>
+          <Formula display tex={String.raw`d = \dfrac{\lvert (B-A)\times(M-A)\rvert}{\lVert B-A\rVert} > \tau = 0.5\ \text{px}`} />
+        </>
+      }
+      about="Formulas use the project’s language: arithmetic, comparisons, and/or/not, c ? a : b, if and switch, variables with :=, for and while loops and about 60 functions such as sum, avg, gamma and erf. A conditional without else is NaN and leaves a gap. Every view is resampled, so curves stay smooth at any zoom and break at poles."
+      keys={[
+        { keys: 'Drag', action: 'Pan' },
+        { keys: ['Scroll', 'Pinch'], action: 'Zoom (over an axis: that axis)' },
+        { keys: ['Shift', 'Drag'], action: 'Zoom into a box' },
+        { keys: 'Double-click', action: 'Fit to the curves' },
+        { keys: ['←', '→', '↑', '↓'], action: 'Pan (plot focused)' },
+        { keys: ['+', '-'], action: 'Zoom' },
+        { keys: ['R', 'F'], action: 'Reset the view, fit the curves' },
+      ]}
     />
   );
 }

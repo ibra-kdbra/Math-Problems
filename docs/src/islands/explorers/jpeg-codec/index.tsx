@@ -8,21 +8,24 @@ import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, ty
 import {
   Button,
   ButtonRow,
-  ControlGroup,
   ExplorerFrame,
   Formula,
   Legend,
+  PanelSection,
+  Presets,
   Readout,
   Readouts,
   Select,
   Slider,
   Stage,
   useHiDPICanvas,
+  useStoredFlag,
   useThemeColors,
   type ExplorerMeta,
   type ExplorerProps,
 } from '../../kit';
 import shared from '../_shared/shared.module.css';
+import { StagePane, ViewSwitch } from '../_shared/StageView';
 import { SAMPLE_IMAGES, imageFromFile, makeImage, type SampleImage } from './images';
 import { ANNEX_K_CHROMA, ANNEX_K_LUMA, CHROMA_TABLES, LUMA_TABLES, SAMPLINGS, ZIGZAG, bmpSize, blockSamples, decodeToRgb, encodeJpeg, lumaFactors, psnr, scaleQuantTable, type RgbImage, type Sampling } from './jpeg';
 import { BLOCK_PRESETS, analyseBlock, type BlockLab } from './lab';
@@ -30,13 +33,19 @@ import styles from './jpeg.module.css';
 
 export const meta: ExplorerMeta = {
   title: 'JPEG explorer',
-  summary:
-    'Follow one 8×8 block through the discrete cosine transform, the quantisation table scaled by the quality setting, the zig-zag order and the Huffman code, then encode the whole picture at that quality and see its size and PSNR.',
-  aspect: '3 / 2',
+  summary: 'Follow one 8×8 block through the DCT, quantisation, zig-zag order and Huffman code, then see the whole picture’s file size and PSNR.',
+  aspect: '4 / 3',
 };
 
 const SPEC = { ink: '--stage-ink', muted: '--stage-ink-muted', accent: '--color-accent', bg: '--stage-bg', surface: '--color-surface' } as const;
 const CHANNELS = ['Y (luma)', 'Cb (blue chroma)', 'Cr (red chroma)'];
+type View = 'picture' | 'block' | 'code';
+const VIEWS = [
+  { id: 'picture', label: 'Picture' },
+  { id: 'block', label: 'Block' },
+  { id: 'code', label: 'Code' },
+] as const;
+const HUD_KEY = 'mp-explorer-hud-shown';
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
 function formatBytes(n: number): string {
@@ -75,7 +84,7 @@ function BlockGrid({ title, note, cells, overlay, selected }: { title: string; n
             {Array.from({ length: 8 }, (_, r) => (
               <tr key={r}>
                 {cells.slice(r * 8, r * 8 + 8).map((cell, c) => (
-                  <td key={c} style={{ background: cell.bg, color: cell.fg } as CSSProperties} title={cell.title} data-selected={selected === r * 8 + c || undefined}>
+                  <td key={c} style={{ background: cell.bg, color: cell.fg } as CSSProperties} title={cell.title} data-corner={cell.corner ? '' : undefined} data-selected={selected === r * 8 + c || undefined}>
                     {cell.corner && <span className={styles.order}>{cell.corner}</span>}
                     {cell.text}
                   </td>
@@ -195,6 +204,8 @@ export default function JpegExplorer(_props: ExplorerProps) {
   const [brush, setBrush] = useState(235);
   const [split, setSplit] = useState(50);
   const [fileError, setFileError] = useState('');
+  const [view, setView] = useState<View>('picture');
+  const [hudShown] = useStoredFlag(HUD_KEY, true);
 
   const source = useMemo(() => custom?.image ?? makeImage(kind), [custom, kind]);
   const dq = useDeferredValue(quality);
@@ -238,12 +249,15 @@ export default function JpegExplorer(_props: ExplorerProps) {
 
   const layout = useCallback(() => {
     const { width, height } = metricsRef.current;
-    const pad = 10;
-    const scaleToFit = Math.min((width - 2 * pad) / source.width, (height - 2 * pad) / source.height);
+    // Keep the picture clear of the values (top left), the toolbar (top right) and the floating dock (bottom).
+    const pad = 12;
+    const top = hudShown ? 108 : 56;
+    const bottom = width < 540 ? 128 : 80;
+    const scaleToFit = Math.max(0.1, Math.min((width - 2 * pad) / source.width, (height - top - bottom) / source.height));
     const w = source.width * scaleToFit;
     const hh = source.height * scaleToFit;
-    return { x: (width - w) / 2, y: (height - hh) / 2, w, h: hh, scale: scaleToFit };
-  }, [metricsRef, source.width, source.height]);
+    return { x: (width - w) / 2, y: top + (height - top - bottom - hh) / 2, w, h: hh, scale: scaleToFit };
+  }, [metricsRef, source.width, source.height, hudShown]);
 
   const draw = useCallback(() => {
     const ctx = get2d();
@@ -276,18 +290,18 @@ export default function JpegExplorer(_props: ExplorerProps) {
     ctx.moveTo(cut, L.y);
     ctx.lineTo(cut, L.y + L.h);
     ctx.stroke();
-    ctx.font = '600 11px ui-sans-serif, system-ui, sans-serif';
+    ctx.font = '600 12px ui-sans-serif, system-ui, sans-serif';
     ctx.textBaseline = 'middle';
     const chip = (text: string, x: number, align: 'left' | 'right') => {
-      const w = ctx.measureText(text).width + 12;
+      const w = ctx.measureText(text).width + 14;
       const left = align === 'left' ? x : x - w;
       ctx.fillStyle = c.bg.alpha(0.78);
       ctx.beginPath();
-      ctx.roundRect(left, L.y + L.h - 26, w, 20, 5);
+      ctx.roundRect(left, L.y + L.h - 28, w, 22, 5);
       ctx.fill();
       ctx.fillStyle = c.ink.css;
       ctx.textAlign = 'left';
-      ctx.fillText(text, left + 6, L.y + L.h - 16);
+      ctx.fillText(text, left + 7, L.y + L.h - 17);
     };
     if (split > 12) chip('Original', L.x + 6, 'left');
     if (split < 88) chip(`JPEG, quality ${enc.quality}`, L.x + L.w - 6, 'right');
@@ -329,7 +343,7 @@ export default function JpegExplorer(_props: ExplorerProps) {
 
   useEffect(() => {
     draw();
-  }, [draw, metrics, theme.colors, theme.scheme]);
+  }, [draw, metrics, theme.colors, theme.scheme, view]);
 
   const pick = useCallback(
     (clientX: number, clientY: number, target: HTMLElement) => {
@@ -394,92 +408,73 @@ export default function JpegExplorer(_props: ExplorerProps) {
   const maxAc = Math.max(8, ...lab.coefficients.slice(1).map(Math.abs));
   const bmp = bmpSize(source.width, source.height);
   const labTitle =
-    mode === 'draw' ? 'Drawn block, luma table' : `Block (${bx}, ${by}) of the picture, channel ${CHANNELS[channel]}${channel > 0 && (h > 1 || v > 1) ? `, chroma block covering ${8 * h}×${8 * v} pixels` : ''}`;
-  const cosineTex = String.raw`F(u,v) = \tfrac14\,C(u)\,C(v)\sum_{x=0}^{7}\sum_{y=0}^{7} f(x,y)\,\cos\tfrac{(2x+1)u\pi}{16}\,\cos\tfrac{(2y+1)v\pi}{16},\quad C(0)=\tfrac{1}{\sqrt2},\ C(k>0)=1`;
-  const quantTex = String.raw`Q_{uv}\!=\!\mathrm{clamp}_{1..255}\!\left\lfloor \tfrac{Q^{K}_{uv}\,s + 50}{100}\right\rfloor,\ s = \begin{cases}5000/q & q<50\\ 200-2q & q\ge 50\end{cases}\quad\hat F(u,v) = \mathrm{round}\!\left(\tfrac{F(u,v)}{Q_{uv}}\right)`;
+    mode === 'draw' ? 'Drawn block, luma table' : `Block (${bx}, ${by}), ${CHANNELS[channel]}${channel > 0 && (h > 1 || v > 1) ? `, covering ${8 * h}×${8 * v} pixels` : ''}`;
+  const cosineTex = String.raw`F(u,v) = \tfrac14\,C(u)\,C(v)\sum_{x=0}^{7}\sum_{y=0}^{7} f(x,y)\,\cos\tfrac{(2x+1)u\pi}{16}\,\cos\tfrac{(2y+1)v\pi}{16}`;
+  const quantTex = String.raw`Q_{uv}\!=\!\mathrm{clamp}_{1..255}\!\left\lfloor \tfrac{Q^{K}_{uv}\,s + 50}{100}\right\rfloor,\ s = \begin{cases}5000/q & q<50\\ 200-2q & q\ge 50\end{cases},\quad\hat F(u,v) = \mathrm{round}\!\left(\tfrac{F(u,v)}{Q_{uv}}\right)`;
+  const onPicture = view === 'picture';
+  const ratio = bmp / enc.bytes.length;
+  const psnrText = Number.isFinite(wholePsnr) ? `${wholePsnr.toFixed(2)} dB` : 'lossless';
 
   return (
     <ExplorerFrame
       title={meta.title}
       summary={meta.summary}
-      formulas={
-        <div className={styles.formulaStack} tabIndex={0} role="group" aria-label="Governing formulas">
-          <Formula display tex={cosineTex} />
-          <Formula display tex={quantTex} />
-        </div>
-      }
       stage={
         <Stage
           label="The picture before and after JPEG compression, with the chosen block outlined"
           containerRef={stageRef}
-          aspect="3 / 2"
-          narrowAspect="4 / 3"
+          aspect="4 / 3"
+          narrowAspect="4 / 5"
           snapshotName="jpeg-comparison"
+          snapshot={onPicture}
         >
-          <canvas
-            ref={canvasRef}
-            className={styles.canvas}
-            role="img"
-            tabIndex={0}
-            aria-label={`Picture ${source.width} by ${source.height} pixels, original on the left and JPEG at quality ${enc.quality} on the right. Click to choose a block; arrow keys move the chosen block.`}
-            onPointerDown={onPointerDown}
-            onPointerMove={onPointerMove}
-            onPointerUp={() => (dragging.current = false)}
-            onPointerCancel={() => (dragging.current = false)}
-            onKeyDown={onKeyDown}
-          />
-        </Stage>
-      }
-      legend={
-        <Legend
-          label="What is drawn"
-          items={[
-            { color: 'var(--color-accent)', label: 'Block under study (click the picture to move it)', shape: 'square' },
-            { color: 'var(--stage-ink-muted)', label: `Left of the divider: original. Right: decoded from ${formatBytes(enc.bytes.length)}`, shape: 'line' },
-          ]}
-        />
-      }
-      readouts={
-        <>
-          <Readouts label="The whole picture">
-            <Readout label="File size" value={formatBytes(enc.bytes.length)} note={`${(enc.bytes.length * 8 / (source.width * source.height)).toFixed(2)} bits per pixel`} />
-            <Readout label="Compression" value={`${(bmp / enc.bytes.length).toFixed(1)} : 1`} note={`24-bit BMP: ${formatBytes(bmp)}`} />
-            <Readout label="PSNR" tex="10\log_{10}\frac{255^2}{\mathrm{MSE}}" value={Number.isFinite(wholePsnr) ? `${wholePsnr.toFixed(2)} dB` : 'lossless'} note="all three colour channels" />
-            <Readout label="Headers and tables" value={formatBytes(enc.headerBytes)} note={`entropy-coded data: ${formatBytes(enc.entropyBytes)}`} />
-          </Readouts>
-          <section className={shared.card} aria-label="The block through the codec">
-            <div className={styles.lab}>
-              <h4 className={shared.cardTitle}>{labTitle}</h4>
+          <div className={styles.pictureBox} data-hidden={!onPicture || undefined}>
+            <canvas
+              ref={canvasRef}
+              className={styles.canvas}
+              role="img"
+              tabIndex={0}
+              aria-label={`Picture ${source.width} by ${source.height} pixels, original on the left and JPEG at quality ${enc.quality} on the right. Click to choose a block; arrow keys move the chosen block.`}
+              onPointerDown={onPointerDown}
+              onPointerMove={onPointerMove}
+              onPointerUp={() => (dragging.current = false)}
+              onPointerCancel={() => (dragging.current = false)}
+              onKeyDown={onKeyDown}
+            />
+          </div>
+          {view === 'block' && (
+            <StagePane label="The block through the codec">
+              <h4 className={styles.labTitle}>{labTitle}</h4>
               <div className={styles.labGrid}>
                 {mode === 'draw' && <BlockEditor values={drawn} onPaint={paint} brush={brush} />}
-                <BlockGrid title="Samples f(x, y)" note="Rows are y, columns x. Level shifted by −128 before the transform." cells={lab.samples.map(grayCell)} />
+                <BlockGrid title="Samples f(x, y)" note="Level shifted by −128 before the transform." cells={lab.samples.map(grayCell)} />
+                <BlockGrid title="DCT coefficients F(u, v)" note="The top-left is the DC term, 8 times the mean." cells={lab.coefficients.map((c) => ({ text: fmtInt(c), ...heat(c, maxAc), title: `F = ${c.toFixed(2)}` }))} />
                 <BlockGrid
-                  title="DCT coefficients F(u, v)"
-                  note="Columns: horizontal frequency u, rows: vertical v. The top-left is the DC term (8 times the mean of the shifted samples)."
-                  cells={lab.coefficients.map((c) => ({ text: fmtInt(c), ...heat(c, maxAc), title: `F = ${c.toFixed(2)}` }))}
-                />
-                <BlockGrid
-                  title={`Quantisation table, quality ${enc.quality} (s = ${scale}%)`}
-                  note={`Annex K table scaled: Q = (Qᴷ · ${scale} + 50) / 100, at least 1.`}
+                  title={`Quantisation table, quality ${enc.quality}`}
+                  note={`Annex K table, scaled by s = ${scale}%.`}
                   cells={table.map((q, i) => ({ text: String(q), bg: `color-mix(in srgb, var(--domain-4) ${Math.round(Math.min(1, Math.log(q) / Math.log(255)) * 50)}%, var(--color-surface))`, title: `Annex K value ${baseTable[i]}` }))}
                 />
                 <BlockGrid
                   title="Quantised coefficients, zig-zag path"
-                  note={`${lab.nonZero} non-zero AC values. Small corner numbers give the zig-zag position k.`}
+                  note={`${lab.nonZero} non-zero AC values; corner numbers give the zig-zag order.`}
                   cells={lab.quantisedGrid.map((q, i) => ({ text: fmtInt(q), ...heat(q, 40), title: `k = ${ZIGZAG.indexOf(i)}`, corner: String(ZIGZAG.indexOf(i)) }))}
                   overlay={<ZigzagPath solid />}
                 />
-                <BlockGrid title="Reconstructed block" note="Dequantise (multiply by Q), inverse DCT, add 128, round and clamp." cells={lab.reconstructed.map(grayCell)} />
+                <BlockGrid title="Reconstructed block" note="Dequantise, inverse DCT, add 128, round, clamp." cells={lab.reconstructed.map(grayCell)} />
                 <BlockGrid
                   title={`Error (decoded − original), peak ${lab.maxError.toFixed(1)}`}
                   note={`MSE ${lab.mse.toFixed(2)}, block PSNR ${Number.isFinite(lab.psnr) ? `${lab.psnr.toFixed(1)} dB` : 'lossless'}.`}
                   cells={lab.error.map((e) => ({ text: fmt1(e), ...heat(e, 40) }))}
                 />
               </div>
-              <h4 className={shared.cardTitle}>
-                Entropy coding of this block: {lab.bits} bits ({(lab.bits / 8).toFixed(1)} bytes) against {64 * 8} bits raw
+            </StagePane>
+          )}
+          {view === 'code' && (
+            <StagePane label="Run-length and Huffman code of the block">
+              <h4 className={styles.labTitle}>
+                Entropy code of {labTitle.toLowerCase().startsWith('drawn') ? 'the drawn block' : `block (${bx}, ${by})`}: {lab.bits} bits ({(lab.bits / 8).toFixed(1)} bytes) against {64 * 8} raw
               </h4>
-              <div className={[styles.scroll].join(' ')} tabIndex={0} role="group" aria-label="Run-length and Huffman symbols of the block">
+              <div className={styles.scroll}>
                 <table className={styles.symbols}>
                   <thead>
                     <tr>
@@ -507,56 +502,59 @@ export default function JpegExplorer(_props: ExplorerProps) {
                   </tbody>
                 </table>
               </div>
-            </div>
-          </section>
-        </>
+            </StagePane>
+          )}
+        </Stage>
+      }
+      transport={<ViewSwitch label="View" items={VIEWS} value={view} onChange={setView} />}
+      hud={onPicture ? [{ label: 'File size', value: formatBytes(enc.bytes.length) }, { label: 'PSNR', value: psnrText }] : undefined}
+      formulas={<Formula tex={cosineTex} />}
+      legend={
+        onPicture ? (
+          <Legend
+            label="What is drawn"
+            items={[
+              { color: 'var(--color-accent)', label: 'Block under study', shape: 'square' },
+              { color: 'var(--stage-ink-muted)', label: `Left: original. Right: decoded from ${formatBytes(enc.bytes.length)}`, shape: 'line' },
+            ]}
+          />
+        ) : undefined
       }
       controls={
         <>
-          <ControlGroup title="Picture">
-            <Select
-              label="Sample picture"
-              value={custom ? 'custom' : kind}
-              options={[...SAMPLE_IMAGES.map((s) => ({ value: s.id as string, label: s.label })), ...(custom ? [{ value: 'custom', label: custom.name }] : [])]}
-              onChange={(value) => {
-                if (value === 'custom') return;
-                setCustom(null);
-                setKind(value as SampleImage);
-              }}
-              hint={custom ? 'Your own picture. Choose a sample to go back.' : SAMPLE_IMAGES.find((s) => s.id === kind)?.note}
-            />
-            <div className={styles.fileRow}>
-              <label htmlFor="jpeg-file" className={shared.textLabel}>
-                Or use your own picture
-              </label>
-              <input id="jpeg-file" className={styles.fileInput} type="file" accept="image/*" onChange={(e) => void onFile(e.target.files?.[0])} />
-              <p className={shared.textHint}>Scaled to at most 256×192 pixels and kept in your browser.</p>
-              {fileError && (
-                <p className={shared.textError} role="status">
-                  {fileError}
-                </p>
-              )}
-            </div>
-          </ControlGroup>
-          <ControlGroup title="Compression">
-            <Slider label="Quality" tex="q" value={quality} onChange={(v) => setQuality(Math.round(v))} min={1} max={100} step={1} decimals={0} hint="Scales the Annex K quantisation tables, as libjpeg does. 50 is the table itself; 100 makes every entry 1." />
-            <Select label="Chroma subsampling" value={sampling} options={SAMPLINGS.map((s) => ({ value: s, label: s }))} onChange={setSampling} hint="4:2:0 keeps one colour sample for every 2×2 pixels." />
+          <Presets
+            items={SAMPLE_IMAGES.map((s) => ({ id: s.id as string, label: s.label, hint: s.note }))}
+            value={custom ? null : kind}
+            onChange={(id) => {
+              setCustom(null);
+              setKind(id as SampleImage);
+            }}
+            label="Sample pictures"
+          />
+          <PanelSection title="Compression" summary={`q ${quality}, ${sampling}`}>
+            <Slider label="Quality" tex="q" value={quality} onChange={(v) => setQuality(Math.round(v))} min={1} max={100} step={1} decimals={0} hint="50 is the Annex K table itself." />
+            <Select label="Chroma subsampling" value={sampling} options={SAMPLINGS.map((s) => ({ value: s, label: s }))} onChange={setSampling} hint="4:2:0: one colour sample per 2×2 pixels." />
             <Slider label="Compare split" value={split} onChange={setSplit} min={0} max={100} step={1} decimals={0} unit="% original" />
             <ButtonRow>
               <Button size="sm" onClick={download}>
                 Save as .jpg
               </Button>
             </ButtonRow>
-          </ControlGroup>
-          <ControlGroup title="Block">
-            <div className={shared.tabs} role="group" aria-label="Where the block comes from">
-              <button type="button" className={shared.tab} aria-pressed={mode === 'image'} onClick={() => setMode('image')}>
-                From the picture
-              </button>
-              <button type="button" className={shared.tab} aria-pressed={mode === 'draw'} onClick={() => setMode('draw')}>
-                Draw my own
-              </button>
-            </div>
+          </PanelSection>
+          <PanelSection title="Block" summary={mode === 'draw' ? 'drawn' : `(${bx}, ${by}), ${CHANNELS[channel]!.split(' ')[0]}`}>
+            <ViewSwitch
+              label="Where the block comes from"
+              tone="panel"
+              items={[
+                { id: 'image', label: 'From the picture' },
+                { id: 'draw', label: 'Draw my own' },
+              ]}
+              value={mode}
+              onChange={(m) => {
+                setMode(m);
+                if (m === 'draw') setView('block');
+              }}
+            />
             {mode === 'image' ? (
               <>
                 <Select label="Channel" value={channel} options={CHANNELS.map((label, value) => ({ value, label }))} onChange={setChannel} />
@@ -573,24 +571,45 @@ export default function JpegExplorer(_props: ExplorerProps) {
             ) : (
               <>
                 <Slider label="Brush value" value={brush} onChange={(x) => setBrush(Math.round(x))} min={0} max={255} step={1} decimals={0} />
-                <div className={shared.chips} role="group" aria-label="Block presets">
-                  {BLOCK_PRESETS.map((p) => (
-                    <button key={p.id} type="button" className={shared.chip} onClick={() => setDrawn(p.make().map((x) => clamp(Math.round(x), 0, 255)))}>
-                      {p.label}
-                    </button>
-                  ))}
-                </div>
+                <Presets
+                  items={BLOCK_PRESETS.map((p) => ({ id: p.id, label: p.id === 'cosine' ? 'One cosine' : p.label }))}
+                  value={null}
+                  onChange={(id) => setDrawn(BLOCK_PRESETS.find((p) => p.id === id)!.make().map((x) => clamp(Math.round(x), 0, 255)))}
+                  label="Block presets"
+                />
               </>
             )}
-          </ControlGroup>
+          </PanelSection>
+          <PanelSection title="Your picture" defaultOpen={false} summary={custom ? custom.name : 'sample'}>
+            <div className={styles.fileRow}>
+              <label htmlFor="jpeg-file" className={shared.textLabel}>
+                Use your own picture
+              </label>
+              <input id="jpeg-file" className={styles.fileInput} type="file" accept="image/*" onChange={(e) => void onFile(e.target.files?.[0])} />
+              <p className={shared.textHint}>Scaled to at most 256×192 pixels, kept in your browser.</p>
+              {fileError && (
+                <p className={shared.textError} role="status">
+                  {fileError}
+                </p>
+              )}
+            </div>
+          </PanelSection>
         </>
       }
-      footer={
-        <p>
-          Steps, as in the C++ encoder: RGB to YCbCr (BT.601, full range), chroma averaged over its box, 8×8 blocks level-shifted by −128, the orthonormal DCT, division by the scaled table with rounding half away from zero, zig-zag
-          order, the DC difference and the (run, size) symbols coded with the Annex K Huffman tables, 0x00 stuffed after every 0xFF. The decoded picture replicates each chroma sample over its box. The file you can save is the one the program would write.
-        </p>
+      readouts={
+        <Readouts label="The whole picture">
+          <Readout label="Compression" value={`${ratio.toFixed(1)} : 1`} note={`24-bit BMP: ${formatBytes(bmp)}`} />
+          <Readout label="Bits per pixel" value={(enc.bytes.length * 8 / (source.width * source.height)).toFixed(2)} />
+          <Readout label="Headers and tables" value={formatBytes(enc.headerBytes)} note={`entropy-coded data: ${formatBytes(enc.entropyBytes)}`} />
+        </Readouts>
       }
+      model={<Formula display tex={quantTex} />}
+      about="The encoder follows the C++ one: RGB to YCbCr (BT.601), chroma averaged over its box, 8×8 blocks shifted by −128, the orthonormal DCT, division by the scaled table, zig-zag order, and the DC difference and (run, size) symbols coded with the Annex K Huffman tables. The file you can save is the one the program would write."
+      keys={[
+        { keys: 'Click', action: 'Choose a block in the picture' },
+        { keys: ['←', '→', '↑', '↓'], action: 'Move the block (picture focused)' },
+        { keys: 'F', action: 'Full screen' },
+      ]}
     />
   );
 }

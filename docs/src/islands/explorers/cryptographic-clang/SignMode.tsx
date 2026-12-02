@@ -1,17 +1,17 @@
-import { useDeferredValue, useMemo, useState, type ReactNode } from 'react';
-import { Button, ControlGroup, ExplorerFrame, Formula, Legend, Readout, Readouts, Stage, type ExplorerMeta } from '../../kit';
+import { useDeferredValue, useMemo, useRef, useState } from 'react';
+import { Button, Formula, Legend, PanelSection, Readout, Readouts, Stage, type ExplorerMeta } from '../../kit';
 import { TextField } from '../_shared/TextField';
-import shared from '../_shared/shared.module.css';
+import { LongReadout, StagePane } from '../_shared/StageView';
 import { bytesToHex } from './aes';
 import { TEST_KEY, bigToBytes, bytesToBig, emsaPkcs1v15, privateCrt, rsaPublic } from './rsa';
 import { utf8 } from './sha256';
+import type { ModeFrame } from './mode';
 import styles from './crypto.module.css';
 
 export const SIGN_META: ExplorerMeta = {
-  title: 'Cryptography explorer: RSA signature',
-  summary:
-    'Sign a message with the project’s 2048-bit test key: SHA-256, the PKCS#1 v1.5 padding 00 01 FF..FF 00 DigestInfo hash, the private-key exponentiation by the Chinese remainder theorem, and a verification that compares every byte.',
-  aspect: '3 / 2',
+  title: 'Cryptography explorer',
+  summary: 'Sign a message with the project’s 2048-bit test key: SHA-256, PKCS#1 v1.5 padding, the private exponentiation and a verification that compares every byte.',
+  aspect: '4 / 3',
 };
 
 interface Segment {
@@ -21,53 +21,41 @@ interface Segment {
   text?: string;
 }
 
-function EmBar({ segments, y, title, total }: { segments: Segment[]; y: number; title: string; total: number }) {
-  const W = 600;
-  const minPx = 26;
-  // proportional widths, with a floor so that the short fields stay visible
-  const raw = segments.map((s) => Math.max(minPx, (s.bytes / total) * W));
-  const scale = W / raw.reduce((a, b) => a + b, 0);
-  let x = 20;
+/** The encoded message as a row of fields, as wide as the bytes they hold (with a floor so short fields stay readable). */
+function EmBar({ segments, title }: { segments: Segment[]; title: string }) {
   return (
-    <g>
-      <text x={20} y={y - 8} fill="var(--stage-ink)" fontFamily="var(--font-sans)" fontSize={11} fontWeight={650}>
-        {title}
-      </text>
-      {segments.map((s, i) => {
-        const w = raw[i]! * scale;
-        const x0 = x;
-        x += w;
-        return (
-          <g key={i}>
-            <rect x={x0} y={y} width={w - 2} height={36} rx={4} fill={`color-mix(in srgb, ${s.color} 34%, var(--color-surface))`} stroke={s.color} />
-            <text x={x0 + (w - 2) / 2} y={y + 15} textAnchor="middle" fill="var(--color-fg)" fontFamily="var(--font-mono)" fontSize={10}>
-              {s.text ?? s.label}
-            </text>
-            <text x={x0 + (w - 2) / 2} y={y + 28} textAnchor="middle" fill="var(--stage-ink-muted)" fontFamily="var(--font-sans)" fontSize={8.5}>
-              {s.bytes} B
-            </text>
-          </g>
-        );
-      })}
-    </g>
+    <figure className={styles.em}>
+      <figcaption className={styles.chartTitle}>{title}</figcaption>
+      <div className={styles.emBar}>
+        {segments.map((s, i) => (
+          <div key={i} className={styles.emSeg} style={{ flexGrow: Math.max(s.bytes, 9), ['--seg' as string]: s.color }}>
+            <span className={styles.emLabel}>{s.text ?? s.label}</span>
+            <span className={styles.emBytes}>{s.bytes} B</span>
+          </div>
+        ))}
+      </div>
+    </figure>
   );
 }
 
-export function SignMode({ tabs }: { tabs: ReactNode }) {
+export function useSignMode(active: boolean): ModeFrame {
   const [message, setMessage] = useState('hello world');
   const [tamper, setTamper] = useState(false);
   const [flipSignature, setFlipSignature] = useState(false);
+  const stageRef = useRef<HTMLDivElement | null>(null);
   const deferred = useDeferredValue(message);
   const k = 256;
 
   const signed = useMemo(() => {
+    if (!active) return null;
     const encoding = emsaPkcs1v15(utf8(deferred), k);
     const signature = bigToBytes(privateCrt(bytesToBig(encoding.em), TEST_KEY), k);
     return { encoding, signature };
-  }, [deferred]);
+  }, [active, deferred]);
 
   const received = tamper ? `${deferred}!` : deferred;
   const check = useMemo(() => {
+    if (!signed) return null;
     const signature = signed.signature.slice();
     if (flipSignature) signature[200]! ^= 1;
     const recovered = bigToBytes(rsaPublic(bytesToBig(signature), TEST_KEY), k);
@@ -82,94 +70,85 @@ export function SignMode({ tabs }: { tabs: ReactNode }) {
     return { recovered, expected, accepted: firstDifference < 0, firstDifference };
   }, [signed, flipSignature, received]);
 
-  const { encoding } = signed;
-  const segments: Segment[] = [
-    { label: '00', bytes: 1, color: 'var(--domain-8)' },
-    { label: '01', bytes: 1, color: 'var(--domain-8)' },
-    { label: 'FF … FF', bytes: encoding.ffCount, color: 'var(--domain-4)', text: `FF … FF (×${encoding.ffCount})` },
-    { label: '00', bytes: 1, color: 'var(--domain-8)' },
-    { label: 'DigestInfo', bytes: 19, color: 'var(--domain-7)', text: 'DigestInfo' },
-    { label: 'SHA-256', bytes: 32, color: 'var(--domain-3)', text: 'SHA-256(M)' },
-  ];
-  const recoveredSegments: Segment[] = segments;
+  const encoding = signed?.encoding;
+  const segments: Segment[] = encoding
+    ? [
+        { label: '00', bytes: 1, color: 'var(--domain-8)' },
+        { label: '01', bytes: 1, color: 'var(--domain-8)' },
+        { label: 'FF … FF', bytes: encoding.ffCount, color: 'var(--domain-4)', text: `FF … FF (×${encoding.ffCount})` },
+        { label: '00', bytes: 1, color: 'var(--domain-8)' },
+        { label: 'DigestInfo', bytes: 19, color: 'var(--domain-7)', text: 'DigestInfo' },
+        { label: 'SHA-256', bytes: 32, color: 'var(--domain-3)', text: 'SHA-256(M)' },
+      ]
+    : [];
 
-  return (
-    <ExplorerFrame
-      title={SIGN_META.title}
-      summary={SIGN_META.summary}
-      actions={tabs}
-      formulas={
-        <div className={styles.formulaStack} tabIndex={0} role="group" aria-label="Governing formulas">
-          <Formula display tex={String.raw`\mathrm{EM} = \mathtt{00}\,\|\,\mathtt{01}\,\|\,\mathtt{FF}\cdots\mathtt{FF}\,\|\,\mathtt{00}\,\|\,\mathrm{DigestInfo}\,\|\,\mathrm{SHA\text{-}256}(M)\ \ (k\text{ bytes}),\qquad s = \mathrm{EM}^{d} \bmod n`} />
-          <Formula display tex={String.raw`\text{verify: } s^{e} \bmod n \overset{?}{=} \mathrm{EM}(M')\quad(\text{all } k \text{ bytes compared, nothing parsed})`} />
-        </div>
-      }
-      stage={
-        <Stage label="The PKCS#1 v1.5 encoded message, as signed and as recovered" aspect="16 / 7" narrowAspect="4 / 3" snapshotName="rsa-signature">
-          <svg className={styles.svg} viewBox="0 0 640 210" preserveAspectRatio="xMidYMid meet" data-stage-surface>
-            <EmBar segments={segments} y={30} title={`EM built from the message “${deferred.slice(0, 40)}”, ${k} bytes`} total={k} />
-            <text x={320} y={92} textAnchor="middle" fill="var(--stage-ink-muted)" fontFamily="var(--font-sans)" fontSize={10}>
-              {'↓'} sign: s = EM^d mod n (private key) {'↑'} verify: s^e mod n (public key)
-            </text>
-            <EmBar segments={recoveredSegments} y={118} title={check.accepted ? 'Recovered from the signature: identical to the expected EM' : `Recovered from the signature: differs from the expected EM at byte ${check.firstDifference}`} total={k} />
-            <text x={20} y={180} fill={check.accepted ? 'var(--color-success)' : 'var(--color-danger)'} fontFamily="var(--font-sans)" fontSize={13} fontWeight={700}>
-              {check.accepted ? 'Signature accepted' : 'Signature rejected'}
-            </text>
-          </svg>
-        </Stage>
-      }
-      legend={
-        <Legend
-          label="Parts of the encoded message"
-          items={[
-            { color: 'var(--domain-8)', label: 'Fixed bytes 00, 01 and 00', shape: 'square' },
-            { color: 'var(--domain-4)', label: `Padding FF, at least 8 bytes (here ${encoding.ffCount})`, shape: 'square' },
-            { color: 'var(--domain-7)', label: 'DigestInfo: says "SHA-256" in ASN.1', shape: 'square' },
-            { color: 'var(--domain-3)', label: 'The hash of the message', shape: 'square' },
-          ]}
-        />
-      }
-      readouts={
-        <>
-          <p className={check.accepted ? styles.good : styles.bad} role="status">
-            {check.accepted
-              ? 'Verification succeeds: s^e mod n reproduces the encoded message of the text received.'
-              : flipSignature
-                ? 'Verification fails: one flipped bit in the signature turns s^e mod n into an unrelated number.'
-                : 'Verification fails: the message changed after signing, so its hash and its encoded message are different.'}
-          </p>
-          <Readouts label="Signature values">
-            <Readout label="SHA-256 of the message" wide value={bytesToHex(encoding.hash)} />
-            <Readout label="Signature s (first 24 bytes)" wide value={`${bytesToHex(signed.signature.slice(0, 24))}…`} note={`${k} bytes, the size of the modulus`} />
-            <Readout label="Modulus" tex="n" value="2048 bits" note="the test key of tests/test_key.h" />
-            <Readout label="Public exponent" tex="e" value="65537" />
-          </Readouts>
-          <p className={styles.note}>
-            Comparing all {k} bytes with a freshly built EM, instead of parsing the recovered block, is what stops the classic forgeries against lenient parsers that ignore trailing bytes or short padding.
-          </p>
-        </>
-      }
-      controls={
-        <>
-          <ControlGroup title="Message">
-            <TextField label="Message to sign" name="message" rows={3} value={message} onChange={setMessage} />
-          </ControlGroup>
-          <ControlGroup title="Attack the signature">
-            <Button size="sm" pressed={tamper} onClick={() => setTamper(!tamper)}>
-              {tamper ? 'The message was changed after signing' : 'Change the message after signing'}
-            </Button>
-            <Button size="sm" pressed={flipSignature} onClick={() => setFlipSignature(!flipSignature)}>
-              {flipSignature ? 'One bit of the signature is flipped' : 'Flip one bit of the signature'}
-            </Button>
-          </ControlGroup>
-        </>
-      }
-      footer={
-        <p>
-          The private operation uses the Chinese remainder theorem (two exponentiations of half the size, about three times faster); the project also blinds the input with r<sup>e</sup>, and checks the result with the public exponent before releasing it, so a fault cannot leak a prime factor. The signature bytes above are
-          identical to those of the C code for the same key and message (checked in the tests).
-        </p>
-      }
-    />
-  );
+  return {
+    summary: SIGN_META.summary,
+    stage: (
+      <Stage label="The PKCS#1 v1.5 encoded message, as signed and as recovered" containerRef={stageRef} aspect="4 / 3" narrowAspect="4 / 5" snapshot={false}>
+        <StagePane label="The encoded message, as signed and as recovered" hud={2}>
+          {check && encoding && (
+            <>
+              <p className={check.accepted ? styles.good : styles.bad} role="status">
+                {check.accepted
+                  ? 'Verification succeeds: s^e mod n reproduces the encoded message of the text received.'
+                  : flipSignature
+                    ? 'Verification fails: one flipped bit in the signature turns s^e mod n into an unrelated number.'
+                    : 'Verification fails: the message changed after signing, so its hash and its encoded message are different.'}
+              </p>
+              <EmBar segments={segments} title={`EM built from the message “${deferred.slice(0, 40)}”, ${k} bytes`} />
+              <p className={styles.note}>
+                {'↓'} sign: s = EM^d mod n (private key) &nbsp; {'↑'} verify: s^e mod n (public key)
+              </p>
+              <EmBar segments={segments} title={check.accepted ? 'Recovered from the signature: identical to the expected EM' : `Recovered from the signature: differs from the expected EM at byte ${check.firstDifference}`} />
+              <p className={check.accepted ? styles.verdictGood : styles.verdictBad}>{check.accepted ? 'Signature accepted' : 'Signature rejected'}</p>
+            </>
+          )}
+        </StagePane>
+      </Stage>
+    ),
+    hud: [
+      { label: 'Verdict', value: check ? (check.accepted ? 'accepted' : 'rejected') : '–' },
+      { label: 'Padding FF', value: encoding ? encoding.ffCount : '–', decimals: 0, unit: 'bytes' },
+    ],
+    formulas: <Formula tex={String.raw`s = \mathrm{EM}^{d} \bmod n,\qquad \text{verify: } s^{e} \bmod n \overset{?}{=} \mathrm{EM}(M')`} />,
+    legend: (
+      <Legend
+        label="Parts of the encoded message"
+        items={[
+          { color: 'var(--domain-8)', label: 'Fixed 00, 01, 00', shape: 'square' },
+          { color: 'var(--domain-4)', label: `Padding FF (${encoding?.ffCount ?? '–'} bytes)`, shape: 'square' },
+          { color: 'var(--domain-7)', label: 'DigestInfo: “SHA-256” in ASN.1', shape: 'square' },
+          { color: 'var(--domain-3)', label: 'Hash of the message', shape: 'square' },
+        ]}
+      />
+    ),
+    controls: (
+      <>
+        <PanelSection title="Message" summary={`${message.length} characters`}>
+          <TextField label="Message to sign" name="message" rows={3} value={message} onChange={setMessage} />
+        </PanelSection>
+        <PanelSection title="Attack the signature" summary={tamper ? 'message changed' : flipSignature ? 'bit flipped' : 'none'}>
+          <Button size="sm" pressed={tamper} onClick={() => setTamper(!tamper)}>
+            {tamper ? 'The message was changed after signing' : 'Change the message after signing'}
+          </Button>
+          <Button size="sm" pressed={flipSignature} onClick={() => setFlipSignature(!flipSignature)}>
+            {flipSignature ? 'One bit of the signature is flipped' : 'Flip one bit of the signature'}
+          </Button>
+        </PanelSection>
+      </>
+    ),
+    readouts:
+      encoding && signed ? (
+        <Readouts label="Signature values">
+          <LongReadout label="SHA-256 of the message" value={bytesToHex(encoding.hash)} />
+          <LongReadout label="Signature s (first 24 bytes)" value={`${bytesToHex(signed.signature.slice(0, 24))}…`} note={`${k} bytes, the size of the modulus`} />
+          <Readout label="Modulus" tex="n" value="2048 bits" note="the test key of tests/test_key.h" />
+          <Readout label="Public exponent" tex="e" value="65537" />
+        </Readouts>
+      ) : undefined,
+    model: <Formula display tex={String.raw`\mathrm{EM} = \mathtt{00}\,\|\,\mathtt{01}\,\|\,\mathtt{FF}\cdots\mathtt{FF}\,\|\,\mathtt{00}\,\|\,\mathrm{DigestInfo}\,\|\,\mathrm{SHA\text{-}256}(M)`} />,
+    about: 'Verification compares all k bytes with a freshly built encoded message instead of parsing the recovered block, which stops the classic forgeries against lenient parsers. The private operation uses the Chinese remainder theorem and blinds its input; the signature bytes equal those of the C code.',
+    keys: [{ keys: 'F', action: 'Full screen' }],
+  };
 }
