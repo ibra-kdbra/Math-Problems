@@ -65,7 +65,6 @@ export function usePower(active: boolean): ModeParts {
     stage: (
       <Stage key="power" label="Square-and-multiply: the bits of the exponent and each step" containerRef={stageRef} aspect="4 / 3" narrowAspect="4 / 5" snapshot={false}>
         <HtmlStage hudRows={3} testId="power-stage" label="Square-and-multiply steps, scrollable">
-          <p className={styles.hint}>Exponent in binary, lowest bit first: each step squares the base, and a 1 multiplies it into the result.</p>
           <ol className={styles.bits} aria-label="Bits of the exponent, lowest first">
             {[...bits].reverse().map((bit, i) => (
               <li key={i} data-bit={bit} data-state={i === current ? 'current' : i < shown ? 'done' : 'todo'}>
@@ -155,7 +154,7 @@ export function usePower(active: boolean): ModeParts {
         <PanelSection title="Numbers">
           <NumberField id="mp-b" label="Base a" value={bText} onChange={edit(setBText)} error={pb.error} />
           <NumberField id="mp-e" label="Exponent e" value={eText} onChange={edit(setEText)} error={pe.error} />
-          <NumberField id="mp-m" label="Modulus m" value={mText} onChange={edit(setMText)} error={pm.error} hint="Exact for any 64-bit modulus; negative bases work." />
+          <NumberField id="mp-m" label="Modulus m" value={mText} onChange={edit(setMText)} error={pm.error} />
         </PanelSection>
       </>
     ),
@@ -172,7 +171,7 @@ export function usePower(active: boolean): ModeParts {
         </Scroller>
       </>
     ),
-    about: 'Exact for any 64-bit modulus (BigInt); the application forms its products in 128 bits for the same reason. The base is reduced into [0, m) first, so negative bases work.',
+    about: 'The exponent is read in binary, lowest bit first: each step squares the base, and a 1 multiplies it into the result. Everything is exact for any 64-bit modulus, and negative bases work.',
     keys: [FULL_SCREEN],
   };
 }

@@ -31,7 +31,6 @@ import {
 import { mulberry32 } from '../_dynamics/rng';
 import { Segmented } from '../_dynamics/Segmented';
 import shared from '../_dynamics/shared.module.css';
-import { useCoarsePointer } from '../_dynamics/useCoarsePointer';
 import { NO_WEBGL, useGL2 } from '../_dynamics/useGL2';
 import {
   DEFAULT_PARAMS,
@@ -84,7 +83,6 @@ const SCENES: Scene[] = [
   { id: 'chains', name: 'Chains', note: 'Worm-like chains of beads: each type binds to its neighbours.', count: 6000, types: 8, seed: 1, matrix: 'chains', layout: 'uniform', params: { rmax: 0.035 }, style: 'glow', trails: 0, palette: 'hue-wheel' },
   { id: 'snakes', name: 'Snakes', note: 'Small creatures that crawl: each type follows the next.', count: 6000, types: 6, seed: 2, matrix: 'snakes', layout: 'uniform', params: {}, style: 'disc', trails: 0, palette: 'hue-wheel' },
   { id: 'hunters', name: 'Hunters', note: 'A cycle of predators and prey, drawn with trails.', count: 6000, types: 5, seed: 11, matrix: 'predator-prey', layout: 'uniform', params: {}, style: 'speed', trails: 0.8, palette: 'hue-wheel' },
-  { id: 'comets', name: 'Comets', note: 'Directed chains crawl along their length, leaving streaks.', count: 6000, types: 6, seed: 4, matrix: 'chains-2', layout: 'uniform', params: {}, style: 'speed', trails: 0.9, palette: 'hue-wheel' },
   { id: 'beads', name: 'Beads', note: 'A symmetric matrix settles into still strings of beads.', count: 6000, types: 7, seed: 21, matrix: 'symmetric', layout: 'uniform', params: { halfLife: 0.02 }, style: 'glow', trails: 0, palette: 'hue-wheel' },
   { id: 'rings', name: 'Rings', note: 'Concentric colour blobs from a ring start, in Okabe-Ito colours.', count: 6000, types: 7, seed: 31, matrix: 'chains-3', layout: 'ring', params: {}, style: 'disc', trails: 0, palette: 'okabe-ito' },
 ];
@@ -393,7 +391,6 @@ export default function ParticleLifeExplorer(_props: ExplorerProps) {
 
   const law = LAWS.find((l) => l.id === params.law)!;
   const grid = Math.max(1, Math.min(512, Math.floor(1 / params.rmax)));
-  const coarse = useCoarsePointer();
   const lookLabel = look === 'disc' ? 'Disc' : look === 'glow' ? 'Glow' : 'Speed';
 
   return (
@@ -409,7 +406,7 @@ export default function ParticleLifeExplorer(_props: ExplorerProps) {
           maxHeight="80vh"
           touch="capture"
           snapshotName="particle-life"
-          overlay={status === 'unsupported' || status === 'failed' ? NO_WEBGL : coarse ? `Drag to ${tool === 'push' ? 'push' : 'pull'} particles. Scroll from outside the picture.` : undefined}
+          overlay={status === 'unsupported' || status === 'failed' ? NO_WEBGL : undefined}
         >
           <canvas
             ref={canvasRef}
@@ -465,11 +462,8 @@ export default function ParticleLifeExplorer(_props: ExplorerProps) {
               <Button size="sm" onClick={symmetrize}>
                 Make symmetric
               </Button>
-              <Button size="sm" onClick={reset} aria-keyshortcuts="R">
-                Scatter again
-              </Button>
             </ButtonRow>
-            <p role="status" aria-live="polite" className={shared.note}>
+            <p role="status" aria-live="polite" className="sr-only">
               {note}
             </p>
           </PanelSection>
@@ -498,15 +492,20 @@ export default function ParticleLifeExplorer(_props: ExplorerProps) {
           <PanelSection title="World" defaultOpen={false} summary={`${fmtCount(count)} · ${types} types`}>
             <Slider label="Number of particles" value={count} onChange={(v) => { setScene(null); setCount(Math.round(v / 250) * 250); }} min={500} max={20000} step={250} decimals={0} log />
             <Select label="Number of types" value={types} options={[2, 3, 4, 5, 6, 7, 8].map((n) => ({ value: n, label: String(n) }))} onChange={changeTypes} />
-            <Select label="Matrix recipe" value={matrixPreset} options={MATRIX_PRESETS.map((p) => ({ value: p.id, label: p.name }))} onChange={(v) => regenerate(v)} hint="A recipe makes a new matrix; the particles keep moving." />
+            <Select label="Matrix recipe" value={matrixPreset} options={MATRIX_PRESETS.map((p) => ({ value: p.id, label: p.name }))} onChange={(v) => regenerate(v)} />
             <Select label="Starting layout" value={layout} options={[{ value: 'uniform', label: 'Uniform' }, { value: 'centered', label: 'Centred blob' }, { value: 'disc', label: 'Disc' }, { value: 'ring', label: 'Ring' }]} onChange={(v: LayoutId) => { setScene(null); setLayout(v); }} />
             <Select label="Pointer drag" value={tool} options={[{ value: 'push', label: 'Pushes particles away' }, { value: 'pull', label: 'Pulls particles in' }]} onChange={setTool} />
+            <ButtonRow>
+              <Button size="sm" onClick={reset} aria-keyshortcuts="R">
+                Scatter again
+              </Button>
+            </ButtonRow>
           </PanelSection>
           <PanelSection title="Look" defaultOpen={false} summary={lookLabel}>
             <Select label="Palette" value={palette} options={PALETTES.map((p) => ({ value: p.id, label: p.name }))} onChange={setPalette} />
             <Select label="Particle style" value={look} options={[{ value: 'disc', label: 'Disc' }, { value: 'glow', label: 'Glow (additive)' }, { value: 'speed', label: 'Speed (fast ones turn white)' }]} onChange={setLook} />
             <Slider label="Particle size" value={size} onChange={setSize} min={2} max={10} step={0.5} unit="px" decimals={1} />
-            <Slider label="Trail persistence" value={trails} onChange={setTrails} min={0} max={0.98} step={0.01} hint="0 means no trails." />
+            <Slider label="Trail persistence" value={trails} onChange={setTrails} min={0} max={0.98} step={0.01} />
           </PanelSection>
         </>
       }

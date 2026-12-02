@@ -168,17 +168,15 @@ export function useTextbookMode(active: boolean): ModeFrame {
     stage: (
       <Stage label="The message and the ciphertext among the residues modulo n" containerRef={stageRef} aspect="4 / 3" narrowAspect="4 / 5" snapshotName="textbook-rsa" snapshot={view === 'ring'}>
         {view === 'ring' && (
-          <StagePane label="The residues modulo n" hud={2} center>
-            {status}
+          <StagePane label="The residues modulo n" hud={2} center dock={false}>
             {ready && enc ? <Ring n={key.n} m={mBig!} c={enc.result} /> : null}
           </StagePane>
         )}
         {view === 'steps' && (
-          <StagePane label="Square and multiply, and the extended Euclidean algorithm" hud={2}>
-            {status}
+          <StagePane label="Square and multiply, and the extended Euclidean algorithm" hud={2} dock={false}>
             {ready && enc && (
               <div className={styles.stack}>
-                <p className={styles.chartTitle}>Square and multiply for m^e mod n: the bits of e = {key.e.toString(2)} from the top</p>
+                <p className={styles.chartTitle}>Square and multiply: the bits of e = {key.e.toString(2)}</p>
                 <table className={styles.table} aria-label="Square and multiply steps">
                   <thead>
                     <tr>
@@ -201,7 +199,7 @@ export function useTextbookMode(active: boolean): ModeFrame {
             )}
             {ok && (
               <div className={styles.stack}>
-                <p className={styles.chartTitle}>d = e⁻¹ mod λ(n): the extended Euclidean algorithm on (e, λ(n))</p>
+                <p className={styles.chartTitle}>Extended Euclidean algorithm for d = e⁻¹ mod λ(n)</p>
                 <table className={styles.table} aria-label="Extended Euclidean algorithm">
                   <thead>
                     <tr>
@@ -229,30 +227,43 @@ export function useTextbookMode(active: boolean): ModeFrame {
           </StagePane>
         )}
         {view === 'pitfalls' && (
-          <StagePane label="Why unpadded RSA is not encryption you can use" hud={2}>
-            {status}
+          <StagePane label="Why unpadded RSA is not encryption you can use" hud={2} dock={false}>
             {ready && enc && (
-              <div className={styles.pitfalls} role="note">
-                <h4 className={styles.chartTitle}>Why this is not encryption you can use</h4>
-                <p>
-                  <b>Deterministic.</b> The same message always gives the ciphertext {short(modPow(mBig!, key.e, key.n))}; an eavesdropper can test guesses.
-                </p>
-                {malleable && two && (
-                  <p>
-                    <b>Malleable.</b> E(m)·E(2) = {short(malleable.e1)}·{short(malleable.e2)} = {short(malleable.product)} (mod n) is exactly E(2m) = {short(malleable.direct)}: anyone can turn the encryption of m into that of 2m.
-                  </p>
-                )}
-                <p>
-                  <b>Small messages.</b> {noWrap ? `m^e = ${short(mBig! ** key.e)} is smaller than n, so c is an ordinary power and its e-th root, found without any key, is m.` : 'When m^e is smaller than n, the e-th root of c reveals m without the key.'}
-                </p>
-                <p>Real systems add random padding: OAEP for encryption, PKCS#1 v1.5 or PSS for signatures.</p>
+              <div className={styles.stack}>
+                <p className={styles.chartTitle}>Three weaknesses of RSA without padding</p>
+                <table className={styles.table} aria-label="Weaknesses of unpadded RSA">
+                  <thead>
+                    <tr>
+                      <th scope="col">Weakness</th>
+                      <th scope="col">With this key</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>Deterministic</td>
+                      <td className={styles.mono}>E(m) = {short(modPow(mBig!, key.e, key.n))} every time</td>
+                    </tr>
+                    {malleable && two && (
+                      <tr>
+                        <td>Malleable</td>
+                        <td className={styles.mono}>
+                          E(m)·E(2) = {short(malleable.e1)}·{short(malleable.e2)} = {short(malleable.product)} = E(2m) = {short(malleable.direct)}
+                        </td>
+                      </tr>
+                    )}
+                    <tr>
+                      <td>Small messages</td>
+                      <td className={styles.mono}>{noWrap ? `m^e = ${short(mBig! ** key.e)} < n: the e-th root of c is m` : 'm^e ≥ n: the power wraps around'}</td>
+                    </tr>
+                  </tbody>
+                </table>
               </div>
             )}
           </StagePane>
         )}
       </Stage>
     ),
-    transport: <ViewSwitch label="View" items={VIEWS} value={view} onChange={setView} />,
+    views: <ViewSwitch label="View" tone="panel" size="sm" items={VIEWS} value={view} onChange={setView} />,
     hud: [
       { label: 'Modulus n', value: ok ? brief(key.n) : '–' },
       { label: 'Private d', value: ok ? brief(key.d) : '–' },
@@ -276,10 +287,10 @@ export function useTextbookMode(active: boolean): ModeFrame {
         <PanelSection title="Key" summary={ok ? `n = ${brief(key.n)}` : 'invalid'}>
           <TextField label="Prime p" name="p" value={p} onChange={edit(setP)} />
           <TextField label="Prime q" name="q" value={q} onChange={edit(setQ)} />
-          <TextField label="Public exponent e" name="e" value={e} onChange={edit(setE)} hint="65537 is the usual choice." />
+          <TextField label="Public exponent e" name="e" value={e} onChange={edit(setE)} />
         </PanelSection>
         <PanelSection title="Message" summary={mText}>
-          <TextField label="Message m (a number below n)" name="m" value={mText} onChange={edit(setM)} error={messageProblem} hint="65 is the ASCII code of A." />
+          <TextField label="Message m (a number below n)" name="m" value={mText} onChange={edit(setM)} error={messageProblem} />
         </PanelSection>
         <PanelSection title="Random primes" defaultOpen={false} summary={`${bits} bits`}>
           <Slider label="Random primes of" value={bits} onChange={(v) => setBits(Math.round(v))} min={6} max={48} step={1} decimals={0} unit="bits" />
@@ -293,6 +304,7 @@ export function useTextbookMode(active: boolean): ModeFrame {
     ),
     readouts: ok ? (
       <>
+        {status}
         <Readouts label="The key">
           <LongReadout label="Modulus n = pq" value={short(key.n)} />
           <LongReadout label="Totient φ(n)" value={short(key.phi)} />
@@ -308,7 +320,9 @@ export function useTextbookMode(active: boolean): ModeFrame {
           </Readouts>
         )}
       </>
-    ) : undefined,
+    ) : (
+      status
+    ),
     model: (
       <>
         <Formula display tex={String.raw`n = pq,\qquad \lambda(n) = \operatorname{lcm}(p-1,\,q-1)`} />
@@ -316,7 +330,7 @@ export function useTextbookMode(active: boolean): ModeFrame {
         {ready && enc && <Formula display tex={String.raw`${mBig}^{${key.e}} \bmod ${key.n} = ${enc.result}`} />}
       </>
     ),
-    about: 'The primes are tested with Miller-Rabin and the private exponent comes from the extended Euclidean algorithm modulo λ(n), as in the project’s key generation. The project also demands e = 65537, 40 Miller-Rabin rounds and a large gap between p and q. The next algorithms use its 2048-bit test key.',
+    about: 'Without padding RSA is deterministic, malleable and breaks for small messages; real systems add random padding, OAEP for encryption and PKCS#1 v1.5 or PSS for signatures. The primes are tested with Miller-Rabin and the private exponent comes from the extended Euclidean algorithm modulo λ(n), as in the project’s key generation. The project also demands e = 65537, 40 Miller-Rabin rounds and a large gap between p and q. The next algorithms use its 2048-bit test key.',
     keys: [{ keys: 'F', action: 'Full screen' }],
   };
 }

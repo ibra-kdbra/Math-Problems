@@ -131,7 +131,7 @@ function AvalancheChart({ a, b, selected, width }: { a: Snapshot[]; b: Snapshot[
   const H = 270;
   const L = 40;
   const R = 12;
-  const T = 14;
+  const T = 22;
   const B = 56;
   const n = a.length;
   const x = (i: number) => L + (i / (n - 1)) * (W - L - R);
@@ -160,6 +160,9 @@ function AvalancheChart({ a, b, selected, width }: { a: Snapshot[]; b: Snapshot[
       ) : null))}
       <text x={L + (W - L - R) / 2} y={H - 10} textAnchor="middle">
         round
+      </text>
+      <text x={L + 4} y={T - 2}>
+        bits that differ, of 128
       </text>
       <polyline className={styles.chartLine} points={points.map((p, i) => `${x(i).toFixed(1)},${y(p).toFixed(1)}`).join(' ')} />
       {points.map((p, i) => (
@@ -271,18 +274,13 @@ export function useAesMode(active: boolean): ModeFrame {
       <Stage label="The AES state through one round" containerRef={stageRef} aspect="4 / 3" narrowAspect="4 / 5" snapshotName="aes-round" snapshot={view !== 'keys'}>
         {view === 'rounds' && (
           <StagePane label="The state through the steps of one round" hud={2} center>
-            {status}
             {trace && <RoundView panels={panels} perRow={perRow} scale={scale} />}
           </StagePane>
         )}
         {view === 'spread' && (
           <StagePane label="How one flipped bit spreads" hud={2} center>
-            {status}
             {avalanche && trace && otherTrace ? (
-              <div className={styles.chartBlock}>
-                <p className={styles.chartTitle}>Bits that differ after each step, with input bit {bit} flipped (of 128)</p>
-                <AvalancheChart a={trace.snapshots} b={otherTrace.snapshots} selected={shownRound} width={width - 48} />
-              </div>
+              <AvalancheChart a={trace.snapshots} b={otherTrace.snapshots} selected={shownRound} width={width - 48} />
             ) : (
               <p className={styles.note}>Switch on “Flip one input bit” in the panel to see the spread.</p>
             )}
@@ -290,10 +288,8 @@ export function useAesMode(active: boolean): ModeFrame {
         )}
         {view === 'keys' && (
           <StagePane label="The key schedule" hud={2}>
-            {status}
             {trace && (
               <div className={styles.stack}>
-                <p className={styles.chartTitle}>Words w[4r] to w[4r+3] of each round key</p>
                 <table className={styles.table} aria-label="Key schedule: the round keys">
                   <thead>
                     <tr>
@@ -317,12 +313,6 @@ export function useAesMode(active: boolean): ModeFrame {
                     ))}
                   </tbody>
                 </table>
-                {special?.rot && special.sub && (
-                  <p className={styles.note}>
-                    Round key {shownRound}, first word: RotWord({bytesToHex(trace.words[special.index - 1]!.bytes)}) = {bytesToHex(special.rot)}; SubWord = {bytesToHex(special.sub)}
-                    {special.rcon !== undefined ? `; XOR Rcon ${special.rcon.toString(16).padStart(2, '0')}000000` : ''}; then XOR the word {key.bytes ? key.bytes.length / 4 : 4} positions earlier.
-                  </p>
-                )}
               </div>
             )}
           </StagePane>
@@ -340,9 +330,9 @@ export function useAesMode(active: boolean): ModeFrame {
           onSpeedChange={playback.setSpeed}
           subject="round animation"
         />
-        <ViewSwitch label="View" items={VIEWS} value={view} onChange={setView} />
       </>
     ),
+    views: <ViewSwitch label="View" tone="panel" size="sm" items={VIEWS} value={view} onChange={setView} />,
     hud: [
       { label: 'Round', value: `${shownRound} of ${rounds}` },
       { label: 'Differing bits', value: avalanche && otherTrace ? finalDiff : '–', decimals: 0 },
@@ -368,8 +358,8 @@ export function useAesMode(active: boolean): ModeFrame {
           label="Test vectors from FIPS-197"
         />
         <PanelSection title="Input" summary={`AES-${keyBits}`}>
-          <TextField label="Key (hex)" name="key" value={keyText} onChange={(v) => { setKeyText(v); setVector(null); }} error={key.error} hint="16, 24 or 32 bytes." />
-          <TextField label="Block (hex)" name="block" value={plainText} onChange={(v) => { setPlainText(v); setVector(null); }} error={plain.error} hint="One 16-byte block." />
+          <TextField label="Key (hex)" name="key" wrap value={keyText} onChange={(v) => { setKeyText(v); setVector(null); }} error={key.error} />
+          <TextField label="Block (hex)" name="block" wrap value={plainText} onChange={(v) => { setPlainText(v); setVector(null); }} error={plain.error} />
           <Select
             label="Key size"
             value={key.bytes ? key.bytes.length * 8 : 128}
@@ -380,8 +370,8 @@ export function useAesMode(active: boolean): ModeFrame {
             }}
           />
         </PanelSection>
-        <PanelSection title="Round" summary={`${shownRound} of ${rounds}`}>
-          <Slider label="Round" value={shownRound} onChange={(v) => setRound(Math.round(v))} min={0} max={rounds} step={1} decimals={0} hint="Round 0 adds the key." />
+        <PanelSection title="Round" defaultOpen={false} summary={`${shownRound} of ${rounds}`}>
+          <Slider label="Round" value={shownRound} onChange={(v) => setRound(Math.round(v))} min={0} max={rounds} step={1} decimals={0} />
         </PanelSection>
         <PanelSection title="Avalanche" defaultOpen={false} summary={avalanche ? `on, bit ${bit}` : 'off'}>
           <Toggle label="Flip one input bit" checked={avalanche} onChange={setAvalanche} />
@@ -390,11 +380,20 @@ export function useAesMode(active: boolean): ModeFrame {
       </>
     ),
     readouts: (
-      <Readouts label="The encryption">
+      <>
+        {status}
+        <Readouts label="The encryption">
         <LongReadout label="Ciphertext" value={trace ? bytesToHex(trace.output) : '–'} />
         <Readout label="Rounds" tex="N_r" value={rounds} decimals={0} note={`key of ${keyBits} bits: ${key.bytes ? key.bytes.length / 4 : 4} words`} />
         <Readout label="Differing output bits" value={avalanche && otherTrace ? finalDiff : '–'} decimals={0} note={avalanche ? 'of 128, after flipping one input bit' : 'switch on the bit flip'} />
-      </Readouts>
+        {trace && special?.rot && special.sub && (
+          <LongReadout
+            label={`Round key ${shownRound}, first word`}
+            value={`RotWord(${bytesToHex(trace.words[special.index - 1]!.bytes)}) = ${bytesToHex(special.rot)}; SubWord = ${bytesToHex(special.sub)}${special.rcon !== undefined ? `; XOR Rcon ${special.rcon.toString(16).padStart(2, '0')}000000` : ''}; then XOR the word ${key.bytes ? key.bytes.length / 4 : 4} positions earlier.`}
+          />
+        )}
+        </Readouts>
+      </>
     ),
     model: (
       <Formula

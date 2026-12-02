@@ -592,6 +592,7 @@ export function LogisticView({ switcher, title, summary }: { switcher: ReactNode
     <ExplorerFrame
       title={title}
       summary={summary}
+      actions={switcher}
       stage={
         <Stage
           label="Bifurcation diagram of the logistic map"
@@ -642,12 +643,11 @@ export function LogisticView({ switcher, title, summary }: { switcher: ReactNode
       }
       controls={
         <>
-          {switcher}
           <Presets label="Diagram windows" items={WINDOWS.map(({ id, name, note }) => ({ id, label: name, hint: note }))} value={preset} onChange={applyPreset} />
           <PanelSection title="Cursor">
             <Slider label="Growth rate r" tex="r" value={clamp(r, win.r0, win.r1)} onChange={(v) => setR(v)} min={win.r0} max={win.r1} step={span / 1000} decimals={rDecimals} />
           </PanelSection>
-          <PanelSection title="Window" summary={`r ${win.r0.toFixed(2)} to ${win.r1.toFixed(2)}`}>
+          <PanelSection title="Window" defaultOpen={false} summary={`r ${win.r0.toFixed(2)} to ${win.r1.toFixed(2)}`}>
             <ButtonRow>
               <Button size="sm" icon="zoom-in" label="Zoom in" onClick={() => zoom(0.5, r, (win.x0 + win.x1) / 2)} />
               <Button size="sm" icon="zoom-out" label="Zoom out" onClick={() => zoom(2, r, (win.x0 + win.x1) / 2)} />
@@ -659,7 +659,7 @@ export function LogisticView({ switcher, title, summary }: { switcher: ReactNode
           </PanelSection>
           <PanelSection title="Computation" defaultOpen={false} summary={`${iterations} iterations`}>
             <Slider label="Starting value" tex="x_0" value={start} onChange={setStart} min={0.01} max={0.99} step={0.01} />
-            <Slider label="Iterations per r" value={iterations} onChange={(v) => setIterations(Math.round(v))} min={250} max={3000} step={1} decimals={0} hint="Deep zooms need more." />
+            <Slider label="Iterations per r" value={iterations} onChange={(v) => setIterations(Math.round(v))} min={250} max={3000} step={1} decimals={0} />
             <Slider label="Iterates plotted" value={keep} onChange={(v) => setKeep(Math.round(v))} min={20} max={240} step={1} decimals={0} />
             <Slider label="Cobweb steps" value={cobSteps} onChange={(v) => setCobSteps(Math.round(v))} min={1} max={120} step={1} decimals={0} />
             <Toggle label="Fixed point, 2-cycle and r_k lines" checked={overlays} onChange={setOverlays} />

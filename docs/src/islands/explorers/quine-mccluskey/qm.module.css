@@ -1,18 +1,4 @@
-/* The Karnaugh map and the derivation fill the stage: map on the left, tables on the right, one column on phones. */
-
-.layout {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  gap: var(--space-5) var(--space-8);
-  align-items: start;
-  color: var(--stage-ink);
-}
-
-@container (max-width: 40rem) {
-  .layout {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
+/* One view at a time fills the stage: the map, the grouping table or the prime implicant chart. */
 
 /* The map starts below the values box. */
 .mapZone {
@@ -20,6 +6,7 @@
   gap: var(--space-2);
   justify-items: start;
   min-inline-size: 0;
+  color: var(--stage-ink);
   padding-block-start: calc(var(--space-2) + var(--hud-rows) * 1.625rem);
 }
 
@@ -30,19 +17,11 @@
   }
 }
 
-.hint {
-  max-inline-size: 22rem;
-  margin: 0;
-  color: var(--stage-ink-muted);
-  font-size: var(--text-xs);
-  line-height: var(--leading-snug);
-}
-
 .boards {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-4);
-  max-inline-size: 24rem;
+  max-inline-size: 36rem;
 }
 
 .board {
@@ -83,7 +62,7 @@
   position: relative;
   display: grid;
   place-items: center;
-  inline-size: clamp(2.75rem, 9cqi, 3.25rem);
+  inline-size: clamp(2.75rem, 11cqi, 4rem);
   aspect-ratio: 1;
   padding: 0;
   border: 1px solid var(--stage-edge);
@@ -153,11 +132,19 @@
   flex: 1;
 }
 
-/* The derivation: grouping table, then the prime implicant chart. */
+/* The grouping table sits beside the values box, not under it. */
 .derivation {
   display: grid;
   gap: var(--space-2);
   min-inline-size: 0;
+  color: var(--stage-ink);
+  margin-inline-start: 13.5rem;
+}
+
+@container (max-width: 40rem) {
+  .derivation {
+    margin-inline-start: 0;
+  }
 }
 
 .h4 {
@@ -231,7 +218,6 @@
 }
 
 .chartWrap {
-  grid-column: 1 / -1;
   display: grid;
   gap: var(--space-2);
   min-inline-size: 0;
@@ -317,9 +303,3 @@
   border-radius: 2px;
 }
 
-.phase {
-  margin: 0;
-  color: var(--stage-ink);
-  font-size: var(--text-sm);
-  font-variant-numeric: tabular-nums;
-}

@@ -222,7 +222,7 @@ export default function BuddhabrotExplorer(_props: ExplorerProps) {
       title={meta.title}
       summary={meta.summary}
       stage={
-        <Stage label="Buddhabrot orbit density, accumulating as samples arrive" aspect="1 / 1" narrowAspect="1 / 1" containerRef={stageRef} snapshotName="buddhabrot" overlay={progress.stage === 'hints' ? 'Finding hints…' : undefined}>
+        <Stage label="Buddhabrot orbit density, accumulating as samples arrive" aspect="1 / 1" narrowAspect="1 / 1" containerRef={stageRef} snapshotName="buddhabrot">
           <div className={styles.frame}>
             <canvas
               ref={canvasRef}
@@ -272,7 +272,7 @@ export default function BuddhabrotExplorer(_props: ExplorerProps) {
             onChange={(id) => applyPreset(PRESETS.find((p) => p.id === id)!)}
           />
           <PanelSection title="Parameters">
-            <Slider label="Samples" tex="N" value={samples} onChange={(v) => setSamples(Math.round(v))} min={20_000} max={50_000_000} step={1000} log decimals={0} hint="Raising it while running keeps what is drawn." />
+            <Slider label="Samples" tex="N" value={samples} onChange={(v) => setSamples(Math.round(v))} min={20_000} max={50_000_000} step={1000} log decimals={0} />
             <Select label="Colouring" value={mode} options={MODES} onChange={(v) => { touched(); setMode(v); }} />
             <Slider label={mode === 'rgb' ? 'Red band max' : 'Max iterations'} tex="n_R" value={red} onChange={(v) => { touched(); setRed(Math.round(v)); }} min={10} max={5000} step={1} log decimals={0} />
             {mode === 'rgb' && (
@@ -286,12 +286,10 @@ export default function BuddhabrotExplorer(_props: ExplorerProps) {
             <Select label="Map" value={formula} options={FORMULAS.map((f) => ({ value: f, label: f === 'chesnut' ? 'chesnut: z² + z + c' : f === 'mandelbrot' ? 'mandelbrot: z² + c' : 'rabbit: z³ + 2z² + c' }))} onChange={(v) => { touched(); setFormula(v); }} />
             <Slider label="Minimum iterations" tex="n_{\min}" value={min} onChange={(v) => { touched(); setMin(Math.round(v)); }} min={1} max={500} step={1} log decimals={0} hint="Orbits that escape sooner are not drawn." />
           </PanelSection>
-          <PanelSection title="Sampling" defaultOpen={false} summary={sampling === 'hints' ? `Hints, fuzz ${fuzz.toFixed(2)}` : 'Uniform'}>
+          <PanelSection title="Quality" defaultOpen={false} summary={`${sampling === 'hints' ? 'Hints' : 'Uniform'}, ${dim}²`}>
             <Select label="Sampling" value={sampling} options={SAMPLINGS} onChange={(v) => { touched(); setSampling(v); }} hint="Hints start near slowly escaping points." />
             <Slider label="Fuzz around a hint" value={fuzz} onChange={(v) => { touched(); setFuzz(v); }} min={0.01} max={2} step={0.01} unit="cells" decimals={2} disabled={sampling !== 'hints'} />
-          </PanelSection>
-          <PanelSection title="Image" defaultOpen={false} summary={`${dim}², ${tone === 'equalise' ? 'equalised' : 'square root'}`}>
-            <Select label="Resolution" value={dim} options={DIMS} onChange={(v) => setDim(Number(v))} hint="Changing it restarts the render." />
+            <Select label="Resolution" value={dim} options={DIMS} onChange={(v) => setDim(Number(v))} />
             <Select label="Tone" value={tone} options={TONES} onChange={setTone} />
             <ButtonRow>
               <Button size="sm" onClick={() => setSeed((s) => s + 1)}>

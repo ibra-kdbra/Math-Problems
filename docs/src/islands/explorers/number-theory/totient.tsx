@@ -104,7 +104,7 @@ export function useTotient(_active: boolean): ModeParts {
       <>
         <Presets label="Examples" items={EXAMPLES.map((e) => ({ id: e.id, label: `n = ${e.n}`, hint: e.hint }))} value={EXAMPLES.some((e) => e.n === n) ? String(n) : null} onChange={(id) => setN(Number(id))} />
         <PanelSection title="Number">
-          <Slider label="n" value={n} onChange={(v) => setN(Math.round(v))} min={1} max={PLOT_MAX} step={1} decimals={0} hint="Try primes, prime powers and products of two primes." />
+          <Slider label="n" value={n} onChange={(v) => setN(Math.round(v))} min={1} max={PLOT_MAX} step={1} decimals={0} />
         </PanelSection>
       </>
     ),

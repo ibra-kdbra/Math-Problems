@@ -954,14 +954,18 @@ test.describe('Quine-McCluskey explorer', () => {
     await expect(page.getByTestId('qm-essential')).toHaveText('3');
     await expect(page.getByTestId('qm-covers')).toHaveText('2');
     await expect(page.getByTestId('qm-sop')).toHaveText("f = A'B' + AD + B'C' + BC");
+    await openSection(page, 'Result');
     await page.getByRole('button', { name: 'Cover 2' }).click();
     await expect(page.getByTestId('qm-sop')).toHaveText("f = A'C + AD + B'C' + BC");
+    // The prime implicant chart is its own view.
+    await view(page, 'Cover').click();
     await expect(page.getByTestId('qm-chart')).toContainText('1--1');
   });
 
   test('stepping reveals the grouping table, then the primes, the chart and the cover', async ({ page }) => {
     await open(page, c);
     await page.getByRole('button', { name: 'Restart the derivation' }).click();
+    // Restarting shows the grouping table; the chart and the map follow when their steps come.
     await expect(page.getByTestId('qm-phase')).toContainText('Step 0 of 7');
     await expect(page.locator('table[data-column]')).toHaveCount(0);
     await page.getByRole('button', { name: 'Step the derivation forward' }).click();
@@ -970,6 +974,8 @@ test.describe('Quine-McCluskey explorer', () => {
     for (let i = 0; i < 6; i++) await page.getByRole('button', { name: 'Step the derivation forward' }).click();
     await expect(page.getByTestId('qm-phase')).toContainText('Step 7 of 7');
     await expect(page.getByTestId('qm-covers')).toHaveText('2');
+    // The last step ends on the map, where the cover is drawn.
+    await expect(page.locator('table[aria-label^="Karnaugh map"]').first()).toBeVisible();
   });
 
   test('clicking the Karnaugh map and typing terms change the minimum cover', async ({ page }) => {
@@ -1004,9 +1010,11 @@ test.describe('Quine-McCluskey explorer', () => {
     await page.setViewportSize({ width: 1280, height: 1400 });
     await open(page, c);
     await chip(page, /Five variables/).click();
+    await view(page, 'Grouping').click();
     const stage = page.getByTestId('kmap');
     const before = (await stage.boundingBox())!;
     await page.getByRole('button', { name: 'Show all' }).click();
+    await view(page, 'Grouping').click();
     const after = (await stage.boundingBox())!;
     expect(after.height).toBe(before.height);
     expect(await stage.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
@@ -1317,8 +1325,7 @@ test.describe('bat search explorer', () => {
     const swarms = page.getByRole('textbox', { name: 'Swarms, value' });
     await swarms.fill('2');
     await swarms.press('Enter');
-    await expect(page.getByRole('list', { name: 'Stage key' })).toContainText('Swarm 2');
-    await expect(page.getByRole('list', { name: 'Stage key' })).not.toContainText('Swarm 3');
+    await expect(page.getByRole('list', { name: 'Stage key' })).toContainText('2 swarms');
     await openSection(page, 'Archive');
     await page.getByRole('combobox', { name: 'Leader selection' }).selectOption('bfe');
     await expect(page.getByRole('slider', { name: 'BFE balance start' })).toBeEnabled();
@@ -1394,6 +1401,7 @@ test.describe('path planning explorer', () => {
   test('discs: add, select with the keyboard, move, resize and delete', async ({ page }) => {
     await open(page, c);
     await chip(page, 'Empty').click();
+    await openSection(page, 'Obstacles');
     await page.getByRole('button', { name: 'Add a disc' }).click();
     await expect(page.getByText('Disc 1 of 1')).toBeVisible();
     const x = page.getByRole('textbox', { name: 'Centre x, value' });
@@ -1415,6 +1423,7 @@ test.describe('path planning explorer', () => {
   test('a blocked start is reported, and dragging a disc over the path replans around it', async ({ page }) => {
     await open(page, c);
     await chip(page, 'Empty').click();
+    await openSection(page, 'Obstacles');
     await page.getByRole('button', { name: 'Add a disc' }).click();
     await page.getByRole('textbox', { name: 'Centre x, value' }).fill('3');
     await page.getByRole('textbox', { name: 'Centre x, value' }).press('Enter');

@@ -29,6 +29,7 @@ import {
 import algo from '../_algo/algo.module.css';
 import { Scroller } from '../_algo/Scroller';
 import { Segmented } from '../_algo/Segmented';
+import { ViewSwitch } from '../_shared/StageView';
 import { StageKey, type KeyItem } from '../_algo/StageKey';
 import { ramp } from '../_algo/ramp';
 import { useDrawn } from '../_algo/useDrawn';
@@ -78,9 +79,9 @@ const SCENARIO_CHIPS: Record<string, { label: string; hint: string }> = {
 
 const SPEC = { ink: '--stage-ink', muted: '--stage-ink-muted', edge: '--stage-edge', bg: '--stage-bg', grid: '--stage-grid', start: '--domain-3', goal: '--domain-2', t0: '--domain-1', t1: '--domain-5', path: '--color-accent', sel: '--domain-4' } as const;
 type Planner = 'birrt' | 'apf';
-const PLANNERS: readonly { value: Planner; label: string }[] = [
-  { value: 'birrt', label: 'Bi-RRT' },
-  { value: 'apf', label: 'Potential field' },
+const PLANNERS: readonly { id: Planner; label: string }[] = [
+  { id: 'birrt', label: 'Bi-RRT' },
+  { id: 'apf', label: 'Potential field' },
 ];
 const SHAPES: readonly { value: AttractiveShape; label: string }[] = [
   { value: 'conical', label: 'Conical: k ρ' },
@@ -509,7 +510,6 @@ export default function PathPlanningExplorer(_props: ExplorerProps) {
   const statusGood = planner === 'birrt' ? sample.found : sample.apfDone && apf.status === 'reached';
   const statusBad = planner === 'birrt' ? (sample.rrtDone && !sample.found) || startBlocked || goalBlocked : sample.apfDone && apf.status !== 'reached';
   const outcome = apf.status === 'reached' ? 'reached' : apf.status === 'local_minimum' ? 'local minimum' : apf.status === 'invalid' ? 'invalid' : 'step limit';
-  const finished = planner === 'birrt' ? sample.rrtDone : sample.apfDone;
 
   const hud: HudItem[] =
     planner === 'birrt'
@@ -538,22 +538,20 @@ export default function PathPlanningExplorer(_props: ExplorerProps) {
           { color: 'var(--domain-3)', mark: 'square', label: 'Low potential' },
         ];
 
-  const overlay = statusBad && planner === 'birrt' && (startBlocked || goalBlocked) ? <span aria-hidden="true">{rrt.message}</span> : finished && !playback.playing ? <span aria-hidden="true">Drag the discs, S and G to plan again.</span> : undefined;
-
   return (
     <ExplorerFrame
       title={meta.title}
       summary={meta.summary}
       actions={
-        <Segmented
+        <ViewSwitch
           label="Planner"
+          tone="panel"
+          items={PLANNERS}
           value={planner}
-          options={PLANNERS}
           onChange={(v) => {
             setPlanner(v);
             playback.setPlaying(!reduced);
           }}
-          tight
         />
       }
       formulas={
@@ -564,7 +562,7 @@ export default function PathPlanningExplorer(_props: ExplorerProps) {
         )
       }
       stage={
-        <Stage label="World with circular obstacles, start, goal and the planner's path" containerRef={stageRef} aspect="4 / 3" narrowAspect="4 / 5" snapshotName="path-planning" touch="capture" overlay={overlay}>
+        <Stage label="World with circular obstacles, start, goal and the planner's path" containerRef={stageRef} aspect="4 / 3" narrowAspect="4 / 5" snapshotName="path-planning" touch="capture">
           <canvas
             ref={(el) => {
               ref.current = el;
@@ -599,8 +597,8 @@ export default function PathPlanningExplorer(_props: ExplorerProps) {
           />
           {planner === 'birrt' ? (
             <PanelSection title="Bi-RRT">
-              <Slider label="Step size" tex="\alpha" value={rrtParams.step} onChange={(v) => setRrtParams((p) => ({ ...p, step: v }))} min={0.2} max={4} step={0.05} decimals={2} hint="Longest edge added by one EXTEND." />
-              <Slider label="Goal bias" value={rrtParams.goalBias} onChange={(v) => setRrtParams((p) => ({ ...p, goalBias: v }))} min={0} max={0.5} step={0.01} hint="Chance of sampling the other tree's root." />
+              <Slider label="Step size" tex="\alpha" value={rrtParams.step} onChange={(v) => setRrtParams((p) => ({ ...p, step: v }))} min={0.2} max={4} step={0.05} decimals={2} />
+              <Slider label="Goal bias" value={rrtParams.goalBias} onChange={(v) => setRrtParams((p) => ({ ...p, goalBias: v }))} min={0} max={0.5} step={0.01} />
               <Slider label="Iteration limit" value={rrtParams.maxIter} onChange={(v) => setRrtParams((p) => ({ ...p, maxIter: Math.round(v) }))} min={100} max={5000} step={50} decimals={0} />
               <Toggle label="Shortcut smoothing" checked={rrtParams.smooth} onChange={(v) => setRrtParams((p) => ({ ...p, smooth: v }))} />
               <ButtonRow>
@@ -623,7 +621,7 @@ export default function PathPlanningExplorer(_props: ExplorerProps) {
               </ButtonRow>
             </PanelSection>
           )}
-          <PanelSection title="Obstacles">
+          <PanelSection title="Obstacles" defaultOpen={false} summary={sel ? `disc ${selected! + 1} of ${scene.obstacles.length}` : `${scene.obstacles.length} ${scene.obstacles.length === 1 ? 'disc' : 'discs'}`}>
             <Segmented label="Pointer tool" value={tool} options={[{ value: 'move' as const, label: 'Move and resize' }, { value: 'add' as const, label: 'Click to add' }]} onChange={setTool} />
             <Slider label="New disc radius" value={newRadius} onChange={setNewRadius} min={0.5} max={6} step={0.1} decimals={1} />
             <ButtonRow>
@@ -650,8 +648,6 @@ export default function PathPlanningExplorer(_props: ExplorerProps) {
                 Reset world
               </Button>
             </ButtonRow>
-          </PanelSection>
-          <PanelSection title="Selected disc" summary={sel ? `${selected! + 1} of ${scene.obstacles.length}` : 'none'}>
             {sel ? (
               <>
                 <p className={algo.note}>

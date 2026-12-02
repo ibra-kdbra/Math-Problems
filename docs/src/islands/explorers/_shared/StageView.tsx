@@ -33,15 +33,17 @@ export interface ViewSwitchProps<T extends string> {
   onChange: (id: T) => void;
   /** 'stage' sits on the stage's surface (the floating dock); 'panel' on the frame's surface. Defaults to 'stage' inside the dock. */
   tone?: 'stage' | 'panel';
+  /** 'sm' is a small boxed group for a second switch in the frame header, beside a mode switch. */
+  size?: 'md' | 'sm';
   className?: string;
 }
 
 /** A segmented control (a group of toggle buttons): for the views of a stage, or the modes of an explorer. */
-export function ViewSwitch<T extends string>({ label, items, value, onChange, tone, className }: ViewSwitchProps<T>) {
+export function ViewSwitch<T extends string>({ label, items, value, onChange, tone, size, className }: ViewSwitchProps<T>) {
   const docked = useContext(DockContext);
   const kind = tone ?? (docked ? 'stage' : 'panel');
   return (
-    <div className={[styles.switch, className ?? ''].join(' ').trim()} data-tone={kind} role="group" aria-label={label}>
+    <div className={[styles.switch, className ?? ''].join(' ').trim()} data-tone={kind} data-size={size === 'sm' ? 'sm' : undefined} role="group" aria-label={label}>
       {items.map((item) => (
         <button key={item.id} type="button" aria-pressed={item.id === value} onClick={() => onChange(item.id)}>
           {item.label}
@@ -106,13 +108,15 @@ export interface StagePaneProps {
   className?: string;
   /** Marks the pane for tests. */
   testId?: string;
+  /** False when no transport floats at the bottom of the stage: the content then runs to the bottom edge. Default true. */
+  dock?: boolean;
 }
 
 /**
  * An HTML view filling the stage (a table, a diagram, a list): it scrolls inside the stage and keeps its
  * content clear of the HUD and the toolbar at the top and of the floating dock at the bottom.
  */
-export function StagePane({ label, children, hud = 0, center, onKeyDown, className, testId }: StagePaneProps) {
+export function StagePane({ label, children, hud = 0, center, onKeyDown, className, testId, dock = true }: StagePaneProps) {
   const [hudShown] = useStoredFlag(HUD_KEY, true);
   const items = hud > 0 && hudShown ? Math.min(4, hud) : 0;
   return (
@@ -123,6 +127,7 @@ export function StagePane({ label, children, hud = 0, center, onKeyDown, classNa
       tabIndex={0}
       data-hud={items || undefined}
       data-center={center || undefined}
+      data-nodock={dock ? undefined : ''}
       data-testid={testId}
       onKeyDown={onKeyDown}
     >

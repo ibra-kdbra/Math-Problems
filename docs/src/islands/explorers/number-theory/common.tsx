@@ -6,12 +6,12 @@ export const SUMMARY = 'Euclid’s algorithm, modular powers, the sieve of Erato
 
 export type ModeId = 'euclid' | 'power' | 'sieve' | 'totient' | 'circle';
 
-export const MODES: readonly { value: ModeId; label: string }[] = [
-  { value: 'euclid', label: 'Euclid' },
-  { value: 'power', label: 'Modular power' },
-  { value: 'sieve', label: 'Sieve' },
-  { value: 'totient', label: 'Euler’s phi' },
-  { value: 'circle', label: 'Times table' },
+export const MODES: readonly { id: ModeId; label: string }[] = [
+  { id: 'euclid', label: 'Euclid' },
+  { id: 'power', label: 'Modular power' },
+  { id: 'sieve', label: 'Sieve' },
+  { id: 'totient', label: 'Euler’s phi' },
+  { id: 'circle', label: 'Times table' },
 ];
 
 /** Everything one mode puts into the shared frame (the frame itself stays mounted when the mode changes). */

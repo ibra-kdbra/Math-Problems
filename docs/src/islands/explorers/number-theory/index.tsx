@@ -9,7 +9,7 @@
 import { Fragment, useState } from 'react';
 import { ExplorerFrame, type ExplorerMeta, type ExplorerProps } from '../../kit';
 import algo from '../_algo/algo.module.css';
-import { Segmented } from '../_algo/Segmented';
+import { ViewSwitch } from '../_shared/StageView';
 import { MODES, SUMMARY, TITLE, type ModeId } from './common';
 import { useCircle } from './circle';
 import { useEuclid } from './euclid';
@@ -32,7 +32,7 @@ export default function NumberTheoryExplorer(_props: ExplorerProps) {
     <ExplorerFrame
       title={TITLE}
       summary={SUMMARY}
-      actions={<Segmented label="Algorithm" value={mode} options={MODES} onChange={setMode} tight />}
+      actions={<ViewSwitch label="Algorithm" tone="panel" items={MODES} value={mode} onChange={setMode} />}
       stage={parts.stage}
       transport={parts.transport}
       hud={parts.hud}

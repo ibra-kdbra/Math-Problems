@@ -21,17 +21,16 @@ type View = 'logistic' | 'lorenz';
 export default function TheoriesVisualsExplorer(_props: ExplorerProps) {
   const [view, setView] = useState<View>('logistic');
   const switcher = (
-    <div className={shared.switcher}>
-      <Segmented
-        label="System"
-        value={view}
-        options={[
-          { value: 'logistic', label: 'Logistic map' },
-          { value: 'lorenz', label: 'Euler vs RK4' },
-        ]}
-        onChange={setView}
-      />
-    </div>
+    <Segmented
+      label="System"
+      hideLabel
+      value={view}
+      options={[
+        { value: 'logistic', label: 'Logistic' },
+        { value: 'lorenz', label: 'Euler vs RK4' },
+      ]}
+      onChange={setView}
+    />
   );
   return view === 'logistic' ? (
     <LogisticView switcher={switcher} title={meta.title} summary="Drag a rectangle to zoom, and move over the diagram to choose r and see its cobweb and Lyapunov exponent." />

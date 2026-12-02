@@ -1203,6 +1203,7 @@ test.describe('chaos equations explorer', () => {
     await code.fill('kn-kmo');
     await page.getByRole('button', { name: 'Load code' }).click();
     await expect(readout(page, 'Code')).toHaveText('KN_KMO');
+    await openSection(page, 'Sweep');
     await expect(page.getByRole('switch', { name: 'A new random equation after each sweep' })).toHaveAttribute('aria-checked', 'false');
     const before = readout(page, 'Code');
     await page.getByRole('button', { name: 'New random', exact: true }).click();
@@ -1224,6 +1225,7 @@ test.describe('chaos equations explorer', () => {
     expect(big.ink).toBeGreaterThan(base.ink);
     await page.getByRole('combobox', { name: 'Trails' }).selectOption('none');
     // time
+    await openSection(page, 'Sweep');
     await page.getByRole('textbox', { name: 'Time, value' }).fill('1.5');
     await page.getByRole('textbox', { name: 'Time, value' }).press('Enter');
     await expect.poll(async () => parseFloat((await readout(page, 'Time').textContent()) ?? '0')).toBeGreaterThan(1.49);
@@ -1310,6 +1312,7 @@ test.describe('chaos theory explorer', () => {
     await page.mouse.up();
     await expect.poll(label).not.toBe(before);
     expect(await label()).not.toContain('from 2.4');
+    await openSection(page, 'Window');
     await page.getByRole('button', { name: 'Reset the window' }).click();
     await expect.poll(label).toContain('from 2.4');
     // presets
@@ -1684,6 +1687,7 @@ test.describe('perlin noise lab', () => {
     await checkMode('ridged');
     await checkMode('turbulence');
     await checkMode('marble');
+    await openSection(page, 'Slice');
     await page.getByRole('combobox', { name: 'Dimension' }).selectOption('3d');
     await pause(page).catch(() => undefined);
     await page.getByRole('textbox', { name: 'Slice position, value' }).fill('0.75');
@@ -1719,6 +1723,7 @@ test.describe('perlin noise lab', () => {
       last = await pixels(page, MAIN);
     };
     await change('Octaves', '2');
+    await openSection(page, 'Detail');
     await change('Persistence', '0.8');
     await change('Lacunarity', '3');
     await change('Frequency', '20');
@@ -1829,6 +1834,7 @@ test.describe('leaphi explorer', () => {
     await open(page, 'leaphi');
     await pause(page);
     await expect(readout(page, 'Leaves')).toContainText('of 32');
+    await openSection(page, 'Plant');
     const leaves = page.getByRole('textbox', { name: 'Number of leaves, value' });
     await leaves.fill('10');
     await leaves.press('Enter');
@@ -1851,12 +1857,14 @@ test.describe('leaphi explorer', () => {
   test('leaf shape, triangles and control points change the drawing; the editor shows a leaf with its curves', async ({ page }) => {
     await open(page, 'leaphi');
     await pause(page);
+    await openSection(page, 'Plant');
     const time = page.getByRole('textbox', { name: 'Growth time, value' });
     await time.fill('20');
     await time.press('Enter');
     await openSection(page, 'Leaf shape');
     const editor = '[data-explorer-frame] canvas[aria-label^="A single leaf"]';
-    expect(await canvasHasInk(page, editor, 300)).toBe(true);
+    // The editor draws once its section has opened.
+    await expect.poll(() => canvasHasInk(page, editor, 300)).toBe(true);
     const base = await pixels(page, MAIN);
     const width = page.getByRole('textbox', { name: 'Width of the leaf, value' });
     await width.fill('1.1');

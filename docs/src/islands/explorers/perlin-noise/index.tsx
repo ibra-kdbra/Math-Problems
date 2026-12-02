@@ -53,7 +53,6 @@ const PRESETS: Preset[] = [
   { id: 'terrain', name: 'Terrain', note: 'fBm with the terrain palette and hill shading.', s: { mode: 'terrain', frequency: 6, octaves: 8, shade: true }, seed: 12345 },
   { id: 'marble', name: 'Marble', note: 'Sine stripes bent by turbulence.', s: { mode: 'marble', frequency: 4, octaves: 6 }, seed: 12345 },
   { id: 'ridged', name: 'Ridges', note: 'Sharp crests along the zero set of the noise.', s: { mode: 'ridged', frequency: 5, octaves: 7 }, seed: 12345 },
-  { id: 'fire', name: 'Turbulence', note: 'Sum of |noise|: creased, billowy flames.', s: { mode: 'turbulence', frequency: 5, octaves: 7 }, seed: 12345 },
   { id: 'tile', name: 'Tileable', note: 'A wrapped lattice: the 2 × 2 preview shows no seams.', s: { mode: 'terrain', frequency: 4, octaves: 6, tile: true }, seed: 12345 },
   { id: 'slice', name: '3D slice', note: 'A plane through 3D noise; z advances with time.', s: { mode: 'fbm', frequency: 5, octaves: 5, slice: true }, palette: 'ocean', seed: 12345 },
 ];
@@ -315,16 +314,20 @@ export default function PerlinExplorer(_props: ExplorerProps) {
           <Presets label="Presets" items={PRESETS.map(({ id, name, note }) => ({ id, label: name, hint: note }))} value={preset} onChange={applyPreset} />
           <PanelSection title="Noise">
             <Select label="Mode" value={settings.mode} options={MODES.map((m) => ({ value: m, label: m }))} onChange={(m: Mode) => set('mode')(m)} />
-            <Select label="Dimension" value={settings.slice ? '3d' : '2d'} options={[{ value: '2d', label: '2D noise' }, { value: '3d', label: 'Slice of 3D noise' }]} onChange={(v) => { set('slice')(v === '3d'); setAnimate(v === '3d'); }} hint={settings.tile && settings.slice ? 'Tileable noise is 2D; the slice is ignored.' : undefined} />
-            <Slider label="Frequency" value={settings.frequency} onChange={set('frequency')} min={1} max={64} step={0.5} log decimals={1} unit="cells across" hint={settings.tile ? 'Rounded to whole cells so the image tiles.' : undefined} />
+            <Slider label="Frequency" value={settings.frequency} onChange={set('frequency')} min={1} max={64} step={0.5} log decimals={1} unit="cells across" />
             <Slider label="Octaves" value={settings.octaves} onChange={(v) => set('octaves')(Math.round(v))} min={1} max={MAX_OCTAVES} step={1} decimals={0} />
+          </PanelSection>
+          <PanelSection title="Detail" defaultOpen={false} summary={`a ${settings.persistence.toFixed(2)}, ℓ ${settings.lacunarity.toFixed(2)}`}>
             <Slider label="Persistence" tex="a" value={settings.persistence} onChange={set('persistence')} min={0.1} max={0.9} step={0.01} />
-            <Slider label="Lacunarity" tex="\ell" value={settings.lacunarity} onChange={set('lacunarity')} min={1.5} max={4} step={0.05} decimals={2} hint={settings.tile ? 'Rounded to an integer when tiling.' : undefined} />
+            <Slider label="Lacunarity" tex="\ell" value={settings.lacunarity} onChange={set('lacunarity')} min={1.5} max={4} step={0.05} decimals={2} />
+          </PanelSection>
+          <PanelSection title="Slice" defaultOpen={false} summary={settings.slice ? `3D, z = ${zShown.toFixed(1)}` : '2D'}>
+            <Select label="Dimension" value={settings.slice ? '3d' : '2d'} options={[{ value: '2d', label: '2D noise' }, { value: '3d', label: 'Slice of 3D noise' }]} onChange={(v) => { set('slice')(v === '3d'); setAnimate(v === '3d'); }} />
             {settings.slice && <Slider label="Slice position" tex="z" value={zShown} onChange={(v) => { zRef.current = v; setZShown(v); set('z')(v); }} min={0} max={32} step={0.01} />}
             {settings.slice && <Toggle label="Animate z" checked={animate} onChange={setAnimate} />}
           </PanelSection>
           <PanelSection title="Seed" defaultOpen={false} summary={reference ? 'reference' : String(seed)}>
-            <Slider label="Seed" value={seed} onChange={(v) => { setPreset(null); setSeed(Math.round(v)); }} min={0} max={99999} step={1} decimals={0} disabled={reference} hint={`First permutation entries: ${tableHead}`} />
+            <Slider label="Seed" value={seed} onChange={(v) => { setPreset(null); setSeed(Math.round(v)); }} min={0} max={99999} step={1} decimals={0} disabled={reference} />
             <Toggle label="Use Perlin's reference permutation" checked={reference} onChange={(v) => { setPreset(null); setReference(v); }} />
             <ButtonRow>
               <Button size="sm" onClick={() => { setPreset(null); setReference(false); setSeed(Math.floor(Math.random() * 100000)); }}>
@@ -337,7 +340,7 @@ export default function PerlinExplorer(_props: ExplorerProps) {
             <div aria-hidden="true" className={shared.ramp} style={{ background: swatch }} />
             <Toggle label="Hill shading" checked={settings.shade} onChange={set('shade')} />
             <Toggle label="Seamless tiling" checked={settings.tile} onChange={(v) => { set('tile')(v); setPreview(v); }} />
-            <Toggle label="2 x 2 tiling preview" checked={preview} onChange={setPreview} hint="Four copies side by side, so a seam shows." />
+            <Toggle label="2 x 2 tiling preview" checked={preview} onChange={setPreview} />
           </PanelSection>
         </>
       }
@@ -346,6 +349,7 @@ export default function PerlinExplorer(_props: ExplorerProps) {
           <Readouts label="Value under the pointer">
             <Readout label="Position" value={`(${values.x.toFixed(3)}, ${values.y.toFixed(3)}${settings.slice ? `, ${zShown.toFixed(2)}` : ''})`} note={`lattice cell ${values.cell[0]}, ${values.cell[1]}`} />
             <Readout label="Octaves" value={octaves.length} decimals={0} note={`amplitude sum ${amplitudeSum.toFixed(3)}`} />
+            <Readout label="Permutation" value={tableHead} note="first entries of the table, in hex" />
           </Readouts>
           <figure className={shared.chartBlock}>
             <figcaption className={shared.chartTitle}>The row under the pointer: each octave (faint) and their sum</figcaption>

@@ -1,9 +1,9 @@
-/* The solution and the sparsity pattern: side by side on wide stages, one at a time on phones. */
+/* One picture at a time: the solution heat map, or the sparsity pattern. */
 .split {
   position: absolute;
   inset: 0;
   display: grid;
-  grid-template-columns: 1.2fr 1fr;
+  grid-template-columns: 1fr;
   padding-block-end: 4.75rem;
 }
 
@@ -14,22 +14,13 @@
   block-size: 100%;
 }
 
-.split[data-view='pattern'] {
-  grid-template-columns: 1fr;
-}
-
+.split > canvas:last-child,
 .split[data-view='pattern'] > canvas:first-child {
   display: none;
 }
 
-@container (max-width: 36rem) {
-  .split {
-    grid-template-columns: 1fr;
-  }
-
-  .split[data-view='solution'] > canvas:last-child {
-    display: none;
-  }
+.split[data-view='pattern'] > canvas:last-child {
+  display: block;
 }
 
 /* The convergence chart covers the canvases, clear of the values box, the toolbar and the transport. */

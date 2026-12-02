@@ -27,7 +27,6 @@ import {
 } from '../../kit';
 import { Segmented } from '../_dynamics/Segmented';
 import shared from '../_dynamics/shared.module.css';
-import { useCoarsePointer } from '../_dynamics/useCoarsePointer';
 import { NO_WEBGL, useGL2 } from '../_dynamics/useGL2';
 import { MatrixEditor, type ClickMode } from '../particle-life/MatrixEditor';
 import { PhysarumGPU } from './gpu';
@@ -35,7 +34,6 @@ import {
   CpuWorld,
   MAX_SPECIES,
   PALETTE_NAMES,
-  PRESETS,
   TONES,
   fromPreset,
   namedPalette,
@@ -58,19 +56,15 @@ export const meta: ExplorerMeta = {
 
 const HINTS: Record<string, string> = {
   bloom: 'A disc of two species, one chasing the other.',
-  cool: 'Fine, curling filaments in cool blues.',
-  cyclones: 'Huge interlocking swirls from three repelling species.',
-  'dot-grid': 'A nearly regular lattice of dots in two colours.',
-  dunes: 'Broad streams that flow around each other.',
-  maze: 'One species with wide sensors: a labyrinth.',
   network: 'One species: a fine polygonal transport network.',
   spots: 'One species whose network breaks into dots.',
   tangle: 'Four repelling species: a dense tangle.',
-  untitled: 'A blue species chasing a gold one that flees.',
-  veins: 'One species: large smooth cells.',
   weave: 'Three species in a cycle: repelled by the next, drawn to the previous.',
   whirlpools: 'Two repelling species: concentric rings and swirls.',
 };
+
+/** Six presets that show the range: one species, two species, then three or more. */
+const SHOWN = ['network', 'spots', 'bloom', 'whirlpools', 'weave', 'tangle'] as const;
 
 const SIDES = [192, 256, 384, 512] as const;
 const SETTLE_STEPS = 140;
@@ -310,18 +304,8 @@ export default function PhysarumExplorer(_props: ExplorerProps) {
     const [lo, hi] = speciesRange(i, k, agents);
     return steadyMean(s.decay, hi - lo, model.side * model.side);
   });
-  const coarse = useCoarsePointer();
   const brushLabel = brush === 'paint' ? 'Paint' : brush === 'erase' ? 'Erase' : 'Off';
-  const overlay =
-    status === 'unsupported' || status === 'failed'
-      ? NO_WEBGL
-      : settling
-        ? 'Growing the network…'
-        : !playback.playing
-          ? 'Paused'
-          : coarse && brush !== 'off'
-            ? 'Drag to paint trail. Scroll from outside the picture.'
-            : undefined;
+  const overlay = status === 'unsupported' || status === 'failed' ? NO_WEBGL : undefined;
 
   return (
     <ExplorerFrame
@@ -380,7 +364,7 @@ export default function PhysarumExplorer(_props: ExplorerProps) {
         <>
           <Presets
             label="Presets"
-            items={PRESETS.map((p) => ({ id: p.id, label: p.id, hint: HINTS[p.id] ?? p.description }))}
+            items={SHOWN.map((id) => ({ id, label: id, hint: HINTS[id] ?? '' }))}
             value={presetId}
             onChange={pickPreset}
           />
@@ -414,7 +398,7 @@ export default function PhysarumExplorer(_props: ExplorerProps) {
             />
           </PanelSection>
           <PanelSection title="World" defaultOpen={false} summary={`${side} × ${side}`}>
-            <Select label="Grid size" value={side} options={SIDES.map((s) => ({ value: s, label: `${s} × ${s} cells, ${((4 * s * s) / 1000).toFixed(0)}k agents` }))} onChange={changeSide} hint="Smaller is faster on weak graphics hardware." />
+            <Select label="Grid size" value={side} options={SIDES.map((s) => ({ value: s, label: `${s} × ${s} cells, ${((4 * s * s) / 1000).toFixed(0)}k agents` }))} onChange={changeSide} />
             <Select label="Random attraction table" value={table} options={[{ value: 'uniform', label: 'Uniform: 1 on the diagonal, [-1, 0.25] elsewhere' }, { value: 'gaussian', label: 'Gaussian: N(1, 0.25) and N(-1, 0.25)' }]} onChange={setTable} />
             <ButtonRow>
               <Button size="sm" variant="primary" onClick={newRandom} aria-keyshortcuts="N">

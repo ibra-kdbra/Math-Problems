@@ -13,14 +13,13 @@ export interface Place {
   iterations: number;
 }
 
-/** Places from the projects' READMEs and well-known landmarks of the set. */
+/** Six places: the projects' READMEs and well-known landmarks of the set. */
 export const PLACES: Place[] = [
   { id: 'whole', name: 'The whole set', note: 'Centre −0.75, radius 1.5, as the Python explorer opens.', view: { cx: -0.75, cy: 0, r: 1.5 }, iterations: 200 },
   { id: 'seahorse', name: 'Seahorse valley', note: 'Between the main cardioid and the period-2 disc.', view: { cx: -0.7436, cy: 0.1318, r: 0.003 }, iterations: 800 },
   { id: 'spiral', name: 'Spirals', note: 'The README example, radius 0.001, 1500 iterations.', view: { cx: -0.74329, cy: 0.13125, r: 0.001 }, iterations: 1500 },
   { id: 'island', name: 'Period-3 island', note: 'A small copy of the set on the real axis.', view: { cx: -1.7548776662466927, cy: 0, r: 0.012 }, iterations: 500 },
   { id: 'elephant', name: 'Elephant valley', note: 'The cusp of the cardioid at 1/4.', view: { cx: 0.2735, cy: 0.0062, r: 0.012 }, iterations: 600 },
-  { id: 'deep', name: 'Deep spiral', note: 'Radius 4×10⁻¹²: sharp only thanks to the reference orbit.', view: { cx: -0.7436438870371587, cy: 0.13182590420531198, r: 4e-12 }, iterations: 4000 },
   { id: 'misiurewicz', name: 'The point i', note: 'A dendrite tip whose filaments repeat at every scale.', view: { cx: 0, cy: 1, r: 2e-9 }, iterations: 400 },
 ];
 

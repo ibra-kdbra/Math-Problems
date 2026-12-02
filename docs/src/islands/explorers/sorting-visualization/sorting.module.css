@@ -20,35 +20,20 @@
   padding-block: var(--space-2);
 }
 
-/* The growth view: a segmented choice beside the values box, then the chart. */
+/* The growth view: the chart fills the stage. */
 .growth {
   --hud-rows: 2;
   position: absolute;
   inset: 0;
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   gap: var(--space-2);
-  padding: var(--space-2) var(--space-4) 5.25rem;
+  padding: calc(3.25rem + var(--hud-rows) * 1.75rem) var(--space-4) 5.25rem;
   background: var(--stage-bg);
-}
-
-.growthBar {
-  min-inline-size: 0;
-  margin-inline: 13.5rem 7rem;
 }
 
 .growthChart {
   min-block-size: 0;
-}
-
-@container (max-width: 40rem) {
-  .growth {
-    padding-block-start: calc(3.25rem + var(--hud-rows) * 1.75rem);
-  }
-
-  .growthBar {
-    margin-inline: 0;
-  }
 }
 
 @container explorer (max-width: 34rem) {

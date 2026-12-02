@@ -4,6 +4,7 @@
  * point and the zoom box, drag / wheel / pinch / keyboard navigation with smooth animated zooming, a
  * history of views, and a linked Julia-set mini view for the point under the pointer.
  */
+import { createPortal } from 'react-dom';
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
 import { SERIES, Stage, useAnimationLoop, useReducedMotion, useSampler, useThemeColors } from '../../kit';
 import { AdaptiveScale, backingSize } from '../_gl/gl';
@@ -85,6 +86,8 @@ export interface MandelViewerProps {
   dragMode?: DragMode;
   showOrbit?: boolean;
   showJulia?: boolean;
+  /** The panel element that holds the Julia set of the point under the pointer. */
+  juliaHost?: HTMLElement | null;
   /** Keys the viewer does not use itself (iteration limit, colours ...); return true when handled. */
   onKey?: (e: ReactKeyboardEvent<HTMLCanvasElement>) => boolean;
   onHistory?: (state: HistoryState) => void;
@@ -100,7 +103,7 @@ const MINI_SIZE = 150;
 const sameView = (a: View, b: View) => Math.abs(a.cx - b.cx) < a.r * 1e-3 && Math.abs(a.cy - b.cy) < a.r * 1e-3 && Math.abs(Math.log(a.r / b.r)) < 1e-3;
 
 export function MandelViewer(props: MandelViewerProps) {
-  const { handle, label, snapshotName, home, mode, palette, maxIter, samples = 1, dragMode = 'pan', showJulia = true, onKey, aspect = '4 / 3' } = props;
+  const { handle, label, snapshotName, home, mode, palette, maxIter, samples = 1, dragMode = 'pan', showJulia = true, juliaHost = null, onKey, aspect = '4 / 3' } = props;
   const stageRef = useRef<HTMLDivElement | null>(null);
   const stackRef = useRef<HTMLDivElement | null>(null);
   const glCanvas = useRef<HTMLCanvasElement | null>(null);
@@ -109,12 +112,6 @@ export function MandelViewer(props: MandelViewerProps) {
   const engine = useRef<MandelGL | null>(null);
   const miniImage = useRef<ImageData | null>(null);
   const [failed, setFailed] = useState(false);
-  const [hinted, setHinted] = useState(false);
-  // The hint goes at the first gesture, or after a few seconds.
-  useEffect(() => {
-    const id = window.setTimeout(() => setHinted(true), 8000);
-    return () => window.clearTimeout(id);
-  }, []);
   const reduced = useReducedMotion();
   const theme = useThemeColors(THEME);
   const themeRef = useRef(theme);
@@ -524,7 +521,6 @@ export function MandelViewer(props: MandelViewerProps) {
 
   const onPointerDown = (e: ReactPointerEvent<HTMLCanvasElement>) => {
     if (e.button !== 0 && e.pointerType === 'mouse') return;
-    setHinted(true);
     e.currentTarget.setPointerCapture(e.pointerId);
     const p = localPoint(e);
     pointers.current.set(e.pointerId, p);
@@ -628,8 +624,7 @@ export function MandelViewer(props: MandelViewerProps) {
     if (!el) return;
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
-      setHinted(true);
-      const rect = el.getBoundingClientRect();
+        const rect = el.getBoundingClientRect();
       const delta = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY;
       zoomGoal(Math.exp(-delta * (e.ctrlKey ? 0.01 : 0.0018)), e.clientX - rect.left, e.clientY - rect.top);
     };
@@ -674,6 +669,27 @@ export function MandelViewer(props: MandelViewerProps) {
   // ---- readouts on the stage -------------------------------------------------------------------------
   const hoverText = useSampler(() => (hover.current ? `${formatCoordinate(hover.current[0], view.current.r)} ${hover.current[1] < 0 ? '−' : '+'} ${formatCoordinate(Math.abs(hover.current[1]), view.current.r)}i` : 'Hover or tap a point'), { hz: 6, active: !failed });
 
+  // The Julia set of the point under the pointer lives in the panel (the explorer passes the element), never over the picture.
+  const julia = (
+    <figure className={styles.mini} data-testid="julia-mini">
+      <canvas
+        ref={(el) => {
+          miniCanvas.current = el;
+          if (el) miniDirty.current = true;
+        }}
+        className={styles.miniCanvas}
+        width={MINI_SIZE}
+        height={MINI_SIZE}
+        role="img"
+        aria-label="Julia set for the point under the pointer"
+      />
+      <figcaption className={styles.miniCaption}>
+        <span>Julia set for c</span>
+        <span className={styles.miniC}>{hoverText}</span>
+      </figcaption>
+    </figure>
+  );
+
   if (failed) {
     return (
       <Stage label={label} aspect={aspect} narrowAspect="1 / 1" containerRef={stageRef} snapshot={false} fullscreen={false}>
@@ -690,14 +706,6 @@ export function MandelViewer(props: MandelViewerProps) {
       containerRef={stageRef}
       snapshotName={snapshotName}
       touch="capture"
-      overlay={
-        hinted ? undefined : (
-          <>
-            <span className={styles.hintMouse}>Drag to move · scroll to zoom</span>
-            <span className={styles.hintTouch}>Drag to move, pinch to zoom. Full screen gives more room.</span>
-          </>
-        )
-      }
     >
       <div ref={stackRef} className={styles.stack}>
         <canvas ref={glCanvas} className={styles.gl} aria-hidden="true" data-mandel-gl />
@@ -718,16 +726,8 @@ export function MandelViewer(props: MandelViewerProps) {
           onDoubleClick={onDoubleClick}
           onKeyDown={onKeyDown}
         />
-        {showJulia && (
-          <figure className={styles.mini} data-testid="julia-mini">
-            <canvas ref={miniCanvas} className={styles.miniCanvas} width={MINI_SIZE} height={MINI_SIZE} role="img" aria-label="Julia set for the point under the pointer" />
-            <figcaption className={styles.miniCaption}>
-              <span>Julia set for c</span>
-              <span className={styles.miniC}>{hoverText}</span>
-            </figcaption>
-          </figure>
-        )}
       </div>
+      {showJulia && juliaHost && createPortal(julia, juliaHost)}
     </Stage>
   );
 }

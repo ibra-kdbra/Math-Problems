@@ -1,9 +1,9 @@
-/* Decision and objective space: side by side on wide stages, one at a time on phones. */
+/* One space at a time: the objective space (first canvas) or the decision space (second). */
 .split {
   position: absolute;
   inset: 0;
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1fr;
   padding-block-end: 4.75rem;
 }
 
@@ -14,22 +14,9 @@
   block-size: 100%;
 }
 
-.split[data-view='decision'] {
-  grid-template-columns: 1fr;
-}
-
-.split[data-view='decision'] > canvas:last-child {
+.split:not([data-view='decision']) > canvas:last-child,
+.split[data-view='decision'] > canvas:first-child {
   display: none;
-}
-
-@container (max-width: 36rem) {
-  .split {
-    grid-template-columns: 1fr;
-  }
-
-  .split[data-view='spaces'] > canvas:first-child {
-    display: none;
-  }
 }
 
 /* The two convergence charts cover the canvases, clear of the values box, the toolbar and the transport. */

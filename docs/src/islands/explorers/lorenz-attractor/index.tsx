@@ -384,7 +384,10 @@ export default function LorenzExplorer(_props: ExplorerProps) {
       legend={
         <Legend
           label="Trajectories"
-          items={series.map((i) => ({ color: `var(${SERIES[i]})`, label: i === 0 ? 'Trajectory 1 (reference)' : `Trajectory ${i + 1}` }))}
+          items={[
+            ...series.slice(0, 4).map((i) => ({ color: `var(${SERIES[i]})`, label: i === 0 ? 'Trajectory 1 (reference)' : `Trajectory ${i + 1}` })),
+            ...(count > 4 ? [{ color: 'var(--color-fg-muted)', label: `and ${count - 4} more` }] : []),
+          ]}
         />
       }
       controls={

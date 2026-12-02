@@ -82,21 +82,23 @@ function RoundDiagram({ round, trail, target, index, narrow }: { round: number; 
   return (
     <svg className={styles.svg} width={vbW} height={vbH} viewBox={`0 0 ${vbW} ${vbH}`} data-stage-surface>
       <text className={styles.title} x={24} y={18}>
-        Round {round} of the trail (filled = division value 1)
+        Round {round} of the trail
       </text>
       <StateGrid x={gx[0]!} y={gy[0]!} vector={r.before} title="Before the round" labels />
       <StateGrid x={gx[1]!} y={gy[1]!} vector={r.afterSubCells} title="After SubCells" />
       <StateGrid x={gx[2]!} y={gy[2]!} vector={r.afterShuffle} title="After the shuffle" labels={narrow} />
       {[0, 1, 2, 3].map((i) => {
-        const sx = gx[0]! + GRID + (gap - 30) / 2;
+        const sx = gx[0]! + GRID + (gap - 36) / 2;
         return (
           <g key={i}>
             <line className={styles.edge} style={{ strokeOpacity: 0.5 }} x1={gx[0]! + GRID + 2} x2={sx} y1={nodeY(gy[0]!, i)} y2={nodeY(gy[0]!, i)} />
-            <rect className={styles.sbox} x={sx} y={nodeY(gy[0]!, i) - 10} width={30} height={20} />
-            <text className={styles.note} x={sx + 15} y={nodeY(gy[0]!, i) + 4} textAnchor="middle">
-              S
+            <rect className={styles.sbox} x={sx} y={nodeY(gy[0]!, i) - 10} width={36} height={20} />
+            <text className={styles.note} x={sx + 18} y={nodeY(gy[0]!, i) + 4} textAnchor="middle">
+              {hex(nibble(r.before, i))}
+              {'→'}
+              {hex(nibble(r.afterSubCells, i))}
             </text>
-            <line className={styles.edge} style={{ strokeOpacity: 0.5 }} x1={sx + 30} x2={gx[1]! - 2} y1={nodeY(gy[0]!, i)} y2={nodeY(gy[0]!, i)} />
+            <line className={styles.edge} style={{ strokeOpacity: 0.5 }} x1={sx + 36} x2={gx[1]! - 2} y1={nodeY(gy[0]!, i)} y2={nodeY(gy[0]!, i)} />
           </g>
         );
       })}
@@ -107,7 +109,7 @@ function RoundDiagram({ round, trail, target, index, narrow }: { round: number; 
         </text>
       )}
       <text className={styles.title} x={24} y={y2 - 14}>
-        {narrow ? 'MixColumn: copies, then XORs' : 'MixColumn: every input is copied to the other 3 rows (at most one copy per output), then XORed'}
+        MixColumn: copy, then XOR
       </text>
       {[0, 1, 2, 3].map((k) => {
         const x0 = sliceX0 + k * sliceStep;
@@ -139,10 +141,11 @@ function RoundDiagram({ round, trail, target, index, narrow }: { round: number; 
 
 const HEAT = (n: number) => `color-mix(in srgb, var(--domain-3) ${Math.round((n / 16) * 62)}%, var(--color-surface))`;
 
-type View = 'trail' | 'bits' | 'check' | 'rules';
+type View = 'trail' | 'bits' | 'scan' | 'check' | 'rules';
 const VIEWS = [
   { id: 'trail', label: 'Trail' },
   { id: 'bits', label: 'Bits' },
+  { id: 'scan', label: 'Scan' },
   { id: 'check', label: 'Check' },
   { id: 'rules', label: 'Rules' },
 ] as const;
@@ -245,34 +248,24 @@ export default function SolvatoreExplorer(_props: ExplorerProps) {
     <ExplorerFrame
       title={meta.title}
       summary={meta.summary}
+      actions={<ViewSwitch label="View" tone="panel" items={VIEWS} value={view} onChange={setView} />}
       stage={
         <Stage label="A division trail through one round of the toy cipher" containerRef={stageRef} aspect="4 / 3" narrowAspect="4 / 5" snapshotName="division-trail" snapshot={view === 'trail'}>
           {view === 'trail' && (
             <StagePane label="A division trail through one round" hud={2} center>
-              {status}
               {trail && round ? (
-                <>
-                  <ul className={styles.sboxList} aria-label="The S-box on each cell in this round">
-                    {[0, 1, 2, 3].map((i) => (
-                      <li key={i}>
-                        S-box, cell {i}: {hex(nibble(round.before, i))} {'→'} {hex(nibble(round.afterSubCells, i))}
-                      </li>
-                    ))}
-                  </ul>
-                  <RoundDiagram round={index + 1} trail={trail} target={target} index={index} narrow={narrow} />
-                </>
+                <RoundDiagram round={index + 1} trail={trail} target={target} index={index} narrow={narrow} />
               ) : (
                 <p className={styles.small}>
-                  Output bit {target} is balanced after {rounds} rounds: no division trail from the input vector reaches the unit vector e<sub>{target}</sub>, so its XOR over all inputs is 0 whatever the key. Choose another output bit in the Bits view to see a trail.
+                  Output bit {target} is balanced after {rounds} rounds: no trail reaches it.
                 </p>
               )}
             </StagePane>
           )}
           {view === 'bits' && (
-            <StagePane label="The output bits and the scan" hud={2}>
-              {status}
+            <StagePane label="The output bits" hud={2} dock={false}>
               <section className={styles.block} aria-label="Output bits">
-                <p className={styles.blockTitle}>Output bits after {rounds} rounds. Green: balanced. Red: a division trail exists. Select one to see its trail.</p>
+                <p className={styles.blockTitle}>Output bits after {rounds} rounds</p>
                 <div className={styles.outGrid} role="group" aria-label="Output bits">
                   {Array.from({ length: 16 }, (_, p) => (
                     <button
@@ -292,32 +285,13 @@ export default function SolvatoreExplorer(_props: ExplorerProps) {
                     </button>
                   ))}
                 </div>
-                <p className={styles.small}>Bit p of cell c is bit number 4c + p, least significant first; cell 0 is the least significant nibble.</p>
               </section>
-              <section className={styles.block} aria-label="Balanced bits per round">
-                <p className={styles.blockTitle}>Balanced output bits against the number of rounds, for these constant bits</p>
-                <svg className={styles.chart} width={380} height={112} viewBox="0 0 380 112" role="img" aria-label={`Balanced bits after 1 to ${MAX_ROUNDS} rounds: ${Array.from({ length: MAX_ROUNDS }, (_, i) => result.balanced[i + 1]?.filter(Boolean).length ?? '').join(', ')}`}>
-                  {Array.from({ length: Math.min(MAX_ROUNDS, rounds) }, (_, i) => {
-                    const n = result.balanced[i + 1]!.filter(Boolean).length;
-                    return (
-                      <g key={i}>
-                        <rect className={styles.chartBar} data-current={i + 1 === rounds || undefined} x={20 + i * 42} y={80 - (n / 16) * 56} width={30} height={(n / 16) * 56 || 1} rx={2} />
-                        <text x={35 + i * 42} y={74 - (n / 16) * 56} textAnchor="middle">
-                          {n}
-                        </text>
-                        <text x={35 + i * 42} y={100} textAnchor="middle">
-                          {i + 1}
-                        </text>
-                      </g>
-                    );
-                  })}
-                  <text x={376} y={100} textAnchor="end">
-                    rounds
-                  </text>
-                </svg>
-              </section>
+            </StagePane>
+          )}
+          {view === 'scan' && (
+            <StagePane label="The scan of single constant bits" hud={2} dock={false}>
               <section className={styles.block} aria-label="Scan of single constant bits">
-                <p className={styles.blockTitle}>Scan: balanced output bits for every single constant bit (rows: rounds)</p>
+                <p className={styles.blockTitle}>Balanced output bits for every single constant bit (rows: rounds)</p>
                 <ButtonRow>
                   <Button size="sm" onClick={runScan} disabled={scanning}>
                     {scanning ? 'Scanning\u2026' : 'Scan 16 bits, 1 to 5 rounds'}
@@ -355,10 +329,9 @@ export default function SolvatoreExplorer(_props: ExplorerProps) {
             </StagePane>
           )}
           {view === 'check' && (
-            <StagePane label="The check by encryption" hud={2}>
-              {status}
+            <StagePane label="The check by encryption" hud={2} dock={false}>
               <section className={styles.block} aria-label="Check by encryption">
-                <p className={styles.blockTitle}>XOR the outputs over all {(2 ** (16 - constBits.length)).toLocaleString('en-GB')} inputs, for 12 random keys</p>
+                <p className={styles.blockTitle}>XOR over all {(2 ** (16 - constBits.length)).toLocaleString('en-GB')} inputs, 12 random keys</p>
                 <ButtonRow>
                   <Button size="sm" onClick={runCheck}>
                     Run the check
@@ -386,16 +359,15 @@ export default function SolvatoreExplorer(_props: ExplorerProps) {
                         ))}
                       </tbody>
                     </table>
-                    <p className={styles.small}>A bit the model calls balanced must give 0 for every key; an unbalanced one gives 0 for about half of the keys, or for all when the cancellation is invisible to the two-subset rules.</p>
                   </>
                 )}
               </section>
             </StagePane>
           )}
           {view === 'rules' && (
-            <StagePane label="The rules of the division property" hud={2}>
+            <StagePane label="The rules of the division property" hud={2} dock={false}>
               <section className={styles.rules} aria-label="The rules">
-                <p className={styles.blockTitle}>The rules a division trail follows (all values are 0 or 1)</p>
+                <p className={styles.blockTitle}>The rules of a division trail</p>
                 <div className={styles.ruleRow} tabIndex={0} role="group" aria-label="Rule">
                   <span className={styles.ruleName}>COPY</span>
                   <Formula tex={String.raw`a \to (b_1,\dots,b_m):\quad a = b_1 + \dots + b_m\ \ (\text{at most one } b_j \text{ is } 1)`} />
@@ -412,7 +384,6 @@ export default function SolvatoreExplorer(_props: ExplorerProps) {
                   <span className={styles.ruleName}>S-box</span>
                   <Formula tex={String.raw`u \to v \text{ if the ANF of } S(x)^v \text{ has a monomial } x^w,\ w \succeq u;\ \text{only minimal } v \text{ are kept}`} />
                 </div>
-                <p className={styles.small}>This toy cipher has no AND gates, but Simon and Speck do: a division value of 1 on an AND input passes to the output.</p>
               </section>
               <section className={styles.block} aria-label="The division trail table">
                 <div className={styles.scroll} tabIndex={0} role="group" aria-label="Division trail table of the PRESENT S-box">
@@ -439,21 +410,18 @@ export default function SolvatoreExplorer(_props: ExplorerProps) {
         </Stage>
       }
       transport={
-        <>
-          {view === 'trail' && (
-            <Transport
-              playing={playback.playing}
-              onPlayPause={playback.toggle}
-              onStep={() => setShown((s) => (s >= rounds - 1 ? 0 : s + 1))}
-              onReset={() => setShown(0)}
-              speed={playback.speed}
-              onSpeedChange={playback.setSpeed}
-              subject="trail animation"
-              disabled={!trail}
-            />
-          )}
-          <ViewSwitch label="View" items={VIEWS} value={view} onChange={setView} />
-        </>
+        view === 'trail' ? (
+          <Transport
+            playing={playback.playing}
+            onPlayPause={playback.toggle}
+            onStep={() => setShown((s) => (s >= rounds - 1 ? 0 : s + 1))}
+            onReset={() => setShown(0)}
+            speed={playback.speed}
+            onSpeedChange={playback.setSpeed}
+            subject="trail animation"
+            disabled={!trail}
+          />
+        ) : undefined
       }
       hud={[
         { label: 'Balanced bits', value: `${balancedList.length} of 16` },
@@ -476,7 +444,7 @@ export default function SolvatoreExplorer(_props: ExplorerProps) {
       controls={
         <>
           <Presets items={PRESETS.map(({ id, label, hint }) => ({ id, label, hint }))} value={preset} onChange={(id) => { const p = PRESETS.find((x) => x.id === id)!; choose(p.mask, p.rounds, id); }} label="Examples" />
-          <PanelSection title="Constant bits" summary={constBits.length ? constBits.join(', ') : 'none'}>
+          <PanelSection title="Input" summary={`${constBits.length ? `bits ${constBits.join(', ')}` : 'no constant bit'}, ${rounds} rounds`}>
             <div className={styles.bitGrid} role="group" aria-label="Input bits: pressed bits are constant, the others take all values">
               {Array.from({ length: 16 }, (_, p) => (
                 <button key={p} type="button" className={styles.bitButton} aria-pressed={Boolean(constMask & (1 << p))} aria-label={`Input bit ${p}, cell ${p >> 2}: ${constMask & (1 << p) ? 'constant' : 'active'}`} onClick={() => toggleConst(p)}>
@@ -484,23 +452,25 @@ export default function SolvatoreExplorer(_props: ExplorerProps) {
                 </button>
               ))}
             </div>
-            <p className={styles.small}>Pressed bits are constant, the others run through all values. Rows are cells, columns the bit within the cell.</p>
-          </PanelSection>
-          <PanelSection title="Rounds" summary={`${rounds}`}>
-            <Slider label="Rounds" value={rounds} onChange={(v) => { setRounds(Math.round(v)); setShown(0); setPreset(null); }} min={1} max={MAX_ROUNDS} step={1} decimals={0} hint="SubCells, shuffle, MixColumn, key." />
+            <p className={styles.small}>Pressed bits stay constant; the others take every value.</p>
+            <Slider label="Rounds" value={rounds} onChange={(v) => { setRounds(Math.round(v)); setShown(0); setPreset(null); }} min={1} max={MAX_ROUNDS} step={1} decimals={0} />
             {trail && <Slider label="Round shown" value={index + 1} onChange={(v) => setShown(Math.round(v) - 1)} min={1} max={rounds} step={1} decimals={0} />}
           </PanelSection>
         </>
       }
       readouts={
+        <>
+        {status}
         <Readouts label="Search sizes">
           <Readout label="Active input bits" value={16 - constBits.length} decimals={0} note={`${(2 ** (16 - constBits.length)).toLocaleString('en-GB')} inputs`} />
           <Readout label="Reachable vectors" value={result.counts[rounds]!.toLocaleString('en-GB')} note={`after ${rounds} rounds; ${result.counts.map((c) => c.toLocaleString('en-GB')).join(', ')} after 0, 1, \u2026`} />
           <Readout label="Output bit shown" value={target} decimals={0} note={balanced[target] ? 'balanced: no trail' : 'a trail exists'} />
+          <Readout label="Balanced by round" value={result.balanced.slice(1, rounds + 1).map((b) => b.filter(Boolean).length).join(', ')} note="after 1, 2, … rounds" />
         </Readouts>
+        </>
       }
       model={<Formula display tex={String.raw`\bigoplus_{x \in X} x^{u} = 0\ \text{ unless } u \succeq k \text{ for some } k \in K,\qquad x^u = \prod_{i:\,u_i=1} x_i`} />}
-      about="The cipher is the project’s toy: the PRESENT S-box on four nibbles, a swap of nibbles 1 and 2, MixColumn and a key addition. Instead of asking a SAT solver about one unit vector at a time, the explorer lists every division vector reachable after each round, which gives the same answers as CryptoMiniSat. Each nibble goes to a minimal v of its row in the division trail table."
+      about="Bit p of cell c is bit 4c + p, least significant first; the grids show cells as rows. A bit the model calls balanced must give 0 for every key; an unbalanced one gives 0 for about half of the keys, or for all when the cancellation is invisible to the two-subset rules. The cipher is the project’s toy: the PRESENT S-box on four nibbles, a swap of nibbles 1 and 2, MixColumn and a key addition. Instead of asking a SAT solver about one unit vector at a time, the explorer lists every division vector reachable after each round, which gives the same answers as CryptoMiniSat. Each nibble goes to a minimal v of its row in the division trail table."
       keys={[
         { keys: 'Click a bit', action: 'In Bits: show its trail' },
         { keys: 'F', action: 'Full screen' },

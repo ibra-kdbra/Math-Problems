@@ -78,6 +78,32 @@
   color: var(--color-accent-strong);
 }
 
+/* A second, smaller switch in the header (views next to a mode switch): a boxed segmented group. */
+.switch[data-tone='panel'][data-size='sm'] {
+  gap: var(--space-0-5);
+  padding: var(--space-0-5);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+}
+
+.switch[data-tone='panel'][data-size='sm'] button {
+  min-block-size: 2rem;
+  min-inline-size: 2rem;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-sm);
+}
+
+.switch[data-tone='panel'][data-size='sm'] button:hover:not([aria-pressed='true']) {
+  background: var(--color-surface-3);
+}
+
+.switch[data-tone='panel'][data-size='sm'] button[aria-pressed='true'] {
+  background: var(--color-surface);
+  box-shadow: 0 0 0 1px var(--color-accent-border);
+  color: var(--color-accent-strong);
+}
+
 @container explorer (max-width: 33.99rem) {
   .switch button {
     padding: 0 var(--space-2);
@@ -116,8 +142,14 @@
   --clear-top: 10rem;
 }
 
+/* Without a transport the content runs to the bottom edge; a narrow frame keeps room for the Controls button. */
+.pane[data-nodock] {
+  --clear-bottom: var(--space-4);
+}
+
 @container (max-width: 33.99rem) {
-  .pane {
+  .pane,
+  .pane[data-nodock] {
     --clear-bottom: 7.75rem;
   }
 }

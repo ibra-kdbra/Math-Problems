@@ -28,6 +28,13 @@
   resize: vertical;
 }
 
+.textWrap {
+  font-size: var(--text-xs);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  resize: none;
+}
+
 .textInput:hover {
   border-color: var(--color-accent-border);
 }

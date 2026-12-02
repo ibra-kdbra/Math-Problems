@@ -110,14 +110,14 @@ export function useCircle(active: boolean): ModeParts {
         />
         <PanelSection title="Table">
           <Slider label="Points" tex="n" value={n} onChange={(v) => setN(Math.round(v))} min={2} max={500} step={1} decimals={0} />
-          <Slider label="Multiplier" tex="k" value={k} onChange={setK} min={0} max={100} step={0.01} decimals={2} hint="Press Play to sweep k at half a unit per second." />
+          <Slider label="Multiplier" tex="k" value={k} onChange={setK} min={0} max={100} step={0.01} decimals={2} />
         </PanelSection>
       </>
     ),
     readouts: (
       <Readouts label="Times table">
-        <Readout label="Pattern" value={integer && NAMED[kRounded] ? NAMED[kRounded]! : integer ? 'integer k' : 'fractional k'} note={integer ? undefined : 'The pattern between two integer cases.'} />
-        <Readout label="Order of k mod n" value={info.order === null ? '–' : info.order === 0 ? 'undefined' : String(info.order)} note="Applications of the map until every point returns; undefined when k and n share a factor." />
+        <Readout label="Pattern" value={integer && NAMED[kRounded] ? NAMED[kRounded]! : integer ? 'integer k' : 'fractional k'} />
+        <Readout label="Order of k mod n" value={info.order === null ? '–' : info.order === 0 ? 'undefined' : String(info.order)} note="Steps until every point returns" />
       </Readouts>
     ),
     model: (

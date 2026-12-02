@@ -129,13 +129,6 @@ export default function ChaosPatternsExplorer(_props: ExplorerProps) {
   // common
   const [rate, setRate] = useState(4000);
   const [nonce, setNonce] = useState(0);
-  const [hinted, setHinted] = useState(false);
-  // The hint is for the first seconds with a pan and zoom pattern; it also goes at the first gesture.
-  useEffect(() => {
-    setHinted(false);
-    const id = window.setTimeout(() => setHinted(true), 7000);
-    return () => window.clearTimeout(id);
-  }, [tab]);
   const playback = usePlayback({ autoplay: true });
   const reduced = useReducedMotion();
   const theme = useThemeColors(THEME);
@@ -383,7 +376,6 @@ export default function ChaosPatternsExplorer(_props: ExplorerProps) {
 
   const onPointerDown = (e: ReactPointerEvent<HTMLCanvasElement>) => {
     if (!interactive) return;
-    setHinted(true);
     e.currentTarget.setPointerCapture(e.pointerId);
     pinch.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pinch.current.size === 1) drag.current = { x: e.clientX, y: e.clientY, id: e.pointerId };
@@ -420,7 +412,6 @@ export default function ChaosPatternsExplorer(_props: ExplorerProps) {
     const onWheel = (e: WheelEvent) => {
       if (!interactive) return;
       e.preventDefault();
-      setHinted(true);
       const rect = el.getBoundingClientRect();
       zoomBy(Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0018)), (e.clientX - rect.left) / rect.width, (e.clientY - rect.top) / rect.height);
     };
@@ -516,18 +507,6 @@ export default function ChaosPatternsExplorer(_props: ExplorerProps) {
             ]
           : [];
 
-  const hint =
-    !run && tab !== 'ship'
-      ? 'Paused. Press Play to add points.'
-      : interactive && !hinted
-        ? (
-            <>
-              <span className={styles.hintMouse}>Drag to move · scroll to zoom</span>
-              <span className={styles.hintTouch}>Drag to move, pinch to zoom. Full screen gives more room.</span>
-            </>
-          )
-        : undefined;
-
   return (
     <ExplorerFrame
       title={meta.title}
@@ -541,7 +520,6 @@ export default function ChaosPatternsExplorer(_props: ExplorerProps) {
           containerRef={stageRef}
           snapshotName={`chaos-${tab}`}
           touch={interactive ? 'capture' : 'scroll'}
-          overlay={hint}
         >
           <canvas
             ref={canvasRef}
@@ -601,8 +579,8 @@ export default function ChaosPatternsExplorer(_props: ExplorerProps) {
           <Legend
             label="Marks"
             items={[
-              { color: 'var(--stage-ink)', shape: 'dot', label: `Vertices v₁ … v${n}; ringed: the last target` },
-              { color: 'var(--color-fg-muted)', shape: 'square', label: gasketColour === 'position' ? 'Colour by position' : 'Colour by last vertex' },
+              { color: 'var(--stage-ink)', shape: 'dot', label: 'Vertices' },
+              { color: 'var(--color-fg-muted)', shape: 'square', label: gasketColour === 'position' ? 'By position' : 'By last vertex' },
             ]}
           />
         ) : undefined
@@ -614,7 +592,7 @@ export default function ChaosPatternsExplorer(_props: ExplorerProps) {
             {tab === 'fern' && (
               <>
                 <Presets label="Probabilities" items={RULES} value={rule} onChange={setRule} />
-                <Toggle label="Colour by map" checked={byMap} onChange={setByMap} hint="Shows which map made each point." />
+                <Toggle label="Colour by map" checked={byMap} onChange={setByMap} />
               </>
             )}
             {tab === 'gasket' && (
@@ -630,7 +608,7 @@ export default function ChaosPatternsExplorer(_props: ExplorerProps) {
                   }}
                 />
                 <Slider label="Number of vertices" tex="n" value={n} onChange={(v) => { setN(Math.round(v)); setJump(touchingRatio(Math.round(v))); }} min={3} max={8} step={1} decimals={0} hint="Moving it sets the gap-free ratio." />
-                <Slider label="Jump ratio" tex="r" value={jump} onChange={setJump} min={0.05} max={0.95} step={0.005} decimals={3} hint="Fraction of the way to the vertex." />
+                <Slider label="Jump ratio" tex="r" value={jump} onChange={setJump} min={0.05} max={0.95} step={0.005} decimals={3} />
                 <ButtonRow>
                   <Button size="sm" onClick={() => setJump(touching)}>
                     Gap-free ratio {fmt(touching)}
@@ -649,7 +627,7 @@ export default function ChaosPatternsExplorer(_props: ExplorerProps) {
                     pendingShip.current = SHIP_PLACES.find((p) => p.id === id)!.view;
                   }}
                 />
-                <Slider label="Iteration limit" value={iterations} onChange={(v) => setIterations(Math.round(v))} min={20} max={5000} step={1} log decimals={0} hint="Points that stay inside are black." />
+                <Slider label="Iteration limit" value={iterations} onChange={(v) => setIterations(Math.round(v))} min={20} max={5000} step={1} log decimals={0} />
               </>
             )}
             {tab === 'tinker' && (

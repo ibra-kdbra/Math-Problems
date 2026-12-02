@@ -10,6 +10,7 @@ import { NumberField } from '../_algo/NumberField';
 import { Rng } from '../_algo/rng';
 import { Scroller } from '../_algo/Scroller';
 import { Segmented } from '../_algo/Segmented';
+import { ViewSwitch } from '../_shared/StageView';
 import algo from '../_algo/algo.module.css';
 import styles from './qm.module.css';
 import {
@@ -37,6 +38,13 @@ export const meta: ExplorerMeta = {
 /** Colours of the chosen terms on the map (the site's categorical palette). */
 const TERM_COLOURS = ['--domain-1', '--domain-2', '--domain-3', '--domain-5', '--domain-7', '--domain-4', '--domain-9', '--domain-8'] as const;
 const HUD_ROWS = 3;
+
+type View = 'map' | 'grouping' | 'cover';
+const VIEWS: readonly { id: View; label: string }[] = [
+  { id: 'map', label: 'Map' },
+  { id: 'grouping', label: 'Grouping' },
+  { id: 'cover', label: 'Cover' },
+];
 
 interface Preset {
   id: string;
@@ -72,6 +80,7 @@ export default function QuineMcCluskeyExplorer(_props: ExplorerProps) {
   const [preset, setPreset] = useState<string | null>(first.id);
   const [coverIndex, setCoverIndex] = useState(0);
   const [pinned, setPinned] = useState<number | null>(null);
+  const [view, setView] = useState<View>('map');
   const playback = usePlayback({ autoplay: false });
   const tableRef = useRef<HTMLDivElement | null>(null);
 
@@ -82,6 +91,16 @@ export default function QuineMcCluskeyExplorer(_props: ExplorerProps) {
   const last = K + 4;
   const [revealed, setRevealed] = useState(last);
   const shown = Math.min(revealed, last);
+  const shownRef = useRef(shown);
+  shownRef.current = shown;
+  /** The view that tells the story of a step: the table while merging, the chart while choosing, the map at the end. */
+  const viewFor = (step: number): View => (step <= K + 1 ? 'grouping' : step <= K + 3 ? 'cover' : 'map');
+  const goTo = (next: number) => {
+    const target = Math.max(0, Math.min(last, next));
+    if (viewFor(target) !== viewFor(shownRef.current)) setView(viewFor(target));
+    shownRef.current = target;
+    setRevealed(target);
+  };
 
   useEffect(() => {
     setCoverIndex(0);
@@ -97,10 +116,8 @@ export default function QuineMcCluskeyExplorer(_props: ExplorerProps) {
       elapsed.current += dt * playback.speedRef.current;
       if (elapsed.current < 1.2) return;
       elapsed.current = 0;
-      setRevealed((r) => {
-        if (r + 1 >= last) playback.setPlaying(false);
-        return Math.min(last, r + 1);
-      });
+      if (shownRef.current + 1 >= last) playback.setPlaying(false);
+      goTo(shownRef.current + 1);
     },
     { running: playback.playing, target: tableRef },
   );
@@ -235,23 +252,16 @@ export default function QuineMcCluskeyExplorer(_props: ExplorerProps) {
       }
       stage={
         <Stage
-          label="Karnaugh map and the derivation, step by step"
+          label="Karnaugh map, grouping table and prime implicant chart"
           containerRef={tableRef}
           aspect="4 / 3"
           narrowAspect="4 / 5"
           snapshot={false}
         >
-          <HtmlStage beside hudRows={HUD_ROWS} testId="kmap" label="Karnaugh map and derivation, scrollable">
-            <div className={styles.layout}>
-              <div className={styles.mapZone}>
-                {mapBoards}
-                <p className={styles.hint}>Click a cell to cycle 0, 1 (minterm) and X (don’t-care).{coverVisible ? ' Coloured bars show which chosen terms cover it.' : ''}</p>
-              </div>
+          <HtmlStage beside={view !== 'cover'} hudRows={HUD_ROWS} testId="kmap" label={`${view === 'map' ? 'Karnaugh map' : view === 'grouping' ? 'Grouping table' : 'Prime implicant chart'}, scrollable`}>
+            {view === 'map' && <div className={styles.mapZone}>{mapBoards}</div>}
+            {view === 'grouping' && (
               <div className={styles.derivation}>
-                <p className={styles.phase} role="status" data-testid="qm-phase">
-                  Step {shown} of {last}: {shown === 0 ? 'the terms' : phaseName}
-                </p>
-                <h4 className={styles.h4}>Grouping table</h4>
                 <div className={styles.columns}>
                   {result.columns.slice(0, Math.max(shown, 0)).map((col, ci) => (
                     <table key={ci} className={styles.group} data-column={ci}>
@@ -268,15 +278,13 @@ export default function QuineMcCluskeyExplorer(_props: ExplorerProps) {
                   {shown === 0 && <p className={algo.note}>Step forward to merge terms that differ in one bit.</p>}
                 </div>
               </div>
-              {chartVisible && (
+            )}
+            {view === 'cover' &&
+              (chartVisible ? (
                 <div className={styles.chartWrap}>
-                  <h4 className={styles.h4}>Prime implicant chart</h4>
                   <Scroller className={algo.tableWrap} label="Prime implicant chart, scrollable">
                     <table className={`${algo.table} ${styles.chart}`} data-testid="qm-chart">
-                      <caption>
-                        A cross marks a minterm a prime implicant covers. {essentialVisible ? 'A ringed cross is alone in its column: that prime is essential. ' : ''}
-                        {coverVisible ? 'Shaded rows form the chosen cover.' : ''}
-                      </caption>
+                      <caption className={algo.srOnly}>Prime implicant chart: a cross marks a minterm that a prime implicant covers.</caption>
                       <thead>
                         <tr>
                           <th scope="col">Prime implicant</th>
@@ -318,8 +326,9 @@ export default function QuineMcCluskeyExplorer(_props: ExplorerProps) {
                     </table>
                   </Scroller>
                 </div>
-              )}
-            </div>
+              ) : (
+                <p className={algo.note}>Step forward to the prime implicant chart.</p>
+              ))}
           </HtmlStage>
         </Stage>
       }
@@ -327,11 +336,11 @@ export default function QuineMcCluskeyExplorer(_props: ExplorerProps) {
         <Transport
           playing={playback.playing}
           onPlayPause={() => {
-            if (!playback.playing && shown >= last) setRevealed(0);
+            if (!playback.playing && shown >= last) goTo(0);
             playback.toggle();
           }}
-          onStep={() => setRevealed(Math.min(last, shown + 1))}
-          onReset={() => setRevealed(0)}
+          onStep={() => goTo(shown + 1)}
+          onReset={() => goTo(0)}
           speed={playback.speed}
           onSpeedChange={playback.setSpeed}
           subject="derivation"
@@ -342,6 +351,18 @@ export default function QuineMcCluskeyExplorer(_props: ExplorerProps) {
         { label: 'Essential', value: <span data-testid="qm-essential">{essentialVisible ? result.essential.length : '–'}</span> },
         { label: 'Minimum covers', value: <span data-testid="qm-covers">{coverVisible ? coverCount : '–'}</span> },
       ]}
+      actions={<ViewSwitch label="View" tone="panel" items={VIEWS} value={view} onChange={setView} />}
+      legend={
+        view === 'map' && coverVisible && cover.length <= 5 ? (
+          <ul className={styles.legend} aria-label="Terms of the chosen cover">
+            {cover.map((pi) => (
+              <li key={pi}>
+                <span className={styles.swatch} style={{ background: colourOf(pi) }} aria-hidden="true" /> <Formula tex={cubeTex(result.primes[pi]!, n)} />
+              </li>
+            ))}
+          </ul>
+        ) : undefined
+      }
       controls={
         <>
           <Presets
@@ -352,7 +373,7 @@ export default function QuineMcCluskeyExplorer(_props: ExplorerProps) {
           />
           <PanelSection title="Function">
             <Select label="Variables" value={n} options={Array.from({ length: MAX_VARIABLES - 1 }, (_, i) => ({ value: i + 2, label: `${i + 2} (${Array.from({ length: i + 2 }, (_, k) => String.fromCharCode(65 + k)).join('')})` }))} onChange={changeN} />
-            <NumberField id="qm-minterms" label="Minterms" value={mText} onChange={(v) => onText('m', v)} placeholder="0, 1, 4-7" error={error} inputMode="text" hint="Ranges such as 4-7 work; A is the top bit." />
+            <NumberField id="qm-minterms" label="Minterms" value={mText} onChange={(v) => onText('m', v)} placeholder="0, 1, 4-7" error={error} inputMode="text" hint="Ranges such as 4-7 work. Or click the map to cycle 0, 1 and X." />
             <NumberField id="qm-dontcares" label="Don’t-cares" value={dText} onChange={(v) => onText('d', v)} placeholder="optional" inputMode="text" />
             <ButtonRow>
               <Button size="sm" onClick={() => applyVals(new Uint8Array(1 << n))}>
@@ -361,12 +382,12 @@ export default function QuineMcCluskeyExplorer(_props: ExplorerProps) {
               <Button size="sm" onClick={randomise}>
                 Random function
               </Button>
-              <Button size="sm" onClick={() => setRevealed(last)}>
+              <Button size="sm" onClick={() => goTo(last)}>
                 Show all
               </Button>
             </ButtonRow>
           </PanelSection>
-          <PanelSection title="Result" summary={coverVisible ? `${result.cost.terms} terms, ${result.cost.literals} literals` : undefined}>
+          <PanelSection title="Result" defaultOpen={false} summary={coverVisible ? `${result.cost.terms} terms, ${result.cost.literals} literals` : undefined}>
             {coverVisible ? (
               <>
                 <p className={algo.note}>
@@ -375,19 +396,26 @@ export default function QuineMcCluskeyExplorer(_props: ExplorerProps) {
                 {result.coverCount > 1 && (
                   <Segmented label="Minimum cover shown on the map" value={Math.min(coverIndex, result.covers.length - 1)} options={result.covers.slice(0, 8).map((_, i) => ({ value: i, label: `Cover ${i + 1}` }))} onChange={setCoverIndex} />
                 )}
-                <ul className={styles.legend} aria-label="Terms of the chosen cover">
-                  {cover.map((pi) => (
-                    <li key={pi}>
-                      <span className={styles.swatch} style={{ background: colourOf(pi) }} aria-hidden="true" /> <Formula tex={cubeTex(result.primes[pi]!, n)} />
-                    </li>
-                  ))}
-                </ul>
+                {cover.length > 5 && (
+                  <ul className={styles.legend} aria-label="Terms of the chosen cover">
+                    {cover.map((pi) => (
+                      <li key={pi}>
+                        <span className={styles.swatch} style={{ background: colourOf(pi) }} aria-hidden="true" /> <Formula tex={cubeTex(result.primes[pi]!, n)} />
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </>
             ) : (
               <p className={algo.note}>Appears at the last step.</p>
             )}
           </PanelSection>
         </>
+      }
+      readouts={
+        <p className={algo.note} role="status" data-testid="qm-phase">
+          Step {shown} of {last}: {shown === 0 ? 'the terms' : phaseName}
+        </p>
       }
       model={
         <>
@@ -397,7 +425,7 @@ export default function QuineMcCluskeyExplorer(_props: ExplorerProps) {
           </Scroller>
         </>
       }
-      about="Two cubes merge when they have the same dashes and differ in exactly one bit; a cube that never merges is prime, and a prime that alone covers some minterm is essential. The rest is covered by branch and bound, listing every cover with the fewest terms and then the fewest literals, as kmap_solver.py does."
+      about="A cross in the chart marks a minterm that a prime covers; a ringed cross is alone in its column, so that prime is essential, and the coloured bars on the map show the chosen cover. Two cubes merge when they have the same dashes and differ in exactly one bit; a cube that never merges is prime, and a prime that alone covers some minterm is essential. The rest is covered by branch and bound, as kmap_solver.py does."
       keys={[
         { keys: ['Enter', 'Space'], action: 'Cycle the focused cell: 0, 1, X' },
         { keys: 'F', action: 'Full screen' },

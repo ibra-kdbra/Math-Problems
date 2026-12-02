@@ -71,7 +71,7 @@ export default function FireflyExplorer(_props: ExplorerProps) {
       }
       parameters={
         <>
-          <Slider label="Fireflies" tex="n" value={n} onChange={(v) => setN(Math.round(v))} min={5} max={100} step={1} decimals={0} hint="A new population starts a new run." />
+          <Slider label="Fireflies" tex="n" value={n} onChange={(v) => setN(Math.round(v))} min={5} max={100} step={1} decimals={0} />
           <Slider label="Random step" tex="\alpha_0" value={params.alpha0} onChange={set('alpha0')} min={0} max={1} step={0.01} hint="Fraction of the box width." />
           <Slider label="Attractiveness" tex="\beta_0" value={params.beta0} onChange={set('beta0')} min={0} max={2} step={0.01} />
           <Slider label="Light absorption" tex="\gamma L^2" value={params.gammaScale} onChange={set('gammaScale')} min={0.01} max={100} step={0.01} log decimals={2} hint="γ times the squared box width; 1 is the default." />

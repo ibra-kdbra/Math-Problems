@@ -28,21 +28,6 @@
   cursor: grabbing;
 }
 
-/* The hint over the stage: mouse wording on a pointer that hovers, touch wording on a finger. */
-.hintTouch {
-  display: none;
-}
-
-@media (pointer: coarse) {
-  .hintMouse {
-    display: none;
-  }
-
-  .hintTouch {
-    display: inline;
-  }
-}
-
 /* Small tables in the panel: the fern's probabilities and coefficients. */
 .table {
   inline-size: 100%;

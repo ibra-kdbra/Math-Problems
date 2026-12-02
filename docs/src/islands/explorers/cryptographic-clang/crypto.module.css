@@ -157,7 +157,7 @@
 }
 
 .good {
-  color: var(--stage-ink);
+  color: var(--color-fg);
 }
 
 .good strong,

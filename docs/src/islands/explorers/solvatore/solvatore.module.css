@@ -60,19 +60,6 @@
   stroke-width: 1.6;
 }
 
-.sboxList {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: var(--space-0-5) var(--space-5);
-  margin: 0;
-  padding: 0;
-  color: var(--stage-ink-muted);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  list-style: none;
-}
-
 /* ---- output bits ------------------------------------------------------------------------------ */
 .block {
   display: grid;
@@ -238,7 +225,7 @@
 }
 
 .good {
-  color: var(--stage-ink);
+  color: var(--color-fg);
 }
 
 .caution {

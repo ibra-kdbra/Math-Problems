@@ -419,6 +419,7 @@ export default function JpegExplorer(_props: ExplorerProps) {
     <ExplorerFrame
       title={meta.title}
       summary={meta.summary}
+      actions={<ViewSwitch label="View" tone="panel" items={VIEWS} value={view} onChange={setView} />}
       stage={
         <Stage
           label="The picture before and after JPEG compression, with the chosen block outlined"
@@ -443,7 +444,7 @@ export default function JpegExplorer(_props: ExplorerProps) {
             />
           </div>
           {view === 'block' && (
-            <StagePane label="The block through the codec">
+            <StagePane label="The block through the codec" dock={false}>
               <h4 className={styles.labTitle}>{labTitle}</h4>
               <div className={styles.labGrid}>
                 {mode === 'draw' && <BlockEditor values={drawn} onPaint={paint} brush={brush} />}
@@ -470,7 +471,7 @@ export default function JpegExplorer(_props: ExplorerProps) {
             </StagePane>
           )}
           {view === 'code' && (
-            <StagePane label="Run-length and Huffman code of the block">
+            <StagePane label="Run-length and Huffman code of the block" dock={false}>
               <h4 className={styles.labTitle}>
                 Entropy code of {labTitle.toLowerCase().startsWith('drawn') ? 'the drawn block' : `block (${bx}, ${by})`}: {lab.bits} bits ({(lab.bits / 8).toFixed(1)} bytes) against {64 * 8} raw
               </h4>
@@ -506,7 +507,6 @@ export default function JpegExplorer(_props: ExplorerProps) {
           )}
         </Stage>
       }
-      transport={<ViewSwitch label="View" items={VIEWS} value={view} onChange={setView} />}
       hud={onPicture ? [{ label: 'File size', value: formatBytes(enc.bytes.length) }, { label: 'PSNR', value: psnrText }] : undefined}
       formulas={<Formula tex={cosineTex} />}
       legend={
@@ -515,7 +515,7 @@ export default function JpegExplorer(_props: ExplorerProps) {
             label="What is drawn"
             items={[
               { color: 'var(--color-accent)', label: 'Block under study', shape: 'square' },
-              { color: 'var(--stage-ink-muted)', label: `Left: original. Right: decoded from ${formatBytes(enc.bytes.length)}`, shape: 'line' },
+              { color: 'var(--stage-ink-muted)', label: 'Left original, right JPEG', shape: 'line' },
             ]}
           />
         ) : undefined
@@ -533,7 +533,7 @@ export default function JpegExplorer(_props: ExplorerProps) {
           />
           <PanelSection title="Compression" summary={`q ${quality}, ${sampling}`}>
             <Slider label="Quality" tex="q" value={quality} onChange={(v) => setQuality(Math.round(v))} min={1} max={100} step={1} decimals={0} hint="50 is the Annex K table itself." />
-            <Select label="Chroma subsampling" value={sampling} options={SAMPLINGS.map((s) => ({ value: s, label: s }))} onChange={setSampling} hint="4:2:0: one colour sample per 2×2 pixels." />
+            <Select label="Chroma subsampling" value={sampling} options={SAMPLINGS.map((s) => ({ value: s, label: s }))} onChange={setSampling} />
             <Slider label="Compare split" value={split} onChange={setSplit} min={0} max={100} step={1} decimals={0} unit="% original" />
             <ButtonRow>
               <Button size="sm" onClick={download}>

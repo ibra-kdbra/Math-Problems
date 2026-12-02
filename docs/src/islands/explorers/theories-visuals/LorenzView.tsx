@@ -1,7 +1,7 @@
 /**
  * The Lorenz system integrated by forward Euler and by Runge-Kutta 4 with the same step, drawn as the
- * XY, YZ and XZ projections of the project's scripts, with the distance of each from a fine RK4
- * reference as a function of time.
+ * the front view of the trajectories, with the distance of each from a fine RK4 reference as a
+ * function of time.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ExplorerFrame, Formula, Legend, PanelSection, Presets, Readout, Readouts, SERIES, Slider, Stage, Transport, useAnimationLoop, useHiDPICanvas, usePlayback, useThemeColors } from '../../kit';
@@ -99,13 +99,13 @@ export function LorenzView({ switcher, title, summary }: { switcher: ReactNode; 
     ctx.clearRect(0, 0, W, H);
     const total = d.euler.length / 3 - 1;
     const upto = Math.round(progress.current * total);
-    const stack = W / H < 0.95;
     const gap = 10;
     // The HUD (top) and the transport bar (bottom) float over the stage: the charts stay clear of them.
     const top = insRef.current.top;
     const free = H - top - insRef.current.bottom;
-    const cell = stack ? { w: W, h: (free - 3 * gap) / 4 } : { w: (W - gap) / 2, h: (free - gap) / 2 };
-    const panelRect = (i: number): Rect => (stack ? { x: 0, y: top + i * (cell.h + gap), w: cell.w, h: cell.h } : { x: (i % 2) * (cell.w + gap), y: top + Math.floor(i / 2) * (cell.h + gap), w: cell.w, h: cell.h });
+    // Two charts, one above the other: the attractor seen from the front, and the error against time.
+    const cell = { w: W, h: (free - gap) / 2 };
+    const panelRect = (i: number): Rect => ({ x: 0, y: top + i * (cell.h + gap), w: cell.w, h: cell.h });
     const font = '12px ui-monospace, SFMono-Regular, Menlo, monospace';
     const sans = '600 12px Inter, system-ui, sans-serif';
     const stride = Math.max(1, Math.floor(upto / 2500));
@@ -176,13 +176,11 @@ export function LorenzView({ switcher, title, summary }: { switcher: ReactNode; 
       trace(d.euler, c.eu.alpha(0.85), 1.1);
       ctx.restore();
     };
-    projection(0, 'XY projection', 0, 1, d.rx, d.ry, 'x', 'y');
-    projection(1, 'YZ projection', 1, 2, d.ry, d.rz, 'y', 'z');
-    projection(2, 'XZ projection', 0, 2, d.rx, d.rz, 'x', 'z');
+    projection(0, 'Front view', 0, 2, d.rx, d.rz, 'x', 'z');
 
     // ---- error chart: log10 of the distance to the reference against time
     {
-      const R = panelRect(3);
+      const R = panelRect(1);
       const left = 40;
       const bottom = 24;
       const top = 20;
@@ -318,13 +316,14 @@ export function LorenzView({ switcher, title, summary }: { switcher: ReactNode; 
     <ExplorerFrame
       title={title}
       summary={summary}
+      actions={switcher}
       stage={
-        <Stage label="Lorenz attractor integrated by Euler and by Runge-Kutta 4: three projections and the error against time" containerRef={stageRef} aspect="1 / 1" narrowAspect="3 / 5" snapshotName="lorenz-euler-rk4">
+        <Stage label="Lorenz attractor integrated by Euler and by Runge-Kutta 4: front view and the error against time" containerRef={stageRef} aspect="1 / 1" narrowAspect="4 / 5" snapshotName="lorenz-euler-rk4">
           <canvas
             ref={canvasRef}
             className={shared.canvas}
             role="img"
-            aria-label={`Euler and RK4 trajectories of the Lorenz system, step ${dt}, shown as XY, YZ and XZ projections, and the distance of each from a fine RK4 reference against time. Euler first differs from the reference by more than 1 ${data.eulerLeaves < 0 ? 'never' : `at t = ${(data.eulerLeaves * dt).toFixed(2)}`}; RK4 ${data.rkLeaves < 0 ? 'never' : `at t = ${(data.rkLeaves * dt).toFixed(2)}`}.`}
+            aria-label={`Euler and RK4 trajectories of the Lorenz system, step ${dt}, shown in the XZ plane, and the distance of each from a fine RK4 reference against time. Euler first differs from the reference by more than 1 ${data.eulerLeaves < 0 ? 'never' : `at t = ${(data.eulerLeaves * dt).toFixed(2)}`}; RK4 ${data.rkLeaves < 0 ? 'never' : `at t = ${(data.rkLeaves * dt).toFixed(2)}`}.`}
           />
         </Stage>
       }
@@ -362,11 +361,10 @@ export function LorenzView({ switcher, title, summary }: { switcher: ReactNode; 
       }
       controls={
         <>
-          {switcher}
           <Presets label="Presets" items={PRESETS.map(({ id, name, note }) => ({ id, label: name, hint: note }))} value={preset} onChange={(id) => apply(PRESETS.find((p) => p.id === id)!)} />
           <PanelSection title="Integration" summary={`h = ${dt.toFixed(3)}`}>
-            <Slider label="Step size" tex="h" value={dt} onChange={edit(setDt)} min={0.001} max={0.03} step={0.001} log decimals={3} unit="time units" hint="The reference uses a tenth of it." />
-            <Slider label="Number of steps" value={steps} onChange={(v) => edit(setSteps)(Math.round(v))} min={1000} max={30000} step={500} decimals={0} hint={`Total time T = ${T.toFixed(1)}.`} />
+            <Slider label="Step size" tex="h" value={dt} onChange={edit(setDt)} min={0.001} max={0.03} step={0.001} log decimals={3} unit="time units" />
+            <Slider label="Number of steps" value={steps} onChange={(v) => edit(setSteps)(Math.round(v))} min={1000} max={30000} step={500} decimals={0} />
           </PanelSection>
           <PanelSection title="Parameters" defaultOpen={false} summary={`σ ${params.sigma}, ρ ${params.rho}`}>
             <Slider label="Prandtl number" tex="\sigma" value={params.sigma} onChange={(v) => edit(setParams)({ ...params, sigma: v })} min={0.5} max={30} step={0.01} />

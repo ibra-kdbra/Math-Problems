@@ -27,7 +27,6 @@ import {
 } from '../../kit';
 import { TextField } from '../_shared/TextField';
 import shared from '../_shared/shared.module.css';
-import { DockTools } from '../_shared/StageView';
 import { clamp, drawAxes, fromPx, short, toPx, type View2D } from '../_shared/plot';
 import { compile, describeError, isValidParameterName, type Compiled, type Parameter } from './language';
 import { DERIVATIVE_JUMP_RESOLUTION, centralDifference, robustYRange, sampleFunction, type Polyline } from './sampling';
@@ -65,10 +64,7 @@ const EXAMPLES: Example[] = [
   { id: 'piecewise', name: 'Piecewise', hint: 'A conditional and floor.', formulas: ['x < 0 ? -x : x^2', 'floor(x)'], view: [-4, 4, -2, 6] },
   { id: 'params', name: 'Parameters', hint: 'a and b get sliders.', formulas: ['a*sin(b*x)'], params: [{ name: 'a', value: 2, min: -4, max: 4 }, { name: 'b', value: 0.5, min: 0.1, max: 6 }], view: [-10, 10, -5, 5] },
   { id: 'fourier', name: 'Fourier sum', hint: 'A for loop adds five odd harmonics.', formulas: ['s := 0; for (var k := 1; k <= 9; k += 2) s += sin(k*x)/k; s'], view: [-8, 8, -2, 2] },
-  { id: 'newton', name: 'Newton loop', hint: 'Twenty Newton steps against sqrt.', formulas: ['g := x; for (var i := 0; i < 20; i += 1) g := (g + x/g)/2; g', 'sqrt(x)'], view: [-1, 9, -1, 4] },
   { id: 'gamma', name: 'Gamma', hint: 'The gamma function with its poles.', formulas: ['gamma(x)'], view: [-5, 5, -6, 6] },
-  { id: 'switch', name: 'Switch', hint: 'A switch statement and sum().', formulas: ['switch { case x < -2: -1; case x < 2: x/2; default: 1; }', 'sum(1, 2, x)'], view: [-6, 6, -3, 4] },
-  { id: 'gap', name: 'Gap by if', hint: 'An if without else leaves a gap.', formulas: ['if (x > 0) log(x);', 'sqrt(1 - x^2)'], view: [-3, 5, -3, 3] },
   { id: 'sin1x', name: 'sin(1/x)', hint: 'Infinitely many oscillations at 0.', formulas: ['sin(1/x)'], view: [-0.5, 0.5, -1.5, 1.5] },
 ];
 
@@ -457,10 +453,9 @@ export default function EquaPlotExplorer(_props: ExplorerProps) {
 
   const legendItems = fns.flatMap((f, i) => {
     if (!f.visible) return [];
-    const short1 = f.text.replace(/\s+/g, ' ').slice(0, 40);
     const color = `var(${SERIES[i % 8]})`;
-    const items: { color: string; label: string; shape?: 'dashed' }[] = [{ color, label: `f${i + 1}(x) = ${short1}${f.text.length > 40 ? '…' : ''}` }];
-    if (f.deriv) items.push({ color, label: `f${i + 1}′(x), numerical`, shape: 'dashed' });
+    const items: { color: string; label: string; shape?: 'dashed' }[] = [{ color, label: `f${i + 1}(x)` }];
+    if (f.deriv) items.push({ color, label: `f${i + 1}′(x)`, shape: 'dashed' });
     return items;
   });
 
@@ -486,6 +481,10 @@ export default function EquaPlotExplorer(_props: ExplorerProps) {
             <>
               <Button size="sm" variant="ghost" icon="zoom-in" label="Zoom in" onClick={() => zoomAt(1.25)} />
               <Button size="sm" variant="ghost" icon="zoom-out" label="Zoom out" onClick={() => zoomAt(1 / 1.25)} />
+              <Button size="sm" variant="ghost" label="Fit to the curves" onClick={fit}>
+                Fit
+              </Button>
+              <Button size="sm" variant="ghost" icon="reset" label="Reset view" onClick={reset} />
             </>
           }
         >
@@ -522,15 +521,6 @@ export default function EquaPlotExplorer(_props: ExplorerProps) {
             />
           )}
         </Stage>
-      }
-      transport={
-        <DockTools
-          label="View"
-          items={[
-            { label: 'Fit', text: 'Fit', onClick: fit },
-            { label: 'Reset view', text: 'Reset', onClick: reset },
-          ]}
-        />
       }
       hud={hudItems}
       formulas={<Formula tex={String.raw`f'(x) \approx \dfrac{f(x+h)-f(x-h)}{2h},\qquad h = \varepsilon^{1/3}\max(1,|x|)`} />}
@@ -623,7 +613,7 @@ export default function EquaPlotExplorer(_props: ExplorerProps) {
               <NumberField label="y min" value={live.y0} onCommit={(v) => { const r = rangeNow(); setRange(r.x0, r.x1, v, r.y1); }} />
               <NumberField label="y max" value={live.y1} onCommit={(v) => { const r = rangeNow(); setRange(r.x0, r.x1, r.y0, v); }} />
             </div>
-            <Toggle label="Equal axes" checked={equal} onChange={toggleEqual} hint="Circles stay round." />
+            <Toggle label="Equal axes" checked={equal} onChange={toggleEqual} />
           </PanelSection>
           <PanelSection title="Quality" defaultOpen={false} summary={`${detail.toFixed(1)} per px, ${lineWidth} px`}>
             <Slider label="Sampling detail" value={detail} onChange={setDetail} min={0.5} max={4} step={0.1} decimals={1} unit="per pixel" log />

@@ -186,14 +186,12 @@ export function useOaepMode(active: boolean): ModeFrame {
     stage: (
       <Stage label="The OAEP encoding: seed and data block masking each other" containerRef={stageRef} aspect="4 / 3" narrowAspect="4 / 5" snapshot={view === 'diagram'}>
         {view === 'diagram' && (
-          <StagePane label="The OAEP encoding" hud={2} center>
-            {status}
+          <StagePane label="The OAEP encoding" hud={2} center dock={false}>
             {result && <OaepDiagram psLength={result.encoding.psLength} messageLength={msgBytes.length} k={k} scale={1} />}
           </StagePane>
         )}
         {view === 'ciphertext' && (
-          <StagePane label="The ciphertext" hud={2}>
-            {status}
+          <StagePane label="The ciphertext" hud={2} dock={false}>
             {result && (
               <div className={styles.stack}>
                 <p className={styles.chartTitle}>Ciphertext c, {k} bytes</p>
@@ -214,21 +212,33 @@ export function useOaepMode(active: boolean): ModeFrame {
           </StagePane>
         )}
         {view === 'textbook' && (
-          <StagePane label="Compared with textbook RSA" hud={2}>
-            {status}
-            <div className={styles.pitfalls} role="note">
-              <h4 className={styles.chartTitle}>Compare with textbook RSA (no padding)</h4>
-              <p>
-                The same message as a bare number gives {textbook !== null ? <span className={styles.mono}>{trunc(textbook.toString(16), 48)}</span> : 'a value you can compute for yourself'} {textbook !== null ? 'every single time' : ''}: no seed, no mask, nothing to hide that equal messages are equal,
-                and E(a)·E(b) = E(ab) lets anyone forge related ciphertexts.
-              </p>
-              <p>OAEP fixes both: the random seed and the two masks make the block depend on every byte of both halves.</p>
+          <StagePane label="Compared with textbook RSA" hud={2} dock={false}>
+            <div className={styles.stack}>
+              <p className={styles.chartTitle}>The same message, with and without padding</p>
+              <table className={styles.table} aria-label="OAEP compared with textbook RSA">
+                <thead>
+                  <tr>
+                    <th scope="col">Scheme</th>
+                    <th scope="col">Ciphertext of this message</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>Textbook RSA</td>
+                    <td className={styles.mono}>{textbook !== null ? `${trunc(textbook.toString(16), 48)}, every time` : 'a fixed number'}</td>
+                  </tr>
+                  <tr>
+                    <td>OAEP</td>
+                    <td className={styles.mono}>{trunc(cipherHex, 48)}, new with every seed</td>
+                  </tr>
+                </tbody>
+              </table>
             </div>
           </StagePane>
         )}
       </Stage>
     ),
-    transport: <ViewSwitch label="View" items={VIEWS} value={view} onChange={setView} />,
+    views: <ViewSwitch label="View" tone="panel" size="sm" items={VIEWS} value={view} onChange={setView} />,
     hud: [
       { label: 'Message', value: msgBytes.length, decimals: 0, unit: 'bytes' },
       { label: 'Decryption', value: decrypted ? (decrypted.ok ? 'succeeds' : 'fails') : '–' },
@@ -250,10 +260,10 @@ export function useOaepMode(active: boolean): ModeFrame {
       <>
         <PanelSection title="Message" summary={`${msgBytes.length} bytes`}>
           <TextField label="Message" name="message" rows={3} value={message} onChange={setMessage} error={tooLong ? `${msgBytes.length} bytes: at most ${max} fit in a ${k}-byte block.` : null} />
-          <TextField label="Label L (optional)" name="label" value={label} onChange={setLabel} hint="Bound into the block; decryption must use the same label." />
+          <TextField label="Label L (optional)" name="label" value={label} onChange={setLabel} />
         </PanelSection>
         <PanelSection title="Seed" defaultOpen={false} summary={`${seedText.slice(0, 8)}…`}>
-          <TextField label="Seed (32 bytes, hex)" name="seed" rows={2} value={seedText} onChange={(v) => { setSeedText(v); const b = hexToBytes(v); if (b && b.length === 32) setSeed(b); }} error={seedError} hint="Random in real use; fixed here to compare with the C code." />
+          <TextField label="Seed (32 bytes, hex)" name="seed" wrap value={seedText} onChange={(v) => { setSeedText(v); const b = hexToBytes(v); if (b && b.length === 32) setSeed(b); }} error={seedError} />
           <ButtonRow>
             <Button size="sm" onClick={reseed}>
               New random seed
@@ -271,22 +281,27 @@ export function useOaepMode(active: boolean): ModeFrame {
       </>
     ),
     readouts: e ? (
-      <Readouts label="The blocks">
+      <>
+        {status}
+        <Readouts label="The blocks">
         <Readout label="Message" tex="M" value={`${msgBytes.length} bytes`} note={`at most ${max} for a ${k}-byte modulus`} />
         <Readout label="Zero padding" tex="PS" value={`${e.psLength} bytes`} />
         <LongReadout label="Label hash H(L)" value={hex(e.lHash)} />
         <LongReadout label="Seed" value={hex(usedSeed)} />
         <LongReadout label="Masked seed" value={hex(e.maskedSeed)} />
         <LongReadout label="Masked data block (start)" value={trunc(hex(e.maskedDb), 64)} />
-      </Readouts>
-    ) : undefined,
+        </Readouts>
+      </>
+    ) : (
+      status
+    ),
     model: (
       <Formula
         display
         tex={String.raw`\begin{aligned} DB &= H(L)\,\|\,0^{\,k-|M|-66}\,\|\,\mathtt{01}\,\|\,M\\ EM &= \mathtt{00}\,\|\,\mathit{maskedSeed}\,\|\,\mathit{maskedDB},\quad c = EM^{e} \bmod n \end{aligned}`}
       />
     ),
-    about: 'The ciphertext for the seed 00 01 … 1f, the label “lbl” and the message “hello world” is checked byte for byte against the C implementation. Decryption checks the padding without branching on secret bytes and reports every failure alike, which defeats Manger’s attack.',
+    about: 'Textbook RSA gives the same ciphertext for the same message and lets anyone combine ciphertexts; OAEP fixes both with a random seed and two masks. The ciphertext for the seed 00 01 … 1f, the label “lbl” and the message “hello world” is checked byte for byte against the C implementation. Decryption checks the padding without branching on secret bytes and reports every failure alike, which defeats Manger’s attack.',
     keys: [{ keys: 'F', action: 'Full screen' }],
   };
 }

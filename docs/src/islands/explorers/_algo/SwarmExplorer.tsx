@@ -256,7 +256,6 @@ export function SwarmExplorer<E extends SwarmEngine>(p: SwarmExplorerProps<E>) {
 
   const maxGen = Math.max(20, Math.min(p.maxGenerations, Math.ceil((live.gen + 1) / 50) * 50));
   const error = Math.max(0, live.f - landscape.min);
-  const finished = live.gen >= p.maxGenerations;
 
   const key: KeyItem[] = [
     { color: '#ffffff', mark: 'dot', outline: true, label: 'Individual' },
@@ -277,7 +276,6 @@ export function SwarmExplorer<E extends SwarmEngine>(p: SwarmExplorerProps<E>) {
           aspect="4 / 3"
           narrowAspect="4 / 5"
           snapshotName={p.snapshotName}
-          overlay={finished && !playback.playing ? 'Finished: press Restart.' : undefined}
         >
           <canvas ref={ref} className={algo.canvas} role="img" aria-label={`${p.stageLabel} on the ${landscape.name} landscape. Bright regions are low function values.`} />
         </Stage>
@@ -306,10 +304,10 @@ export function SwarmExplorer<E extends SwarmEngine>(p: SwarmExplorerProps<E>) {
       controls={
         <>
           {p.presets}
-          <PanelSection title="Landscape" summary={landscape.name}>
+          <PanelSection title="Swarm" summary={landscape.name}>
             <Select label="Test function" value={landscapeId} options={LANDSCAPES.map((l) => ({ value: l.id, label: l.name }))} onChange={(v) => setLandscapeId(v)} />
+            {p.parameters}
           </PanelSection>
-          <PanelSection title="Swarm">{p.parameters}</PanelSection>
           <PanelSection title="Display" defaultOpen={false} summary={showMinima && showMoves ? 'all' : 'some hidden'}>
             <Toggle label="Known minima" checked={showMinima} onChange={setShowMinima} />
             <Toggle label="Last moves" checked={showMoves} onChange={setShowMoves} />

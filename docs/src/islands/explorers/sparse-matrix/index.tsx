@@ -31,8 +31,8 @@ import algo from '../_algo/algo.module.css';
 import { fitPlot } from '../_algo/layout';
 import { LineChart, type ChartSeries } from '../_algo/LineChart';
 import { Scroller } from '../_algo/Scroller';
-import { Segmented } from '../_algo/Segmented';
 import { StageKey, type KeyItem } from '../_algo/StageKey';
+import { ViewSwitch } from '../_shared/StageView';
 import { ramp } from '../_algo/ramp';
 import styles from './sparse.module.css';
 import {
@@ -117,10 +117,10 @@ function advance(solvers: readonly IterativeSolver[], k: number, budgetMs: numbe
 }
 
 type View = 'solution' | 'pattern' | 'convergence';
-const VIEWS: readonly { value: View; label: string }[] = [
-  { value: 'solution', label: 'Solution' },
-  { value: 'pattern', label: 'Pattern' },
-  { value: 'convergence', label: 'Convergence' },
+const VIEWS: readonly { id: View; label: string }[] = [
+  { id: 'solution', label: 'Solution' },
+  { id: 'pattern', label: 'Pattern' },
+  { id: 'convergence', label: 'Convergence' },
 ];
 
 export default function SparseExplorer(_props: ExplorerProps) {
@@ -329,8 +329,8 @@ export default function SparseExplorer(_props: ExplorerProps) {
   const shownRow = live[SOLVERS.findIndex((s) => s.id === show)]!;
   const converged = live.filter((l) => l.done).length;
 
-  const key: KeyItem[] = [
-    ...SOLVERS.map((s) => ({ color: `var(${s.colour})`, mark: 'line' as const, label: solverLabel(s.id) })),
+  const key: KeyItem[] = SOLVERS.map((s) => ({ color: `var(${s.colour})`, mark: 'line' as const, label: solverLabel(s.id) }));
+  const curveKey: KeyItem[] = [
     { color: 'var(--stage-ink-muted)', mark: 'dashed', label: 'Jacobi rate ρᵏ' },
     { color: 'var(--stage-ink)', mark: 'dashed', label: 'CG bound' },
     { color: 'var(--domain-8)', mark: 'dashed', label: 'Tolerance' },
@@ -340,7 +340,7 @@ export default function SparseExplorer(_props: ExplorerProps) {
     <ExplorerFrame
       title={meta.title}
       summary={meta.summary}
-      actions={<Segmented label="View" value={view} options={VIEWS} onChange={setView} tight />}
+      actions={<ViewSwitch label="View" tone="panel" items={VIEWS} value={view} onChange={setView} />}
       formulas={<Formula tex={String.raw`4u_{i,j}-\sum_{\text{4 neighbours}}u=h^2 f_{i,j},\qquad h=\tfrac1{${m + 1}},\ N=${m * m}`} />}
       stage={
         <Stage
@@ -399,7 +399,7 @@ export default function SparseExplorer(_props: ExplorerProps) {
         <>
           <Presets label="Right-hand side" items={PROBLEMS} value={kind} onChange={(id) => setKind(id)} />
           <PanelSection title="Problem">
-            <Slider label="Grid points" tex="m" value={m} onChange={(v) => setM(Math.round(v))} min={8} max={64} step={1} decimals={0} hint="Jacobi needs about m² iterations, CG about m." />
+            <Slider label="Grid points" tex="m" value={m} onChange={(v) => setM(Math.round(v))} min={8} max={64} step={1} decimals={0} />
             <Select label="Tolerance" value={tol} options={TOLERANCES.map((t) => ({ value: t, label: t.toExponential(0) }))} onChange={setTol} />
             <Select label="Heat map shows" value={show} options={SOLVERS.map((s) => ({ value: s.id, label: s.id === 'pcg' ? 'PCG' : s.label }))} onChange={setShow} />
             <ButtonRow>
@@ -442,12 +442,11 @@ export default function SparseExplorer(_props: ExplorerProps) {
             </table>
           </Scroller>
           <Readouts label="The matrix">
-            <Readout label="Unknowns" tex="N" value={String(m * m)} />
-            <Readout label="Stored entries" value={String(nonZeroCount(m))} />
             <Readout label="Condition number" tex="\kappa" value={spec.kappa.toFixed(1)} />
             <Readout label="CG needs about" value={String(predictedCg)} note="iterations, by the bound ½√κ ln(2/ε)" />
             <Readout label="Jacobi needs about" value={String(predictedJacobi)} note="iterations, from ρᵏ ≤ ε" />
           </Readouts>
+          {view === 'convergence' && <StageKey items={curveKey} label="Reference curves" />}
         </>
       }
       model={

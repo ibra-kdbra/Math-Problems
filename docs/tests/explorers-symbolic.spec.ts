@@ -1,7 +1,7 @@
 /**
  * The symbolic and cryptographic explorers on their project pages: differentiator, equa-plot, jpeg-codec,
  * dnslib, cryptographic-clang, cryptography-analysis and solvatore, all workbenches: the main picture on the
- * stage, the inputs in the panel, the secondary views behind a segmented control over the stage. Each one
+ * stage, the inputs in the panel, the secondary views as tabs in the frame header. Each one
  * renders, reacts to its controls, logs no errors, passes axe in both themes, fits a 375 px screen, honours
  * reduced motion, opens its panel beside the stage (a sheet on a phone), goes full screen, keeps its text at
  * 12 px or more and shows a static picture without JavaScript. The mathematics is checked in
@@ -98,7 +98,7 @@ for (const spec of SPECS) {
   });
 }
 
-/** Switch the stage to another view with the segmented control over it (View, Chart). */
+/** Switch the stage to another view with the tabs in the frame header (View, Chart). */
 const showView = (page: Page, name: string, group = 'View') => page.getByRole('group', { name: group, exact: true }).getByRole('button', { name, exact: true }).click();
 /** Open a closed section of the panel by its title (its button also carries a summary). */
 const openSection = async (page: Page, title: RegExp) => {
@@ -442,12 +442,13 @@ test.describe('dnslib', () => {
 
   test('the composed answer is encoded with pointers and decodes back to itself', async ({ page }) => {
     await openExplorer(page, SPEC);
-    await expect(page.getByRole('status').filter({ hasText: 'gives back exactly the message you composed' })).toBeVisible();
+    await expect(readoutValue(page, 'Decodes back')).toHaveText('exactly');
     expect(Number(await readoutValue(page, 'Pointers').textContent())).toBeGreaterThan(0);
     const size = Number(await readoutValue(page, 'Size').textContent());
     const plain = Number(await readoutValue(page, 'Without compression').textContent());
     expect(plain).toBeGreaterThan(size);
     // switching compression off removes the pointers and grows the message
+    await openSection(page, /^Encoding/);
     await page.getByRole('switch', { name: 'Compress names' }).click();
     await expect(readoutValue(page, 'Pointers')).toHaveText('0');
     expect(Number(await readoutValue(page, 'Size').textContent())).toBe(plain);
@@ -456,9 +457,11 @@ test.describe('dnslib', () => {
   test('hovering a byte describes its field and highlights it; a pointer is explained', async ({ page }) => {
     await openExplorer(page, SPEC);
     const detail = page.getByRole('region', { name: 'The field under the cursor' });
+    const live = page.getByRole('group', { name: 'Live values' });
     await page.locator(`${SPEC.picture} g`).filter({ hasText: /^1a$/ }).first().hover();
-    await expect(detail).toContainText('Header, ID');
-    await expect(detail).toContainText('6699');
+    await expect(live).toContainText('Header, ID'); // the field and its value are in the live-values box
+    await expect(live).toContainText('6699');
+    await expect(detail).toContainText('Bytes 0 to 1');
     expect(await page.locator(`${SPEC.picture} path[marker-end]`).count()).toBeGreaterThan(0);
     // the Fields view lists a pointer and hovering its row shows the explanation
     await showView(page, 'Fields');
@@ -470,6 +473,7 @@ test.describe('dnslib', () => {
 
   test('editing the form: an invalid record is reported, a type change fills the syntax', async ({ page }) => {
     await openExplorer(page, SPEC);
+    await openSection(page, /^Records/);
     const data = page.getByRole('textbox', { name: 'Record 2 data' });
     await data.fill('999.1.1.1');
     await expect(page.getByText("'999.1.1.1' is not an IPv4 address")).toBeVisible();
@@ -519,6 +523,7 @@ test.describe('cryptographic-clang', () => {
     await expect(page.getByRole('status').filter({ hasText: 'Matches C.3 AES-256' })).toContainText('8ea2b7ca516745bfeafc49904b496089');
     await expect(readoutValue(page, 'Rounds')).toHaveText('14');
     const before = await svgFingerprint(page, SPEC.picture);
+    await openSection(page, /^Round\b/);
     await page.getByRole('slider', { name: 'Round' }).fill('5');
     await expect.poll(() => svgFingerprint(page, SPEC.picture)).not.toBe(before);
     await page.getByRole('button', { name: 'Step the round animation forward' }).click();
@@ -527,6 +532,7 @@ test.describe('cryptographic-clang', () => {
   test('AES: appendix B round 1 states are on screen', async ({ page }) => {
     await openExplorer(page, SPEC);
     await page.getByRole('button', { name: 'FIPS-197 appendix B' }).click();
+    await openSection(page, /^Round\b/);
     await page.getByRole('slider', { name: 'Round' }).fill('1');
     const text = (await page.locator(SPEC.picture).textContent())!;
     // after SubBytes the first column is d4 27 11 ae (FIPS-197 appendix B, round 1)
@@ -562,8 +568,9 @@ test.describe('cryptographic-clang', () => {
     await expect(page.getByRole('status').filter({ hasText: 'Encrypt' })).toContainText('2790');
     await expect(page.getByRole('status').filter({ hasText: 'Encrypt' })).toContainText('the message again');
     await showView(page, 'Pitfalls');
-    await expect(page.getByText('Deterministic.')).toBeVisible();
-    await expect(page.getByText('Malleable.')).toBeVisible();
+    const weaknesses = page.getByRole('table', { name: 'Weaknesses of unpadded RSA' });
+    await expect(weaknesses.getByRole('cell', { name: 'Deterministic' })).toBeVisible();
+    await expect(weaknesses.getByRole('cell', { name: 'Malleable' })).toBeVisible();
     await page.getByRole('textbox', { name: 'Prime p' }).fill('60');
     await expect(page.getByRole('alert')).toContainText('not a prime');
     await page.getByRole('textbox', { name: 'Prime p' }).fill('61');
@@ -735,7 +742,7 @@ test.describe('solvatore', () => {
     await expect.poll(() => svgFingerprint(page, SPEC.picture)).not.toBe(last);
     await showView(page, 'Bits');
     await page.getByRole('button', { name: 'bit 4 balanced' }).click();
-    await expect(page.getByText(/is balanced after 4 rounds: no division trail/)).toBeVisible();
+    await expect(page.getByText(/is balanced after 4 rounds: no trail reaches it/)).toBeVisible();
   });
 
   test('the check by encryption confirms the balanced bits for every key', async ({ page }) => {
@@ -751,7 +758,7 @@ test.describe('solvatore', () => {
 
   test('the scan lists every single constant bit and selecting a cell loads it', async ({ page }) => {
     await openExplorer(page, SPEC);
-    await showView(page, 'Bits');
+    await showView(page, 'Scan');
     await page.getByRole('button', { name: /Scan 16 bits/ }).click();
     const scan = page.getByRole('region', { name: 'Scan of single constant bits' });
     await expect(scan.locator('tbody tr')).toHaveCount(5, { timeout: 30_000 });

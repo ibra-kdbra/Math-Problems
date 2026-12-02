@@ -49,9 +49,7 @@ const EXAMPLES: { id: string; label: string; formula: string; point: number; not
   { id: 'trig', label: 'Trig mix', formula: 'sin(x) + cos(x^2) / 3', point: 0.7, note: 'The project’s trig example.' },
   { id: 'readme', label: 'Cubic', formula: '(x - 3)^2 * (7 - x) + x^2', point: 0, note: 'The README example.' },
   { id: 'xx', label: 'x^x', formula: 'x^x', point: 1, note: 'The general power rule.' },
-  { id: 'atan', label: 'atan', formula: 'atan(x)', point: 0, note: 'An inverse function.' },
   { id: 'gauss', label: 'Gaussian', formula: 'exp(-x^2)', point: 0, note: 'The chain rule.' },
-  { id: 'cbrt', label: 'Cube root', formula: 'x^(1/3)', point: 1, note: 'Exact fractions.' },
   { id: 'tan', label: 'tan', formula: 'tan(x)', point: 0.5, note: 'Poles in the plot.' },
   { id: 'dom', label: 'sqrt + ln', formula: 'sqrt(x) + ln(x)', point: 2, note: 'Domain edges.' },
 ];
@@ -367,6 +365,7 @@ export default function DifferentiatorExplorer(_props: ExplorerProps) {
     <ExplorerFrame
       title={meta.title}
       summary={meta.summary}
+      actions={<ViewSwitch label="View" tone="panel" items={VIEWS} value={view} onChange={setView} />}
       stage={
         <Stage
           label="The function, its derivative, the Taylor polynomial and the tangent"
@@ -402,7 +401,7 @@ export default function DifferentiatorExplorer(_props: ExplorerProps) {
             />
           </div>
           {view === 'results' && (
-            <StagePane label="Results, typeset" testId="differentiator-results">
+            <StagePane label="Results, typeset" testId="differentiator-results" dock={false}>
               <dl className={styles.results}>
                 {resultRows.map((row) => (
                   <div key={row.key + row.tex.slice(0, 24)} className={styles.resultRow}>
@@ -462,7 +461,7 @@ export default function DifferentiatorExplorer(_props: ExplorerProps) {
             </StagePane>
           )}
           {view === 'derive' && (
-            <StagePane label="Expression tree and derivation">
+            <StagePane label="Expression tree and derivation" dock={false}>
               {structure && treeRoot && (
                 <>
                   <div className={styles.block}>
@@ -500,7 +499,7 @@ export default function DifferentiatorExplorer(_props: ExplorerProps) {
             </StagePane>
           )}
           {view === 'simplify' && (
-            <StagePane label="Simplification rewrites">
+            <StagePane label="Simplification rewrites" dock={false}>
               {structure && (
                 <div className={styles.block}>
                   <h4 className={styles.blockTitle}>
@@ -528,7 +527,6 @@ export default function DifferentiatorExplorer(_props: ExplorerProps) {
           )}
         </Stage>
       }
-      transport={<ViewSwitch label="View" items={VIEWS} value={view} onChange={setView} />}
       hud={
         onPlot
           ? [
@@ -567,7 +565,7 @@ export default function DifferentiatorExplorer(_props: ExplorerProps) {
             onChange={(id) => choose(EXAMPLES.find((x) => x.id === id)!)}
             label="Examples"
           />
-          <PanelSection title="Formula">
+          <PanelSection title="Function">
             <TextField
               label="f(x) ="
               name="formula"
@@ -578,11 +576,9 @@ export default function DifferentiatorExplorer(_props: ExplorerProps) {
                 setHighlight(null);
               }}
               error={base.error ? base.error.shown : null}
-              hint="+ − * / ^, sin cos tan asin acos atan sinh cosh tanh exp ln sqrt, pi, e. Write 2*x, not 2x."
+              hint="Write 2*x, not 2x. Functions: sin, cos, tan, atan, exp, ln, sqrt, pi, e."
             />
-          </PanelSection>
-          <PanelSection title="Expansion">
-            <Slider label="Expansion point" tex="a" value={point} onChange={(v) => { setExample(null); setPoint(v); }} min={-10} max={10} step={0.05} decimals={2} hint="Clicking the plot sets it too." />
+            <Slider label="Expansion point" tex="a" value={point} onChange={(v) => { setExample(null); setPoint(v); }} min={-10} max={10} step={0.05} decimals={2} />
             <Slider label="Taylor order" tex="n" value={tOrder} onChange={(v) => setTOrder(Math.round(v))} min={0} max={20} step={1} decimals={0} />
           </PanelSection>
           <PanelSection title="Curves" defaultOpen={false} summary="f, f′, T, tangent">
@@ -593,7 +589,7 @@ export default function DifferentiatorExplorer(_props: ExplorerProps) {
             <Toggle label="Tangent" checked={show.tangent} onChange={(v) => setShow({ ...show, tangent: v })} />
           </PanelSection>
           <PanelSection title="Derivation" defaultOpen={false} summary={`order ${Math.min(stepOrder, structure?.stages.length ?? 1)} of ${dOrder}`}>
-            <Slider label="Derivatives computed" value={dOrder} onChange={(v) => setDOrder(Math.round(v))} min={1} max={4} step={1} decimals={0} hint="Each order is simplified before the next." />
+            <Slider label="Derivatives computed" value={dOrder} onChange={(v) => setDOrder(Math.round(v))} min={1} max={4} step={1} decimals={0} />
             <Select label="Derivative shown" value={Math.min(stepOrder, structure?.stages.length ?? 1)} options={stageOptions} onChange={setStepOrder} />
             <Select
               label="Expression tree"

@@ -69,12 +69,6 @@ export default function PySpaceExplorer(_props: ExplorerProps) {
   const [sharpness, setSharpness] = useState(scene.options.shadows > 0 ? scene.options.shadows : 16);
   const [contact, setContact] = useState(0.6);
   const [tone, setTone] = useState(0);
-  const [hinted, setHinted] = useState(false);
-  // The hint goes at the first gesture, or after a few seconds.
-  useEffect(() => {
-    const id = window.setTimeout(() => setHinted(true), 8000);
-    return () => window.clearTimeout(id);
-  }, []);
   const playback = usePlayback({ autoplay: true });
   const autoRotate = playback.playing;
   const [failure, setFailure] = useState<string | null>(null);
@@ -278,7 +272,6 @@ export default function PySpaceExplorer(_props: ExplorerProps) {
   }, [touch]);
 
   const onPointerDown = (e: ReactPointerEvent<HTMLCanvasElement>) => {
-    setHinted(true);
     e.currentTarget.setPointerCapture(e.pointerId);
     pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     dragging.current = true;
@@ -313,7 +306,6 @@ export default function PySpaceExplorer(_props: ExplorerProps) {
     if (!el) return;
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
-      setHinted(true);
       dolly(Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)));
     };
     el.addEventListener('wheel', onWheel, { passive: false });
@@ -398,14 +390,6 @@ export default function PySpaceExplorer(_props: ExplorerProps) {
           containerRef={stageRef}
           snapshotName={`pyspace-${scene.id}`}
           touch="capture"
-          overlay={
-            hinted ? undefined : (
-              <>
-                <span className={styles.hintMouse}>Drag to orbit · scroll to zoom</span>
-                <span className={styles.hintTouch}>Drag to orbit, pinch to zoom. Full screen gives more room.</span>
-              </>
-            )
-          }
         >
           <canvas
             ref={canvasRef}
@@ -440,13 +424,12 @@ export default function PySpaceExplorer(_props: ExplorerProps) {
           <Presets label="Scene" items={SCENES.map((s) => ({ id: s.id, label: s.name, hint: SCENE_HINTS[s.id] }))} value={sceneId} onChange={setSceneId} />
           <PanelSection title="Parameters">
             <Slider label={scene.passes.label.replace(/ \(.*\)/, '')} tex="n" value={passes} onChange={(v) => setPasses(Math.round(v))} min={1} max={scene.passes.max} step={1} decimals={0} hint="How many times the folds repeat." />
-            {scene.live && <Slider label={scene.live.label} tex={scene.live.tex} value={live} onChange={setLive} min={scene.live.min} max={scene.live.max} step={scene.live.step} decimals={2} hint="Live parameter 0 of the project’s scene." />}
-            <Select label="Quality" value={quality} options={QUALITY.map((q) => ({ value: q.value, label: q.label }))} onChange={(v) => setQuality(Number(v))} hint="Marching steps, detail and anti-aliasing." />
+            {scene.live && <Slider label={scene.live.label} tex={scene.live.tex} value={live} onChange={setLive} min={scene.live.min} max={scene.live.max} step={scene.live.step} decimals={2} />}
           </PanelSection>
           <PanelSection title="Light" defaultOpen={false} summary={`${shadows ? 'Shadows' : 'No shadows'}, AO ${fmt(contact, 2)}`}>
             <Toggle label="Soft shadows" checked={shadows} onChange={setShadows} />
-            <Slider label="Shadow sharpness" value={sharpness} onChange={setSharpness} min={4} max={64} step={1} decimals={0} hint="Larger is crisper; used when shadows are on." />
-            <Slider label="Contact shadows" tex="\mathrm{AO}" value={contact} onChange={setContact} min={0} max={1} step={0.05} decimals={2} hint="Ambient occlusion along the normal; 0 is off." />
+            <Slider label="Shadow sharpness" value={sharpness} onChange={setSharpness} min={4} max={64} step={1} decimals={0} />
+            <Slider label="Contact shadows" tex="\mathrm{AO}" value={contact} onChange={setContact} min={0} max={1} step={0.05} decimals={2} />
             <Select label="Tone mapping" value={tone} options={TONES} onChange={(v) => setTone(Number(v))} />
           </PanelSection>
           <PanelSection title="Camera" defaultOpen={false} summary={playback.playing ? 'Rotating' : 'Still'}>
@@ -461,7 +444,8 @@ export default function PySpaceExplorer(_props: ExplorerProps) {
             </div>
           </PanelSection>
           <PanelSection title="Performance" defaultOpen={false} summary={`${quality3}, ${adaptive ? 'adaptive' : 'full'}`}>
-            <Toggle label="Adaptive resolution" checked={adaptive} onChange={setAdaptive} hint="Fewer pixels while the picture moves." />
+            <Select label="Quality" value={quality} options={QUALITY.map((q) => ({ value: q.value, label: q.label }))} onChange={(v) => setQuality(Number(v))} />
+            <Toggle label="Adaptive resolution" checked={adaptive} onChange={setAdaptive} />
           </PanelSection>
         </>
       }

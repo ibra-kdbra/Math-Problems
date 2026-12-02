@@ -164,7 +164,7 @@ export function useEuclid(active: boolean): ModeParts {
         <Presets label="Examples" items={EXAMPLES.map((e) => ({ id: e.id, label: `${e.a}, ${e.b}`, hint: e.note }))} value={exampleId} onChange={(id) => pick(EXAMPLES.find((e) => e.id === id)!)} />
         <PanelSection title="Numbers">
           <NumberField id="nt-a" label="a" value={aText} onChange={edit(setAText)} error={pa.error} />
-          <NumberField id="nt-b" label="b" value={bText} onChange={edit(setBText)} error={pb.error} hint="Whole numbers from 0 to 2⁶³ − 1, exact." />
+          <NumberField id="nt-b" label="b" value={bText} onChange={edit(setBText)} error={pb.error} />
           <ButtonRow>
             <Button size="sm" onClick={() => setShown(total)}>
               Show all steps

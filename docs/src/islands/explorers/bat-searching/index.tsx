@@ -26,10 +26,10 @@ import {
   type ExplorerProps,
 } from '../../kit';
 import algo from '../_algo/algo.module.css';
+import { ViewSwitch } from '../_shared/StageView';
 import { fitPlot } from '../_algo/layout';
 import { LineChart, type ChartSeries } from '../_algo/LineChart';
 import { Scroller } from '../_algo/Scroller';
-import { Segmented } from '../_algo/Segmented';
 import { StageKey, type KeyItem } from '../_algo/StageKey';
 import { useDrawn } from '../_algo/useDrawn';
 import styles from './bat.module.css';
@@ -72,11 +72,11 @@ const PROBLEM_HINTS: Record<ProblemId, { label: string; hint: string }> = {
   power2: { label: 'Power2', hint: 'Two spheres on opposite corners: the front is a diagonal.' },
 };
 
-type View = 'spaces' | 'decision' | 'convergence';
-const VIEWS: readonly { value: View; label: string }[] = [
-  { value: 'spaces', label: 'Spaces' },
-  { value: 'decision', label: 'Decision' },
-  { value: 'convergence', label: 'Convergence' },
+type View = 'objective' | 'decision' | 'convergence';
+const VIEWS: readonly { id: View; label: string }[] = [
+  { id: 'objective', label: 'Objective' },
+  { id: 'decision', label: 'Decision' },
+  { id: 'convergence', label: 'Convergence' },
 ];
 
 /** The plot area of one panel: titled above, tick labels left and below, clear of the values box. */
@@ -88,7 +88,7 @@ export default function BatExplorer(_props: ExplorerProps) {
   const [params, setParams] = useState<BatParams>(DEFAULT_BAT_PARAMS);
   const [iterations, setIterations] = useState(200);
   const [seed, setSeed] = useState(1);
-  const [view, setView] = useState<View>('spaces');
+  const [view, setView] = useState<View>('objective');
   const [nonce, setNonce] = useState(0);
   const playback = usePlayback({ autoplay: true });
   const stageRef = useRef<HTMLDivElement | null>(null);
@@ -256,10 +256,9 @@ export default function BatExplorer(_props: ExplorerProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [engine, live.len],
   );
-  const reachedEnd = live.it >= iterations;
 
   const key: KeyItem[] = [
-    ...Array.from({ length: params.nSwarms }, (_, s) => ({ color: `var(${SERIES[s % 8]})`, mark: 'dot' as const, label: `Swarm ${s + 1}` })),
+    { color: `var(${SERIES[0]})`, mark: 'dot', label: `Bats, ${params.nSwarms} ${params.nSwarms === 1 ? 'swarm' : 'swarms'}` },
     { color: 'var(--color-accent)', mark: 'dot', label: 'Archive' },
     { color: 'var(--stage-ink)', mark: 'dashed', label: 'True front, set' },
   ];
@@ -269,7 +268,7 @@ export default function BatExplorer(_props: ExplorerProps) {
     <ExplorerFrame
       title={meta.title}
       summary={meta.summary}
-      actions={<Segmented label="View" value={view} options={VIEWS} onChange={setView} tight />}
+      actions={<ViewSwitch label="View" tone="panel" items={VIEWS} value={view} onChange={setView} />}
       formulas={<Formula tex={String.raw`v_i\leftarrow w v_i+f_i(x^\ast_i-x_i)+c\,b'\Bigl(\tfrac{x_{i-1}+x_{i+1}}{2}-x_i\Bigr),\qquad y_i=x_i+v_i`} />}
       stage={
         <Stage
@@ -280,11 +279,10 @@ export default function BatExplorer(_props: ExplorerProps) {
           snapshotName="bat-search"
           getSnapshot={() => (view === 'decision' ? decision.ref.current : objective.ref.current)}
           snapshot={view !== 'convergence'}
-          overlay={reachedEnd && !playback.playing ? 'Finished: press Restart.' : undefined}
         >
           <div className={styles.split} data-view={view} aria-hidden={view === 'convergence' || undefined}>
-            <canvas ref={decision.ref} className={algo.canvas} role="img" aria-label="Decision space: the bats coloured by swarm, the archive members and the Pareto set" />
             <canvas ref={objective.ref} className={algo.canvas} role="img" aria-label="Objective space: the archive on the Pareto front with the true front overlaid" />
+            <canvas ref={decision.ref} className={algo.canvas} role="img" aria-label="Decision space: the bats coloured by swarm, the archive members and the Pareto set" />
           </div>
           {view === 'convergence' && (
             <div className={styles.chartLayer}>
@@ -327,20 +325,20 @@ export default function BatExplorer(_props: ExplorerProps) {
         <>
           <Presets label="Test problem" items={PROBLEMS.map((p) => ({ id: p.id, ...PROBLEM_HINTS[p.id] }))} value={problemId} onChange={(id) => setProblemId(id)} />
           <PanelSection title="Run">
-            <Slider label="Iterations" value={iterations} onChange={(v) => setIterations(Math.round(v))} min={50} max={500} step={10} decimals={0} hint="Also the horizon of the BFE balance." />
-            <Slider label="Bats" value={params.nBats} onChange={(v) => set('nBats')(Math.round(v))} min={8} max={100} step={1} decimals={0} hint="A new population starts a new run." />
-            <Slider label="Swarms" value={params.nSwarms} onChange={(v) => set('nSwarms')(Math.round(v))} min={1} max={8} step={1} decimals={0} hint="Each follows leaders from its own region of the front." />
+            <Slider label="Iterations" value={iterations} onChange={(v) => setIterations(Math.round(v))} min={50} max={500} step={10} decimals={0} />
+            <Slider label="Bats" value={params.nBats} onChange={(v) => set('nBats')(Math.round(v))} min={8} max={100} step={1} decimals={0} />
+            <Slider label="Swarms" value={params.nSwarms} onChange={(v) => set('nSwarms')(Math.round(v))} min={1} max={8} step={1} decimals={0} />
           </PanelSection>
           <PanelSection title="Archive" defaultOpen={false} summary={`${params.archiveSize}, ${selectionLabel}`}>
             <Slider label="Capacity" value={params.archiveSize} onChange={(v) => set('archiveSize')(Math.round(v))} min={10} max={200} step={1} decimals={0} />
             <Select label="Leader selection" value={params.selection} options={[{ value: 'crowding' as const, label: 'Crowding distance' }, { value: 'bfe' as const, label: 'Balanceable fitness estimation' }]} onChange={set('selection')} />
             <Slider label="BFE balance start" tex="\beta_0" value={params.balanceStart} onChange={set('balanceStart')} min={0} max={1} step={0.01} disabled={params.selection !== 'bfe'} />
             <Slider label="BFE balance end" tex="\beta_1" value={params.balanceEnd} onChange={set('balanceEnd')} min={0} max={1} step={0.01} disabled={params.selection !== 'bfe'} />
-            <Slider label="Offspring per iteration" value={params.offspring} onChange={(v) => set('offspring')(Math.round(v))} min={0} max={100} step={1} decimals={0} hint="SBX crossover and mutation of archive members." />
+            <Slider label="Offspring per iteration" value={params.offspring} onChange={(v) => set('offspring')(Math.round(v))} min={0} max={100} step={1} decimals={0} />
           </PanelSection>
           <PanelSection title="Bat dynamics" defaultOpen={false} summary={`w ${params.inertia.toFixed(2)}, c ${params.cooperation.toFixed(2)}`}>
             <Slider label="Inertia" tex="w" value={params.inertia} onChange={set('inertia')} min={0} max={1} step={0.01} />
-            <Slider label="Cooperation" tex="c" value={params.cooperation} onChange={set('cooperation')} min={0} max={1.5} step={0.01} hint="Pull towards the mean of the two ring neighbours." />
+            <Slider label="Cooperation" tex="c" value={params.cooperation} onChange={set('cooperation')} min={0} max={1.5} step={0.01} />
             <Slider label="Loudness decay" tex="\alpha" value={params.alpha} onChange={set('alpha')} min={0.5} max={0.999} step={0.001} decimals={3} />
             <Slider label="Pulse-rate growth" tex="\gamma" value={params.gamma} onChange={set('gamma')} min={0.05} max={3} step={0.01} />
             <Slider label="Final pulse rate" tex="r_0" value={params.pulseRate} onChange={set('pulseRate')} min={0} max={1} step={0.01} />
@@ -357,7 +355,6 @@ export default function BatExplorer(_props: ExplorerProps) {
           <Readout label="Hypervolume" value={live.hv.toFixed(4)} note="relative to the true front" />
           <Readout label="GD" value={live.gd.toPrecision(3)} note="distance of the archive to the front" />
           <Readout label="Evaluations" value={String(live.nfev)} />
-          <Readout label="Archive capacity" value={String(params.archiveSize)} />
         </Readouts>
       }
       model={

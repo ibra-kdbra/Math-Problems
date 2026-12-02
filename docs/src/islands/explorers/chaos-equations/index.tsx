@@ -136,7 +136,6 @@ export default function ChaosEquationsExplorer(_props: ExplorerProps) {
 
   const cfg = useRef({ trails, dotSize, round, glow, hideTransient, auto, reverse });
   cfg.current = { trails, dotSize, round, glow, hideTransient, auto, reverse };
-  const paused = !playback.playing;
 
   const loadMap = useCallback((map: Coefficients, t: number) => {
     sim.current!.setMap(map, t);
@@ -424,7 +423,7 @@ export default function ChaosEquationsExplorer(_props: ExplorerProps) {
           aspect="4 / 3"
           narrowAspect="1 / 1"
           snapshotName={`chaos-equation-${equation.code}`}
-          overlay={status === 'unsupported' || status === 'failed' ? NO_WEBGL : paused && !ticking ? 'Paused' : undefined}
+          overlay={status === 'unsupported' || status === 'failed' ? NO_WEBGL : undefined}
         >
           <canvas
             ref={canvasRef}
@@ -506,6 +505,11 @@ export default function ChaosEquationsExplorer(_props: ExplorerProps) {
                 </Button>
               </ButtonRow>
             </form>
+            <p role="status" aria-live="polite" className={shared.note}>
+              {note}
+            </p>
+          </PanelSection>
+          <PanelSection title="Saved codes" defaultOpen={false} summary={`${saved.length} saved`}>
             <ButtonRow>
               <Button size="sm" onClick={copyCode}>
                 Copy code
@@ -534,11 +538,8 @@ export default function ChaosEquationsExplorer(_props: ExplorerProps) {
                 ))}
               </ul>
             )}
-            <p role="status" aria-live="polite" className={shared.note}>
-              {note}
-            </p>
           </PanelSection>
-          <PanelSection title="Sweep">
+          <PanelSection title="Sweep" defaultOpen={false} summary={reverse ? 'Backwards' : 'Forwards'}>
             <Slider label="Time" tex="t" value={clamp(sample.t, T_START, T_END)} onChange={setT} min={T_START} max={T_END} step={0.001} decimals={3} />
             <Toggle label="Play t backwards" checked={reverse} onChange={setReverse} />
             <Toggle label="A new random equation after each sweep" checked={auto} onChange={setAuto} />

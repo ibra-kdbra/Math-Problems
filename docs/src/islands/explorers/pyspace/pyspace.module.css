@@ -11,21 +11,6 @@
   cursor: grabbing;
 }
 
-/* The hint over the stage: mouse wording on a pointer that hovers, touch wording on a finger. */
-.hintTouch {
-  display: none;
-}
-
-@media (pointer: coarse) {
-  .hintMouse {
-    display: none;
-  }
-
-  .hintTouch {
-    display: inline;
-  }
-}
-
 /* A compile error sits above the floating transport. */
 .error {
   position: absolute;

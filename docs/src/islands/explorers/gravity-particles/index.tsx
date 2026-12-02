@@ -27,7 +27,6 @@ import {
   type ExplorerProps,
 } from '../../kit';
 import shared from '../_dynamics/shared.module.css';
-import { useCoarsePointer } from '../_dynamics/useCoarsePointer';
 import { NO_WEBGL, useGL2 } from '../_dynamics/useGL2';
 import { DEFAULT_FRICTION, DEFAULT_PULL, MAX_PARTICLES, MAX_TIME_SCALE, MIN_DIST, Swarm, WORLD, autopilot } from './gravity';
 import { SwarmRenderer } from './render';
@@ -224,7 +223,6 @@ export default function GravityExplorer(_props: ExplorerProps) {
   };
 
   const s = useSampler(() => ({ ...stats.current, ms: frameMs.current, fps: fps.current, n: swarm.current!.count }), { hz: 6, active: ticking, deps: [nonce, count] });
-  const coarse = useCoarsePointer();
   const nearFraction = s.sampled > 0 ? s.near / s.sampled : 0;
   const applyPreset = (id: string) => {
     const p = PRESETS.find((x) => x.id === id)!;
@@ -250,7 +248,7 @@ export default function GravityExplorer(_props: ExplorerProps) {
           maxHeight="80vh"
           touch="capture"
           snapshotName="gravity-particles"
-          overlay={status === 'unsupported' || status === 'failed' ? NO_WEBGL : coarse ? 'Drag to move the attractor. Scroll from outside the picture.' : undefined}
+          overlay={status === 'unsupported' || status === 'failed' ? NO_WEBGL : undefined}
         >
           <canvas
             ref={canvasRef}

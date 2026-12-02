@@ -770,7 +770,7 @@ test.describe('Mandelbrot explorer', () => {
     const errors = watchErrors(page);
     await openExplorer(page, MANDEL);
     await expect(page.getByRole('heading', { level: 3, name: MANDEL.title })).toBeVisible();
-    await expect(page.locator('[data-explorer-frame] .katex').first()).toBeVisible();
+    await expect(page.locator('[data-explorer-frame] [aria-label="Governing formula"] .katex').first()).toBeVisible();
     await expect.poll(() => pictureInk(page, MANDEL.picture)).toBeGreaterThan(20_000);
     await expect(page.getByTestId('julia-mini')).toBeVisible();
     await expect(readout(page, 'Zoom')).toContainText('×');
@@ -834,6 +834,7 @@ test.describe('Mandelbrot explorer', () => {
     await expect(place(page, /Seahorse/)).toHaveAttribute('aria-pressed', 'true');
     await place(page, /Spirals/).click();
     await expect(readout(page, 'Radius')).toContainText('0.001000', { timeout: 20_000 });
+    await openSection(page, 'Parameters');
     await expect(field(page, 'Iteration limit')).toHaveValue('1500');
     await expect(place(page, /Spirals/)).toHaveAttribute('aria-pressed', 'true');
     await openSection(page, 'Navigation');
@@ -874,6 +875,7 @@ test.describe('Mandelbrot explorer', () => {
 
   test('palettes, smooth colouring and the iteration limit change the picture', async ({ page }) => {
     await openExplorer(page, MANDEL);
+    await openSection(page, 'Parameters');
     const base = await stable(page, MANDEL.picture);
     await page.getByRole('combobox', { name: 'Palette' }).selectOption('ice');
     const ice = await changeFrom(page, MANDEL.picture, base);
@@ -897,6 +899,7 @@ test.describe('Mandelbrot explorer', () => {
     await openExplorer(page, MANDEL);
     await place(page, /The point i/).click();
     await expect(readout(page, 'Radius')).toContainText('2.000e-9', { timeout: 30_000 });
+    await openSection(page, 'Parameters');
     await expect(field(page, 'Iteration limit')).toHaveValue('400');
     await expect(readout(page, 'Precision')).toContainText('Deep zoom');
     await expect(page.getByTestId('depth-gauge')).toContainText('reference orbit');
@@ -911,6 +914,7 @@ test.describe('Mandelbrot explorer', () => {
 
   test('keyboard: arrows move the centre, Home returns, [ and ] change the limit', async ({ page }) => {
     await openExplorer(page, MANDEL);
+    await openSection(page, 'Parameters');
     const canvas = page.locator(MANDEL.focus);
     await canvas.focus();
     const before = await readout(page, 'Centre').innerText();
@@ -1155,7 +1159,7 @@ test.describe('Buddhabrot explorer', () => {
     await expect.poll(() => fingerprint(page, BUDDHA.picture), { timeout: 30_000 }).not.toBe(base);
     await finished(page);
     const bands = await fingerprint(page, BUDDHA.picture);
-    await openSection(page, 'Image');
+    await openSection(page, 'Quality');
     await page.getByRole('combobox', { name: 'Tone' }).selectOption('sqrt');
     await expect.poll(() => fingerprint(page, BUDDHA.picture)).not.toBe(bands);
     const tone = await fingerprint(page, BUDDHA.picture);
@@ -1175,7 +1179,7 @@ test.describe('Buddhabrot explorer', () => {
     await finished(page);
     const acceptance = async () => parseFloat(((await readout(page, 'Accepted').innerText()).match(/([\d.]+) %/) ?? [])[1] ?? '0');
     const withHints = await acceptance();
-    await openSection(page, 'Sampling');
+    await openSection(page, 'Quality');
     await page.getByRole('combobox', { name: 'Sampling' }).selectOption('uniform');
     await expect(page.getByText('Finished', { exact: true })).toBeVisible({ timeout: 5000 }).catch(() => undefined);
     await finished(page);

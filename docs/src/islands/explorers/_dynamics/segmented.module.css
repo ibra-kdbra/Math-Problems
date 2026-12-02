@@ -25,6 +25,7 @@
   font-family: var(--font-sans);
   font-size: var(--text-sm);
   font-weight: 550;
+  white-space: nowrap;
   line-height: 1.2;
   cursor: pointer;
   touch-action: manipulation;

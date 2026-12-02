@@ -1,13 +1,5 @@
 /* Stage views of the modular-power mode (bits and the square-and-multiply ladder). Tokens only. */
 
-.hint {
-  max-inline-size: 36rem;
-  margin: 0 0 var(--space-3);
-  color: var(--stage-ink-muted);
-  font-size: var(--text-xs);
-  line-height: var(--leading-snug);
-}
-
 .bits {
   display: flex;
   flex-wrap: wrap;

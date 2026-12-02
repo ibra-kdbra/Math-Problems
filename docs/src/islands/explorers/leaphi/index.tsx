@@ -516,7 +516,7 @@ export default function LeaphiExplorer(_props: ExplorerProps) {
           <PanelSection title="Angle">
             <Slider label="Angle between successive leaves" tex="\alpha" value={angle} onChange={(v) => setAngle(v)} min={0} max={360} step={0.01} decimals={2} unit="°" />
             <figure className={shared.chartBlock}>
-              <figcaption className={shared.chartTitle}>Packing quality against the angle: higher means leaves further apart.</figcaption>
+              <figcaption className={shared.chartTitle}>Packing quality against the angle</figcaption>
               <div style={{ blockSize: '8.5rem' }}>
                 <canvas ref={packing.ref} className={shared.chartCanvas} role="img" aria-label={`Packing quality of the rosette against the divergence angle: highest near ${GOLDEN_ANGLE_DEGREES.toFixed(1)} degrees, near zero at simple fractions of a turn such as 90, 120, 144 and 180 degrees. At ${angle.toFixed(1)} degrees it is ${quality.toFixed(2)}.`} />
               </div>
@@ -530,7 +530,7 @@ export default function LeaphiExplorer(_props: ExplorerProps) {
               />
             </figure>
           </PanelSection>
-          <PanelSection title="Plant" summary={`${count} leaves`}>
+          <PanelSection title="Plant" defaultOpen={false} summary={`${count} leaves`}>
             <Slider label="Number of leaves" value={count} onChange={(v) => setCount(Math.round(v))} min={1} max={160} step={1} decimals={0} />
             <Slider label="Growth time" value={timeShown} onChange={setTime} min={0} max={tMax} step={0.05} decimals={2} />
             <Slider label="Growth rate" tex="r" value={growthRate} onChange={setGrowthRate} min={0.1} max={2} step={0.05} decimals={2} />
@@ -551,7 +551,7 @@ export default function LeaphiExplorer(_props: ExplorerProps) {
             </figure>
             <Slider label="Width of the leaf" value={shape.aspect} onChange={setShapeKey('aspect')} min={0.25} max={1.2} step={0.01} decimals={2} />
             <Slider label="Margin control offset" value={shape.c2Offset} onChange={setShapeKey('c2Offset')} min={0.2} max={1.1} step={0.01} decimals={2} />
-            <Slider label="Vein bend limiter" value={shape.variance} onChange={setShapeKey('variance')} min={2} max={24} step={0.5} decimals={1} hint="Smaller means more bend." />
+            <Slider label="Vein bend limiter" value={shape.variance} onChange={setShapeKey('variance')} min={2} max={24} step={0.5} decimals={1} />
             <Slider label="Randomness" value={randomness} onChange={setRandomness} min={0} max={1} step={0.01} decimals={2} />
             <Slider label="Preview growth stage" tex="g" value={previewG} onChange={setPreviewG} min={0.05} max={1} step={0.01} decimals={2} />
             <Toggle label="Show Bezier control points" checked={controls} onChange={setControls} />

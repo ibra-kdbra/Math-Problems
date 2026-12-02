@@ -37,11 +37,16 @@ export default function CryptoExplorer(_props: ExplorerProps) {
   const textbook = useTextbookMode(mode === 'textbook');
   const sign = useSignMode(mode === 'sign');
   const oaep = useOaepMode(mode === 'oaep');
-  const frame = { aes, textbook, sign, oaep }[mode];
+  const { views, ...frame } = { aes, textbook, sign, oaep }[mode];
   return (
     <ExplorerFrame
       title={meta.title}
-      actions={<ViewSwitch label="Algorithm" tone="panel" items={MODES} value={mode} onChange={setMode} />}
+      actions={
+        <>
+          <ViewSwitch label="Algorithm" tone="panel" items={MODES} value={mode} onChange={setMode} />
+          {views}
+        </>
+      }
       {...frame}
       controls={<Fragment key={mode}>{frame.controls}</Fragment>}
     />

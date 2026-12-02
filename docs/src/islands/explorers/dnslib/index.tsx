@@ -37,7 +37,7 @@ import {
 import { DnsError, OPCODE_NAMES, decode, encode, hex, messageToDig, messageToString, parseHex, rcodeToString, type Message, type Span, type SpanKind } from './dns';
 import styles from './dns.module.css';
 
-const BLANK_HEX_NOTE = 'Bytes in hexadecimal, separated by spaces or not; 0x and \\x prefixes and commas are accepted.';
+const BLANK_HEX_NOTE = 'Spaces, commas and 0x or \\x prefixes are accepted.';
 
 export const meta: ExplorerMeta = {
   title: 'DNS message explorer',
@@ -69,19 +69,13 @@ const KIND_CLASS: Record<SpanKind, string> = {
   option: styles.kindOption!,
 };
 
+/** The twelve kinds of field share five colours, one per part of the message. */
 const KEY: [SpanKind, string][] = [
-  ['id', 'ID'],
-  ['flags', 'Flags'],
-  ['count', 'Counts'],
-  ['label', 'Name label'],
-  ['pointer', 'Compression pointer'],
-  ['root', 'Name end'],
-  ['type', 'Type'],
-  ['class', 'Class'],
-  ['ttl', 'TTL'],
-  ['rdlength', 'RDLENGTH'],
+  ['id', 'Header'],
+  ['label', 'Name'],
+  ['pointer', 'Pointer'],
+  ['type', 'Record fields'],
   ['rdata', 'Record data'],
-  ['option', 'EDNS option'],
 ];
 
 const VIEWS = [
@@ -213,7 +207,6 @@ function decodeSamples(): { id: string; label: string; hex: string; note: string
   return [
     { id: 'good', label: 'A valid answer', hex: text(good), note: 'The compression preset, as the library writes it.' },
     { id: 'loop', label: 'Pointer to itself', hex: text([0x12, 0x34, 0x01, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xc0, 0x0c, 0x00, 0x01, 0x00, 0x01]), note: 'A name that is a pointer to its own first byte: refused, because pointers must point strictly backwards.' },
-    { id: 'forward', label: 'Forward pointer', hex: text([0x12, 0x34, 0x01, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xc0, 0x14, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00, 0x00]), note: 'A pointer to a later offset.' },
     { id: 'truncated', label: 'Truncated', hex: text(good.slice(0, 40)), note: 'The message cut in the middle of a record.' },
     { id: 'trailing', label: 'Trailing byte', hex: text([...good, 0x00]), note: 'A byte after the last record is an error.' },
     { id: 'label-type', label: 'Reserved label type', hex: text(withByte(12, 0x43)), note: 'Label types 01 and 10 were retired by RFC 6891.' },
@@ -335,45 +328,44 @@ export default function DnsExplorer(_props: ExplorerProps) {
   const recordCount = view.message ? view.message.questions.length + view.message.answers.length + view.message.authority.length + view.message.additional.length : 0;
   const flagsOn = flagToggles.filter(([key]) => form[key]).map(([, label]) => label.split(' ')[0]);
 
-  /** What is under the cursor, the error and the round-trip check: shown at the top of every view. */
-  const status = (
-    <div className={styles.statusBlock}>
-      <section className={styles.detail} aria-live="polite" aria-label="The field under the cursor">
-        {bytes.length === 0 ? (
-          <p className={styles.detailLine}>{view.problems.length ? 'Fix the fields marked in the form to see the bytes.' : view.error ? view.error.message : mode === 'decode' ? 'Paste hexadecimal bytes in the panel.' : 'No bytes.'}</p>
-        ) : (
-          <>
-            <p className={styles.detailTitle}>
-              Byte {shownByte} (0x{shownByte.toString(16).padStart(4, '0')}) = 0x{(bytes[shownByte] ?? 0).toString(16).padStart(2, '0')}
-              {shownSpan ? `: ${shownSpan.group}, ${shownSpan.label}` : errorOffset === shownByte ? ': where the decoder stopped' : ': not decoded'}
-            </p>
-            {shownSpan && (
-              <>
+  /** Where the cursor is: the live values over the stage name the field, the Values section holds the bytes and the pointer arithmetic. */
+  const fieldShort = bytes.length === 0 ? '–' : shownSpan ? `${shownSpan.group}, ${shownSpan.label}` : errorOffset === shownByte ? 'Where it stopped' : 'Not decoded';
+  const detail = (
+    <section className={styles.detail} aria-live="polite" aria-label="The field under the cursor">
+      {bytes.length === 0 ? (
+        <p className={styles.detailLine}>{view.problems.length ? 'Fix the fields marked in the form to see the bytes.' : view.error ? view.error.message : mode === 'decode' ? 'Paste hexadecimal bytes in the panel.' : 'No bytes.'}</p>
+      ) : (
+        <>
+          <p className={styles.detailTitle}>
+            Byte {shownByte} (0x{shownByte.toString(16).padStart(4, '0')}) = 0x{(bytes[shownByte] ?? 0).toString(16).padStart(2, '0')}
+          </p>
+          {shownSpan && (
+            <>
+              <p className={styles.detailLine}>
+                Bytes {shownSpan.start} to {shownSpan.end - 1}: <span className={styles.mono}>{hex(bytes.slice(shownSpan.start, shownSpan.end))}</span>
+              </p>
+              {shownSpan.kind === 'pointer' && shownSpan.target !== undefined && (
                 <p className={styles.detailLine}>
-                  {shownSpan.value}. Bytes {shownSpan.start} to {shownSpan.end - 1}: <span className={styles.mono}>{hex(bytes.slice(shownSpan.start, shownSpan.end))}</span>
+                  Pointer: <span className={styles.mono}>{(0xc000 | shownSpan.target).toString(16)}</span> has the top two bits 11 and the offset 256·({bytes[shownSpan.start]! & 0x3f}) + {bytes[shownSpan.start + 1]} = {shownSpan.target}.
                 </p>
-                {shownSpan.kind === 'pointer' && shownSpan.target !== undefined && (
-                  <p className={styles.detailLine}>
-                    Pointer: <span className={styles.mono}>{(0xc000 | shownSpan.target).toString(16)}</span> has the top two bits 11 and the offset 256·({bytes[shownSpan.start]! & 0x3f}) + {bytes[shownSpan.start + 1]} = {shownSpan.target}.
-                  </p>
-                )}
-              </>
-            )}
-          </>
-        )}
-      </section>
-      {view.error && bytes.length > 0 && (
-        <p className={styles.error} role="alert">
-          {view.error.offset >= 0 ? `Error at byte ${view.error.offset} (0x${view.error.offset.toString(16)}): ` : 'Error: '}
-          {view.error.message}
-        </p>
+              )}
+            </>
+          )}
+        </>
       )}
-      {view.roundTrip && (
-        <p className={styles.ok} role="status">
-          {view.roundTrip}
-        </p>
-      )}
-    </div>
+    </section>
+  );
+  const problem =
+    view.error && bytes.length > 0 ? (
+      <p className={styles.error} role="alert">
+        {view.error.offset >= 0 ? `Error at byte ${view.error.offset} (0x${view.error.offset.toString(16)}): ` : 'Error: '}
+        {view.error.message}
+      </p>
+    ) : null;
+  const clip = (text: string) => (
+    <span className={styles.hudText} title={text}>
+      {text}
+    </span>
   );
 
   return (
@@ -381,27 +373,29 @@ export default function DnsExplorer(_props: ExplorerProps) {
       title={meta.title}
       summary={meta.summary}
       actions={
-        <ViewSwitch
-          label="Mode"
-          tone="panel"
-          items={[
-            { id: 'compose', label: 'Compose' },
-            { id: 'decode', label: 'Decode hex' },
-          ]}
-          value={mode}
-          onChange={setMode}
-        />
+        <>
+          <ViewSwitch
+            label="Mode"
+            tone="panel"
+            items={[
+              { id: 'compose', label: 'Compose' },
+              { id: 'decode', label: 'Decode hex' },
+            ]}
+            value={mode}
+            onChange={setMode}
+          />
+          <ViewSwitch label="View" tone="panel" size="sm" items={VIEWS} value={shown} onChange={setShown} />
+        </>
       }
       stage={
         <Stage label="The bytes of the message, each field highlighted" containerRef={stageRef} aspect="4 / 3" narrowAspect="4 / 5" snapshotName="dns-message" snapshot={shown === 'bytes' && bytes.length > 0}>
           {shown === 'bytes' && (
-            <StagePane label="The bytes of the message" hud={2} testId="dns-bytes">
-              {status}
+            <StagePane label="The bytes of the message" hud={3} testId="dns-bytes" dock={false}>
               {bytes.length > 0 && (
                 <div
                   role="img"
                   tabIndex={0}
-                  aria-label={`${bytes.length} bytes of the message. Arrow keys move through the bytes; the selected field is described above.`}
+                  aria-label={`${bytes.length} bytes of the message. Arrow keys move through the bytes; the selected field is named in the live values.`}
                   className={styles.hexBox}
                   onKeyDown={onKeyDown}
                 >
@@ -411,8 +405,7 @@ export default function DnsExplorer(_props: ExplorerProps) {
             </StagePane>
           )}
           {shown === 'fields' && (
-            <StagePane label="Every field of the message" hud={2}>
-              {status}
+            <StagePane label="Every field of the message" hud={3} dock={false}>
               {spans.length > 0 && (
                 <table className={styles.fields}>
                   <thead>
@@ -444,8 +437,7 @@ export default function DnsExplorer(_props: ExplorerProps) {
             </StagePane>
           )}
           {shown === 'dig' && (
-            <StagePane label="The message in the layout of dig" hud={2}>
-              {status}
+            <StagePane label="The message in the layout of dig" hud={3} dock={false}>
               {view.message ? (
                 <pre className={styles.pre} tabIndex={0} aria-label="The decoded message, in the layout of dig">
                   {messageToDig(view.message)}
@@ -457,10 +449,10 @@ export default function DnsExplorer(_props: ExplorerProps) {
           )}
         </Stage>
       }
-      transport={<ViewSwitch label="View" items={VIEWS} value={shown} onChange={setShown} />}
       hud={[
         { label: 'Size', value: bytes.length, decimals: 0, unit: 'bytes' },
-        { label: 'Pointers', value: pointerCount, decimals: 0 },
+        { label: 'Field', value: clip(fieldShort) },
+        { label: 'Value', value: clip(bytes.length === 0 ? '–' : shownSpan?.value ?? '–') },
       ]}
       formulas={<Formula tex={String.raw`\textstyle\sum_{i=1}^{k}(1+\ell_i)+1 \le 255,\qquad 1\le \ell_i\le 63`} />}
       legend={
@@ -478,6 +470,7 @@ export default function DnsExplorer(_props: ExplorerProps) {
       controls={
         mode === 'compose' ? (
           <>
+            {problem}
             <Presets
               items={PRESETS.map((p) => ({ id: p.id, label: p.label, hint: p.note }))}
               value={preset}
@@ -503,11 +496,11 @@ export default function DnsExplorer(_props: ExplorerProps) {
                 ))}
               </div>
             </PanelSection>
-            <PanelSection title="Question" summary={form.hasQuestion ? `${form.qname} ${form.qtype}` : 'none'}>
+            <PanelSection title="Question" defaultOpen={false} summary={form.hasQuestion ? `${form.qname} ${form.qtype}` : 'none'}>
               <Toggle label="Include a question" checked={form.hasQuestion} onChange={(v) => set('hasQuestion', v)} />
               {form.hasQuestion && (
                 <>
-                  <TextField label="Name" name="qname" value={form.qname} onChange={(v) => set('qname', v)} error={problemFor('question')} hint="Labels separated by dots; \. is a dot inside a label, \DDD any byte." />
+                  <TextField label="Name" name="qname" value={form.qname} onChange={(v) => set('qname', v)} error={problemFor('question')} />
                   <div className={styles.row2}>
                     <Select label="Type" value={form.qtype} options={TYPE_OPTIONS} onChange={(v) => set('qtype', v)} />
                     <Select label="Class" value={form.qclass} options={CLASS_OPTIONS} onChange={(v) => set('qclass', v)} />
@@ -515,7 +508,7 @@ export default function DnsExplorer(_props: ExplorerProps) {
                 </>
               )}
             </PanelSection>
-            <PanelSection title="Records" summary={`${form.records.length}`}>
+            <PanelSection title="Records" defaultOpen={false} summary={`${form.records.length}`}>
               {form.records.map((r, i) => {
                 const syntax = RDATA_SYNTAX[r.type];
                 return (
@@ -544,7 +537,7 @@ export default function DnsExplorer(_props: ExplorerProps) {
               </ButtonRow>
             </PanelSection>
             <PanelSection title="EDNS(0)" defaultOpen={false} summary={form.edns ? `on, ${form.udpSize} bytes` : 'off'}>
-              <Toggle label="Add an OPT record" checked={form.edns} onChange={(v) => set('edns', v)} hint="The UDP size travels in the class field." />
+              <Toggle label="Add an OPT record" checked={form.edns} onChange={(v) => set('edns', v)} />
               {form.edns && (
                 <>
                   <Slider label="UDP payload size" value={form.udpSize} onChange={(v) => set('udpSize', Math.round(v))} min={512} max={4096} step={1} decimals={0} unit="bytes" />
@@ -552,7 +545,7 @@ export default function DnsExplorer(_props: ExplorerProps) {
                   <Slider label="EDNS version" value={form.version} onChange={(v) => set('version', Math.round(v))} min={0} max={255} step={1} decimals={0} />
                   {form.options.map((o, i) => (
                     <div key={o.key} className={styles.row2}>
-                      <TextField label={`Option ${i + 1} code`} value={o.code} onChange={(v) => setForm((f) => ({ ...f, options: f.options.map((x) => (x.key === o.key ? { ...x, code: v } : x)) }))} hint="10 is COOKIE, 12 is PADDING" error={problemFor(`option-${o.key}`)} />
+                      <TextField label={`Option ${i + 1} code`} value={o.code} onChange={(v) => setForm((f) => ({ ...f, options: f.options.map((x) => (x.key === o.key ? { ...x, code: v } : x)) }))} error={problemFor(`option-${o.key}`)} />
                       <TextField label={`Option ${i + 1} data (hex)`} value={o.hex} onChange={(v) => setForm((f) => ({ ...f, options: f.options.map((x) => (x.key === o.key ? { ...x, hex: v } : x)) }))} />
                     </div>
                   ))}
@@ -569,8 +562,8 @@ export default function DnsExplorer(_props: ExplorerProps) {
                 </>
               )}
             </PanelSection>
-            <PanelSection title="Encoding" summary={form.compress ? 'compressed' : 'plain'}>
-              <Toggle label="Compress names" checked={form.compress} onChange={(v) => set('compress', v)} hint="Whole suffixes are shared, ignoring case." />
+            <PanelSection title="Encoding" defaultOpen={false} summary={form.compress ? 'compressed' : 'plain'}>
+              <Toggle label="Compress names" checked={form.compress} onChange={(v) => set('compress', v)} />
               <ButtonRow>
                 <Button
                   size="sm"
@@ -591,6 +584,7 @@ export default function DnsExplorer(_props: ExplorerProps) {
           </>
         ) : (
           <>
+            {problem}
             <Presets
               items={samples.map((s) => ({ id: s.id, label: s.label, hint: s.note }))}
               value={sample}
@@ -609,11 +603,16 @@ export default function DnsExplorer(_props: ExplorerProps) {
         )
       }
       readouts={
-        <Readouts label="The message">
-          <Readout label="Classic UDP" value={bytes.length > 512 ? 'too big' : 'fits'} note="512 bytes; more needs EDNS or TCP" />
-          {view.plainSize !== null && <Readout label="Without compression" value={view.plainSize} decimals={0} unit="bytes" note={view.plainSize > bytes.length ? `compression saves ${view.plainSize - bytes.length} bytes` : 'no repeated suffixes'} />}
-          <Readout label="Records" value={recordCount} decimals={0} note="questions and resource records" />
-        </Readouts>
+        <>
+          {detail}
+          <Readouts label="The message">
+            <Readout label="Pointers" value={pointerCount} decimals={0} />
+            <Readout label="Classic UDP" value={bytes.length > 512 ? 'too big' : 'fits'} note="512 bytes; more needs EDNS or TCP" />
+            {view.plainSize !== null && <Readout label="Without compression" value={view.plainSize} decimals={0} unit="bytes" note={view.plainSize > bytes.length ? `compression saves ${view.plainSize - bytes.length} bytes` : 'no repeated suffixes'} />}
+            <Readout label="Records" value={recordCount} decimals={0} note="questions and resource records" />
+            {view.roundTrip && <Readout label="Decodes back" value={view.roundTrip.startsWith('Decoding') ? 'exactly' : 'differs'} note={view.roundTrip.startsWith('Decoding') ? undefined : view.roundTrip} />}
+          </Readouts>
+        </>
       }
       model={<Formula display tex={String.raw`\text{pointer } (b_0, b_1),\ b_0 \ge \mathtt{C0}_{16}:\quad \text{offset} = 256\,(b_0 \bmod 64) + b_1,\ \ 0 \le \text{offset} < 2^{14}`} />}
       about="Encoding and decoding follow the C++ library. Every pointer must point strictly backwards, at most 128 are followed in a name, names stay within 255 bytes, and each record’s data must fill exactly its RDLENGTH. A record count promising more than the remaining bytes can hold is refused before anything is read."

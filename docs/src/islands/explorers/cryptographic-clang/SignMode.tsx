@@ -86,22 +86,11 @@ export function useSignMode(active: boolean): ModeFrame {
     summary: SIGN_META.summary,
     stage: (
       <Stage label="The PKCS#1 v1.5 encoded message, as signed and as recovered" containerRef={stageRef} aspect="4 / 3" narrowAspect="4 / 5" snapshot={false}>
-        <StagePane label="The encoded message, as signed and as recovered" hud={2}>
+        <StagePane label="The encoded message, as signed and as recovered" hud={2} dock={false}>
           {check && encoding && (
             <>
-              <p className={check.accepted ? styles.good : styles.bad} role="status">
-                {check.accepted
-                  ? 'Verification succeeds: s^e mod n reproduces the encoded message of the text received.'
-                  : flipSignature
-                    ? 'Verification fails: one flipped bit in the signature turns s^e mod n into an unrelated number.'
-                    : 'Verification fails: the message changed after signing, so its hash and its encoded message are different.'}
-              </p>
-              <EmBar segments={segments} title={`EM built from the message “${deferred.slice(0, 40)}”, ${k} bytes`} />
-              <p className={styles.note}>
-                {'↓'} sign: s = EM^d mod n (private key) &nbsp; {'↑'} verify: s^e mod n (public key)
-              </p>
-              <EmBar segments={segments} title={check.accepted ? 'Recovered from the signature: identical to the expected EM' : `Recovered from the signature: differs from the expected EM at byte ${check.firstDifference}`} />
-              <p className={check.accepted ? styles.verdictGood : styles.verdictBad}>{check.accepted ? 'Signature accepted' : 'Signature rejected'}</p>
+              <EmBar segments={segments} title={`Signed: EM of “${deferred.slice(0, 40)}”, s = EM^d mod n`} />
+              <EmBar segments={segments} title={check.accepted ? 'Verified: s^e mod n gives the same EM' : `Verified: s^e mod n differs from the EM at byte ${check.firstDifference}`} />
             </>
           )}
         </StagePane>
@@ -140,12 +129,23 @@ export function useSignMode(active: boolean): ModeFrame {
     ),
     readouts:
       encoding && signed ? (
+        <>
+        {check && (
+          <p className={check.accepted ? styles.good : styles.bad} role="status">
+            {check.accepted
+              ? 'Verification succeeds: s^e mod n reproduces the encoded message of the text received.'
+              : flipSignature
+                ? 'Verification fails: one flipped bit in the signature turns s^e mod n into an unrelated number.'
+                : 'Verification fails: the message changed after signing, so its hash and its encoded message are different.'}
+          </p>
+        )}
         <Readouts label="Signature values">
           <LongReadout label="SHA-256 of the message" value={bytesToHex(encoding.hash)} />
           <LongReadout label="Signature s (first 24 bytes)" value={`${bytesToHex(signed.signature.slice(0, 24))}…`} note={`${k} bytes, the size of the modulus`} />
           <Readout label="Modulus" tex="n" value="2048 bits" note="the test key of tests/test_key.h" />
           <Readout label="Public exponent" tex="e" value="65537" />
         </Readouts>
+        </>
       ) : undefined,
     model: <Formula display tex={String.raw`\mathrm{EM} = \mathtt{00}\,\|\,\mathtt{01}\,\|\,\mathtt{FF}\cdots\mathtt{FF}\,\|\,\mathtt{00}\,\|\,\mathrm{DigestInfo}\,\|\,\mathrm{SHA\text{-}256}(M)`} />,
     about: 'Verification compares all k bytes with a freshly built encoded message instead of parsing the recovered block, which stops the classic forgeries against lenient parsers. The private operation uses the Chinese remainder theorem and blinds its input; the signature bytes equal those of the C code.',

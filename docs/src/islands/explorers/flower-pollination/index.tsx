@@ -75,7 +75,7 @@ export default function FlowerExplorer(_props: ExplorerProps) {
       }
       parameters={
         <>
-          <Slider label="Flowers" tex="n" value={n} onChange={(v) => setN(Math.round(v))} min={5} max={100} step={1} decimals={0} hint="A new population starts a new run." />
+          <Slider label="Flowers" tex="n" value={n} onChange={(v) => setN(Math.round(v))} min={5} max={100} step={1} decimals={0} />
           <Slider label="Switch probability" tex="p" value={params.p} onChange={set('p')} min={0} max={1} step={0.01} hint="Chance of global pollination." />
           <Slider label="Global step" tex="\gamma" value={params.gamma} onChange={set('gamma')} min={0.001} max={1} step={0.001} log decimals={3} />
           <Slider label="Levy index" tex="\lambda" value={params.lambda} onChange={set('lambda')} min={0.3} max={2} step={0.01} hint="Smaller: rarer, longer jumps." />

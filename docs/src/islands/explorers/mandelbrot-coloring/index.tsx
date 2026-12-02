@@ -121,6 +121,7 @@ export default function MandelbrotColouringExplorer(_props: ExplorerProps) {
   const [place, setPlace] = useState<string | null>('whole');
   const [orbit, setOrbit] = useState(false);
   const [julia, setJulia] = useState(false);
+  const [juliaHost, setJuliaHost] = useState<HTMLElement | null>(null);
   const pickedAt = useRef(0);
   const info = useSampler(() => handle.current?.info() ?? null, { hz: 8 });
   const palette = useMemo(() => presetPalette('grey'), []);
@@ -128,7 +129,7 @@ export default function MandelbrotColouringExplorer(_props: ExplorerProps) {
   const pick = (p: Place) => {
     setPlace(p.id);
     pickedAt.current = performance.now();
-    setLimit(p.id === 'deep' ? p.iterations : Math.max(250, p.iterations));
+    setLimit(Math.max(250, p.iterations));
     handle.current?.goTo(placeView(p.id)!, true);
   };
 
@@ -200,6 +201,7 @@ export default function MandelbrotColouringExplorer(_props: ExplorerProps) {
           dragMode={dragMode}
           showOrbit={orbit}
           showJulia={julia}
+          juliaHost={juliaHost}
           onKey={onKey}
           onHistory={setHistory}
           initialHover={null}
@@ -225,9 +227,14 @@ export default function MandelbrotColouringExplorer(_props: ExplorerProps) {
             onChange={setScheme}
           />
           <PanelSection title="Parameters">
-            <Slider label="Iteration limit" tex="N" value={limit} onChange={(v) => setLimit(Math.max(25, Math.round(v / 25) * 25))} min={25} max={5000} step={25} decimals={0} hint="Keys [ and ] change it by 25." />
-            <Select label="Supersampling" value={samples} options={SAMPLES} onChange={(v) => setSamples(Number(v))} hint="N × N samples per pixel. Key A cycles." />
+            <Slider label="Iteration limit" tex="N" value={limit} onChange={(v) => setLimit(Math.max(25, Math.round(v / 25) * 25))} min={25} max={5000} step={25} decimals={0} />
+            <Select label="Supersampling" value={samples} options={SAMPLES} onChange={(v) => setSamples(Number(v))} />
           </PanelSection>
+          {julia && (
+            <PanelSection title="Julia set" summary="Follows the pointer">
+              <div ref={setJuliaHost} />
+            </PanelSection>
+          )}
           <PanelSection title="Places" defaultOpen={false} summary={PLACES.find((p) => p.id === place)?.name ?? 'Free view'}>
             <Presets label="Places" items={COLOUR_PLACES} value={place} onChange={(id) => pick(PLACES.find((p) => p.id === id)!)} />
           </PanelSection>

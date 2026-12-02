@@ -7,7 +7,7 @@
  */
 import { useMemo, useRef, useState } from 'react';
 import { Button, ButtonRow, ExplorerFrame, Formula, Legend, PanelSection, Presets, Readout, Readouts, Select, Stage, Toggle, type ExplorerMeta, type ExplorerProps } from '../../kit';
-import { DockTools, StagePane, ViewSwitch, useElementWidth } from '../_shared/StageView';
+import { StagePane, ViewSwitch, useElementWidth } from '../_shared/StageView';
 import { BarChart, GROUP_COLOR, Scatter, SizeChart, SIZE_NAMES, arrowNavigation, type BarItem, type PointItem, type SizeItem } from './charts';
 import {
   ALGORITHMS,
@@ -209,10 +209,26 @@ export default function BenchmarkExplorer(_props: ExplorerProps) {
     <ExplorerFrame
       title={meta.title}
       summary={meta.summary}
+      actions={
+        <>
+          <ViewSwitch
+            label="Chart"
+            tone="panel"
+            items={VIEWS}
+            value={view}
+            onChange={(v) => {
+              setView(v);
+              setActive(0);
+            }}
+          />
+          <Button size="sm" pressed={asTable} aria-label="Show the values as a table" onClick={() => setAsTable((v) => !v)}>
+            Table
+          </Button>
+        </>
+      }
       stage={
         <Stage label={paneLabel} containerRef={stageRef} aspect="4 / 3" narrowAspect="4 / 5" snapshotName="cryptography-benchmarks" snapshot={!asTable}>
-          <StagePane label={asTable ? 'Data table' : paneLabel} hud={2}>
-            {detail}
+          <StagePane label={asTable ? 'Data table' : paneLabel} hud={2} dock={false}>
             {count === 0 ? (
               <p className={styles.detailLine}>No algorithm matches the filters, or none was measured for this operation and message size.</p>
             ) : asTable ? (
@@ -279,7 +295,7 @@ export default function BenchmarkExplorer(_props: ExplorerProps) {
                 </table>
               </div>
             ) : (
-              <div className={styles.chartBox} role="img" tabIndex={0} aria-label={`${paneLabel}: ${count} algorithms. Use the arrow keys to move through them; the selected one is described above.`} onKeyDown={onKeyDown}>
+              <div className={styles.chartBox} role="img" tabIndex={0} aria-label={`${paneLabel}: ${count} algorithms. Use the arrow keys to move through them; the selected one is described in the panel.`} onKeyDown={onKeyDown}>
                 {view === 'times' ? (
                   <BarChart width={chartWidth} items={bars} log={log} active={index} onActive={setActive} title={`${roleLabel}${usesMessage && rowFor(bars[0]?.key ?? '', role, size)?.messageBytes ? `, ${size}-byte message` : ''}: median (and 95th percentile)`} unit="time" />
                 ) : view === 'sizes' ? (
@@ -299,20 +315,6 @@ export default function BenchmarkExplorer(_props: ExplorerProps) {
           </StagePane>
         </Stage>
       }
-      transport={
-        <>
-          <ViewSwitch
-            label="Chart"
-            items={VIEWS}
-            value={view}
-            onChange={(v) => {
-              setView(v);
-              setActive(0);
-            }}
-          />
-          <DockTools label="Data" items={[{ label: 'Show the values as a table', text: 'Table', pressed: asTable, onClick: () => setAsTable((v) => !v) }]} />
-        </>
-      }
       hud={[
         { label: 'Algorithms', value: count, decimals: 0 },
         ...(ends ? [{ label: ends.low.label, value: ends.low.name }] : []),
@@ -321,8 +323,11 @@ export default function BenchmarkExplorer(_props: ExplorerProps) {
       legend={
         <>
           <Legend
-            label="Algorithm groups (square: classical, circle: post-quantum)"
-            items={GROUPS.filter((g) => groups.has(g)).map((g) => ({ color: GROUP_COLOR[g], label: `${g}${g === 'RSA-OAEP' || g === 'ECDSA' ? ' (classical)' : ''}`, shape: g === 'RSA-OAEP' || g === 'ECDSA' ? ('square' as const) : ('dot' as const) }))}
+            label="Marks (colours by group are in the panel)"
+            items={[
+              { color: 'var(--stage-ink-muted)', label: 'Classical', shape: 'square' },
+              { color: 'var(--stage-ink-muted)', label: 'Post-quantum', shape: 'dot' },
+            ]}
           />
           {view === 'sizes' && <Legend label="Bars" items={SIZE_NAMES.map((n, i) => ({ color: ['var(--domain-1)', 'var(--domain-8)', 'var(--domain-3)'][i]!, label: n, shape: 'square' as const }))} />}
         </>
@@ -368,12 +373,12 @@ export default function BenchmarkExplorer(_props: ExplorerProps) {
                 </button>
               ))}
             </div>
-            <p className={styles.note}>None chosen means all. Categories are those of the project’s README.</p>
           </PanelSection>
         </>
       }
       readouts={
         <>
+          {detail}
           <Readouts label="Summary of what is shown">
             {ends && <Readout label={ends.high.label} value={ends.high.name} note={ends.high.note} />}
             {ends && <Readout label={ends.low.label} value={ends.low.name} note={ends.low.note} />}

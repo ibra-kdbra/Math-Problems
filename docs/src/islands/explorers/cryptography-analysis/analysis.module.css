@@ -115,20 +115,20 @@
 .detail {
   display: grid;
   gap: var(--space-0-5);
-  min-block-size: 5.5rem;
-  color: var(--stage-ink);
+  margin-block-end: var(--space-3);
+  color: var(--color-fg);
   font-size: var(--text-sm);
 }
 
 .detailTitle {
   margin: 0;
-  color: var(--stage-ink);
+  color: var(--color-heading);
   font-weight: 650;
 }
 
 .detailLine {
   margin: 0;
-  color: var(--stage-ink-muted);
+  color: var(--color-fg-muted);
   font-size: var(--text-xs);
 }
 

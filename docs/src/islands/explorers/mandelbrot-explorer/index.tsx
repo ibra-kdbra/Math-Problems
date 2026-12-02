@@ -14,7 +14,7 @@ import styles from '../_mandelbrot/mandel.module.css';
 
 export const meta: ExplorerMeta = {
   title: 'Mandelbrot set explorer',
-  summary: 'Zoom into the Mandelbrot set with smooth escape-time colours. Click a point to draw its orbit; the corner shows its Julia set.',
+  summary: 'Zoom into the Mandelbrot set with smooth escape-time colours. Click a point to draw its orbit; the panel shows the Julia set under the pointer.',
   aspect: '4 / 3',
 };
 
@@ -47,6 +47,7 @@ export default function MandelbrotExplorer(_props: ExplorerProps) {
   const [history, setHistory] = useState<HistoryState>({ canBack: false, canForward: false, index: 0, length: 1 });
   const [place, setPlace] = useState<string | null>('seahorse');
   const pickedAt = useRef(0);
+  const [juliaHost, setJuliaHost] = useState<HTMLElement | null>(null);
 
   const palette = useMemo(() => (paletteName === 'random' ? randomPalette(seed) : presetPalette(paletteName)), [paletteName, seed]);
   const info = useSampler(() => handle.current?.info() ?? null, { hz: 8 });
@@ -121,6 +122,7 @@ export default function MandelbrotExplorer(_props: ExplorerProps) {
           dragMode={dragMode}
           showOrbit={orbit}
           showJulia={julia}
+          juliaHost={juliaHost}
           onKey={onKey}
           onHistory={setHistory}
         />
@@ -142,7 +144,12 @@ export default function MandelbrotExplorer(_props: ExplorerProps) {
             value={place}
             onChange={(id) => pick(PLACES.find((p) => p.id === id)!)}
           />
-          <PanelSection title="Parameters">
+          {julia && (
+            <PanelSection title="Julia set" summary="Follows the pointer">
+              <div ref={setJuliaHost} />
+            </PanelSection>
+          )}
+          <PanelSection title="Parameters" defaultOpen={false} summary={`N = ${limit}, ${paletteName === 'random' ? 'random' : cap(paletteName)}`}>
             <Slider label="Iteration limit" tex="N" value={limit} onChange={(v) => setLimit(Math.round(v))} min={10} max={20000} step={1} log decimals={0} hint="Deeper views need more steps." />
             <Select
               label="Palette"
@@ -161,7 +168,7 @@ export default function MandelbrotExplorer(_props: ExplorerProps) {
                 New random palette
               </Button>
             </ButtonRow>
-            <Toggle label="Smooth colours" checked={smooth} onChange={setSmooth} hint="Off shows the bands of whole counts." />
+            <Toggle label="Smooth colours" checked={smooth} onChange={setSmooth} />
           </PanelSection>
           <PanelSection title="Navigation" defaultOpen={false} summary={dragMode === 'pan' ? 'Drag moves' : 'Drag zooms to a box'}>
             <NavPad handle={handle} history={history} />
@@ -192,7 +199,7 @@ export default function MandelbrotExplorer(_props: ExplorerProps) {
           )}
         </div>
       }
-      about={<p>The picture is computed on the graphics card. Past radius 2×10⁻⁴ each pixel iterates only its offset from one double-precision reference orbit, down to radius 10⁻¹³ as in the Python program. Click a point to draw its orbit; the corner shows the Julia set of the point under the pointer.</p>}
+      about={<p>The picture is computed on the graphics card. Past radius 2×10⁻⁴ each pixel iterates only its offset from one double-precision reference orbit, down to radius 10⁻¹³ as in the Python program. Click a point to draw its orbit; the panel shows the Julia set of the point under the pointer.</p>}
       keys={[
         { keys: 'Drag', action: 'Move the view' },
         { keys: ['Scroll', 'Pinch'], action: 'Zoom' },

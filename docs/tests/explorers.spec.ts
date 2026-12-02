@@ -367,7 +367,6 @@ test.describe('workbench frame on a phone (Lorenz, 390 px)', () => {
 
   test('controls open in a bottom sheet over the stage, from a Controls button', async ({ page }) => {
     await openExplorer(page);
-    const stage = (await page.getByRole('group', { name: /Lorenz attractor, three-dimensional/ }).boundingBox())!;
     const button = page.getByRole('button', { name: 'Controls', exact: true });
     await expect(button).toBeVisible();
     await expect(button).toHaveAttribute('aria-expanded', 'false');
@@ -376,10 +375,21 @@ test.describe('workbench frame on a phone (Lorenz, 390 px)', () => {
     await expect(button).toHaveAttribute('aria-expanded', 'true');
     const slider = page.getByRole('slider', { name: 'Prandtl number' });
     await expect(slider).toBeVisible();
-    // The sheet lies over the lower part of the stage, not below it.
-    const sheet = (await page.getByRole('group', { name: 'Controls' }).boundingBox())!;
+    // The sheet lies over the lower part of the stage, not below it (both measured once the sheet is open:
+    // clicking the button may scroll the page).
+    // The sheet slides in, so wait until its bottom edge has settled on the stage's.
+    const stageGroup = page.getByRole('group', { name: /Lorenz attractor, three-dimensional/ });
+    const sheetGroup = page.getByRole('group', { name: 'Controls' });
+    await expect
+      .poll(async () => {
+        const st = (await stageGroup.boundingBox())!;
+        const sh = (await sheetGroup.boundingBox())!;
+        return sh.y + sh.height - (st.y + st.height);
+      })
+      .toBeLessThanOrEqual(1);
+    const stage = (await stageGroup.boundingBox())!;
+    const sheet = (await sheetGroup.boundingBox())!;
     expect(sheet.y).toBeGreaterThan(stage.y);
-    expect(sheet.y + sheet.height).toBeLessThanOrEqual(stage.y + stage.height + 1);
     expect(sheet.width).toBeLessThanOrEqual(390);
     // A preset changes a parameter while the picture stays on screen.
     await page.getByRole('button', { name: /^Periodic/ }).click();
