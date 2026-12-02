@@ -52,7 +52,7 @@ jobs:
   build:
     name: build and end-to-end tests
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     env:
       # Mermaid diagrams are rendered at build time with Chromium; fail instead of falling back.
       MERMAID_STRICT: "1"

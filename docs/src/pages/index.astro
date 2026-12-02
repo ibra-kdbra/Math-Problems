@@ -478,6 +478,7 @@ const maxProjects = Math.max(...gallery.domains.map((d) => d.projects));
 
   .formula {
     position: relative;
+    container-type: inline-size;
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
@@ -527,9 +528,10 @@ const maxProjects = Math.max(...gallery.domains.map((d) => d.projects));
     align-items: center;
     min-block-size: 8.5rem;
     padding: var(--space-3) 0;
-    overflow-x: auto;
-    overflow-y: hidden;
-    font-size: 1.2rem;
+    overflow: hidden;
+    /* Shrink with the card so the widest formula always fits: a scrolling box inside a link could
+       not be reached by keyboard, and font metrics differ between systems. */
+    font-size: min(1.2rem, 5.3cqi);
   }
 
   .formula__tex :global(.math-display),
