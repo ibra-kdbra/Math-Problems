@@ -1,0 +1,8 @@
+# chains: worm-like chains of beads: every type binds to itself and to its two neighbours
+particles = 6000
+types = 8
+seed = 1
+preset = chains
+rmax = 0.035
+style = glow
+bloom = on

@@ -1,0 +1,28 @@
+# Project manifest: read by CI, the docs site and the knowledge graph.
+# Schema: schemas/project.schema.json  ·  Concepts: knowledge/concepts.yaml
+schema: 1
+id: number-theory
+name: Number Theory Explorer
+summary: A Qt 6 / QML desktop app that runs number-theory algorithms step by step (GCD and Bezout coefficients,
+  modular inverse and exponentiation, primality, sieves, Euler's phi, linear recurrences by matrix power, divisor
+  counts, LCM sums), plus 23 standalone algorithm and competitive-programming programs with sample-I/O tests.
+domain: number-theory
+languages: [C++, QML]
+build:
+  system: cmake
+  commands: [cmake -S . -B build -G Ninja, cmake --build build]
+  requires:
+    # build tools and Qt 6 development files, then the QML modules the application imports at run time
+    apt: [cmake, ninja-build, g++, qt6-base-dev, qt6-declarative-dev, qml6-module-qtqml, qml6-module-qtqml-models,
+      qml6-module-qtqml-workerscript, qml6-module-qtquick, qml6-module-qtquick-templates, qml6-module-qtquick-controls,
+      qml6-module-qtquick-layouts, qml6-module-qtquick-window, qml6-module-qtquick-dialogs,
+      qml6-module-qt-labs-folderlistmodel]
+run: {command: ./build/NumberTheoryGUI, gui: true, headless: timeout 10 xvfb-run -a ./build/NumberTheoryGUI}
+test: {command: ctest --test-dir build --output-on-failure}
+license: MIT
+upstream: null
+concepts: [euclidean-algorithm, modular-arithmetic, modular-exponentiation, prime-sieves, primality-testing, eulers-totient,
+  arithmetic-functions, linear-recurrences]
+related: [cryptographic-clang, cryptography-analysis, sorting-visualization]
+docs: number-theory/number-theory
+status: working

@@ -1,31 +1,22 @@
-#ifndef DISSERTATION_PROJECT_KEM_H
-#define DISSERTATION_PROJECT_KEM_H
+#ifndef CRYPTOGRAPHY_ANALYSIS_KEM_H
+#define CRYPTOGRAPHY_ANALYSIS_KEM_H
 
-#include <stdint-gcc.h>
-#include "../measure_performance.h"
+#include <stddef.h>
 
-enum message_type {
-    SHORT_MESSAGE,
-    MEDIUM_MESSAGE,
-    LONG_MESSAGE
-};
+/*
+ * KEM + DEM benchmark (hybrid encryption as in RFC 9180 / ISO 18033-2):
+ *   keygen  - OQS_KEM_keypair
+ *   encaps  - OQS_KEM_encaps: ciphertext and shared secret for the public key
+ *   decaps  - OQS_KEM_decaps: shared secret from the ciphertext and the secret key
+ *   dem_encrypt / dem_decrypt (per message) - HKDF-SHA256 of the shared secret gives an AES-256-GCM key;
+ *     the message is encrypted under a random 96-bit nonce and the 128-bit tag is checked on decryption.
+ * Each repetition checks that both shared secrets agree, that decryption returns the whole message,
+ * and that a ciphertext with one modified byte is rejected.
+ *
+ * `algorithms` are liboqs algorithm names; those this liboqs build does not enable are skipped.
+ * Returns the exit status for main(): 0, 1 if a check failed, 2 on a usage or output error.
+ */
+int kem_benchmark_main(int argc, char **argv, const char *default_output, const char *const *algorithms,
+                       size_t algorithm_count);
 
-typedef struct s_KEM_performance_analysis_metrics {
-    double keypair_generation_time;
-    double encapsulation_time;
-    double decapsulation_time;
-    double encryption_time;
-    double decryption_time;
-    struct s_memory_usage before_any_operations;
-    struct s_memory_usage after_key_generation;
-    struct s_memory_usage after_encapsulation;
-    struct s_memory_usage after_decapsulation;
-    struct s_memory_usage after_encryption;
-    struct s_memory_usage after_decryption;
-    struct s_memory_usage after_all_operations;
-    enum message_type message_lengthyness;
-} KEM_performance_metrics;
-
-int run_KEM_performance_analysis(const char *kem_variant, const uint8_t *plaintext, KEM_performance_metrics *kem_performance_metrics);
-
-#endif //DISSERTATION_PROJECT_KEM_H
+#endif

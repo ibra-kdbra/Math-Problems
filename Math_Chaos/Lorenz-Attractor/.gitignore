@@ -1,1 +1,3 @@
 lorenz
+tests/lorenz_test
+*.ppm

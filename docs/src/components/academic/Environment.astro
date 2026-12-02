@@ -1,0 +1,118 @@
+---
+/**
+ * A numbered mathematical environment (theorem, lemma, definition, ...). Numbers come from the
+ * remark-theorems plugin, which counts environments in document order; `id` makes the block a
+ * target for <Ref to="..." /> and for links.
+ */
+import { t, type UIKey } from '../../i18n/ui';
+import { inlineMath } from '../../lib/inline-math';
+
+export type EnvKind = 'theorem' | 'lemma' | 'proposition' | 'corollary' | 'definition' | 'example' | 'remark';
+
+interface Props {
+  kind: EnvKind;
+  /** Optional name or attribution, e.g. "Lorenz, 1963". May contain $...$ math. */
+  name?: string;
+  id?: string;
+  number?: string | number;
+}
+
+const { kind, name, id, number } = Astro.props;
+const family = ['theorem', 'lemma', 'proposition', 'corollary'].includes(kind) ? 'theorem' : kind;
+const label = t(`env.${kind}` as UIKey);
+---
+
+<section class:list={['env', `env--${family}`, `env--kind-${kind}`]} id={id} aria-label={`${label}${number ? ` ${number}` : ''}`}>
+  <p class="env__head">
+    {id ? <a class="env__label" href={`#${id}`}>{label}{number && ` ${number}`}</a> : <span class="env__label">{label}{number && ` ${number}`}</span>}
+    {name && <span class="env__name">(<Fragment set:html={inlineMath(name)} />)</span>}
+    <span class="env__dot">.</span>
+  </p>
+  <div class="env__body">
+    <slot />
+  </div>
+</section>
+
+<style>
+  .env {
+    --env-color: var(--env-theorem);
+    --env-bg: var(--env-theorem-bg);
+    margin-block: var(--space-6);
+    padding: var(--space-4) var(--space-5);
+    border: 1px solid color-mix(in srgb, var(--env-color) 28%, var(--color-border));
+    border-radius: var(--radius-md);
+    background: var(--env-bg);
+  }
+
+  .env--definition {
+    --env-color: var(--env-definition);
+    --env-bg: var(--env-definition-bg);
+  }
+
+  .env--example {
+    --env-color: var(--env-example);
+    --env-bg: var(--env-example-bg);
+  }
+
+  .env--remark {
+    --env-color: var(--env-remark);
+    --env-bg: transparent;
+    padding-block: var(--space-3);
+    border-color: var(--color-border);
+  }
+
+  .env__head {
+    display: inline;
+    margin: 0;
+  }
+
+  .env__label {
+    color: var(--env-color);
+    font-family: var(--font-sans);
+    font-size: 0.82em;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    text-decoration: none;
+  }
+
+  a.env__label:hover {
+    text-decoration: underline;
+  }
+
+  .env__name {
+    margin-inline-start: 0.3em;
+    font-weight: 600;
+  }
+
+  .env__dot {
+    color: var(--env-color);
+    font-weight: 700;
+  }
+
+  .env__body {
+    display: inline;
+  }
+
+  /* The first paragraph runs in after the label, as in printed mathematics. */
+  .env__body > :global(:first-child) {
+    display: inline;
+  }
+
+  .env__body > :global(:first-child)::before {
+    content: ' ';
+  }
+
+  .env__body > :global(* + *) {
+    display: block;
+    margin-block-start: 0.8em;
+  }
+
+  .env--theorem .env__body {
+    font-style: italic;
+  }
+
+  .env--theorem .env__body :global(.katex) {
+    font-style: normal;
+  }
+</style>

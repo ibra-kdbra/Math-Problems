@@ -1,0 +1,54 @@
+---
+/** /concepts/: every concept of knowledge/concepts.yaml, grouped by domain (issue #387). */
+import ConceptLinks from '../../components/project/ConceptLinks.astro';
+import { t } from '../../i18n/ui';
+import { getKnowledge } from '../../lib/knowledge';
+import DocsLayout from '../../layouts/DocsLayout.astro';
+
+const k = await getKnowledge();
+const headings = k.domains.map((d) => ({ depth: 2, slug: d.id, text: d.name }));
+---
+
+<DocsLayout
+  title={t('concept.index.title')}
+  description={t('concept.index.description')}
+  headings={headings}
+  crumbs={[{ label: t('concept.index.title') }]}
+  pageType="Index"
+>
+  {
+    k.domains.map((d) => (
+      <section class="concept-domain" aria-labelledby={d.id} style={`--hue: var(--domain-${d.hue})`}>
+        <h2 id={d.id}>
+          <span class="dot" style="--dot-color: var(--hue)" aria-hidden="true" />
+          <a href={d.url}>{d.name}</a>
+        </h2>
+        <ConceptLinks
+          items={d.concepts.map((c) => ({ href: c.url, name: c.name, note: c.usedBy.length ? t('concept.usedByCount', { n: c.usedBy.length }) : undefined, summary: c.summary }))}
+        />
+      </section>
+    ))
+  }
+</DocsLayout>
+
+<style>
+  .concept-domain h2 {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+  }
+
+  .concept-domain h2 a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .concept-domain h2 a:hover {
+    text-decoration: underline;
+  }
+
+  .concept-domain h2 .dot {
+    inline-size: 0.75rem;
+    block-size: 0.75rem;
+  }
+</style>

@@ -1,11 +1,15 @@
 ---
 title: Equations Plotter
-description: The program differentiates given equation and exports the result as a scientific article.
+description: An interactive plotter with its own formula language that resamples every view and breaks curves at poles, jumps and domain edges.
 ---
 
-import { Badge, Steps, Tabs, TabItem} from '@astrojs/starlight/components';
+import { GroupName, TextBlock, ControlsTable, Steps, Album } from '../../../components/components'
 
-import { GroupName, TextBlock } from '../../../components/components'
+export const equaImages = [
+  { src: '/imgs/equations_plot/equa_plot.png', alt: 'Equa Plot showing sin(x)/x, tan(x) and a piecewise function with their derivatives' },
+  { src: '/imgs/equations_plot/equa_plot_light.png', alt: 'A parameterised curve and a Fourier sum in the light theme' },
+  { src: '/imgs/equations_plot/equa_plot_language.png', alt: 'The help window with the keys and the formula language, over two programs' },
+];
 
 <div class="space-y-0">
 <GroupName>Equations Field</GroupName>
@@ -13,64 +17,80 @@ import { GroupName, TextBlock } from '../../../components/components'
 </div>
 
 <TextBlock size="lg" maxWidth="3xl" isProse invertInDark>
-A simple math plotter using ImGui for the user interface and ImPlot for visualizing mathematical functions. 
-It allows the user to input mathematical formulas, adjust axis ranges, and visualize the function's graph in real-time.
+A plotter for functions of one variable, with up to eight curves at once. Curves are resampled for every view and break at poles, steps and domain edges instead of being joined by false vertical lines.
 </TextBlock>
+
+<Album title="Equa Plot (Dear ImGui and ImPlot)" images={equaImages} columns={3} />
 
 ## How it works
-<TextBlock size="lg" maxWidth="3xl" textAlign="justify" spacing='normal' weight='medium' isProse invertInDark>
-* Initializes a GLFW window with OpenGL context.
-* Loads ImGui and ImPlot for creating a graphical interface.
-* Accepts user input for a mathematical expression and plots the function.
-* Provides interactive controls for adjusting the plot's axis ranges.
-* Dynamically updates the plot based on the formula entered by the user.
-</TextBlock>
 
-<br/>
+1. **Compile.** A recursive-descent parser builds a syntax tree, a simplifier folds constants and applies a few exact identities, and a code generator emits register bytecode. A typo is reported with a caret at the line and column, and the last valid formula stays on screen. Domain errors follow IEEE 754: `sqrt(-1)` is NaN and `1/0` is infinite.
+2. **Sample.** For a plot $W$ pixels wide with $s$ samples per pixel (default 1), the grid has $N = \lceil W s \rceil$ intervals, $x_i = x_{\min} + i\,(x_{\max} - x_{\min})/N$.
+3. **Find the edges.** Where $f(a)$ is finite and $f(b)$ is not (`sqrt(x)` at 0), bisection finds the domain edge and the curve ends there. Where neighbours differ by more than a pixel, the interval is bisected towards the larger change. Across a jump or pole that change does not shrink, so the curve is split between two adjacent floating-point numbers (the poles of `tan(x)`, `1/x`, the steps of `floor(x)`).
+4. **Refine.** A midpoint $M$ is added wherever its distance from the chord $AB$, $|(B-A)\times(M-A)|/\lVert B-A\rVert$, exceeds 0.5 px.
+5. **Clip and fit.** Each piece is clipped at one view height above and below the visible range. Fit ignores the lowest and highest 2 % of the plotted points.
 
-<Badge text="Note:" variant="note" /><TextBlock size="sm" maxWidth="lg" isProse invertInDark>
-The program also features the use of the exprtk library for parsing and evaluating mathematical expressions. 
-It allows users to input custom formulas for plotting.
-</TextBlock>
-### Screenshot
+The derivative is the central difference
 
-![equa_plot](/imgs/equations_plot/plot.gif)
+$$
+f'(x) \approx \frac{f(x+h)-f(x-h)}{2h}, \qquad h = \varepsilon^{1/3}\max(1,|x|),
+$$
 
-## Usage
+where $\varepsilon$ is the machine epsilon.
+
+## The formula language
+
+A formula is a program in `x`; its last statement is $f(x)$.
+
+- **Arithmetic:** `+ - * /`, `%` (floored modulo), `^` or `**` (right associative; `-x^2` is `-(x^2)`).
+- **Comparisons** `< <= > >= == !=` and **logic** `and or not xor nand nor xnor` (also `& | !`) give 1 or 0. A condition is true when it is neither 0 nor NaN; `and` and `or` stop early.
+- **Conditionals:** `c ? a : b`, `if(c, a, b)`, `if (c) a; else b;`, `switch { case c: a; default: b; }`. Without an else the value is NaN, which leaves a gap.
+- **Variables and blocks:** statements end with `;`. `a := 3` or `var a := 3` declares, `a += 1` updates, `{ ... }` groups.
+- **Loops:** `for (var i := 0; i < 10; i += 1) body` and `while (c) body`, at most 2000 passes per value.
+- **Functions:** about 60 (F1 lists them), including `sinc`, `erf`, `gamma`, `clamp`, `inrange` and `sum avg min max mul median` with several arguments.
+- **Parameters:** name a value in the left panel and use it like a constant.
+
+```
+x < 0 ? 0 : x < 1 ? x^2 : 2 - x                              # a piecewise function
+s := 0; for (var k := 1; k <= 9; k += 2) s += sin(k*x)/k; s  # a Fourier sum
+if (x > 0) log(x);                                           # drawn only for x > 0
+```
+
+## Run it
 
 <Steps>
-1. Install libraries and dependencies with conan
-    <Tabs>
-    <TabItem label="Already Built">
+1. Install the build tools and GLFW (Ubuntu/Debian; without GLFW, CMake fetches 3.4). The first configure downloads Dear ImGui v1.93.0 and ImPlot v1.1.
     ```
-    conan install .. --output-folder=.
+    sudo apt install cmake g++ libglfw3-dev libgl-dev
+    cmake -S . -B build
+    cmake --build build -j
     ```
-    </TabItem>
-    <TabItem label="If not">
-    ```
-    conan install .. --output-folder=. --build=missing
-    ```
-    </TabItem>
-    </Tabs>
 
-2. Enter the build directory
+2. Run it, optionally with your own formulas (up to 8) and parameters:
     ```
-    cd build
+    ./build/equa_plot "sin(x)/x" "tan(x)"
+    ./build/equa_plot -p a=2 -p b=0.5 "a*sin(b*x)"
     ```
-    
-3. Compile the cmake libraries with conan.cmake toolchain.
+
+3. Run the unit tests and the benchmark:
     ```
-    cmake ..
-    ```
-4. Compile the main.cpp with dependencies.
-    ```
-    cmake --build .
+    ctest --test-dir build --output-on-failure
+    ./build/equaplot_bench 1
     ```
 </Steps>
 
+Other options: `--file FILE` (one formula per line), `--view X0 X1 Y0 Y1`, `--derivative`, `--light`, `--size WxH`, `--screenshot FILE.png` (draw one image and exit) and `--eval FORMULA X...` (print values, no window). `equa_plot --help` lists all. OpenGL 3.3 core is required.
 
-### Libraries
-
-
-//need work
-In the conan file.
+<ControlsTable
+  controls={[
+    { key: "Left-drag, scroll", description: "Pan; zoom around the cursor (over an axis, only that axis)" },
+    { key: "Right-drag, double-click", description: "Zoom into the dragged box; fit the axes to the curves" },
+    { key: "R, F", description: "Reset the view to x in [-10, 10], y in [-4, 4]; fit the bulk of the curves" },
+    { key: "Ctrl+N", description: "Add a function (up to 8)" },
+    { key: "Enter, Ctrl+Enter", description: "Confirm a formula; start a new line in it" },
+    { key: "Ctrl+S, Ctrl+E", description: "Save equa_plot-001.png or export .csv (the next free number)" },
+    { key: "T, F1", description: "Light theme; help with keys and the formula language" },
+    { key: "Parameters", description: "Drag to change, Ctrl+click to type a value" },
+    { key: "f'(x), Equal axes", description: "Overlay the numerical derivative; the same pixels per unit on both axes" },
+  ]}
+/>

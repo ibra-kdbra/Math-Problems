@@ -1,0 +1,7 @@
+# beads: a symmetric matrix settles into still strings of beads
+particles = 6000
+types = 7
+seed = 21
+preset = symmetric
+half-life = 0.02
+bloom = on

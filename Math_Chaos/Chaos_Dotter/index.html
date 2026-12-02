@@ -3,185 +3,324 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta http-equiv="X-UA-Compatible" content="ie=edge">
-    <script src="https://code.jquery.com/jquery-3.1.1.min.js" crossorigin="anonymous"></script>
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/semantic-ui@2.4.2/dist/semantic.min.css">
-    <script src="https://cdn.jsdelivr.net/npm/semantic-ui@2.4.2/dist/semantic.min.js"></script>
     <title>Chaos Visual</title>
     <style>
         body {
             min-width: 820px;
+            margin: 0;
+            font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+            background: #fff;
+            color: #222;
         }
-        #player {
-            margin: auto;
-            height: 20px;
+        header {
+            background: #1b1c1d;
+            padding: 0 16px;
+        }
+        header a {
+            display: inline-block;
+            padding: 13px 0;
+            color: #fff;
+            text-decoration: none;
+        }
+        header a:hover {
+            text-decoration: underline;
+        }
+        .canvas-frame {
+            margin: 14px;
+            padding: 14px;
+            background: #f9fafb;
+            border: 1px solid #d4d4d5;
+            border-radius: 4px;
+        }
+        #mycanvas {
+            display: block;
+            margin: 0 auto;
         }
         #container {
             display: flex;
             flex-direction: column;
             align-items: center;
-            justify-content: center;  
+            justify-content: center;
         }
-        #container * {
+        #container > * {
             margin: 10px;
         }
-        .footer-menu {
-            margin: auto;
+        .controls {
+            padding: 14px 21px;
+            border: 1px solid #d4d4d5;
+            border-radius: 4px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.12);
+            line-height: 2.6;
         }
-        
-    </style>
-</head>
-<body >
-    <section name="header">
-        <div class="ui inverted menu">
-            <a class="item" target="_blank" href="https://github.com/ibra-kdbra/Math-Problem/Math_Chaos/Chaos_Dotter">
-            <i class="github icon"></i> Star on GitHub
-            </a>
-            <audio controls autoplay loop id="player">
-                <source src="./Gesaffelstei-Aleph.mp3">
-            </audio>
-        </div>
-    </section>
+        .controls input {
+            width: 200px;
+            padding: 6px 10px;
+            font: inherit;
+            border: 1px solid #85b7d9;
+            border-radius: 4px;
+        }
+        .hint {
+            color: #666;
+            font-size: 0.9em;
+        }
+        #message {
+            min-height: 1.2em;
+            margin: 0;
+            color: #9f3a38;
+        }
+        button {
+            padding: 10px 24px;
+            font: inherit;
+            font-weight: bold;
+            color: #fff;
+            background: #2185d0;
+            border: 0;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        button:hover {
+            background: #1678c2;
+        }
+        details {
+            width: 600px;
+            border: 1px solid #d4d4d5;
+            border-radius: 4px;
+            padding: 10px 16px;
+        }
+        summary {
+            cursor: pointer;
+            font-weight: bold;
+        }
 
-    <section name="canvas">
-        <div class="ui placeholder segment">
-            <canvas id="mycanvas" width="800" height="600" style="display:block;margin:0 auto"></canvas>
-        </div>
+        /* ?embed=1: shown inside the documentation site, which supplies the frame, the GitHub link and the
+           explanation. The canvas fills the frame; the controls sit beside it (below it on narrow frames). */
+        .embed header,
+        .embed details {
+            display: none;
+        }
+        .embed body {
+            min-width: 0;
+            height: 100vh;
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) minmax(15rem, 19rem);
+            overflow: hidden;
+            background: #0b0d10;
+            color: #e8eaed;
+        }
+        .embed .canvas-frame {
+            display: grid;
+            min-width: 0;
+            min-height: 0;
+            margin: 0;
+            padding: 0;
+            border: 0;
+            border-radius: 0;
+            background: #000;
+        }
+        .embed #mycanvas {
+            width: 100%;
+            height: 100%;
+            min-height: 0;
+            object-fit: contain;
+        }
+        .embed #container {
+            min-height: 0;
+            padding: 12px;
+            overflow: auto;
+            justify-content: center;
+        }
+        .embed #container > * {
+            margin: 6px 0;
+        }
+        .embed .controls {
+            width: 100%;
+            padding: 10px 14px;
+            line-height: 2.1;
+            border-color: #30363d;
+            background: #14181d;
+            box-shadow: none;
+        }
+        .embed .controls input {
+            width: 100%;
+            box-sizing: border-box;
+            color: #e8eaed;
+            background: #0b0d10;
+            border-color: #3b4654;
+        }
+        .embed .hint {
+            display: block;
+            color: #9aa4af;
+            line-height: 1.4;
+        }
+        .embed #message {
+            color: #ff8a80;
+        }
+        @media (max-width: 40rem) {
+            .embed body {
+                grid-template-columns: minmax(0, 1fr);
+                grid-template-rows: minmax(0, 1fr) auto;
+            }
+            .embed #container {
+                padding: 8px 10px 10px;
+            }
+            .embed .controls {
+                line-height: 1.9;
+            }
+        }
+    </style>
+    <script>
+        // Set before the first paint so that the embedded layout never flashes the standalone one.
+        if (/[?&]embed=1(?:&|$)/.test(window.location.search)) document.documentElement.classList.add('embed');
+    </script>
+</head>
+<body>
+    <header>
+        <a target="_blank" rel="noopener" href="https://github.com/ibra-kdbra/Math-Problems/tree/main/Math_Chaos/Chaos_Dotter">
+            &#9733; Star on GitHub
+        </a>
+    </header>
+
+    <section class="canvas-frame">
+        <canvas id="mycanvas" width="800" height="600"></canvas>
     </section>
 
     <div id="container">
-        <div class="ui floating message">
-            Enter number of bigger vertices: 
-            <div class="ui input focus">
-                <input id="nthsidedpolygon" type="number" placeholder="must be greater than 2" style="width:200px"/>
-            </div>
+        <div class="controls">
+            <label for="nthsidedpolygon">Number of polygon vertices (3 to 50):</label>
+            <input id="nthsidedpolygon" type="number" min="3" max="50" step="1" value="3" placeholder="3 to 50"/>
             <br/>
-            Enter %age of distance to travel: 
-            <div class="ui input focus">
-                <input id="distratio" type="number" placeholder="Try 61.8 i.e GoldenRatio Inverse" style="width:200px"/>
-            </div>
+            <label for="distratio">Percentage of the distance to travel:</label>
+            <input id="distratio" type="number" min="0" max="100" step="any" value="50" placeholder="Try 61.8, the inverse golden ratio"/>
             <br/>
+            <span class="hint" id="hint"></span>
         </div>
-        <button class="ui primary button" onclick="playForSide()">
+        <p id="message" role="status" aria-live="polite"></p>
+        <button id="play" type="button" onclick="playForSide()">
             Amaze me!
         </button>
-        
-        <div class="ui divider"></div>
 
-        <div class="ui styled accordion">
-            <div class="active title">
-                <i class="dropdown icon"></i>
-                How this works?
-            </div>
-            <div class="active content">
-                <ul class="list">
-                    <li>We start with a random point.</li>
-                    <li>In each step, we chose randomly one of the bigger vertex and move 50% (or what ever %age you specified) towards it from our current position.</li>
-                    <li>We keep repeating the previous step till infinity.</li>
-                </ul>
-            </div>
-        </div>
+        <details open>
+            <summary>How this works?</summary>
+            <ul>
+                <li>We start with a random point inside the polygon.</li>
+                <li>In each step, we choose one of the polygon's vertices at random and move 50% (or whatever percentage you specified) of the way towards it from our current position.</li>
+                <li>We keep repeating the previous step forever, plotting every point.</li>
+            </ul>
+        </details>
     </div>
-    <section name="footer">
-    </section>
+
+    <script src="chaos.js"></script>
     <script>
-        // accordion needs initialization -.-
-        $(document).ready(function(){
-            $('.ui.accordion').accordion();
-        });
+        const canvas = document.querySelector('#mycanvas');
+        const canvasContext = canvas.getContext('2d');
+        const nInput = document.querySelector('#nthsidedpolygon');
+        const ratioInput = document.querySelector('#distratio');
+        const message = document.querySelector('#message');
+        const hint = document.querySelector('#hint');
 
-        let canvas = document.querySelector('#mycanvas');
-        let canvasContext = canvas.getContext('2d');
+        const RAD = 1;
+        const PADDING = 50;
+        // Points plotted per animation frame: about 300 points per second at 60 Hz.
+        const STEPS_PER_FRAME = 5;
 
-        let centerX = Math.random() * canvas.width;
-        let centerY = Math.random() * canvas.height;
-        let RAD = 1;
-        let POINTS = [];
         let N = 3;
-        let PADDING = 50;
         let distRatio = 0.5;
-        
+        let POINTS = [];
+        let current = [0, 0];
+        let target = 0;
+        let rafId = null;
+        let pointsPlotted = 0;
+
+        function showHint() {
+            const parsed = ChaosGame.parseInputs(nInput.value, '50');
+            hint.textContent = parsed.nValid
+                ? `Tip: the "kissing" ratio for ${parsed.n} vertices is ${(100 * ChaosGame.kissingRatio(parsed.n)).toFixed(1)} %.`
+                : '';
+        }
+
         function playForSide() {
-            N = document.querySelector('#nthsidedpolygon').value;
-            if (N < 3) {
-                alert('vertices must be greater than 2');
+            const parsed = ChaosGame.parseInputs(nInput.value, ratioInput.value);
+            if (!parsed.nValid) {
+                message.textContent = parsed.errors[0];
                 return;
             }
-
-            distRatio = document.querySelector('#distratio').value/100;
-            if (distRatio > 0 && distRatio < 1) {
-                // all good here 
+            message.textContent = parsed.ratioValid ? '' : parsed.errors[0];
+            if (!parsed.ratioValid) {
+                ratioInput.value = ChaosGame.DEFAULT_PERCENT;
             }
-            else {
-                alert('distance to travel must be less than 100%, try 61.8');
-                document.querySelector('#distratio').value = 61.8;
-                distRatio = 61.8;
-            }
-            
+            N = parsed.n;
+            distRatio = parsed.ratio;
             init();
         }
 
-        function colorRect(topLeftX,topLeftY, boxWidth,boxHeight, fillColor) {
-            canvasContext.beginPath();
-
+        function colorRect(topLeftX, topLeftY, boxWidth, boxHeight, fillColor) {
             canvasContext.fillStyle = fillColor;
-            canvasContext.fillRect(topLeftX,topLeftY, boxWidth,boxHeight);
-
-            canvasContext.closePath();
+            canvasContext.fillRect(topLeftX, topLeftY, boxWidth, boxHeight);
         }
-        
-        function colorCircle(centerX,centerY, radius, fillColor) {
-            canvasContext.beginPath();
 
+        function colorCircle(centerX, centerY, radius, fillColor) {
+            canvasContext.beginPath();
             canvasContext.fillStyle = fillColor;
-            canvasContext.arc(centerX,centerY, radius, 0,Math.PI*2, true);
+            canvasContext.arc(centerX, centerY, radius, 0, Math.PI * 2, true);
             canvasContext.fill();
-
             canvasContext.closePath();
         }
 
-        function draw() {
-            let W = canvas.width;
-            let H = canvas.height;
-            let h = H - PADDING;
-            let origin = [W/2, h/2+PADDING/2];
-            let rad = h/2;
-            let theta = (Math.PI*2)/N; 
-            let target = Math.floor(Math.random() * N);
-
-            for (let i=0; i<N; i++) {
-                let currentTheta = i*theta - (Math.PI/2); //rotating by 90 degs for better aesthetics
-                POINTS[i] = [origin[0] + rad*Math.cos(currentTheta), origin[1]+rad*Math.sin(currentTheta)];
-                colorCircle(POINTS[i][0],POINTS[i][1], RAD*10, i == target?'red':'cyan');
+        function drawVertices() {
+            for (let i = 0; i < POINTS.length; i++) {
+                colorCircle(POINTS[i][0], POINTS[i][1], RAD * 10, i === target ? 'red' : 'cyan');
             }
-            
-            colorCircle(centerX, centerY, RAD, 'cyan');
-
-            
-            centerX = (distRatio * POINTS[target][0]) + (1-distRatio) * centerX;
-            centerY = (distRatio * POINTS[target][1]) + (1-distRatio) * centerY;
-
-            const myTimer = setTimeout(draw, 1000/300);
         }
-        
+
+        // One animation frame: plot STEPS_PER_FRAME points, then schedule the next frame.
+        function draw() {
+            for (let s = 0; s < STEPS_PER_FRAME; s++) {
+                target = Math.floor(Math.random() * N);
+                colorCircle(current[0], current[1], RAD, 'cyan');
+                current = ChaosGame.step(current, POINTS[target], distRatio);
+                pointsPlotted++;
+            }
+            drawVertices();
+            rafId = requestAnimationFrame(draw);
+        }
+
+        // Stop any running loop, clear the canvas and start exactly one new loop.
         function init() {
-            colorRect(0,0, canvas.width,canvas.height, 'black'); 
-            draw();
+            if (rafId !== null) {
+                cancelAnimationFrame(rafId);
+                rafId = null;
+            }
+            colorRect(0, 0, canvas.width, canvas.height, 'black');
+            POINTS = ChaosGame.polygonVertices(N, canvas.width, canvas.height, PADDING);
+            current = ChaosGame.randomPointInPolygon(POINTS);
+            pointsPlotted = 0;
+            drawVertices();
+            rafId = requestAnimationFrame(draw);
         }
 
-        window.onload = function() {
+        nInput.addEventListener('input', showHint);
+
+        // Embedded in the documentation site: pause while the demo is scrolled out of sight.
+        let pausedByHost = false;
+        window.addEventListener('message', function (event) {
+            const data = event.data;
+            if ((event.origin !== window.location.origin && event.origin !== 'null') || !data || data.type !== 'docs-demo') return;
+            if (data.visible === false) {
+                if (rafId !== null) {
+                    cancelAnimationFrame(rafId);
+                    rafId = null;
+                    pausedByHost = true;
+                }
+            } else if (pausedByHost) {
+                pausedByHost = false;
+                if (rafId === null) rafId = requestAnimationFrame(draw);
+            }
+        });
+
+        window.onload = function () {
+            showHint();
             init();
-        }
-
-    </script>
-    <!-- Global site tag (gtag.js) - Google Analytics -->
-    <script async src="https://www.googletagmanager.com/gtag/js?id=UA-142508299-2"></script>
-    <script>
-    window.dataLayer = window.dataLayer || [];
-    function gtag(){dataLayer.push(arguments);}
-    gtag('js', new Date());
-
-    gtag('config', 'UA-142508299-2');
+        };
     </script>
 </body>
 </html>

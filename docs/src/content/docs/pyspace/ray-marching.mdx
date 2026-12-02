@@ -1,213 +1,148 @@
 ---
-title: Ray Marching Demo
-description: 3D ray marching demonstration using Python for procedural terrain and volume rendering.
+title: PySpace Ray Marcher
+description: A real-time ray marcher that builds 3D fractals in Python from folds, shapes and orbit traps and draws them in GLSL.
 ---
 
-import { GroupName, TextBlock, Math } from '../../../components/components'
+import { Album, ControlsTable, GroupName, TextBlock } from '../../../components/components'
+
+export const pyspaceImages = [
+  { src: '/imgs/pyspace/tree_planet.jpg', alt: 'tree_planet()' },
+  { src: '/imgs/pyspace/mandelbox.jpg', alt: 'mandelbox() at scale 2, coloured by an orbit trap' },
+  { src: '/imgs/pyspace/menger.jpg', alt: 'menger()' },
+  { src: '/imgs/pyspace/sierpinski_tetrahedron.jpg', alt: 'sierpinski_tetrahedron()' },
+  { src: '/imgs/pyspace/snow_stadium.jpg', alt: 'snow_stadium()' },
+  { src: '/imgs/pyspace/infinite_spheres.jpg', alt: 'infinite_spheres()' },
+];
+
+export const qualityImages = [
+  { src: '/imgs/pyspace/tone_mapping.jpg', alt: 'The Menger sponge at exposure 2', caption: 'Exposure 2: plain clamp, ACES tone mapping, ACES with contact shadows' },
+];
+
+export const pyspaceControls = [
+  { key: 'Mouse', description: 'Look around' },
+  { key: 'W / S, A / D', description: 'Fly forward / back, left / right (the speed is the distance to the surface)' },
+  { key: 'Space (hold)', description: 'Fly 10 times faster' },
+  { key: 'Insert / Delete, Home / End, PgUp / PgDn', description: "Change live parameters '0', '1', '2'" },
+  { key: 'Keypad 7 / 4, 8 / 5, 9 / 6', description: "Change live parameters '3', '4', '5'" },
+  { key: 'Left / Right Shift (hold)', description: 'Change live parameters 10 times slower / faster' },
+  { key: 'R', description: 'Start / stop recording the flight (recording.npy, rec_vars.npy)' },
+  { key: 'P', description: 'Play the recording back, saving every frame to playback/, then quit' },
+  { key: 'C', description: 'Save screenshot.png (full resolution, without the overlay)' },
+  { key: 'F1 / H', description: 'Show or hide the help overlay' },
+  { key: 'F3', description: 'Show or hide the frame statistics' },
+  { key: 'N / B', description: 'Next / previous scene, without restarting' },
+  { key: 'T', description: 'Cycle the tone mapping: none, reinhard, aces' },
+  { key: 'Esc', description: 'Quit' },
+];
 
 <div class="space-y-0">
 <GroupName>PySpace</GroupName>
-# Ray Marching Demo
+# PySpace Ray Marcher
 </div>
 
 <TextBlock size="lg" maxWidth="3xl" weight="medium" isProse invertInDark>
-A Python-based 3D ray marching demonstration that showcases advanced volumetric rendering techniques for creating procedural terrains and atmospheric effects. This implementation demonstrates the mathematical foundations of real-time 3D graphics rendering using signed distance functions.
+Fly through 3D fractals rendered on the GPU. A scene is an ordered list of folds, shapes and orbit traps in Python, evaluated by NumPy and compiled into a GLSL distance estimator that a fragment shader ray marches.
 </TextBlock>
 
-## Ray Marching Fundamentals
+<Album title="Renders of the demo scenes" images={pyspaceImages} columns={3} />
+
+## The mathematics
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-Ray marching is a technique for rendering implicit surfaces by progressively stepping along camera rays until a surface intersection is detected. Unlike traditional ray tracing, it works with signed distance functions (SDFs) that provide the distance to the nearest surface from any point in space.
+**Sphere tracing.** A distance estimator $\mathrm{DE}(p)$ is a lower bound on the distance to the surface, so a ray $o + t\,d$ with $|d| = 1$ can always advance by it:
+
+$$
+t_0 = 0, \qquad t_{k+1} = t_k + \mathrm{DE}(o + t_k\,d)
+$$
+
+The ray hits when $\mathrm{DE} < \varepsilon(t) = \max(\texttt{min\_distance},\ \texttt{detail} \cdot 2t\tan(\text{fov}/2)/H)$, a fraction of a pixel's width, and misses after `max_distance` or `max_steps`.
+
+**Points carry their scale.** Folds act on 4-vectors $p = (x, y, z, w)$, where $w$ starts at 1 and is multiplied by the scale of every stretching fold, so a shape reports
+
+$$
+\mathrm{DE}(p) = \frac{\mathrm{sd}(p_{xyz})}{p_w},
+$$
+
+in world units. For a ball $\mathrm{sd}(q) = \lVert q - c\rVert - r$; for a box, $\mathrm{sd}(q) = \lVert \max(e, 0)\rVert + \min(\max_i e_i, 0)$ with $e = |q - c| - h$.
+
+**Folds** (`pyspace/folds.py`) map space onto part of itself, so whatever follows appears in every copy: `FoldPlane(n, d)`, `FoldAbs(c)`: $p \mapsto |p - c| + c$, `FoldMenger()` (sorts coordinates so $x \ge y \ge z$), `FoldBox(r)`: $p \mapsto 2\,\mathrm{clamp}(p, -r, r) - p$ and `FoldSphere(m, f)`: $p \mapsto k\,p$ with $k = \mathrm{clamp}(f^2 / |p|^2,\ 1,\ f^2 / m^2)$, which together make the Mandelbox. **Shapes** (`pyspace/shapes.py`) take `colour=(r, g, b)` or `colour="orbit"`; **orbit traps** (`pyspace/orbits.py`) record, for example, $\text{orbit} \leftarrow \min(\text{orbit}, |v|)$ with $v = (p_{xyz} - \text{origin}) \cdot \text{scale}$.
+
+**The Menger sponge.** After `FoldAbs` and `FoldMenger` a point lies in the wedge $x \ge y \ge z \ge 0$. The map $p \mapsto 3p - (2, 2, 2)$ sends the kept sub-cube at $(\tfrac23, \tfrac23, \tfrac23)$ onto the whole cube, and the mirror at $z = -1$ lays the one at $(\tfrac23, \tfrac23, 0)$ onto the first:
 </TextBlock>
-
-### Mathematical Foundation
-
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-  The core ray marching algorithm follows the iterative equation:
-  <Math 
-    displayMode={true} 
-    formula={`\\vec{p}_{n+1} = \\vec{p}_n + \\vec{d} \\cdot \\text{SDF}(\\vec{p}_n)`} 
-  />
-
-  Where:
-  - <Math formula={`\\vec{p}_n`} /> is the current ray position
-  - <Math formula={`\\vec{d}`} /> is the ray direction
-  - <Math formula={`\\text{SDF}(\\vec{p}_n)`} /> is the signed distance at current position
-  - Iteration continues until <Math formula={`\\text{SDF}(\\vec{p}_n) < \\epsilon`} />
-</TextBlock>
-
-### Signed Distance Functions
-
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-  SDFs provide the exact distance to the nearest surface, with sign indicating interior (negative) or exterior (positive) regions:
-
-  <Math 
-    displayMode={true} 
-    formula={`
-      \\text{SDF}(\\vec{p}) = \\begin{cases}
-        -d(\\vec{p}, S) & \\text{if } \\vec{p} \\in S \\\\
-        d(\\vec{p}, S) & \\text{if } \\vec{p} \\notin S
-      \\end{cases}
-    `} 
-  />
-
-  Where <Math formula={`d(\\vec{p}, S)`} /> is the Euclidean distance to surface <Math formula={`S`} />.
-</TextBlock>
-
-## Implementation Architecture
-
-<TextBlock size="lg" maxWidth="3xl" weight="medium" isProse invertInDark>
-The Python implementation uses NumPy for efficient vector operations and matplotlib for visualization, providing a clean educational framework for understanding ray marching algorithms.
-</TextBlock>
-
-### Core Components
-
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-- **Camera System**: Pinhole camera model with configurable position and orientation
-- **Ray Generation**: Perspective-correct ray casting through pixel grid
-- **SDF Library**: Collection of primitive and complex distance functions
-- **Marching Loop**: Adaptive step size and convergence criteria
-- **Shading Model**: Basic lighting and surface normal calculation
-- **Output Pipeline**: High-quality image generation and saving
-</TextBlock>
-
-### Supported Primitives
-
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-The implementation includes various geometric primitives:
-
-  **Sphere**: <Math formula={`|\\vec{p} - \\vec{c}| - r`} />
-
-  **Box**: <Math formula={`\\max(|\\vec{p} - \\vec{c}|) - \\vec{d}`} />
-
-  **Plane**: <Math formula={`(\\vec{p} - \\vec{c}) \\cdot \\vec{n}`} />
-
-  **Terrain**: Fractal noise-based height fields
-</TextBlock>
-
-## Procedural Generation
-
-<TextBlock size="lg" maxWidth="3xl" weight="medium" isProse invertInDark>
-The demo showcases procedural content generation using mathematical functions and noise algorithms.
-</TextBlock>
-
-### Noise Functions
-
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-Implementation includes multiple noise types:
-- **Perlin Noise**: Gradient-based coherent noise function
-- **Fractal Brownian Motion**: Multi-octave noise synthesis
-- **Simplex Noise**: Improved gradient noise with reduced artifacts
-- **Worley Noise**: Cellular pattern generation for organic textures
-</TextBlock>
-
-### Terrain Generation
-
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-Procedural terrain is created through:
-- **Height Field**: 2D noise function mapped to elevation
-- **Erosion Simulation**: Simple smoothing and sediment transport
-- **Color Mapping**: Height-based texture and material assignment
-- **Level of Detail**: Multi-resolution representation for efficiency
-</TextBlock>
-
-## Rendering Pipeline
-
-<TextBlock size="lg" maxWidth="3xl" weight="medium" isProse invertInDark>
-The complete rendering pipeline demonstrates real-time 3D graphics concepts.
-</TextBlock>
-
-### Ray Marching Algorithm
 
 ```python
-def ray_march(origin, direction, max_distance, max_steps):
-    distance = 0.0
-    for step in range(max_steps):
-        point = origin + direction * distance
-        sdf_value = scene_sdf(point)
-        
-        if sdf_value < MIN_DISTANCE:
-            return point, compute_normal(point), distance
-            
-        distance += sdf_value
-        if distance > max_distance:
-            break
-    
-    return None, None, max_distance
+from pyspace import *
+
+sponge = Object(FoldScaleTranslate(1 / 3), OrbitInitZero())   # side 6
+for _ in range(8):
+    sponge.add(FoldAbs()).add(FoldMenger())
+    sponge.add(FoldScaleTranslate(3.0, (-2.0, -2.0, -2.0)))
+    sponge.add(FoldPlane((0.0, 0.0, 1.0), -1.0))               # z < -1  ->  -2 - z
+    sponge.add(OrbitSumAbs((0.12, 0.09, 0.06)))
+sponge.add(Box(1.0, colour="orbit"))
 ```
 
-### Shading and Lighting
+<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
+The Mandelbox iterates $z \mapsto s \cdot \mathrm{sphere}(\mathrm{box}(z)) + c$ and ends with $|z| / w$.
+</TextBlock>
+
+## How it works
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-Basic Phong shading model implementation:
-- **Diffuse Lighting**: Lambertian surface reflection
-- **Specular Highlights**: Blinn-Phong for glossy surfaces
-- **Ambient Occlusion**: Approximate ambient shadowing
-- **Fog Effects**: Distance-based atmospheric attenuation
+1. Build an `Object` from folds, shapes and orbit traps in order.
+2. `pyspace/compiler.py` turns it into two GLSL functions of the folded point, one for distance and one for colour.
+3. `raymarch.frag` (GLSL 1.20, OpenGL 2.1) receives the `RenderOptions` as `#define`s, a `uniform float` per live parameter and the generated functions.
+4. Any number in a scene may be a string such as `'0'`, a live parameter the keys change while you fly.
 </TextBlock>
 
-## Performance Optimizations
+## Render options
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-- **Bounding Volumes**: Early ray termination for empty regions
-- **Adaptive Step Size**: Larger steps in open space
-- **Spatial Partitioning**: Hierarchical acceleration structures
-- **Vectorization**: NumPy operations for parallel processing
-- **Level of Detail**: Reduced complexity for distant objects
+`RenderOptions` (`pyspace/options.py`):
+
+- **Quality**: `samples` (`samples`² rays per pixel), `max_steps`, `max_distance`, `min_distance`, `detail`, `step_scale`.
+- **Projection**: perspective, orthographic or omni-directional stereo.
+- **Light and look**: sun, `ambient`, `shadows`, `occlusion`, `contact_shadows`, `reflections`, `fog`, `glow`, `exposure`, `tone_mapping` (`reinhard` or `aces`), `gamma`, `vignette`, depth of field, `motion_blur`.
 </TextBlock>
 
-## Usage and Configuration
+<Album title="Tone mapping and contact shadows" images={qualityImages} columns={1} />
 
-<TextBlock size="lg" maxWidth="3xl" weight="medium" isProse invertInDark>
-The demo provides flexible configuration for experimentation and learning.
-</TextBlock>
-
-### Running the Demo
+## Run it
 
 ```bash
-# Install dependencies
-pip install -r requirements.txt
-
-# Run the ray marching demo
-python ray_marcher_demo.py
-
-# Quick execution on Windows
-Run.bat
+cd PySpace
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+.venv/bin/python ray_marcher_demo.py                    # tree_planet, 640x480
+.venv/bin/python ray_marcher_demo.py mandelbox --size 1280x720 --samples 2
+.venv/bin/python ray_marcher_demo.py menger --render menger.png
 ```
 
-### Customization Options
-
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-- **Scene Configuration**: Modify SDF combinations and transformations
-- **Camera Parameters**: Adjust position, orientation, and field of view
-- **Rendering Settings**: Control resolution, quality, and output format
-- **Performance Tuning**: Balance quality vs. rendering speed
-- **Export Options**: Save generated scenes as images or data
+Scenes: `tree_planet` (default), `mandelbox`, `menger`, `sierpinski_tetrahedron`, `snow_stadium`, `infinite_spheres`, `mausoleum`, `butterweed_hills`, `test_fractal`. Options: `--shadows K` (0 = off), `--tone-mapping MODE`, `--contact-shadows K`, `--target-fps N` (default 30), `--no-adaptive`, `--render FILE` (save one frame and exit). Python 3.10 or newer; `./run.sh` and `Run.bat` use the virtual environment.
 </TextBlock>
 
-## Applications
+<ControlsTable controls={pyspaceControls} />
 
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-Ray marching techniques are fundamental to:
-- **Real-Time Graphics**: Games and interactive applications
-- **Scientific Visualization**: Medical imaging and volume rendering
-- **Architectural Design**: Procedural building and landscape generation
-- **Artistic Creation**: Digital sculpture and abstract graphics
-- **Educational Tools**: Teaching 3D mathematics and computer graphics
+<TextBlock size="sm" maxWidth="3xl" isProse invertInDark>
+Recordings hold the camera pose (`recording.npy`, float32, N × 4 × 4) and live parameters (`rec_vars.npy`, N × 6).
 </TextBlock>
 
-## Technical Specifications
+## Using the library
+
+```python
+from pyspace import Camera, Object, Sphere
+from pyspace.shader import Shader
+
+camera = Camera()
+camera["ANTIALIASING_SAMPLES"] = 2
+camera["MAX_MARCHES"] = 400
+camera["TONE_MAPPING"] = "aces"
+shader = Shader(Object(Sphere("0", colour=(1, 0.5, 0))), camera)
+shader.compile()            # needs an OpenGL context
+shader.set("0", 1.5)        # live parameter '0'
+```
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-- **Language**: Python 3.x with NumPy and Matplotlib
-- **Performance**: Real-time rendering for moderate complexity scenes
-- **Output**: High-quality raster images with configurable resolution
-- **Memory**: Efficient implementation with minimal overhead
-- **Compatibility**: Cross-platform support with minimal dependencies
-</TextBlock>
-
-## Implementation Notes
-
-<TextBlock size="sm" maxWidth="lg" isProse invertInDark>
-This ray marching demonstration serves as an educational introduction to advanced 3D graphics concepts, providing a solid foundation for understanding volumetric rendering and procedural content generation techniques used in modern graphics applications.
+Run the tests with `.venv/bin/python -m pytest`; the tests marked `gl` need an OpenGL context (`xvfb-run` works).
 </TextBlock>

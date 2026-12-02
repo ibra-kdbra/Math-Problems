@@ -1,0 +1,82 @@
+name: Repository checks
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  manifests:
+    name: Manifests and licences
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: scripts/requirements.txt
+      - name: Install script dependencies
+        run: python -m pip install -r scripts/requirements.txt
+      - name: Validate project manifests
+        run: python scripts/validate_manifests.py
+      - name: Check THIRD_PARTY.md is up to date
+        run: python scripts/third_party.py --check
+      - name: Check the README project index is up to date
+        run: python scripts/readme_index.py --check
+      - name: Relative Markdown links resolve
+        run: python scripts/check_links.py
+      - name: Path names (no spaces, parentheses or case-only clashes)
+        run: python scripts/check_paths.py
+      - name: No committed executables or object files
+        run: git ls-files -z | xargs -0 python scripts/check_binaries.py
+
+  pre-commit:
+    name: pre-commit hooks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: python -m pip install pre-commit==4.7.0
+      - name: Cache the hook environments
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pre-commit
+          key: pre-commit-${{ runner.os }}-${{ hashFiles('.pre-commit-config.yaml') }}
+      - name: Run every hook on the whole tree
+        run: pre-commit run --all-files --show-diff-on-failure
+
+  lint:
+    name: Lint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Install linters
+        run: python -m pip install ruff==0.17.6 shellcheck-py==0.11.0.1
+      - name: ruff (Python errors that break programs at run time)
+        run: ruff check --output-format github .
+      - name: shellcheck
+        run: git ls-files -z '*.sh' | xargs -0 --no-run-if-empty shellcheck
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: Math_Chaos/Physarum/go.mod
+      - name: gofmt
+        run: |
+          unformatted=$(gofmt -l Math_Chaos/Physarum)
+          if [ -n "$unformatted" ]; then echo "Run gofmt -w on:"; echo "$unformatted"; exit 1; fi

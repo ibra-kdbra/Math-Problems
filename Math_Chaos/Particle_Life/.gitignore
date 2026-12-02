@@ -1,10 +1,14 @@
-.idea/
+# Gradle
 .gradle/
 build/
-out/
-# Ignore Gradle project-specific cache directory
-.gradle
 
-# Ignore Gradle build output directory
-build
-bin/main/com/particle_life/app/*.class
+# IDE output
+.idea/
+out/
+bin/
+
+# Files the program writes into the working directory
+particle-life-*.png
+particle-life-*.scene
+particle-life-rec-*/
+*.part

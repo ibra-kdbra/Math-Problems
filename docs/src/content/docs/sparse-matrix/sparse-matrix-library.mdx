@@ -1,9 +1,9 @@
 ---
 title: Sparse Matrix Library
-description: C++17 header-only library for solving systems of equations with sparse matrices using iterative methods.
+description: A header-only C++17 library of sparse matrices with Matrix Market input and preconditioned Krylov solvers, tested against SciPy.
 ---
 
-import { GroupName, TextBlock, Math } from '../../../components/components'
+import { GroupName, TextBlock } from '../../../components/components'
 
 <div class="space-y-0">
 <GroupName>Sparse Matrix</GroupName>
@@ -11,148 +11,151 @@ import { GroupName, TextBlock, Math } from '../../../components/components'
 </div>
 
 <TextBlock size="lg" maxWidth="3xl" weight="medium" isProse invertInDark>
-A comprehensive C++17 header-only library for solving systems of linear equations with sparse matrices using advanced iterative methods. The library provides efficient implementations of Krylov subspace methods with support for preconditioning and parallel execution.
+A header-only C++17 library for large sparse systems $Ax = b$: five Krylov solvers with optional preconditioners. Everything is in namespace `SMM` behind `include/sparse_matrix_math.h`.
 </TextBlock>
 
-## Mathematical Foundation
+## Quick start
 
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-Sparse matrices are matrices in which most elements are zero. This property allows for significant optimization in both storage and computation. The library focuses on iterative methods that are particularly effective for large sparse systems where direct methods would be computationally expensive.
-</TextBlock>
-
-### Matrix Representations
-
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-The library supports two primary sparse matrix formats:
-- **Coordinate Format (COO)**: Stores non-zero elements as triplets (row, column, value)
-- **Compressed Sparse Row (CSR)**: Optimized format for efficient row-wise operations
-</TextBlock>
-
-## Iterative Methods
-
-<TextBlock size="lg" maxWidth="3xl" weight="medium" isProse invertInDark>
-The library implements Krylov subspace methods, derivatives of the BiConjugate Gradient method, capable of handling positive definite, negative definite, and indefinite matrices.
-</TextBlock>
-
-### Conjugate Gradient Method
-
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-The classic CG method, proven to converge for every symmetric positive definite (SPD) matrix. The theoretical guarantee is that the method finds the exact solution in no more than `m` iterations, where `m` is the matrix size.
-</TextBlock>
+The problem $-u'' = 1$ on $(0, 1)$ with $u(0) = u(1) = 0$ becomes the tridiagonal system $-u_{i-1} + 2u_i - u_{i+1} = h^2$ with $h = 1/(n+1)$. Its solution $u(x) = x(1-x)/2$ is reproduced exactly at every node:
 
 ```cpp
-SMM::CSRMatrix matrix;
-float* rhs = initializeRHS();
-float* initial = initialGuess();
-float* result = new float[matrix.getDenseRowCount()];
+#include "sparse_matrix_math.h"
 
-SMM::SolverStatus status = SMM::ConjugateGradient(
-    matrix, rhs, initial, result, 100, 1e-6f
-);
+#include <cmath>
+
+int main() {
+	const int n = 9;
+	const double h = 1.0 / (n + 1);
+	SMM::TripletMatrix<double> triplet(n, n); // assemble in coordinate form
+	for (int i = 0; i < n; ++i) {
+		triplet.addEntry(i, i, 2.0);
+		if (i > 0) {
+			triplet.addEntry(i, i - 1, -1.0);
+		}
+		if (i + 1 < n) {
+			triplet.addEntry(i, i + 1, -1.0);
+		}
+	}
+	const SMM::CSRMatrix<double> a(triplet); // compute in CSR form
+	const SMM::Vector<double> b(n, h * h);
+	SMM::Vector<double> u(n); // the zero initial guess is overwritten with the solution
+
+	// matrix, right-hand side, initial guess, result, iteration limit (-1: n), tolerance on ||b - Au||
+	const SMM::SolverStatus status = SMM::ConjugateGradient(a, b, u, u, -1, 1e-12);
+	double worst = 0;
+	for (int i = 0; i < n; ++i) {
+		const double x = (i + 1) * h;
+		worst = std::fmax(worst, std::fabs(u[i] - x * (1 - x) / 2));
+	}
+	return status == SMM::SolverStatus::SUCCESS && worst < 1e-10 ? 0 : 1;
+}
 ```
 
-### BiConjugate Gradient Symmetric
+Compile with `g++ -std=c++17 -I include example.cpp`.
 
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-A variant optimized for symmetric matrices. For SPD matrices, it yields identical results to the standard CG method, providing an alternative implementation with different numerical properties.
-</TextBlock>
+## The mathematics
+
+**Storage.** `TripletMatrix<T>` holds entries $(i, j, a_{ij})$ and `addEntry(i, j, v)` adds $v$ to an entry, as finite element assembly does. `CSRMatrix<T>` keeps `values`, `columnIndices` and `rowOffsets`, so
+
+$$
+(Ax)_i = \sum_{k=\mathrm{rowOffsets}[i]}^{\mathrm{rowOffsets}[i+1]-1} \mathrm{values}[k]\; x_{\mathrm{columnIndices}[k]}
+$$
+
+costs $O(\mathrm{nnz})$. The class also offers $A^T x$, $A^T$, $sA$ and $A \pm B$.
+
+**Krylov solvers.** Every iterate lies in $x_0 + \mathcal{K}_k(A, r_0)$ with $\mathcal{K}_k = \operatorname{span}\{r_0, Ar_0, \dots, A^{k-1} r_0\}$ and $r_0 = b - Ax_0$. **Conjugate Gradient** (symmetric positive definite $A$) minimises the energy norm of the error. With a preconditioner $M$, $z_k = M^{-1} r_k$ (without one, $z_k = r_k$):
+
+$$
+\alpha_k = \frac{(r_k, z_k)}{(p_k, Ap_k)}, \quad x_{k+1} = x_k + \alpha_k p_k, \quad r_{k+1} = r_k - \alpha_k A p_k, \quad
+\beta_k = \frac{(r_{k+1}, z_{k+1})}{(r_k, z_k)}, \quad p_{k+1} = z_{k+1} + \beta_k p_k .
+$$
+
+`ConjugateGradient` stops with `DIVERGED` if $(p_k, Ap_k)$ or $(r_k, z_k)$ changes sign.
+
+- **BiCG** (general $A$) imposes $r_k \perp \mathcal{K}_k(A^T, r_0)$ using $A^T$; it can break down.
+- **BiCGSymmetric**: the CG recurrences without sign checks, so it handles symmetric indefinite $A$.
+- **CGS** squares the BiCG residual polynomial and avoids $A^T$.
+- **BiCGStab** adds a minimising factor $\psi_k(t) = \prod_{j<k}(1 - \omega_j t)$, which smooths convergence.
+
+| Function | Matrix |
+| --- | --- |
+| `ConjugateGradient(a, b, x0, x, maxIterations, eps, [M], [info])` | symmetric definite |
+| `BiCGSymmetric(a, b, x, maxIterations, eps, [M], [info])` | symmetric |
+| `BiCG(...)`, `ConjugateGradientSquared(...)`, `BiCGStab(...)` | general |
+
+`x` holds the initial guess and receives the result. `maxIterations < 0` means as many iterations as rows. `eps` is an absolute bound on $\lVert b - Ax \rVert_2$. Before reporting success a solver recomputes $b - Ax$ explicitly and restarts if the tolerance is missed. An optional `SolverInfo*` receives the iteration count and the last residual norm.
+
+`SolverStatus`: `SUCCESS` (residual confirmed explicitly), `MAX_ITERATIONS_REACHED`, `DIVERGED` (breakdown, sign change in CG, NaN or infinite residual), `PRECONDITIONER_FAILED` (`init()` failed or was never called), `INVALID_ARGUMENT` (non-square matrix, negative or NaN `eps`).
+
+**Preconditioners.** $M \approx A$ with $Mz = r$ cheap. With $A = L + D + U$ (strictly lower, diagonal, strictly upper):
+
+| `SolverPreconditioner` | Class | $M$ | Requires |
+| --- | --- | --- | --- |
+| `NONE` | `NoPreconditioner` | $I$ | nothing (default) |
+| `JACOBI` | `JacobiPreconditioner<T>` | $D$ | non zero diagonal |
+| `SYMMETRIC_GAUSS_SEIDEL` | `SymmetricGaussSeidelPreconditioner<T>` | $(D + L)D^{-1}(D + U)$ | non zero diagonal |
+| `IC0` | `IC0Preconditioner<T>` | $\hat L \hat L^T$ | symmetric, positive pivots |
+| `ILU0` | `ILU0Preconditioner<T>` | $\hat L \hat U$ | non zero pivots |
+
+IC(0) and ILU(0) are factorisations restricted to the sparsity pattern of $A$. Each class has `init()` (0 on success), `apply` and `applyTranspose`; `matrix.getPreconditioner<...>()` returns one already initialised.
+
 ```cpp
-SMM::SolverStatus status = SMM::BiCGSymmetric(
-    matrix, rhs, result, 100, 1e-6f
-);
+const auto sgs = a.getPreconditioner<SMM::SolverPreconditioner::SYMMETRIC_GAUSS_SEIDEL>();
+SMM::IC0Preconditioner<double> ic0(a);
+if (ic0.init() == 0) {
+	SMM::SolverInfo info;
+	SMM::ConjugateGradient(a, b, x, x, -1, 1e-8, ic0, &info);
+}
+SMM::BiCGStab(a, b, y, -1, 1e-8, sgs);
 ```
 
-### Advanced Methods
+## Files and the solve_mtx program
 
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-- **Conjugate Gradient Squared**: Transpose-free variant with faster convergence but increased susceptibility to rounding errors
-- **BiConjugate Gradient Stabilized**: Robust transpose-free method with smooth convergence behavior
-</TextBlock>
+`SMM::loadMatrix(path, matrix)` fills a `CSRMatrix<T>` or `TripletMatrix<T>` by extension: `.mtx` (Matrix Market, `coordinate` or `array`; `real`, `double`, `integer` or `pattern`; `general`, `symmetric` or `skew-symmetric`) or `.smmdt` (`rows cols` then `{{a, b}, {c, d}}`). Repeated entries are summed; complex and Hermitian files are refused. `saveMatrixMarket`, `loadVector` and `saveVector` write and read the same formats. `data/` holds two $20 \times 20$ grid examples: the 5-point Laplacian and an upwind discretisation of $-\Delta u + 20u_x + 10u_y$.
 
-## Preconditioning
+`examples/solve_mtx.cpp` solves $Ax = b$; without `--rhs` it uses $b = A\mathbf{1}$. Exit status: 0 `SUCCESS`, 1 another solver status, 2 usage or file error.
 
-<TextBlock size="lg" maxWidth="3xl" weight="medium" isProse invertInDark>
-Preconditioning dramatically improves convergence rates by transforming the system into an equivalent one with better numerical properties.
-</TextBlock>
-
-### Symmetric Gauss-Seidel Preconditioner
-
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-A static preconditioner with the form <Math formula={`M = (D + L)^{-1}D(D + U)`} />, where <Math formula={`D`} />, <Math formula={`L`} />, and <Math formula={`U`} /> represent the diagonal, lower triangular, and upper triangular portions of the matrix respectively.
-</TextBlock>
-
-```cpp
-auto preconditioner = matrix.getPreconditioner(
-    SMM::SolverPreconditioner::SYMMETRIC_GAUSS_SEIDEL
-);
-SMM::SolverStatus status = SMM::BiCGStab(
-    matrix, rhs, result, 100, 1e-6f, preconditioner
-);
-```
-
-## Parallel Implementation
-
-<TextBlock size="lg" maxWidth="3xl" weight="medium" isProse invertInDark>
-The library supports parallel execution using Intel Threading Building Blocks (TBB), providing significant performance improvements for large-scale problems.
-</TextBlock>
-
-### Performance Characteristics
-
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-- **Scalability**: Linear performance improvement with core count for appropriately sized problems
-- **Memory Efficiency**: Minimal overhead for parallel execution
-- **Load Balancing**: Automatic work distribution across available threads
-</TextBlock>
-
-## Dependencies and Build System
-
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-The library uses modern CMake with FetchContent for dependency management:
-- **Doctest v2.4.8**: Unit testing framework
-- **TBB v2021.5.0**: Parallel execution support (optional)
-</TextBlock>
-
-### Build Configuration
+| Option | Meaning |
+| --- | --- |
+| `--solver NAME` | `cg` (default), `bicgsym`, `bicg`, `cgs` or `bicgstab` |
+| `--precond NAME` | `none` (default), `jacobi`, `sgs`, `ic0` or `ilu0` |
+| `--rhs FILE`, `--x0 FILE` | right-hand side and initial guess (default 0), one-column `.mtx` files |
+| `--rtol R`, `--atol EPS` | relative (default $10^{-10}$, $10^{-5}$ with `--float`) or absolute tolerance on $\lVert b - Ax \rVert$ |
+| `--max-iter N`, `--out FILE`, `--float` | iteration limit ($-1$: the number of rows); write $x$ as a Matrix Market file; single precision |
 
 ```bash
-mkdir build
-cmake -B "./build" -DCMAKE_BUILD_TYPE=Release -DSMM_WITH_TESTS=ON
-cd build
-cmake --build . --config Release
-ctest
+$ build/examples/solve_mtx data/poisson2d_20.mtx --solver cg --precond ic0
+matrix      data/poisson2d_20.mtx: 400 x 400, 1920 stored entries
+solver      cg, preconditioner ic0 (setup 0.0164 ms)
+tolerance   ||b - A x|| <= 9.38e-10 (rtol 1e-10)
+status      SUCCESS after 23 iterations in 0.165 ms
+residual    ||b - A x|| = 5.98e-10, relative 6.37e-11
+error       max |x_i - 1| = 6.07e-11
 ```
 
-### CMake Options
 
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-- `SMM_WITH_MULTITHREADING`: Enable TBB-based parallelization (default: ON)
-- `SMM_WITH_TESTS`: Build unit tests (default: OFF)
-- `SMM_WITH_INSTALL`: Generate install target (default: OFF)
-</TextBlock>
+## Build, test and install
 
-## Matrix Market Support
+```bash
+cd Sparse_Matrix
+python3 -m venv .venv && .venv/bin/pip install -r tests/scipy/requirements.txt   # optional: SciPy comparison
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DSMM_WITH_TESTS=ON -DPython3_EXECUTABLE=$PWD/.venv/bin/python3
+cmake --build build -j
+ctest --test-dir build --output-on-failure
+```
 
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-Limited support for loading Matrix Market format files, enabling interoperability with scientific computing tools and benchmark datasets.
-</TextBlock>
+| CMake option | Default | Effect |
+| --- | --- | --- |
+| `SMM_WITH_MULTITHREADING` | `ON` | link oneTBB (`apt install libtbb-dev`; built from source when missing) |
+| `SMM_WITH_TESTS`, `SMM_WITH_EXAMPLES` | `OFF` | build tests and `solve_mtx`, or only `solve_mtx` |
+| `SMM_WITH_INSTALL` | `OFF` | generate the install target |
+| `SMM_SCIPY_TESTS` | `AUTO` | SciPy comparison (`ON` requires it, `OFF` skips it) |
 
-## Applications
+Multithreaded solves are bit-identical between runs. To install, run `cmake -S . -B build-install -DSMM_WITH_INSTALL=ON` and `cmake --install build-install --prefix /usr/local`, then use `find_package(sparse_matrix_math 2.0 CONFIG REQUIRED)` and link `sparse_matrix_math::sparse_matrix_math`.
 
-<TextBlock size="lg" maxWidth="3xl" weight="medium" isProse invertInDark>
-This library is particularly useful in computational domains where large sparse systems arise naturally.
-</TextBlock>
+**Limits.** Indices are `int`, so at most $2^{31} - 1$ rows, columns and stored entries. IC(0) reads only the lower triangle and assumes a symmetric matrix. Matrix Market numbers are parsed with `strtod`, which assumes the C locale's decimal point.
 
-### Use Cases
+## References
 
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-- **Finite Element Analysis**: Structural engineering, fluid dynamics
-- **Graph Algorithms**: Network analysis, PageRank computations
-- **Machine Learning**: Large-scale optimization problems
-- **Scientific Computing**: Differential equation discretizations
-</TextBlock>
-
-## Implementation Notes
-
-<TextBlock size="sm" maxWidth="lg" isProse invertInDark>
-The header-only design simplifies integration while maintaining high performance through template specialization and compiler optimizations.
-</TextBlock>
+- Y. Saad, *Iterative Methods for Sparse Linear Systems*, 2nd ed., SIAM, 2003.
+- [Matrix Market file formats](https://math.nist.gov/MatrixMarket/formats.html), NIST.

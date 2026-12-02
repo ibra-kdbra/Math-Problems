@@ -33,34 +33,21 @@ ApplicationWindow {
         property string currentAlgorithm: ""
         property var currentParams: ({})
 
-        onComputationFinished: function(algorithmName, status, executionTime, inputParams, mainResult, steps, algorithmType) {
+        // result: algorithmName, algorithmType, statusString, success, errorMessage, executionTime,
+        // inputParameters, mainResult, resultText, executionSteps, details, timestamp and id
+        // (see AlgorithmResult::toVariantMap). Integers beyond 2^53 arrive as strings.
+        onComputationFinished: function(result) {
             isComputing = false
-            var resultData = {
-                algorithmName: algorithmName,
-                statusString: status,
-                executionTime: executionTime,
-                inputParameters: inputParams,
-                mainResult: mainResult,
-                executionSteps: steps,
-                algorithmType: algorithmType,
-                timestamp: new Date().toLocaleString()
-            }
-            
+
             // Add to history
-            var history = [resultData]
+            var history = [result]
             for (var i = 0; i < root.computationHistory.length && i < 49; i++) {
                 history.push(root.computationHistory[i])
             }
             root.computationHistory = history
-            
-            resultsLaboratory.displayResult(resultData)
-            inputWorkspace.isComputing = false
-        }
 
-        onComputationError: function(error) {
-            isComputing = false
+            resultsLaboratory.displayResult(result)
             inputWorkspace.isComputing = false
-            console.error("Computation Error: " + error)
         }
     }
 
@@ -129,14 +116,15 @@ ApplicationWindow {
         // Right Panel: Results Laboratory
         ResultsLaboratory {
             id: resultsLaboratory
+            engine: engine
             SplitView.fillWidth: true
             SplitView.minimumWidth: 400
         }
     }
 
-    // Helper function to bridge QML to C++ Engine
+    // Helper function to bridge QML to C++ Engine. params holds the text of the input fields: the
+    // engine parses it, so 64-bit values stay exact and empty or invalid input is reported.
     function executeAlgorithm(algorithm, params) {
-        // console.log("Executing " + algorithm + " with params: " + JSON.stringify(params))
 
         switch(algorithm) {
             case "GCD":
@@ -161,7 +149,7 @@ ApplicationWindow {
                 engine.computeEulerTotientAsync(params.n)
                 break
             case "MatrixExponentiation":
-                engine.computeMatrixExponentiationAsync([1, 1], params.n) // Default Fib params
+                engine.computeMatrixExponentiationAsync(params.coefficients, params.initialTerms, params.n, params.modulus)
                 break
             case "DivisorFunction":
                 engine.computeDivisorFunctionAsync(params.n)
@@ -228,7 +216,7 @@ ApplicationWindow {
                             Layout.alignment: Qt.AlignVCenter
                             
                             Label {
-                                text: "⚡"
+                                text: modelData.success ? "⚡" : "⚠"
                                 anchors.centerIn: parent
                                 font.pixelSize: 20
                             }
@@ -245,10 +233,11 @@ ApplicationWindow {
                             }
                             
                             Label {
-                                text: "Result: " + (modelData.mainResult ? modelData.mainResult.toString().substring(0, 50) + (modelData.mainResult.toString().length > 50 ? "..." : "") : "N/A")
+                                text: modelData.resultText
                                 font.pixelSize: 12
                                 color: Material.color(Material.Grey, Material.Shade600)
                                 elide: Text.ElideRight
+                                Layout.fillWidth: true
                             }
                         }
                         

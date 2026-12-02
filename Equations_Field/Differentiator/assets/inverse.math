@@ -1,0 +1,2 @@
+# Inverse trigonometric and hyperbolic functions
+atan(x) / (1 + x^2) - tanh(2*x) + sqrt(1 + x^2)

@@ -1,95 +1,113 @@
 ---
 title: Solvatore
-description: Bit-based division property for finding integral distinguishers in cryptographic primitives.
+description: Finds integral distinguishers of ciphers and permutations with the bit-based division property and a SAT solver.
 ---
 
-import { Aside, Steps, Badge, Card, CardGrid } from '@astrojs/starlight/components'
-import { GroupName, TextBlock } from '../../../components/components'
+import { GroupName, TextBlock, Aside, Steps } from '../../../components/components'
 
 <div class="space-y-0">
 <GroupName>Security Algorithms</GroupName>
-# Solvatore Cryptanalysis Tool
+# Solvatore
 </div>
 
 <TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
-Solvatore is a specialized tool designed to assist in the cryptanalysis of cryptographic primitives. It simplifies the process of finding **integral distinguishers** using the bit-based division property.
+Solvatore searches for **integral distinguishers**: a primitive is described as bit operations, turned into a SAT problem for the bit-based division property, and CryptoMiniSat says which output bits are balanced. The catalogue holds 69 descriptions, from PRESENT, SKINNY and AES to Keccak-f and Trivium.
 </TextBlock>
 
-## Overview
+An output bit is *balanced* when it XORs to zero over an input set whose *active* bits take all values, for every key.
 
-The primary objective of Solvatore is to identify distinguishers that allow a researcher to differentiate a cryptographic primitive from a truly random function. These distinguishers are often the first step in constructing powerful key-recovery attacks.
+## The mathematics
 
-### Integral Distinguishers
-The tool searches for sets of inputs where certain output bits are "balanced." A bit is considered balanced if the XOR sum of that bit across all outputs is zero with a probability of 1.
+For $x, u \in \mathbb{F}_2^n$ let $x^u = \prod_{u_i = 1} x_i$. A multiset $X$ has the division property $D_K$ when
 
-## Key Features
+$$
+\bigoplus_{x \in X} x^u = 0 \quad \text{unless } u \succeq k \text{ for some } k \in K.
+$$
 
-<CardGrid>
-  <Card title="Division Property" icon="magnifier">
-    Implements bit-based division property analysis for modern block ciphers.
-  </Card>
+The input set has $D_{\{k\}}$ with $k_i = 1$ for the active bits. A *division trail* follows one vector through the rounds:
 
-  <Card title="Design Flexibility" icon="pencil">
-    Supports various design strategies: S-boxes, bit permutations, modular addition, and matrix multiplications.
-  </Card>
+- COPY, XOR and AND have simple rules; key and constant additions leave the vector unchanged;
+- for an S-box, every pair $(u, v)$ such that the algebraic normal form of $\prod_{v_i = 1} S(x)_i$ has a monomial $x^w$ with $w \succeq u$.
 
-  <Card title="Python Integration" icon="seti:python">
-    Built with Python, leveraging `pycryptosat` for SAT-based solving of division trails.
-  </Card>
+Output bit $i$ is balanced when no trail ends in the unit vector $e_i$.
 
-  <Card title="Easy Modeling" icon="add-document">
-    Simple API for describing cipher structures and round functions.
-  </Card>
-</CardGrid>
+## How it works
 
-## Getting Started
+1. Every state bit becomes a Boolean variable and every rule a set of clauses (an S-box becomes a clause cover: 35 clauses for PRESENT, 280 for AES).
+2. A query fixes the input vector and constrains the output; *unsatisfiable* means *balanced*.
+3. To find all balanced bits of one input set, ask repeatedly for a trail to a still-unexplained unit vector. Each answer removes one unbalanced bit; the first unsatisfiable answer proves the rest balanced.
 
-### Installation
+Symmetry cuts the work: Simon32's 32 constant-bit positions fall into 2 orbits, so only 2 questions are asked.
+
+<Aside type="caution" title="Simon32: 13 rounds, not 14">
+The model finds 13 rounds for Simon32 with one constant bit in the left word; a known 14-round distinguisher is invisible to the two-subset rules. A bit it calls balanced is balanced; one it calls unbalanced may still be balanced.
+</Aside>
+
+## Run it
 
 <Steps>
-1. **Install Dependencies**
-   Solvatore requires the `pycryptosat` package.
+1. **Install** (Python 3.12 or 3.13), from `Security_Algorithms/SOLvatore`:
+
    ```bash
-   pip install pycryptosat
+   python3 -m venv .venv
+   .venv/bin/pip install -r requirements.txt
    ```
 
-2. **Python Environment**
-   Compatible with both Python 2 and Python 3.
+2. **Ask a question**: which bits of 9-round PRESENT are balanced when input bit 1 is constant?
+
+   ```bash
+   .venv/bin/python -m solvatore balanced present -r 9 -c 1
+   # PRESENT, 9 rounds, 63 active bits: 4 balanced bits 0,4,8,12
+   ```
+
+3. **Scan and search**:
+
+   ```bash
+   .venv/bin/python -m solvatore scan present -r 9 -j 0           # every choice of one constant bit, all cores
+   .venv/bin/python -m solvatore rounds hight -m 22               # longest distinguisher: 18 rounds
+   .venv/bin/python -m solvatore grow hight -r 16 -s 0 -b 2 -l 3  # fix more input bits while bits stay balanced
+   ```
+
+4. **Test**: `.venv/bin/python -m pytest tests`
 </Steps>
 
-## Example: Analyzing PRESENT
+| Command | Options | What it does |
+| --- | --- | --- |
+| `list` | `--family`, `--kind`, `--json` | the catalogue |
+| `info NAME` | `--json` | reference, operations, symmetries |
+| `balanced NAME -r R` | `-c BITS` constant or `-a BITS` active bits | balanced bits after `R` rounds |
+| `reach NAME -r R` | `--start BITS --end BITS` | is there a division trail between two vectors? |
+| `scan NAME -r R` | `-k K`, `-p BITS`, `-j N`, `--no-symmetry`, `--progress` | every distinguisher with `K` constant bits |
+| `rounds NAME` | `-m MAX`, `-k K`, `-j N` | the most rounds with a distinguisher |
+| `grow NAME -r R` | `-s BITS`, `-b BEAM`, `-l LEVELS` | add constant bits while some bit stays balanced |
 
-To analyze a cipher like `PRESENT`, you define its structure and use the Solvatore solver to check for balanced bits.
+Bit lists are written `0-3,7,10-12`. All commands except `list` and `info` also take `--json` and `-o FILE` (a JSON report). Limits: at most 1000 rounds and 5 million choices of constant bits per scan.
+
+With one constant bit it finds distinguishers of 9 rounds for PRESENT, 10 for SKINNY-64, 18 for HIGHT, 16 for TWINE, 14 for Simeck32, 6 for QARMA-64 and 13 for Simon32.
+
+## Describing a primitive
 
 ```python
-from solvatore import Solvatore
-from ciphers import present
+from solvatore import IntegralSearch, Primitive
 
-cipher = present.present
-rounds = 9
+SBOX = (0xC, 0x5, 0x6, 0xB, 0x9, 0x0, 0xA, 0xD, 0x3, 0xE, 0xF, 0x8, 0x4, 0x7, 0x1, 0x2)
 
-solver = Solvatore()
-solver.load_cipher(cipher)
-solver.set_rounds(rounds)
+present = Primitive("PRESENT", 64)
+present.add_key()                                     # no effect on the division property
+present.sbox_layer(SBOX, 4)                           # nibble j is bits 4j..4j+3
+present.permute([63 if i == 63 else 16 * i % 63 for i in range(64)])
 
-# Check if bit 0 is balanced after 9 rounds with specific active bits
-active_bits = {i for i in range(1, 64)} # Bit 0 is constant
-if solver.is_bit_balanced(0, rounds, active_bits):
-    print("Found distinguisher!")
+search = IntegralSearch(present, rounds=9)
+print(search.balanced_bits(search.active_bits([1])))  # [0, 4, 8, 12]
 ```
 
-## Technical Components
+A `Primitive` also offers `xor`, `and_xor`, `modular_add`, `linear`, `rotate_left`, `swap`; `add_symmetry` declares a bit permutation commuting with the round.
 
-### Core Classes
-- `CipherDescription`: Used to model the internal state and operations of the primitive.
-- `Solvatore`: The main engine that processes the cipher description and evaluates division properties.
+## References
 
-### Supported Operations
-- **S-box Application**: Map input bits to output bits through non-linear tables.
-- **Permutations**: Arbitrary bit-level shuffling.
-- **Linear Layers**: Support for complex linear transformations.
-
-<Aside type="note">
-Based on research in "Finding Integral Distinguishers with Ease" and "Bit-Based Division Property and Application to Simon Family".
-Explore the source at [Security_Algorithms/SOLvatore](https://github.com/ibra-kdbra/Math-Problems/tree/main/Security_Algorithms/SOLvatore).
-</Aside>
+- Y. Todo, *Structural Evaluation by Generalized Integral Property*, EUROCRYPT 2015.
+- Y. Todo and M. Morii, *Bit-Based Division Property and Application to Simon Family*, FSE 2016.
+- Z. Xiang, W. Zhang, Z. Bao and D. Lin, *Applying MILP Method to Searching Integral Distinguishers Based on Division Property for 6 Lightweight Block Ciphers*, ASIACRYPT 2016.
+- L. Sun, W. Wang and M. Wang, *Automatic Search of Bit-Based Division Property for ARX Ciphers and Word-Based Division Property*, ASIACRYPT 2017.
+- R. Avanzi, *The QARMA Block Cipher Family*, IACR Transactions on Symmetric Cryptology 2017(1).
+- RFC 2994, *A Description of the MISTY1 Encryption Algorithm*.

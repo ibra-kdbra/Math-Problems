@@ -1,289 +1,130 @@
-# Abstract Swarm Class
-from copy import deepcopy
+"""Cooperating swarms.
 
-import matplotlib
-import matplotlib.pyplot as plt
+The bats are split into ``n_swarms`` swarms.  Each swarm
+
+* has its own *communication ring* (the cooperation term of :mod:`Bat` pulls a bat towards the
+  mean of its two neighbours in the same swarm),
+* is given a *region* of the objective space, marked by a weight direction: the swarm follows
+  leaders from the part of the archive that lies closest (in angle) to its direction, so different
+  swarms explore different parts of the front at the same time; a swarm whose region holds no
+  archive member follows the whole archive,
+* exchanges elite bats with the next swarm on a *migration ring* every few iterations.
+
+All swarms share one archive, which is the cooperation through the common non-dominated set.
+With ``n_swarms = 1`` this reduces to a single ring of bats following the whole archive.
+"""
+
+from __future__ import annotations
+
+from itertools import combinations
+from math import comb
+
 import numpy as np
-from Bat import Bat
-from EA import SEA
-from numpy.random import rand, seed
-from Objective import Objective
+
+from bfe import normalise
+from EA import binary_tournament
+
+__all__ = ["Swarms", "region_weights"]
+
+MAX_SWARMS = 256
 
 
-class Swarm:
+def _simplex_lattice(n_obj: int, divisions: int) -> np.ndarray:
+    points = []
+    for bars in combinations(range(divisions + n_obj - 1), n_obj - 1):
+        edges = (-1, *bars, divisions + n_obj - 1)
+        points.append([edges[i + 1] - edges[i] - 1 for i in range(n_obj)])
+    return np.array(points, dtype=float) / divisions
 
-    def __init__(
-        self,
-        name,
-        numberOfSwarm,
-        objectiveFunction,
-        numOfFeature,
-        featureRange,
-        numberOfIter,
-        q,
-    ):
-        self.swarmName = name
-        self.graph = []
-        self.archive = []
-        self.numberOfSwarm = numberOfSwarm
-        self.archiveLimit = 50
-        self.swarms = []
-        self.objectiveFunction = objectiveFunction
-        self.numOfFeature = numOfFeature
-        self.featureRange = featureRange
-        self.f_min = 0
-        self.f_max = 100
-        self.w1 = 1
-        self.w2 = 0.8
-        self.w3 = 0.8
-        self.A_base = 1
-        self.r_base = 0.5
-        self.alpha = 0.9
-        self.gama = 0.9
-        self.epsilon = 0.1
-        self.numberOfIter = numberOfIter
-        self.EA = SEA(q)
 
-        self.bestSwarm = 0
-        self.bestX = []
-        self.bestFitness = 99999999999999999
-        self.best_objectiveValue = []
+def region_weights(n_swarms: int, n_obj: int) -> np.ndarray:
+    """``n_swarms`` unit directions spread over the positive orthant of ``n_obj`` objectives:
+    farthest-point sampling over a simplex lattice, starting from the diagonal direction."""
+    if n_swarms == 1:
+        return np.full((1, n_obj), 1.0 / np.sqrt(n_obj))
+    divisions = 1
+    while comb(divisions + n_obj - 1, n_obj - 1) < 20 * n_swarms and divisions < 60:
+        divisions += 1
+    pool = _simplex_lattice(n_obj, divisions)
+    pool /= np.linalg.norm(pool, axis=1, keepdims=True)
+    diagonal = np.full(n_obj, 1.0 / np.sqrt(n_obj))
+    pool = np.vstack([diagonal, pool])
+    chosen = [0]
+    nearest = pool @ diagonal
+    while len(chosen) < n_swarms:
+        nxt = int(np.argmin(nearest))
+        chosen.append(nxt)
+        nearest = np.maximum(nearest, pool @ pool[nxt])
+    return pool[chosen]
 
-        self.average_archive_fitness_History = []
-        self.average_archive_objectiveValue_History = []
 
-        self.best_fitness_History = []
-        self.best_objectiveValue_History = []
+class Swarms:
+    """Membership, rings, regions and leader selection of the cooperating swarms."""
 
-    def createGraph(self):
-        matrix = np.zeros((self.numberOfSwarm, self.numberOfSwarm))
-        for i in range(self.numberOfSwarm):
-            for j in range((i + 1), self.numberOfSwarm):
-                if rand(1)[0] <= 0.2:
-                    matrix[i, j] = 1
-                    matrix[j, i] = 1
-        return matrix
+    def __init__(self, n_bats: int, n_swarms: int, n_obj: int) -> None:
+        if not 1 <= n_swarms <= min(n_bats, MAX_SWARMS):
+            raise ValueError(f"n_swarms must lie in 1..min(n_bats, {MAX_SWARMS})")
+        self.n_bats, self.n_swarms = n_bats, n_swarms
+        self.members = [m for m in np.array_split(np.arange(n_bats), n_swarms)]
+        self.swarm_of = np.empty(n_bats, dtype=int)
+        self.left = np.empty(n_bats, dtype=int)
+        self.right = np.empty(n_bats, dtype=int)
+        for s, idx in enumerate(self.members):
+            self.swarm_of[idx] = s
+            self.left[idx] = np.roll(idx, 1)
+            self.right[idx] = np.roll(idx, -1)
+        self.weights = region_weights(n_swarms, n_obj)
 
-    def initialize(self):
-        self.swarms = []
-        for i in range(self.numberOfSwarm):
-            self.swarms.append(
-                Bat(
-                    numOfFeature=self.numOfFeature,
-                    featureRange=self.featureRange,
-                    f_min=self.f_min,
-                    f_max=self.f_max,
-                    w1=self.w1,
-                    w2=self.w2,
-                    w3=self.w3,
-                    A_base=self.A_base,
-                    alpha=self.alpha,
-                    r_base=self.r_base,
-                    gama=self.gama,
-                    epsilon=self.epsilon,
-                    objectiveFunction=self.objectiveFunction,
-                )
-            )
+    def mean_per_swarm(self, values: np.ndarray) -> np.ndarray:
+        """Per bat, the mean of ``values`` over the bat's swarm."""
+        sums = np.bincount(self.swarm_of, weights=values, minlength=self.n_swarms)
+        counts = np.bincount(self.swarm_of, minlength=self.n_swarms)
+        return (sums / counts)[self.swarm_of]
 
-        self.graph = self.createGraph()
+    def regions(self, archive_f: np.ndarray) -> np.ndarray:
+        """Swarm (region) of every archive member: the weight direction at the smallest angle to its
+        normalised objective vector."""
+        if self.n_swarms == 1:
+            return np.zeros(len(archive_f), dtype=int)
+        g = normalise(archive_f)
+        norms = np.linalg.norm(g, axis=1, keepdims=True)
+        direction = np.where(norms > 1e-12, g / np.where(norms > 1e-12, norms, 1.0), 1.0 / np.sqrt(g.shape[1]))
+        return np.argmax(direction @ self.weights.T, axis=1)
 
-        for i in range(len(self.swarms)):
-            self.swarms[i].findNeighbors(i, self.graph, self.swarms)
+    def select_leaders(self, archive_x: np.ndarray, archive_f: np.ndarray, scores: np.ndarray,
+                       rng: np.random.Generator) -> np.ndarray:
+        """A leader position for every bat: binary tournaments on ``scores`` (larger wins) among the
+        archive members of the bat's region (all members if the region is empty)."""
+        region = self.regions(archive_f)
+        everyone = np.arange(len(archive_f))
+        leaders = np.empty((self.n_bats, archive_x.shape[1]))
+        for s, idx in enumerate(self.members):
+            pool = np.flatnonzero(region == s)
+            if len(pool) == 0:
+                pool = everyone
+            winners = binary_tournament(scores[pool], len(idx), rng)
+            leaders[idx] = archive_x[pool[winners]]
+        return leaders
 
-        for item in self.swarms:
-            item.calc_ObjectiveValues(xType=0)
-
-        for item in self.swarms:
-            item.calc_Fitness(self.swarms, oType=1)
-
-        for item in self.swarms:
-            item.objectiveValues = item.objectiveValues_new
-            item.objectiveValues_new = []
-            item.fitnessValue = item.fitnessValue_new
-            item.fitnessValue_new = 999999999
-
-        for item in self.swarms:
-            isDominated = False
-            for aItem in self.swarms:
-                if aItem.dominanceCheck(item):
-                    isDominated = True
-                    break
-            if not isDominated:
-                self.archive.append(deepcopy(item))
-
-        self.updateBest()
-
-        return True
-
-    def updateArchive(self, newList):
-        newlistRemove = []
-        archiveRemove = []
-        newArchive = []
-        for i in range(len(newList)):
-            for j in range(len(self.archive)):
-                if self.archive[j].dominanceCheck(newList[i]):
-                    newlistRemove.append(i)
-                    break
-                elif newList[i].dominanceCheck(self.archive[j]):
-                    archiveRemove.append(j)
-                    break
-
-        for i in range(len(newList)):
-            if i not in newlistRemove:
-                newArchive.append(deepcopy(newList[i]))
-
-        for j in range(len(self.archive)):
-            if j not in archiveRemove:
-                newArchive.append(self.archive[j])
-
-        newArchive.sort(key=lambda x: x.fitnessValue)
-        if len(newArchive) > self.archiveLimit:
-            newArchive = newArchive[0 : self.archiveLimit]
-
-        self.archive = newArchive
-
-    def submitIteration(self):
-        for item in self.swarms:
-            item.submitIteration()
-        return True
-
-    def updateBest(self, fType=0):
-        if fType == 0:
-            self.swarms.sort(key=lambda x: x.fitnessValue)
-            if self.swarms[0].fitnessValue <= self.bestFitness:
-                self.bestSwarm = deepcopy(self.swarms[0])
-                self.bestX = deepcopy(self.swarms[0].x)
-                self.bestFitness = deepcopy(self.swarms[0].fitnessValue)
-                self.best_objectiveValue = deepcopy(self.swarms[0].objectiveValues)
-        else:
-            self.swarms.sort(key=lambda x: x.fitnessValue_new)
-            if self.swarms[0].fitnessValue_new <= self.bestFitness:
-                self.bestSwarm = deepcopy(self.swarms[0])
-                self.bestX = deepcopy(self.swarms[0].x_new)
-                self.bestFitness = deepcopy(self.swarms[0].fitnessValue_new)
-                self.best_objectiveValue = deepcopy(self.swarms[0].objectiveValues_new)
-
-        self.best_fitness_History.append(deepcopy(self.bestFitness))
-        self.best_objectiveValue_History.append(deepcopy(self.best_objectiveValue))
-
-        return True
-
-    def CBA(self):
-        for item in self.swarms:
-            item.update_v_BA(
-                p=self.bestX, vType=0, xType=0
-            )  # Basic method to update BAT
-            item.update_x_byV(xType=0)
-            item.update_A()
-            item.update_r()
-            item.calc_ObjectiveValues(xType=1)
-            item.calc_Fitness(self.swarms, oType=0)
-            if rand(1)[0] > item.r_new:
-                item.update_v_CBA(p=self.bestX, vType=1, xType=1)
-                item.update_x_byV(xType=1)
-                item.calc_ObjectiveValues(xType=1)
-                item.calc_Fitness(self.swarms, oType=0)
-                if item.fitnessValue_new <= self.bestFitness:
-                    self.updateBest(fType=1)
-
-            item.randomWalk()
-            item.calc_ObjectiveValues(xType=1)
-            item.calc_Fitness(self.swarms, oType=0)
-            if rand(1)[0] < item.A and item.fitnessValue_new <= self.bestFitness:
-                self.updateBest(fType=1)
-
-        return True
-
-    def updateArchiveHistory(self):
-        self.average_archive_fitness_History.append(
-            np.mean([item.fitnessValue for item in self.archive])
-        )
-        tempOlist = []
-        for i in range(len(self.objectiveFunction)):
-            tempOlist.append(
-                np.mean([item.objectiveValues[i] for item in self.archive])
-            )
-        self.average_archive_objectiveValue_History.append(tempOlist)
-
-    def optimize(self):
-        for i in range(self.numberOfIter):
-            print("iteration : " + str(i))
-            self.CBA()
-            self.submitIteration()
-            self.updateBest()
-            self.updateArchive(self.swarms)
-            EA_output = self.EA.optimize(self.swarms)
-            self.updateArchive(EA_output)
-            self.updateArchiveHistory()  # to draw charts
-
-        return True
-
-    def chartHistories(self):
-
-        ###Avg Fitness
-        t = range(len(self.average_archive_fitness_History))
-        s = self.average_archive_fitness_History
-
-        fig, ax = plt.subplots()
-        ax.plot(t, s)
-
-        ax.set(xlabel="time", ylabel="avg Fitness", title="average Fitness over time")
-        ax.grid()
-
-        fig.savefig("Fitness_AVG.png")
-
-        # best Fitness
-        plt.clf()
-        t = range(len(self.best_fitness_History))
-        s = self.best_fitness_History
-
-        fig, ax = plt.subplots()
-        ax.plot(t, s)
-
-        ax.set(xlabel="time", ylabel="best Fitness", title="best Fitness over time")
-        ax.grid()
-
-        fig.savefig("Fitness_Best.png")
-
-        # AVG Objective
-        for i in range(len(self.objectiveFunction)):
-            plt.clf()
-
-            t = range(len(self.average_archive_objectiveValue_History))
-            s = np.array(self.average_archive_objectiveValue_History)[:, i]
-
-            fig, ax = plt.subplots()
-            ax.plot(t, s)
-
-            ax.set(
-                xlabel="time",
-                ylabel="avg " + self.objectiveFunction[i].name,
-                title="average " + self.objectiveFunction[i].name + " over time",
-            )
-            ax.grid()
-
-            fig.savefig(
-                self.swarmName + "_" + self.objectiveFunction[i].name + "_AVG.png"
-            )
-
-        # Best Objective
-        for i in range(len(self.objectiveFunction)):
-            plt.clf()
-            t = range(len(self.best_objectiveValue_History))
-            s = np.array(self.best_objectiveValue_History)[:, i]
-
-            fig, ax = plt.subplots()
-            ax.plot(t, s)
-
-            ax.set(
-                xlabel="time",
-                ylabel="Best " + self.objectiveFunction[i].name,
-                title="Best " + self.objectiveFunction[i].name + " over time",
-            )
-            ax.grid()
-
-            fig.savefig(
-                self.swarmName + "_" + self.objectiveFunction[i].name + "_Best.png"
-            )
-
-        return True
+    def migrate(self, bats, quality: np.ndarray, count: int = 1) -> int:
+        """Ring migration: the ``count`` best bats of swarm ``s`` (smallest ``quality``) overwrite the
+        ``count`` worst bats of swarm ``s + 1``; returns the number of bats copied."""
+        if self.n_swarms < 2:
+            return 0
+        copied = 0
+        elites = []
+        for idx in self.members:
+            k = min(count, len(idx) - 1)
+            elites.append(idx[np.argsort(quality[idx])[:k]] if k > 0 else idx[:0])
+        moves = []
+        for s in range(self.n_swarms):
+            source = elites[s]
+            target_swarm = self.members[(s + 1) % self.n_swarms]
+            k = min(len(source), len(target_swarm) - 1)
+            if k > 0:
+                worst = target_swarm[np.argsort(quality[target_swarm])[::-1][:k]]
+                moves.append((worst, bats.x[source[:k]].copy(), bats.f[source[:k]].copy()))
+        for worst, x, f in moves:  # applied after all copies were taken, so swarms swap simultaneously
+            bats.x[worst], bats.f[worst], bats.v[worst] = x, f, 0.0
+            copied += len(worst)
+        return copied

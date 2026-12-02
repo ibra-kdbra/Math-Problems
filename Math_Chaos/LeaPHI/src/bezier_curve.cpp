@@ -1,21 +1,7 @@
 #include "bezier_curve.hpp"
 
-#include "util.hpp"
-
-#define CURVE_COLOR glm::vec3(0.0f, 0.0f, 0.0f)
-#define CURVE_SHADER Shader("bezier_curve", "res/shaders/basic.vert", \
-                                            "res/shaders/basic.frag")
-
-e_buffer_t generate_curve_e_buffer(unsigned n_vertices) {
-    e_buffer_t buffer;
-
-    for (unsigned i = 1; i < n_vertices; ++i) {
-        buffer.push_back(i-1);
-        buffer.push_back(i);
-    }
-
-    return buffer;
-}
+#include <algorithm>
+#include <cassert>
 
 glm::vec3 de_casteljau(const control_points_t& points, float u) {
     assert(u >= 0.0f && u <= 1.0f);
@@ -63,11 +49,4 @@ samples_t Bezier_Curve::sample(float p_limit, unsigned n_samples) const {
     }
 
     return samples;
-}
-
-Mesh Bezier_Curve::mesh_from_samples(const samples_t& samples) {
-    v_buffer_t v_buffer = buffer_from_samples(samples, CURVE_COLOR);
-    e_buffer_t e_buffer = generate_curve_e_buffer(samples.size());
-
-    return Mesh(Geometry(v_buffer, e_buffer, GL_LINES), CURVE_SHADER);
 }

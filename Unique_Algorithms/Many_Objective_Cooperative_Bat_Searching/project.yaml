@@ -1,0 +1,24 @@
+# Project manifest: read by CI, the docs site and the knowledge graph.
+# Schema: schemas/project.schema.json  ·  Concepts: knowledge/concepts.yaml
+schema: 1
+id: bat-searching
+name: Many-Objective Cooperative Bat Searching
+summary: 'A many-objective bat algorithm: cooperating swarms of bats share a Pareto archive whose truncation and leader
+  choice use a balanceable fitness estimation (convergence plus angle-based diversity) next to NSGA-II crowding; ZDT,
+  DTLZ and WFG1-9 problems, GD/IGD/hypervolume, best/average plots and a rank-sum comparison script.'
+domain: optimisation
+languages: [Python]
+build:
+  system: python
+  commands: [python3 -m venv .venv, .venv/bin/pip install -r requirements.txt]
+  requires:
+    pip: [numpy, matplotlib, pytest]
+run: {command: .venv/bin/python Main.py --problem zdt1 --seed 1, gui: false, headless: .venv/bin/python Main.py
+    --problem dtlz2 --objectives 5 --iterations 60 --seed 1}
+test: {command: .venv/bin/python -m pytest}
+license: MIT
+upstream: null
+concepts: [swarm-intelligence, multi-objective-optimisation, evolutionary-algorithms, metaheuristics, benchmark-functions]
+related: [firefly-algorithm, flower-pollination]
+docs: unique-algorithms/bat-searching
+status: working

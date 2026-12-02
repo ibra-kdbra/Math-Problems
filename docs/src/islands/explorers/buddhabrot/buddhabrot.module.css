@@ -1,0 +1,73 @@
+/* The picture is square; the frame leaves the strip under it free for the floating transport. */
+.frame {
+  display: grid;
+  place-items: center;
+  inline-size: 100%;
+  block-size: 100%;
+  padding-block-end: 4.5rem;
+  box-sizing: border-box;
+}
+
+.canvas {
+  display: block;
+  block-size: 100%;
+  inline-size: auto;
+  max-inline-size: 100%;
+  aspect-ratio: 1;
+  object-fit: contain;
+  background: var(--stage-bg);
+  image-rendering: auto;
+  outline-offset: 2px;
+}
+
+/* Progress in the Values section: a caption and a thin bar, no box. */
+.progress {
+  display: grid;
+  gap: var(--space-1-5);
+}
+
+.progressHead {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--color-fg-muted);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.progressTrack {
+  block-size: 0.5rem;
+  border-radius: var(--radius-full);
+  background: var(--color-border);
+  overflow: hidden;
+}
+
+.progressFill {
+  block-size: 100%;
+  border-radius: inherit;
+  background: var(--domain-1);
+  transition: inline-size var(--duration) var(--ease-out);
+}
+
+.fallbackSvg {
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+/* The Model section: formulas one under another, scrolling sideways instead of wrapping. */
+.model {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.model :global(.katex-display) {
+  margin: 0;
+  overflow-x: auto;
+}
+
+.model :global(.katex-display) > :global(.katex) {
+  text-align: start;
+}

@@ -1,165 +1,197 @@
-class Camera:
-    def __init__(self):
-        self.params = {}
+"""``Camera``: render settings as a dictionary with upper-case option names.
 
-        # Number of additional samples on each axis to average and improve image quality.
-        # NOTE: This will slow down rendering quadratically.
-        # Recommended Range: 1 to 8 (integer)
-        self.params["ANTIALIASING_SAMPLES"] = 1
+A camera is the dictionary form of :class:`~pyspace.options.RenderOptions`::
 
-        # The strength of the ambient occlusion.
-        # Recommended Range: 0.0 to 0.05
-        self.params["AMBIENT_OCCLUSION_STRENGTH"] = 0.01
+    camera = Camera()
+    camera["ANTIALIASING_SAMPLES"] = 2      # 2 x 2 rays per pixel
+    camera["MAX_MARCHES"] = 400
+    camera["FOG_STRENGTH"] = 0.05
+    shader = Shader(scene, camera)          # see pyspace.shader
 
-        # Represents the maximum RGB color shift that can result from ambient occlusion.
-        # Typically use positive values for 'glow' effects and negative for 'darkness'.
-        # Recommended Range: All values between -1.0 and 1.0
-        self.params["AMBIENT_OCCLUSION_COLOR_DELTA"] = (0.8, 0.8, 0.8)
+Only the options you set differ from the defaults. Setting an unknown name raises ``KeyError``
+and names the closest valid ones; a value of the wrong kind raises ``ValueError``.
 
-        # Color of the background when the ray doesn't hit anything
-        # Recommended Range: All values between 0.0 and 1.0
-        self.params["BACKGROUND_COLOR"] = (0.6, 0.6, 0.9)
+The names below are the ones the camera accepts. The field names of ``RenderOptions`` in upper
+case (``SAMPLES``, ``MAX_STEPS``, ``FIELD_OF_VIEW``, ...) are accepted as well.
 
-        # The strength of the depth of field effect.
-        # NOTE: ANTIALIASING_SAMPLES must be larger than 1 to use depth of field effects.
-        # Recommended Range: 0.0 to 20.0
-        self.params["DEPTH_OF_FIELD_STRENGTH"] = 0.0
+=============================  =================  ==========================================
+name                           ``RenderOptions``  meaning
+=============================  =================  ==========================================
+``ANTIALIASING_SAMPLES``       ``samples``        rays per pixel along each axis (1 to 4)
+``MAX_MARCHES``                ``max_steps``      marching steps before a ray gives up
+``MAX_DIST``                   ``max_distance``   rays stop beyond this distance
+``MIN_DIST``                   ``min_distance``   hit threshold close to the camera
+``LOD_MULTIPLIER``             ``detail``         hit threshold far away, in pixel footprints
+``FIELD_OF_VIEW``              ``field_of_view``  vertical field of view in degrees
+``ORTHOGONAL_PROJECTION``      ``projection``     ``True`` selects the orthographic projection
+``ORTHOGONAL_SIZE``            ``ortho_height``   height of the orthographic view
+``ODS_MODE``                   ``projection``     ``True`` selects omni-directional stereo
+``ODS_EYE_DISTANCE``           ``eye_separation`` distance between the eyes in ODS
+``LIGHT_DIRECTION``            ``light_direction``  direction towards the sun
+``LIGHT_COLOR``                ``light_colour``   colour of the sun light
+``AMBIENT_LIGHT``              ``ambient``        ambient light level
+``DIFFUSE_ENABLED``            ``diffuse``        Lambert shading on or off
+``SPECULAR_STRENGTH``          ``specular``       highlight strength (0 = off)
+``SPECULAR_SHININESS``         ``shininess``      highlight exponent
+``SHADOWS_ENABLED``            ``shadows``        ``True`` turns soft shadows on (sharpness 16)
+``SHADOW_SHARPNESS``           ``shadows``        penumbra sharpness (0 = off)
+``AMBIENT_OCCLUSION_STRENGTH`` ``occlusion``      occlusion from the step count (0 = off)
+``AMBIENT_OCCLUSION_COLOR``    ``occlusion_colour``  colour of occluded light
+``CONTACT_SHADOWS``            ``contact_shadows``   occlusion from distance samples
+``REFLECTIONS``                ``reflections``    number of mirror bounces
+``REFLECTIVITY``               ``reflectivity``   fraction reflected at each bounce
+``BACKGROUND_COLOR``           ``background``     sky colour at the horizon
+``ZENITH_COLOR``               ``zenith``         sky colour straight up
+``SUN_STRENGTH``               ``sun_strength``   brightness of the sun disc (0 = none)
+``SUN_SHARPNESS``              ``sun_sharpness``  how small the sun disc is
+``FOG_STRENGTH``               ``fog``            fog density (0 = off)
+``GLOW_STRENGTH``              ``glow``           glow around near misses (0 = off)
+``GLOW_COLOR``                 ``glow_colour``    colour of the glow
+``GLOW_WIDTH``                 ``glow_width``     angular width of the glow
+``EXPOSURE``                   ``exposure``       brightness multiplier
+``TONE_MAPPING``               ``tone_mapping``   ``"none"``, ``"reinhard"`` or ``"aces"``
+``GAMMA``                      ``gamma``          output gamma
+``VIGNETTE_STRENGTH``          ``vignette``       darkening towards the corners
+``DEPTH_OF_FIELD_STRENGTH``    ``aperture``       lens radius (0 = pinhole)
+``DEPTH_OF_FIELD_DISTANCE``    ``focus_distance`` distance that is in focus
+``MOTION_BLUR_STRENGTH``       ``motion_blur``    shutter as a fraction of the frame motion
+=============================  =================  ==========================================
+"""
 
-        # The distance from the camera where objects will appear in focus.
-        # NOTE: ANTIALIASING_SAMPLES must be larger than 1 to use depth of field effects.
-        # Recommended Range: 0.0 to 100.0
-        self.params["DEPTH_OF_FIELD_DISTANCE"] = 1.0
+from __future__ import annotations
 
-        # Determines if diffuse lighting should be enabled.
-        # NOTE: This flag will be ignored if DIFFUSE_ENHANCED_ENABLED is set.
-        # NOTE: SHADOW_DARKNESS is also used to change diffuse intensity.
-        self.params["DIFFUSE_ENABLED"] = False
+import difflib
+from dataclasses import fields
+from typing import Any
 
-        # This is a 'less correct' but more aesthetically pleasing diffuse variant.
-        # NOTE: This will override the DIFFUSE_ENABLED flag.
-        # NOTE: SHADOW_DARKNESS is also used to change diffuse intensity.
-        self.params["DIFFUSE_ENHANCED_ENABLED"] = True
+from .options import RenderOptions
 
-        # Amount of light captured by the camera.
-        # Can be used to increase/decrease brightness in case pixels are over-saturated.
-        # Recommended Range: 0.1 to 10.0
-        self.params["EXPOSURE"] = 1.0
+__all__ = ["Camera", "NAMES"]
 
-        # Field of view of the camera in degrees
-        # NOTE: This will have no effect if ORTHOGONAL_PROJECTION or ODS is enabled.
-        # Recommended Range: 20.0 to 120.0
-        self.params["FIELD_OF_VIEW"] = 60.0
+# camera name -> RenderOptions field
+_RENAMED = {
+    "ANTIALIASING_SAMPLES": "samples",
+    "MAX_MARCHES": "max_steps",
+    "MAX_DIST": "max_distance",
+    "MIN_DIST": "min_distance",
+    "LOD_MULTIPLIER": "detail",
+    "ORTHOGONAL_SIZE": "ortho_height",
+    "ODS_EYE_DISTANCE": "eye_separation",
+    "LIGHT_COLOR": "light_colour",
+    "AMBIENT_LIGHT": "ambient",
+    "DIFFUSE_ENABLED": "diffuse",
+    "SPECULAR_STRENGTH": "specular",
+    "SPECULAR_SHININESS": "shininess",
+    "SHADOW_SHARPNESS": "shadows",
+    "AMBIENT_OCCLUSION_STRENGTH": "occlusion",
+    "AMBIENT_OCCLUSION_COLOR": "occlusion_colour",
+    "BACKGROUND_COLOR": "background",
+    "ZENITH_COLOR": "zenith",
+    "FOG_STRENGTH": "fog",
+    "GLOW_STRENGTH": "glow",
+    "GLOW_COLOR": "glow_colour",
+    "VIGNETTE_STRENGTH": "vignette",
+    "DEPTH_OF_FIELD_STRENGTH": "aperture",
+    "DEPTH_OF_FIELD_DISTANCE": "focus_distance",
+    "MOTION_BLUR_STRENGTH": "motion_blur",
+}
+# switches that choose a value of a RenderOptions field
+_SWITCHES = ("ORTHOGONAL_PROJECTION", "ODS_MODE", "SHADOWS_ENABLED")
+DEFAULT_SHADOW_SHARPNESS = 16.0
 
-        # When enabled, adds a distance-based fog to the scene
-        # NOTE: Fog strength is determined by MAX_DIST and fog color is always BACKGROUND_COLOR.
-        # NOTE: If enabled, you usually also want VIGNETTE_FOREGROUND=True and SUN_ENABLED=False.
-        self.params["FOG_ENABLED"] = False
+_FIELDS = {f.name: f for f in fields(RenderOptions) if f.name != "extra"}
+NAMES = tuple(sorted({*_RENAMED, *_SWITCHES, *(n.upper() for n in _FIELDS)}))
 
-        # When enabled, adds object glow to the background layer.
-        self.params["GLOW_ENABLED"] = False
 
-        # Represents the maximum RGB color shift that can result from glow.
-        # Recommended Range: All values between -1.0 and 1.0
-        self.params["GLOW_COLOR_DELTA"] = (-0.2, 0.5, -0.2)
+def _field_for(name: str) -> str | None:
+    if name in _RENAMED:
+        return _RENAMED[name]
+    lower = name.lower()
+    return lower if name == name.upper() and lower in _FIELDS else None
 
-        # The sharpness of the glow.
-        # Recommended Range: 1.0 to 100.0
-        self.params["GLOW_SHARPNESS"] = 4.0
 
-        # Color of the sunlight in RGB format.
-        # Recommended Range: All values between 0.0 and 1.0
-        self.params["LIGHT_COLOR"] = (1.0, 0.9, 0.6)
+def _check(name: str) -> None:
+    if name in _SWITCHES or _field_for(name) is not None:
+        return
+    close = difflib.get_close_matches(name.upper(), NAMES, n=3, cutoff=0.6)
+    hint = f"; did you mean {', '.join(close)}?" if close else ""
+    raise KeyError(f"unknown camera option {name!r}{hint}")
 
-        # Direction of the sunlight.
-        # NOTE: This must be a normalized quantity (magnitude = 1.0)
-        self.params["LIGHT_DIRECTION"] = (-0.36, 0.48, 0.80)
 
-        # Level of detail multiplier to improve speed and performance.
-        # When this value is large, distant objects become less detailed.
-        # Recommended Range: 0.0 to 100.0
-        self.params["LOD_MULTIPLIER"] = 10.0
+def _convert(name: str, value: Any) -> Any:
+    """Check a value against the type of the option it sets."""
+    if name in _SWITCHES:
+        if not isinstance(value, (bool, int)):
+            raise ValueError(f"{name} is a switch: give True or False, not {value!r}")
+        return bool(value)
+    default = getattr(RenderOptions(), _field_for(name))  # type: ignore[arg-type]
+    try:
+        if isinstance(default, bool):
+            if not isinstance(value, (bool, int)):
+                raise TypeError
+            return bool(value)
+        if isinstance(default, int):
+            if isinstance(value, (bool, str)) or float(value) != int(value):
+                raise TypeError
+            return int(value)
+        if isinstance(default, float):
+            if isinstance(value, (bool, str)):
+                raise TypeError
+            return float(value)
+        if isinstance(default, tuple):
+            if len(value) != 3 or isinstance(value, str):
+                raise TypeError
+            return tuple(float(v) for v in value)
+        if isinstance(value, str):
+            return value
+    except (TypeError, ValueError):
+        pass
+    raise ValueError(f"{name}: unsuitable value {value!r}")
 
-        # Maximum number of marches before a ray is considered a non-intersection.
-        # Recommended Range: 10 to 10000 (integer)
-        self.params["MAX_MARCHES"] = 1000
 
-        # Maximum distance before a ray is considered a non-intersection.
-        # Recommended Range: 0.5 to 200.0
-        self.params["MAX_DIST"] = 50.0
+class Camera(dict):
+    """The render settings as a dictionary; see the module documentation for the names."""
 
-        # Minimum march distance until a ray is considered intersecting.
-        # Recommended Range: 0.000001 to 0.01
-        self.params["MIN_DIST"] = 0.00001
+    def __init__(self, *args, **kwargs):
+        super().__init__()
+        self.update(*args, **kwargs)
 
-        # Number of additional renderings between frames.
-        # NOTE: This will slow down rendering linearly.
-        # Recommended Range: 0 to 10 (integer)
-        self.params["MOTION_BLUR_LEVEL"] = 0
+    def __setitem__(self, name: str, value: Any) -> None:
+        _check(name)
+        super().__setitem__(name, _convert(name, value))
 
-        # Proportion of time the shutter is open during a frame
-        # NOTE: Only applys when MOTION_BLUR_LEVEL is greater than 0
-        # Recommended Range: 0.0 to 1.0
-        self.params["MOTION_BLUR_RATIO"] = 1.0
+    def update(self, *args, **kwargs) -> None:  # type: ignore[override]
+        for name, value in dict(*args, **kwargs).items():
+            self[name] = value
 
-        # If true will render an omnidirectional stereo 360 projection.
-        self.params["ODS"] = False
+    def setdefault(self, name: str, default: Any = None) -> Any:
+        if name not in self:
+            self[name] = default
+        return self[name]
 
-        # Determines if the projection view should be orthographic instead of perspective.
-        self.params["ORTHOGONAL_PROJECTION"] = False
+    def to_options(self) -> RenderOptions:
+        """The :class:`RenderOptions` this camera describes."""
+        changes: dict[str, Any] = {}
+        for name, value in self.items():
+            if name in _SWITCHES:
+                continue
+            changes[_field_for(name)] = value  # type: ignore[index]
+        if self.get("ORTHOGONAL_PROJECTION") and self.get("ODS_MODE"):
+            raise ValueError("ORTHOGONAL_PROJECTION and ODS_MODE cannot both be on")
+        if self.get("ORTHOGONAL_PROJECTION"):
+            changes["projection"] = "orthographic"
+        if self.get("ODS_MODE"):
+            changes["projection"] = "ods"
+        if "SHADOWS_ENABLED" in self and "shadows" not in changes:
+            changes["shadows"] = DEFAULT_SHADOW_SHARPNESS if self["SHADOWS_ENABLED"] else 0.0
+        elif self.get("SHADOWS_ENABLED") is False:
+            changes["shadows"] = 0.0
+        return RenderOptions().with_(**changes)
 
-        # When ORTHOGONAL_PROJECTION is enabled, this will determine the size of the view.
-        # NOTE: Larger numbers mean the view will appear more zoomed out.
-        # Recommended Range: 0.5 to 50.0
-        self.params["ORTHOGONAL_ZOOM"] = 5.0
-
-        # Number of additional bounces after a ray collides with the geometry.
-        # Recommended Range: 0 to 8 (integer)
-        self.params["REFLECTION_LEVEL"] = 0
-
-        # Proportion of light lost each time a reflection occurs.
-        # NOTE: This will only be relevant if REFLECTION_LEVEL is greater than 0.
-        # Recommended Range: 0.25 to 1.0
-        self.params["REFLECTION_ATTENUATION"] = 0.6
-
-        # When enabled, uses an additional ray march to the light source to check for shadows.
-        self.params["SHADOWS_ENABLED"] = True
-
-        # Proportion of the light that is 'blocked' by the shadow or diffuse light.
-        # Recommended Range: 0.0 to 1.0
-        self.params["SHADOW_DARKNESS"] = 0.8
-
-        # How sharp the shadows should appear.
-        # Recommended Range: 1.0 to 100.0
-        self.params["SHADOW_SHARPNESS"] = 16.0
-
-        # Used to determine how sharp specular reflections are.
-        # NOTE: This is the 'shininess' parameter in the phong illumination model.
-        # NOTE: To disable specular highlights, use the value 0.
-        # Recommended Range: 0 to 1000 (integer)
-        self.params["SPECULAR_HIGHLIGHT"] = 40
-
-        # Determines if the sun should be drawn in the sky.
-        self.params["SUN_ENABLED"] = True
-
-        # Size of the sun to draw in the sky.
-        # NOTE: This only takes effect when SUN_ENABLED is enabled.
-        # Recommended Range: 0.0001 to 0.05
-        self.params["SUN_SIZE"] = 0.005
-
-        # How sharp the sun should appear in the sky.
-        # NOTE: This only takes effect when SUN_ENABLED is enabled.
-        # Recommended Range: 0.1 to 10.0
-        self.params["SUN_SHARPNESS"] = 2.0
-
-        # When enabled, vignetting will also effect foreground objects.
-        self.params["VIGNETTE_FOREGROUND"] = False
-
-        # The strength of the vignetting effect.
-        # Recommended Range: 0.0 to 1.5
-        self.params["VIGNETTE_STRENGTH"] = 0.5
-
-    def __getitem__(self, k):
-        return self.params[k]
-
-    def __setitem__(self, k, x):
-        self.params[k] = x
+    @classmethod
+    def from_options(cls, options: RenderOptions) -> Camera:
+        """A camera with every setting of ``options`` (names: the field names in upper case)."""
+        camera = cls()
+        for name in _FIELDS:
+            camera[name.upper()] = getattr(options, name)
+        return camera

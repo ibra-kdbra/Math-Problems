@@ -1,9 +1,15 @@
 ---
 title: Firefly Algorithm
-description: Nature-inspired metaheuristic optimization algorithm based on the flashing behavior of fireflies.
+description: A metaheuristic optimiser in which dimmer fireflies move toward brighter ones, in Python with NumPy.
 ---
 
-import { GroupName, TextBlock, Math } from '../../../components/components'
+import { GroupName, TextBlock, Album, ControlsTable } from '../../../components/components'
+
+export const fireflyImages = [
+  { src: '/imgs/firefly_algorithm/rastrigin.png', alt: 'Convergence curve and search map of the Firefly Algorithm on the 2-D Rastrigin function', caption: 'Rastrigin: best and mean value per generation (log scale) and the swarm on the landscape.' },
+  { src: '/imgs/firefly_algorithm/himmelblau.png', alt: 'Convergence curve and search map of the Firefly Algorithm on Himmelblau function', caption: 'Himmelblau: the swarm settles in one of the four equal minima.' },
+  { src: '/imgs/firefly_algorithm/himmelblau.gif', alt: 'Animation of the fireflies moving over the Himmelblau landscape', caption: 'The swarm over the landscape, one frame per few generations.' }
+];
 
 <div class="space-y-0">
 <GroupName>Unique Algorithms</GroupName>
@@ -11,163 +17,97 @@ import { GroupName, TextBlock, Math } from '../../../components/components'
 </div>
 
 <TextBlock size="lg" maxWidth="3xl" weight="medium" isProse invertInDark>
-A nature-inspired metaheuristic optimization algorithm based on the flashing behavior and movement patterns of fireflies. The algorithm simulates how fireflies attract each other through light intensity to find optimal solutions in complex search spaces.
+Each firefly is a candidate solution and its brightness is its fitness. Dimmer fireflies drift toward brighter ones, so the swarm finds the minima of a function without using its gradient.
 </TextBlock>
 
-## Biological Inspiration
+<Album title="Convergence and search maps" images={fireflyImages} columns={3} />
+
+## The mathematics
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-The Firefly Algorithm is inspired by the flashing behavior of fireflies in nature. The fundamental principles are:
-- **Fireflies produce light flashes** as a signal system for communication
-- **Light intensity correlates with fitness** - brighter fireflies represent better solutions
-- **Less bright fireflies move toward brighter ones** - attraction based on light intensity
-- **Light intensity decreases with distance** - following the inverse square law
+The attraction between two fireflies fades with their distance $r$:
+
+$$
+\beta(r) = \beta_0 \exp(-\gamma r^2)
+$$
+
+with $\beta_0$ the attraction at $r = 0$ and $\gamma$ the light absorption. A firefly $i$ moves toward a brighter firefly $j$ by
+
+$$
+x_i^{t+1} = x_i^t + \beta(r_{ij})(x_j^t - x_i^t) + \alpha \epsilon_i^t ,
+$$
+
+where $\epsilon_i^t = (u - \tfrac{1}{2}) \odot (ub - lb)$ with $u \sim U(0,1)^D$. A firefly moves toward every brighter one in turn. The random step shrinks each generation,
+
+$$
+\alpha_t = \alpha_0 \theta^t, \qquad 0 < \theta \le 1,
+$$
+
+so the swarm explores first and refines later (with $\theta = 1$ it never settles).
 </TextBlock>
 
-## Algorithm Architecture
-
-<TextBlock size="lg" maxWidth="3xl" weight="medium" isProse invertInDark>
-The algorithm operates on a population of fireflies, each representing a potential solution in the search space.
-</TextBlock>
-
-### Mathematical Formulation
-
+## How it works
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-  The attractiveness between two fireflies is modeled as:
-
-  <Math 
-    displayMode={true}
-    formula={`\\beta(r) = \\beta_0 \\exp(-\\gamma r^2)`}
-  />
-
-  Where:
-  - <Math formula={`\\beta_0`} /> is the attractiveness at <Math formula={`r=0`} />
-  - <Math formula={`\\gamma`} /> is the light absorption coefficient
-  - <Math formula={`r`} /> is the distance between two fireflies
-
-  The movement of firefly <Math formula={`i`} /> toward firefly <Math formula={`j`} /> is given by:
-
-  <Math 
-    displayMode={true}
-    formula={`x_i^{t+1} = x_i^t + \\beta(r_{ij})(x_j^t - x_i^t) + \\alpha \\epsilon_i^t`}
-  />
-  Where <Math formula={`\\alpha`} /> is the randomization parameter and <Math formula={`\\epsilon_i^t`} /> is a random vector.
+1. Scatter $n$ fireflies in the search box and evaluate them.
+2. Sort them by brightness. Move every firefly toward each brighter one by the rule above.
+3. Let the brightest take only a random step, kept if it improves.
+4. Clip positions to the box, shrink $\alpha$ and repeat for the given number of generations.
 </TextBlock>
 
-## Implementation Details
+The cost is $O(n^2 t)$ for $n$ fireflies and $t$ generations. A good $\gamma$ is about $1/L^2$ for a box of width $L$; a larger $\alpha$ guards against premature convergence.
 
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-The Firefly Algorithm implementation supports various optimization functions:
-</TextBlock>
+## Run it
 
-### Test Functions
 ```python
-def test_function(X, D):
-    x1 = X[0]
-    x2 = X[1]
+from FireflyAlgorithm import FireflyAlgorithm
+
+def test_function(X, D):         # minimum -19/3 at (-8/3, -10/3)
+    x1, x2 = X[0], X[1]
     return x1**2 - x1*x2 + x2**2 + 2*x1 + 4*x2 + 3
 
-def RastriginFunc(X, D):
-    funsum = 0
-    for i in range(D):
-        x = X[i]
-        funsum += x**2 - 10*np.cos(2*np.pi*x)
-    funsum += 10*D
-    return funsum
-
-def StyblinskiTangFunc(X, D):
-    funsum = 0
-    for i in range(D):
-        x = X[i]
-        funsum += (x**4) - 16*(x**2) + 5*x
-    funsum *= 0.5
-    return funsum
+# FireflyAlgorithm(D, Lb, Ub, n, alpha, beta0, gamma, theta, iter_max, func)
+FA = FireflyAlgorithm(2, -5, 5, 5, 1.0, 1.0, 0.01, 0.97, 1000, test_function, seed=1)
+best_x, best_f, history = FA.doRun()     # best_f is about -6.33333
 ```
 
-### Algorithm Configuration
-```python
-FA = FireflyAlgorithm(
-    dimensions=2,      # D: Number of dimensions
-    lower_bound=-5,     # Lb: Lower boundary
-    upper_bound=5,      # Ub: Upper boundary
-    population=5,       # n: Number of fireflies
-    alpha=1.0,          # Randomization parameter
-    beta0=1.0,         # Attractiveness at r=0
-    gamma=0.01,         # Light absorption coefficient
-    theta=0.97,        # Parameter reduction factor
-    max_iterations=1000, # Maximum iterations
-    objective_function=test_function
-)
-```
+<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
+The objective can be `f(x)` (a 1-D NumPy array), `f(X, D)` (position and dimension, detected from the signature) or, with `vectorized=True`, `f(X)` over the whole swarm of shape `(n, D)`. Parameters can be positional or keywords, under either name (`dimensions` or `D`, `lower_bound` or `Lb`, `upper_bound` or `Ub`, `population` or `n`, `max_iterations` or `iter_max`, `objective_function` or `func`). Defaults: `population=25`, `alpha=0.5`, `beta0=1.0`, `gamma=0.01`, `theta=0.97`, `max_iterations=500`. Optional: `seed` for reproducible runs and `verbose=True` for one progress line per generation.
 
-## Parameter Analysis
+`run()` (also `doRun()`) returns a `FireflyResult`: a `float` equal to the best value that also unpacks as `(x, fun, history)`, with `mean_history`, `nfev` and `snapshots` as well.
 
-<TextBlock size="lg" maxWidth="3xl" weight="medium" isProse invertInDark>
-The performance of the Firefly Algorithm depends critically on parameter selection.
+`benchmarks.py` has the quadratic above (`test`), `RastriginFunc` (minimum 0 at the origin), `StyblinskiTangFunc` (minimum $-39.16617\,D$ at $x_i = -2.903534$), sphere, Rosenbrock, six-hump camel back, Ackley, Griewank and Himmelblau; each takes one point or a batch.
 </TextBlock>
 
-### Key Parameters
+`python3 FireflyAlgorithm.py --help` lists every option; the main ones:
+
+<ControlsTable
+  title="Options"
+  controls={[
+    { key: '-f NAME', description: 'Test function (--list shows them); without it all are run.' },
+    { key: '-d D, -n N, -i N', description: 'Number of variables, fireflies (default 25) and generations (default 500).' },
+    { key: '--alpha, --beta0, --gamma, --theta', description: 'The algorithm parameters; gamma defaults to 1 / (box width)^2.' },
+    { key: '--seed N, --runs N', description: 'Random seed; number of independent runs, printed as min / median / max.' },
+    { key: '--plot PATH', description: 'Convergence curve and, for D = 2, the search map (png, svg or pdf).' },
+    { key: '--animate PATH', description: 'GIF of the fireflies over the 2-D landscape.' },
+  ]}
+/>
+
+It needs NumPy (and Matplotlib for plots): `pip install -r requirements.txt`. Run the tests with `python3 -m pytest`.
+
+## Results
+
+Median (worst) distance of the best value to the known minimum over seeds 0 to 4, with $\alpha_0 = 1$, $\beta_0 = 1$, $\gamma = 0.01$, $\theta = 0.97$:
+
+| Function | D | n | Generations | Result |
+| --- | --- | --- | --- | --- |
+| quadratic | 2 | 5 | 1000 | below 1e-14, every seed |
+| sphere | 10 | 5 | 1000 | 2.7e-25 (5.5e-25) |
+| sphere | 10 | 20 | 200 | 1.9e-4 (2.5e-4) |
+| Rastrigin | 2 | 20 | 200 | 2.5e-5 (1.5e-4) |
+| Rastrigin | 10 | 20 | 200 | 19 (42) |
+| Styblinski-Tang | 2 | 20 | 200 | 9.2e-6 (2.3e-5) |
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-- **Population Size**: Larger populations provide better exploration but increase computational cost
-- **Light Absorption ($\gamma$)**: Controls the convergence speed and local vs. global search balance
-- **Randomization ($\alpha$)**: Prevents premature convergence to local optima
-- **Attractiveness ($\beta_0$)**: Determines the influence of brighter fireflies
-- **Reduction Factor ($\theta$)**: Gradually reduces parameters to fine-tune solutions
-</TextBlock>
-
-## Applications
-
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-The Firefly Algorithm is particularly effective for:
-- **Continuous Optimization**: Multi-dimensional function optimization
-- **Engineering Design**: Structural optimization, parameter tuning
-- **Machine Learning**: Feature selection, hyperparameter optimization
-- **Operations Research**: Scheduling, routing problems
-- **Signal Processing**: Filter design, signal reconstruction
-</TextBlock>
-
-## Computational Complexity
-
-<TextBlock size="lg" maxWidth="3xl" weight="medium" isProse invertInDark>
-The algorithm exhibits favorable computational characteristics:
-</TextBlock>
-
-### Performance Analysis
-
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-- **Time Complexity**: $O(n^2 \times t)$ where $n$ is population size and $t$ is iterations
-- **Space Complexity**: $O(n \times d)$ where $d$ is the number of dimensions
-- **Parallelizability**: High potential for parallel implementation
-- **Convergence**: Typically converges in 100-1000 iterations for most problems
-</TextBlock>
-
-## Advantages and Limitations
-
-### Advantages
-- **Simple Implementation**: Few parameters to tune
-- **Global Optimization**: Effective at avoiding local optima
-- **Flexibility**: Works with various objective functions
-- **Scalability**: Handles multi-dimensional problems well
-
-### Limitations
-- **Parameter Sensitivity**: Performance depends on parameter selection
-- **Computational Cost**: $O(n^2)$ comparisons per iteration
-- **Convergence Speed**: May be slower than gradient-based methods for simple problems
-
-## Usage Example
-
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-```python
-# Initialize and run the algorithm
-FA = FireflyAlgorithm(2, -5, 5, 5, 1.0, 1.0, 0.01, 0.97, 1000, test_function)
-result = FA.doRun()
-print("Optimal solution:", result)
-```
-</TextBlock>
-## Implementation Notes
-
-<TextBlock size="sm" maxWidth="lg" isProse invertInDark>
-The Python implementation provides a clean interface for experimenting with different objective functions and parameter settings, making it suitable for both research and practical optimization problems.
+On highly multimodal landscapes such as 10-D Rastrigin a run can still end in a local minimum. A vectorised objective is faster: 500 generations of 25 fireflies in 10-D Rastrigin take 0.33 s plainly, 0.28 s with the sliced move and 0.20 s with a vectorised objective as well.
 </TextBlock>

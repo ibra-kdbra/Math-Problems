@@ -1,0 +1,23 @@
+# Project manifest: read by CI, the docs site and the knowledge graph.
+# Schema: schemas/project.schema.json  ·  Concepts: knowledge/concepts.yaml
+schema: 1
+id: physarum
+name: Physarum Transport Networks
+summary: Millions of agents of several species sense a trail map, turn toward stronger trail, move and deposit, while
+  the maps diffuse and decay, forming slime-mould-like transport networks; thirteen presets, named palettes and tone
+  curves, a PNG renderer and a live OpenGL viewer with a help overlay and a mouse brush.
+domain: complex-systems
+languages: [Go]
+build:
+  system: go
+  commands: [go build ./...]
+  requires:
+    apt: [libgl1-mesa-dev, xorg-dev, libgl1-mesa-dri]
+run: {command: go run ./cmd/physarum, gui: false, headless: timeout 120 xvfb-run -a go run ./cmd/viewer -preset network -frames 120}
+test: {command: go vet ./... && go test -race ./...}
+license: MIT
+upstream: null
+concepts: [agent-based-models, diffusion, self-organisation]
+related: [particle-life, primordial-particle-system, lenia]
+docs: math-chaos/physarum
+status: working

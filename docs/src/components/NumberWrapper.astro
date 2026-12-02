@@ -1,0 +1,21 @@
+---
+/** Highlights the numbers in a sentence (no client JavaScript; replaces the former React island). */
+interface Props {
+  content: string;
+}
+
+const { content } = Astro.props;
+const parts = content.split(/(\d+(?:\.\d+)?)/g).filter((p) => p !== '');
+---
+
+<span class="number-wrapper">{parts.map((part) => (/^\d/.test(part) ? <span class="number-wrapper__num">{part}</span> : part))}</span>
+
+<style>
+  .number-wrapper__num {
+    color: var(--color-accent-strong);
+    font-family: var(--font-mono);
+    font-size: 0.9em;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+  }
+</style>

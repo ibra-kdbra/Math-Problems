@@ -1,0 +1,27 @@
+# Project manifest: read by CI, the docs site and the knowledge graph.
+# Schema: schemas/project.schema.json  ·  Concepts: knowledge/concepts.yaml
+schema: 1
+id: path-planning
+name: Path Planning
+summary: 'Two planners for a point robot among round obstacles in 2D (discs) and 3D (spheres): bidirectional RRT
+  (RRT-Connect) with exact segment-obstacle collision checks, and an artificial potential field descended on a grid or
+  in continuous space with local-minimum detection; command-line tools with GIF animations, 3D plots and a Streamlit app.'
+domain: optimisation
+languages: [Python]
+build:
+  system: python
+  commands: [python3 -m pip install -r requirements-dev.txt]
+  requires:
+    pip: [numpy, matplotlib, streamlit, pytest]
+run:
+  command: streamlit run app.py
+  gui: true
+  headless: MPLBACKEND=Agg python3 bi_rrt.py --seed 1 && MPLBACKEND=Agg python3 pf.py && MPLBACKEND=Agg
+    python3 bi_rrt.py --dim 3 --seed 1 && MPLBACKEND=Agg python3 pf.py --dim 3
+test: {command: python3 -m pytest}
+license: MIT
+upstream: null
+concepts: [path-planning, gradient-descent]
+related: []
+docs: unique-algorithms/path-planning
+status: working

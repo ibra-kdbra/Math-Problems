@@ -1,3 +1,4 @@
+'use strict';
 
 // This focuses primarily on specific values of alpha, beta, v and r
 // It goes on to show the effects of altering the values of alpha and beta
@@ -11,10 +12,11 @@
 
 // Global variables
 const pi=Math.PI, tau=2*pi;                     // Used extensively
-var canvas, context;                            // HTML canvas DOM elements
+const scope=PPSCore.scope;                      // Wrap values into [0, max) (pps-core.js)
+var canvas, context, run;                       // HTML canvas DOM elements, simulation timer
 var p, a, b, g, caption, demo=0, cs=1, ps=1;    // Particle parameters
 var vw, vw2, vh, vh2, z, dpr, cw, ch;           // Viewport and HTML canvas
-var r, r2, v, sr, sr2, vwsr4, vhsr4, srdrp;     // Used extensively
+var r, r2, v, sr, sr2, srdpr;                   // Used extensively
 var count, elapsed, time, dist=0, paused=true;  // Simulation parameters
 var hist=new Array(), hl=100, analyse=false;    // Analytics
 var hues=new Array();                           // Look-up table
@@ -49,11 +51,12 @@ var preset=[[180,17,0.134,n,d,s,o,15,0,'Cell-like behaviour'],
   // Run simulation
 function initialize() {
   // Load values of alpha, beta and gamma
-  let url=window.location.search.substring(1).split(",");                           // Check URL for settings
-  if (!url[0]) species(0);                                                          // Default species
-  else if (url.length==1) { demo=url; species(url); }                               // Load species presets
-  else if (url.length>=3) species(url[0],url[1],url[2]);                            // Set species parameters
-  if (url.length>3) n=url[3], d=url[4], s=url[5], o=url[6], f=url[7], dist=url[8];  // Environmental controls
+  // Settings in the URL: a preset index, alpha,beta,gamma or alpha,beta,gamma,n,d,s,o,f,dist
+  let url=PPSCore.parseQuery(window.location.search.substring(1),preset.length);
+  if (url===null) species(0);                                                       // Default (or invalid): first preset
+  else if (url.preset!==undefined) { demo=url.preset; species(demo); }              // Load species presets
+  else species(url.alpha,url.beta,url.gamma);                                       // Set species parameters
+  if (url && url.env) ({ n, d, s, o, f, dist }=url.env);                            // Environmental controls
   
   // Setup HTML canvas
   canvas=document.getElementById("canvas");
@@ -118,9 +121,9 @@ function initialize() {
     if (rd!==undefined) dist=rd;
     count=0, elapsed=0;
     scale(); setvr(); sliders();
-    if (n>10000) p=new Array(eval(n));
+    if (n>10000) p=new Array(Math.floor(n));
     else p=new Array(10000);
-    for (i=0; i<p.length; i++) p[i]=new Particle();
+    for (let i=0; i<p.length; i++) p[i]=new Particle();
     playPause();
   }
   
@@ -153,9 +156,9 @@ function initialize() {
       this.x=mx+((Math.random()+Math.random()+Math.random())/3)*min;
       this.y=my+((Math.random()+Math.random()+Math.random())/3)*min;
     }
-    this.phi=Math.random()*tau;    // Set random orientation
-    this.pSin=Math.sin(this.phi);  // Sine of phi
-    this.pCos=Math.cos(this.phi);  // Cosine of phi
+    this.phi=Math.random()*tau;      // Set random orientation
+    this.phiSin=Math.sin(this.phi);  // Sine of phi
+    this.phiCos=Math.cos(this.phi);  // Cosine of phi
     this.N=0;                      // Number of neighbours
     this.L=0;                      // Neighbours on left
     this.R=0;                      // Neighbours on right
@@ -188,7 +191,7 @@ function initialize() {
     function setvr() {
       r=Math.sqrt((vw*vh*z*z*d)/(n*pi)), r2=r*r;                                   // Radius of neighbourhoods (r)
       v=g*r;                                                                       // Speed of particles
-      sr=s*r, sr2=sr*2, sr4=sr*4, vwsr4=(sr*4)+vw, vhsr4=(sr*4)+vh, srdpr=sr*dpr;  // Scale visible size of particles
+      sr=s*r, sr2=sr*2, srdpr=sr*dpr;                                              // Scale visible size of particles
       console.log('r='+r+'\nv='+v+'\ns='+sr+'\ng='+g);                             // Display values in the console
     }
   
@@ -204,70 +207,23 @@ function initialize() {
       hist[3]=new Array();  // Grid cell densities
     }
     
-    // Create new grid
-    let xCells=Math.floor(vw/r), xSize=vw/xCells;
-    let yCells=Math.floor(vh/r), ySize=vh/yCells;
-    let grid=new Array(xCells);
-    for (i=0;i<xCells;i++) {
-      grid[i]=new Array(yCells);
-      for (j=0;j<yCells;j++) grid[i][j]=new Array();
-    }
-    
-    for (i=0; i<n; i++) {
-      // Insert particle index into a grid cell
-      let xg=Math.floor(p[i].x/xSize);
-      let yg=Math.floor(p[i].y/ySize);
-      grid[xg][yg].push(i);
-      // Calculate sine and cosine of phi
-      p[i].pSin=Math.sin(p[i].phi);
-      p[i].pCos=Math.cos(p[i].phi);
-      // Reset values of N, L and R
-      p[i].N=0, p[i].L=0, p[i].R=0;
-    }
-    
-    // Count neighbours (N, L and R values) for each particle
-    for (xg=0; xg<xCells; xg++) {							                  // Step through the grid cells (left to right)
-      for (yg=0; yg<yCells; yg++) {                             // Step through the grid cells (top to bottom)
-        for (gp=0; gp<grid[xg][yg].length; gp++) {		          // Step through the particles in each grid
-          let i=grid[xg][yg][gp];                               // Now we have a particle index and we're already in the right grid
-          for (xc=xg-1; xc<=xg+1; xc++) {                       // Iterate through the 9 neighbour cells (left to right)
-            for (yc=yg-1; yc<=yg+1; yc++) {                     // Iterate through the 9 neighbour cells (top to bottom)
-              let sxc=scope(xc,xCells), syc=scope(yc,yCells);   // Wrap screen edges, Pac-Man style
-              for (jp=0; jp<grid[sxc][syc].length; jp++) {      // Iterate through the particles in each cell			
-                let j=grid[sxc][syc][jp];                       // Finally we have both i & j
-                if (i<j) {                                      // Still not gonna check it twice
-                  let sX=scope(p[j].x-p[i].x+vw2,vw)-vw2;       // Calculate x-axis separation
-                  let sY=scope(p[j].y-p[i].y+vh2,vh)-vh2;       // Calculate y-axis separation
-                  let sD=(sX*sX)+(sY*sY);                       // Calculate the square of the separation distance
-                  if (sD<=r2) {                                 // If separation distance is less than r
-                    p[i].N++, p[j].N++;                         // Increase total neighbour counts
-                    if (sX*p[i].pSin-sY*p[i].pCos<0) p[i].R++;  // Particle j is to the right of i
-                    else p[i].L++;                              // Particle j is to the left of i
-                    if (sX*p[j].pSin-sY*p[j].pCos>0) p[j].R++;  // Particle i is to the right of j
-                    else p[j].L++;                              // Particle i is to the left of j
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    }
+    // Count neighbours (N, L and R values) for each particle, wrapping the screen edges Pac-Man style
+    PPSCore.countNeighbours(p,n,vw,vh,r,[r2]);
     
     // Clear HTML canvas (or leave trails)
     context.fillStyle='rgba(0,0,0,'+o+')';
     context.fillRect(0,0,vw,vh);
     
     // Draw particles on HTML canvas then apply formula
-    for (i=0; i<n; i++) {
+    for (let i=0; i<n; i++) {
       if (ps==0) {
         // Draw vectors (arrows)
         context.beginPath();
         context.moveTo(p[i].x,p[i].y);
-        context.lineTo(p[i].x+(v*p[i].pCos),p[i].y+(v*p[i].pSin));
-        context.moveTo(p[i].x+(v*p[i].pCos)+((v*0.25+4)*Math.cos(p[i].phi+3.5)),p[i].y+(v*p[i].pSin)+((v*0.25+4)*Math.sin(p[i].phi+3.5)));
-        context.lineTo(p[i].x+(v*p[i].pCos),p[i].y+(v*p[i].pSin));
-        context.lineTo(p[i].x+(v*p[i].pCos)+((v*0.25+4)*Math.cos(p[i].phi-3.5)),p[i].y+(v*p[i].pSin)+((v*0.25+4)*Math.sin(p[i].phi-3.5)));
+        context.lineTo(p[i].x+(v*p[i].phiCos),p[i].y+(v*p[i].phiSin));
+        context.moveTo(p[i].x+(v*p[i].phiCos)+((v*0.25+4)*Math.cos(p[i].phi+3.5)),p[i].y+(v*p[i].phiSin)+((v*0.25+4)*Math.sin(p[i].phi+3.5)));
+        context.lineTo(p[i].x+(v*p[i].phiCos),p[i].y+(v*p[i].phiSin));
+        context.lineTo(p[i].x+(v*p[i].phiCos)+((v*0.25+4)*Math.cos(p[i].phi-3.5)),p[i].y+(v*p[i].phiSin)+((v*0.25+4)*Math.sin(p[i].phi-3.5)));
         context.strokeStyle='hsl('+hue(p[i].N)+',100%,50%)';
         context.stroke();
         context.fillStyle='#FFF';
@@ -310,17 +266,9 @@ function initialize() {
         if (hist[2][p[i].R]!==undefined) hist[2][p[i].R]++; else hist[2][p[i].R]=1;
       }
           
-      // Apply changes in orientation
-      let delta_phi=a+(b*p[i].N*Math.sign(p[i].R-p[i].L));  // delta_phi = alpha + beta × N × sign(R - L)
-      p[i].phi=scope(p[i].phi+delta_phi,tau);               // Turn right delta_phi
-      
-      // Move forward v
-      p[i].x+=(v*p[i].pCos);
-      p[i].y+=(v*p[i].pSin);
-      
-      // Wrap screen edges, Pac-Man style
-      p[i].x=scope(p[i].x,vw);
-      p[i].y=scope(p[i].y,vh);
+      // Turn right by delta_phi = alpha + beta × N × sign(R - L), then move forward v along the
+      // new heading, wrapping the screen edges Pac-Man style
+      PPSCore.turnAndMove(p[i],a,b,v,vw,vh);
     }
     
     // Analytics
@@ -331,13 +279,6 @@ function initialize() {
     }
   }
 
-    // Ensure values are between 0 and max
-    function scope(val,max) {
-      val%=max;
-      if (val<0) val+=max;
-      return val;
-    }
-    
     // Select hue based on number of neighbours and colour scheme
     function hue(num) {
       if (hues[cs]===undefined) hues[cs]=new Array();
@@ -363,16 +304,17 @@ function initialize() {
 
    // Display histograms
    function histogram() {
-    ave=0; context.save();
-    if (eval(hist[0].length)>hl) hl=hist[0].length;
+    let col, bh;
+    context.save();
+    if (hist[0].length>hl) hl=hist[0].length;
     if (vw>vh) {
       context.translate(0,vh);
       context.rotate(pi*1.5);
-      var col=vw/hl, bh=vh2;
+      col=vw/hl, bh=vh2;
     } else {
-      var col=vh/hl, bh=vw2;
+      col=vh/hl, bh=vw2;
     }
-    for (i=0; i<hl; i++) {
+    for (let i=0; i<hl; i++) {
       let N=hist[0][i], L=hist[1][i], R=hist[2][i];
       let barN=Math.sqrt(N/n)*bh, barL=Math.sqrt(L/n)*bh, barR=Math.sqrt(R/n)*bh;
       // Draw Ngram
@@ -419,13 +361,13 @@ function initialize() {
       context.translate(0,size);
       context.rotate(pi*1.5);
     }
-    for (i=-200; i<200; i++) {
+    for (let i=-200; i<200; i++) {
       let ophi=0, ox=(size/2)+(size*0.125*g), oy=size/2;
       context.strokeStyle='hsla('+hue(Math.abs(i))+',100%,50%,25%)';
       if (i==0) context.strokeStyle='hsla(0,0%,100%,50%)';
       if (((i==0) && (a!=0)) || ((i!=0) && (b!=0))) {
         let os=Math.min(Math.floor(Math.abs(tau/(a+(b*i)))),1000);
-        if (os>1) for (j=0; j<os; j++) {
+        if (os>1) for (let j=0; j<os; j++) {
           context.beginPath();
           context.moveTo(ox,oy);
           ophi+=a+(b*i);
@@ -466,12 +408,12 @@ function initialize() {
   
     // Apply control panel settings (user inputs)
     function change(id,value) {
-      value=eval(value);
+      value=parseFloat(value);
       if (id=='alpha') a=(value/180)*pi;
       else if (id=='beta') b=(value/180)*pi;
       else if (id=='gamma') { g=value, v=g*r; }
       else if (id=='number') { n=value; setvr(); sliders(); }
-      else if (id=='density') { d=value; scale; setvr(); sliders(); }
+      else if (id=='density') { d=value; setvr(); sliders(); }
       else if (id=='trails') o=1-value;
       else if (id=='size') { s=value; setvr(); }
       else if (id=='framerate') { f=value; sliders(); }
@@ -482,7 +424,7 @@ function initialize() {
 
     
   // Keyboard inputs
-  function keyboard() {
+  function keyboard(event) {
     let key=event.key, code=event.keyCode, valid=true;
     if (key==' ') playPause();                                             // Space:  Play/pause
     else if (code===13) { species(); refresh(); }                          // Return: Random species
@@ -533,13 +475,16 @@ function initialize() {
   }
 
     // Open a new page using current settings
+    // env=0: species only (the preset index while a preset is shown); env=1: species and environment
     function link(env) {
-      let href=window.location;
-      href=href.protocol+href.pathname+href.hostname+'?';
-      if (caption!='&emsp;') href+=demo;
+      let query;
+      if ((caption!='&emsp;') && !env) query=String(demo);
       else {
-        href+=Math.round((a/pi)*1800)/10+','+Math.round((b/pi)*1800)/10+','+g;
-        if (env) href+=','+n+','+d+','+s+','+o+','+f+','+dist;
+        query=Math.round((a/pi)*1800)/10+','+Math.round((b/pi)*1800)/10+','+g;
+        if (env) query+=','+n+','+d+','+s+','+o+','+f+','+dist;
       }
-      window.open(href,'_self');
+      let url=new URL(window.location.href);
+      url.search='?'+query;
+      url.hash='';
+      window.open(url.href,'_self');
     }

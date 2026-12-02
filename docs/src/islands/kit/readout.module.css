@@ -1,0 +1,102 @@
+/* Live values (a description list of rows) and the colour key. Tokens only. */
+
+.readouts {
+  min-inline-size: 0;
+}
+
+.grid {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.readout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 0 var(--space-3);
+  min-inline-size: 0;
+}
+
+.readout dt {
+  color: var(--color-fg-muted);
+  font-size: var(--text-sm);
+  line-height: 1.35;
+}
+
+.readout dd {
+  margin: 0;
+  min-inline-size: 0;
+  color: var(--color-heading);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  font-weight: 550;
+  text-align: end;
+  overflow-wrap: anywhere;
+}
+
+.value {
+  white-space: nowrap;
+}
+
+.unit {
+  color: var(--color-fg-subtle);
+  font-size: var(--text-xs);
+  font-weight: 400;
+}
+
+.readout dd.note {
+  grid-column: 1 / -1;
+  margin-block-start: var(--space-0-5);
+  color: var(--color-fg-subtle);
+  font-family: var(--font-sans);
+  font-size: var(--text-xs);
+  font-weight: 400;
+  line-height: 1.4;
+  text-align: start;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--color-fg-muted);
+  font-size: var(--text-xs);
+}
+
+.legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+}
+
+.swatch {
+  --swatch: var(--color-accent);
+  flex: none;
+  inline-size: 1.1rem;
+  block-size: 0.7rem;
+  background: linear-gradient(var(--swatch), var(--swatch)) center / 100% 3px no-repeat;
+  border-radius: var(--radius-full);
+}
+
+.swatch[data-shape='dot'] {
+  inline-size: 0.6rem;
+  block-size: 0.6rem;
+  background: var(--swatch);
+  border-radius: 50%;
+}
+
+.swatch[data-shape='square'] {
+  inline-size: 0.7rem;
+  block-size: 0.7rem;
+  background: var(--swatch);
+  border-radius: 2px;
+}
+
+.swatch[data-shape='dashed'] {
+  background: repeating-linear-gradient(to right, var(--swatch) 0 4px, transparent 4px 7px) center / 100% 3px no-repeat;
+}

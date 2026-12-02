@@ -1,0 +1,24 @@
+# Project manifest: read by CI, the docs site and the knowledge graph.
+# Schema: schemas/project.schema.json  ·  Concepts: knowledge/concepts.yaml
+schema: 1
+id: fractal-gh
+name: Mandelbrot Fractal Generator (web)
+summary: A dependency-free browser app that draws the Mandelbrot set in Web Workers, coarse pass first, with smooth
+  colouring, several colour schemes, drag, wheel, box and pinch zoom, shareable links and fullscreen.
+domain: fractals
+languages: [JavaScript, HTML, CSS]
+build: {system: static}
+run: {command: python3 -m http.server 8000, gui: true, headless: null}
+test: {command: node --test tests/*.test.js}
+license: MIT
+upstream: null
+concepts: [mandelbrot-set, escape-time-algorithm, complex-numbers, colour-mapping]
+related: [mandelbrot-coloring, mandelbrot-explorer, buddhabrot]
+docs: mandelbrot/fractal-gh
+demo:
+  entry: index.html
+  exclude: [screenshots, 404.html]
+  poster: screenshots/demo-poster.webp
+  aspect: 16 / 10
+status: working
+ci: {toolchains: [node]}

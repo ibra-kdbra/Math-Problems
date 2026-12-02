@@ -1,46 +1,12 @@
-from Objective import Objective
-from Swarm import Swarm
+"""Run the many-objective cooperative bat search from the command line.
 
+    python3 Main.py --problem dtlz2 --objectives 5 --iterations 300
+    python3 Main.py --help
+"""
 
-def X2(data):
-    return data[0] ** 2
+import sys
 
-
-def X2_reverse(data):
-    return 1 / (data[0] ** 2)
-
-
-def X4(data):
-    return data[0] ** 4
-
+from cli import main
 
 if __name__ == "__main__":
-    name = "Power2"
-    numberOfSwarm = 50
-
-    firstObjective = Objective("X2", [0], X2)
-    secondObjective = Objective("X2_reverse", [1], X2_reverse)
-    objectiveFunction = [firstObjective, secondObjective]
-
-    numOfFeature = 2
-    featureRange = (
-        (-100, 100),
-        (-100, 100),
-    )
-    numberOfIter = 150
-    q = 2
-
-    swarm = Swarm(
-        name=name,
-        numberOfSwarm=numberOfSwarm,
-        objectiveFunction=objectiveFunction,
-        numOfFeature=numOfFeature,
-        featureRange=featureRange,
-        numberOfIter=numberOfIter,
-        q=q,
-    )
-
-    swarm.initialize()
-    swarm.optimize()
-    swarm.chartHistories()
-    print(swarm.archive[0])
+    sys.exit(main(prog="Main.py"))

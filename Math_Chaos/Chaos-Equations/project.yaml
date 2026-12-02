@@ -1,0 +1,23 @@
+# Project manifest: read by CI, the docs site and the knowledge graph.
+# Schema: schemas/project.schema.json  ·  Concepts: knowledge/concepts.yaml
+schema: 1
+id: chaos-equations
+name: Chaos Equations
+summary: Iterates random two-dimensional quadratic maps whose coefficients are -1, 0 or 1 while sweeping a time
+  parameter with an adaptive step, drawing each iterate as a coloured anti-aliased dot with fading trails and optional
+  glow; equations are shared as six-letter codes; text works with or without a system font.
+domain: dynamical-systems
+languages: [C++]
+build:
+  system: cmake
+  commands: [cmake -S . -B build, cmake --build build]
+  requires:
+    apt: [libsfml-dev, libgl1-mesa-dev, libfontconfig-dev, fonts-dejavu-core]
+run: {command: ./build/ChaosEquations, gui: true, headless: timeout 10 xvfb-run -a ./build/ChaosEquations SJZOAH}
+test: {command: ctest --test-dir build --output-on-failure}
+license: MIT
+upstream: null
+concepts: [quadratic-maps, iterated-maps, strange-attractors, sensitive-dependence]
+related: [chaos-patterns, lorenz-attractor]
+docs: math-chaos/chaos-equations
+status: working

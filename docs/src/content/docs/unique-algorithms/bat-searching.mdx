@@ -1,10 +1,16 @@
 ---
 title: Bat Searching Algorithm
-description: Implementation of a many-objective cooperative bat searching algorithm for numerical optimization.
+description: A many-objective cooperative bat search with swarms, a shared Pareto archive and balanceable fitness estimation, tested on ZDT, DTLZ and WFG problems.
 ---
 
-import { Aside, Steps, Badge, Card, CardGrid } from '@astrojs/starlight/components'
-import { GroupName, TextBlock } from '../../../components/components'
+import { GroupName, TextBlock, Aside, ControlsTable, Album } from '../../../components/components'
+
+export const batImages = [
+  { src: '/imgs/bat_searching/DTLZ2-5_front.png', alt: 'Final archive of 5-objective DTLZ2 as parallel coordinates, and the IGD per iteration', caption: 'DTLZ2 with five objectives: the archive (blue) against the true front (orange), and the IGD per iteration.' },
+  { src: '/imgs/bat_searching/WFG4-3_front.png', alt: 'Final archive of 3-objective WFG4 against the true front', caption: 'WFG4 with three objectives.' },
+  { src: '/imgs/bat_searching/Power2_X2_reverse_Best.png', alt: 'Best value of the objectives X2 and X2_reverse over time', caption: 'Power2_X2_reverse: best value of each objective over the iterations.' },
+  { src: '/imgs/bat_searching/Power2_X2_reverse_AVG.png', alt: 'Average value of the objectives X2 and X2_reverse over time', caption: 'Power2_X2_reverse: average value of each objective over the bats.' }
+];
 
 <div class="space-y-0">
 <GroupName>Unique Algorithms</GroupName>
@@ -12,73 +18,95 @@ import { GroupName, TextBlock } from '../../../components/components'
 </div>
 
 <TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
-This project implements a **Many-Objective Cooperative Bat Searching Algorithm**, a nature-inspired metaheuristic used for optimizing complex problems with multiple, often conflicting, objective functions.
+A bat-inspired optimiser for problems with several conflicting objectives. Swarms share one archive of non-dominated solutions, and a balanceable fitness estimation (BFE) keeps selection pressure with more than three objectives.
 </TextBlock>
 
-## Optimization Strategy
+<Album title="Fronts and convergence" images={batImages} columns={2} />
 
-The algorithm is based on the echolocation behavior of microbats. In this cooperative variant, the swarm is designed to handle "many-objective" problems, where the goal is to find a set of optimal solutions (Pareto front) across a high-dimensional objective space.
+## The idea
 
-### Key Mechanisms
-- **Echolocation Simulation**: Bats use frequency, loudness, and pulse emission rates to sense distance and find "prey" (optimal solutions).
-- **Cooperative Search**: Multiple swarms or sub-groups cooperate to explore different regions of the objective space.
-- **Fitness Evaluation**: Continuous monitoring of best-fit individuals to guide the swarm toward global optima.
+<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
+The goal is a set of trade-offs approximating the **Pareto front**. Up to three objectives, NSGA-II crowding distance replaces the BFE (`--selection auto`; `bfe` or `crowding` force either).
 
-## Implementation Details
+**Echolocation move.** Each bat draws a frequency $f_i = f_{\min} + (f_{\max} - f_{\min})\,b$ and updates its velocity toward a leader $x^*_i$:
 
-<CardGrid>
-  <Card title="Python-Based" icon="seti:python">
-    Modular implementation using Python for flexible objective function definition.
-  </Card>
+$$
+v_i \leftarrow w\,v_i + f_i\,(x^*_i - x_i),
+$$
 
-  <Card title="Swarm Dynamics" icon="random">
-    Simulates complex group behaviors including velocity updates and local search near the current best solutions.
-  </Card>
+plus a pull toward the mean of its two ring neighbours. With probability $1 - r_i$ it walks randomly around the leader instead. Then $A_i \leftarrow \alpha A_i$ and $r_i = r_0 (1 - e^{-\gamma t})$.
 
-  <Card title="Many-Objective Support" icon="bars">
-    Designed specifically to handle optimization problems with more than three objectives.
-  </Card>
+**Balanceable fitness.** Each solution has a convergence value $c_i$ and a diversity value $a_i$ (its smallest angle to another solution):
 
-  <Card title="Performance Plotting" icon="eye">
-    Built-in support for visualizing fitness optimization and convergence over time.
-  </Card>
-</CardGrid>
+$$
+F_i = (1-\beta)\,c_i + \beta\,(1 - a_i), \qquad \beta \text{ grows from 0.02 to 0.2 during the run.}
+$$
 
-## Getting Started
+$F_i$ decides which member leaves a full archive and which members bats follow.
+</TextBlock>
 
-### Prerequisites
-- Python 3.x
-- `numpy`
-- `matplotlib`
+## How it works
 
-Install dependencies:
-```shell
+<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
+1. Split the bats into swarms (four by default), each following leaders from its region of the archive.
+2. Each bat makes its echolocation move.
+3. An evolutionary step adds children by simulated binary crossover and polynomial mutation.
+4. Non-dominated candidates enter the shared archive; BFE (or crowding) trims it when full.
+5. Periodically the best bat of each swarm replaces the worst of the next.
+</TextBlock>
+
+## Run it
+
+Python 3.12 or 3.13.
+
+```bash
 pip install -r requirements.txt
+python Main.py --problem zdt1 --seed 1
+python Main.py --problem dtlz2 --objectives 5 --iterations 300 --plot out/dtlz2_5.png
+python Main.py --problem Power2_X2_reverse --images images/
+python stats.py --problem dtlz2 --objectives 5 --runs 10 --variants crowding bfe bfe-swarms
+python -m pytest
 ```
 
-### Running the Optimizer
+`Main.py` prints GD, IGD and the relative hypervolume. In code, call `MultiObjectiveBatSearch(...).run(iterations)`; add objectives in `Objective.py`.
 
-<Steps>
-1. **Define Objectives**
-   Modify `Objective.py` to specify the mathematical functions you wish to optimize.
+<ControlsTable
+  title="Main.py options"
+  controls={[
+    { key: '--problem NAME', description: 'Problem (--list shows all): Power2_X2, Power2_X2_reverse, Fitness, SCH, ZDT1-4/6, DTLZ1-4, WFG1-9.' },
+    { key: '--objectives M, -k K, -l L', description: 'DTLZ/WFG objectives; DTLZ distance or WFG position variables; WFG distance variables.' },
+    { key: '--bats N, --swarms S, --archive N', description: 'Total bats (50), cooperating swarms (4), archive capacity (100).' },
+    { key: '--selection, --balance, --niche', description: 'Truncation: auto, crowding or bfe; BFE diversity weight (0.02 0.2); niche size (4).' },
+    { key: '--offspring N, --migration-interval N', description: 'Children per step (50); iterations between exchanges (10).' },
+    { key: '--iterations N, --seed N', description: 'Iterations (200) and random seed (1).' },
+    { key: '--plot PATH, --images DIR', description: 'Front and IGD plot; objective values over time.' },
+  ]}
+/>
 
-2. **Configure Swarm**
-   Adjust bat population and iteration counts in `Main.py`.
+## Results
 
-3. **Execute**
-   ```bash
-   python Main.py
-   ```
-</Steps>
+<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
+Default parameters, 200 iterations, median over seeds 0 to 9. "Crowding only" is `--selection crowding --swarms 1`.
+</TextBlock>
 
-## Architecture
+| Problem | IGD, crowding only | IGD, default | GD, crowding only | GD, default |
+| --- | --- | --- | --- | --- |
+| ZDT1, 30 variables | 0.0071 | 0.0067 | 0.0052 | 0.0047 |
+| ZDT2, 30 variables | 0.0056 | 0.0052 | 0.0035 | 0.0029 |
+| DTLZ2, 3 objectives | 0.096 | 0.095 | 0.051 | 0.045 |
+| **DTLZ2, 5 objectives** | **0.649** | **0.273** | **1.153** | **0.131** |
 
-- **`Bat.py`**: Defines the individual agent's state (position, velocity, frequency).
-- **`Swarm.py`**: Manages the collection of bats and the cooperative logic.
-- **`EA.py`**: Contains the Evolutionary Algorithm framework and selection operators.
-- **`Objective.py`**: Repository of benchmark functions and custom optimization targets.
+<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
+The BFE matters most with many objectives: on 5-objective DTLZ2 GD is 0.13 against 1.15.
+</TextBlock>
+
+## References
+
+- X.-S. Yang, "A new metaheuristic bat-inspired algorithm" (2010).
+- H. Zhang and Q. Hui, "Many objective cooperative bat searching algorithm", Applied Soft Computing 77 (2019).
+- Q. Lin et al., "Particle swarm optimization with a balanceable fitness estimation for many-objective optimization problems", IEEE TEVC 22(1) (2018).
+- S. Huband et al., "A review of multiobjective test problems and a scalable test problem toolkit", IEEE TEVC 10(5) (2006).
 
 <Aside type="note">
-Based on research into "Many objective cooperative bat searching algorithm."
-Explore the source at [Unique_Algorithms/Many_Objective_Cooperative_Bat_Searching](https://github.com/ibra-kdbra/Math-Problems/tree/main/Unique_Algorithms/Many_Objective_Cooperative_Bat_Searching).
+The exact formulas of the fitness estimation differ from the papers; see the project README.
 </Aside>

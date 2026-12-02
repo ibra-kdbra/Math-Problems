@@ -1,78 +1,88 @@
 ---
-title: GenePool Swimbots
-description: Simulated organisms evolving through natural selection and mate preference.
+title: GenePool
+description: Swimming creatures with genome-encoded bodies evolve by natural and sexual selection in a browser simulation with fluid-drag physics.
 ---
 
-import { Aside, Steps, Badge, Card, CardGrid } from '@astrojs/starlight/components'
-import { GroupName, TextBlock } from '../../../components/components'
+import { GroupName, TextBlock, Aside, Steps, Definition, Proposition, Proof, Algorithm, Album } from '../../../components/components'
+
+export const poolImages = [
+  { src: '/imgs/genepool/pool.png', alt: 'A pool of coloured swimming creatures on food bits, with the control panel on the right', caption: 'A random pool with the Pool panel.' },
+  { src: '/imgs/genepool/swimbot.png', alt: 'A zoomed view of a selected creature with its enlarged picture and facts in the Swimbot panel', caption: 'A selected creature: enlarged picture, facts, genome editor below.' },
+  { src: '/imgs/genepool/graph.png', alt: 'The Graph panel with a chart of creatures and food over time', caption: 'The Graph panel.' },
+  { src: '/imgs/genepool/phone.png', alt: 'The page at phone width: the pool above, the panel below', caption: 'At phone width the panel moves below the picture.' }
+];
 
 <div class="space-y-0">
 <GroupName>Math Chaos</GroupName>
-# Evolutionary Dynamics: GenePool
+# GenePool
 </div>
 
 <TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
-GenePool is a virtual aquarium where "swimbots"—proto-swimming robots—compete for mates and food. This project illustrates the profound effects of Darwinian evolution, natural selection, and sexual selection within a closed ecosystem.
+Swimming creatures eat food and mate, and nothing tells them how to swim: each body is a tree of jointed rods in a 92-byte genome, and it can only push against the water. Natural and sexual selection breed better swimmers.
 </TextBlock>
 
-## Core Concept
+<Album title="The program" images={poolImages} columns={2} />
 
-The simulation allows you to witness the emergence of complex behaviors and morphologies from simple evolutionary rules. Swimbots possess genetic traits that determine their physical structure and swimming mechanics.
+## The mathematics
 
-### Natural Selection
-Swimmers that are more efficient at locating food (algae) survive longer and have more opportunities to reproduce. Those that cannot find food eventually perish.
+<Definition term="Genome" id="def-genome">
+A genome is 92 bytes $g_k \in \{0, \dots, 255\}$: twelve global genes (segment count, stroke period $T \in [16, 80]$, skew $a \in [-0.8, 0.8]$, hues, thickness, mate preference, choosiness, steering gain $k_s \in [-2, 2]$, libido) and ten blocks of eight segment genes (attachment, length $L \in [6, 28]$, width, rest angle $\theta_0$, amplitude $A \le 1.1$, phase $\varphi$, turning gain $\tau$, flags). A gene maps linearly onto its range.
+</Definition>
 
-### Sexual Selection
-Mate preference plays a significant role in GenePool. Swimmers choose mates based on certain genetic criteria, which can lead to the emergence of distinct "races" or lineages with unique characteristics.
+Segment $i$ bends relative to the segment it hangs from by
 
-## Key Features
+$$
+\theta_i(t) = s_i\bigl(\theta_{0,i} + A_i\, w(\omega t + \varphi_i)\bigr) + \tau_i\, u,
+\qquad w(\psi) = \sin(\psi + a \sin\psi), \qquad \omega = \frac{2\pi}{T},
+$$
 
-<CardGrid>
-  <Card title="Darwinian Evolution" icon="star">
-    Real-time emergence of swimming skills and adaptive strategies over generations.
-  </Card>
+with $u \in [-1, 1]$ the turning command and $s_i = -1$ for a mirror twin (flag gene at least 192). A rod of length $L$ and width $W$ has mass $m = LW$ and moment $J = mL^2/12$.
 
-  <Card title="Genetic Diversity" icon="random">
-    Every pool starts with random genomes, leading to a unique evolutionary outcome every time.
-  </Card>
+The shape is prescribed and the water decides where the body goes. Muscles exert no net force or torque, so the centre of mass moves with the momentum $\mathbf P$ and the body rotates with the angular momentum $S$:
 
-  <Card title="Mate Preference" icon="heart">
-    Explore how non-random mating affects the evolutionary trajectory of a population.
-  </Card>
+$$
+\mathbf V = \frac{\mathbf P}{M}, \qquad \Omega = \frac{S - S_{\text{shape}}}{I}, \qquad
+S_{\text{shape}} = \sum_i m_i\, \mathbf r_i \times \dot{\mathbf r}_i + J_i \dot\beta_i, \qquad
+I = \sum_i m_i \abs{\mathbf r_i}^2 + J_i .
+$$
 
-  <Card title="JavaScript Engine" icon="seti:javascript">
-    Pure, performant JavaScript simulation detached from UI logic for maximum research flexibility.
-  </Card>
-</CardGrid>
+Water acts on each rod (tangent $\mathbf t$, normal $\mathbf n$, velocity $\mathbf v$, spin $\dot\alpha$) by resistive-force drag:
 
-## Simulation Mechanics
+$$
+\mathbf F = -L\bigl(k_t (\mathbf v\cdot\mathbf t)\,\mathbf t + k_n (\mathbf v\cdot\mathbf n)\,\mathbf n\bigr),
+\qquad T = -\frac{k_n \dot\alpha L^3}{12},
+\qquad k_n = 0.25,\ k_t = 0.025 .
+$$
+
+Sideways motion meets ten times the resistance of lengthwise motion, which lets an undulating body push itself along. Out of water $\mathbf P$ and $S$ are constant, so wriggling alone never moves the centre of mass.
+
+The pool is a 1600 × 1600 square. Rods are capsules, and the edge and walls are obstacles of radius 3. Collisions use sequential impulses (restitution $e = 0.4$, friction $\mu = 0.15$), which conserve total momentum and can be switched off in the Tweak panel.
+
+## How it works
+
+<TextBlock size="base" maxWidth="3xl" isProse={true} invertInDark={true}>
+1. Food grows in the food regions at the food rate.
+2. Every 8 steps each creature picks a goal: a ready mate it rates at least its choosiness, else the nearest digestible food bit, else it wanders.
+3. It steers, $u \gets u + 0.08\,\bigl(\operatorname{clamp}(b + k_s \Delta, -1, 1) - u\bigr)$, with $\Delta$ the angle to the goal and $b$ a random turning bias, then swims one step ($\Delta t = 1$) and pays $c_b M/1000 + c_s D$ in energy, $c_b = 0.01$, $c_s = 0.0002$, $D$ the drag power.
+4. Bodies collide with each other and with walls.
+5. A creature eats a digestible bit within 16 units of its mouth (40 energy, scaled by diet), unless full.
+6. Ready creatures that touch (gap at most 12) and rate each other well have a child; each parent gives 60 energy.
+7. Creatures with no energy, or older than 24000 steps, die.
+</TextBlock>
+
+A creature is ready at age 1000 or more, 1000 steps after its last mating, with enough energy. Mate ratings in $[0, 1]$ are *anyone*, *colour*, *long*, *short*, *lively*, *fast* or *alike*, the last using the genome distance $d(g, g') = \frac{1}{255 \cdot 92}\sum_k \abs{g_k - g'_k}$.
+
+The child's genome is a crossover (switching parent with probability $1/12$ before each gene), then each gene mutates at the mutation rate: half by a step of 1 to 16, half to a fresh byte. With $K > 1$ food kinds, a creature of diet $d$ digests kind $k$ with efficiency $\max\bigl(0,\, 1 - (K-1)\,\abs{d - k/(K-1)}\bigr)$, and food below 20 % is ignored.
+
+## Presets
+
+Random, Neighbourhoods, Froggies, Speciation, Food race, Big bang, Genetic barrier, Two menus and Empty. Harsh presets can die out; try another seed. Press `?` or `H` for the controls.
+
+## Run it
 
 <Steps>
-1. **Initialization**
-   A new pool is populated with swimbots having randomized genetic code.
-
-2. **Energy Management**
-   Swimbots consume energy to move. They must eat food pellets to replenish their energy levels.
-
-3. **Reproduction**
-   When two swimbots meet and satisfy each other's mate preferences, they produce offspring with combined genetic material (crossover) and occasional mutations.
-
-4. **Emergence**
-   Over time (typically ~30 minutes), dominant traits and efficient swimming skills become prevalent across the population.
+1. Run `python3 -m http.server -d GenePool 8000` in `Math_Chaos/GenePool` and open http://localhost:8000/, or open `GenePool/index.html` directly.
+2. Repeat a run with `?seed=42` (any text), optionally `&preset=froggies` (`random`, `neighbourhoods`, `froggies`, `speciation`, `race`, `bigbang`, `barrier`, `diets`, `empty`) and `&paused=1`. The same seed, preset, settings and interventions give the same pool.
+3. *Save pool* downloads the whole state as JSON (`"format": "genepool-pool"`); *Load pool* continues it. *Save genome* and *Load genome* move one creature (`"format": "genepool-genome"`, 184 hex digits). Bad files change nothing.
+4. `node --test` in `Math_Chaos/GenePool` runs the unit tests.
 </Steps>
-
-## Architecture
-
-The project is designed with a clear separation between the simulation core and the browser-specific UI/UX.
-
-- **Core Simulation**: Pure JavaScript object-oriented logic.
-- **Visuals**: Canvas-based rendering for real-time observation of the virtual aquarium.
-- **Extensibility**: Includes a basic API for developers to create custom scenarios or educational levels.
-
-<Aside type="tip">
-Watch the pool for at least 30 minutes to see the most significant evolutionary shifts. You'll notice how random twitching evolves into rhythmic, purposeful locomotion.
-</Aside>
-
-<Aside type="note">
-Original concept and copyright by Jeffrey Ventrella. Explore the web version implementation at [Math_Chaos/GenePool](https://github.com/ibra-kdbra/Math-Problems/tree/main/Math_Chaos/GenePool).
-</Aside>

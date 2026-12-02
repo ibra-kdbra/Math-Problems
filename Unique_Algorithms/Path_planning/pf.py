@@ -1,173 +1,101 @@
+#!/usr/bin/env python3
+"""Command-line front end for the artificial potential field planner, in 2-D and 3-D.
+
+Examples:  python3 pf.py -g 1.0 -f paraboloid --save out/apf.png
+           python3 pf.py --dim 3 --animate out/apf_3d.gif
+"""
+
+from __future__ import annotations
+
 import argparse
+import sys
 
-import matplotlib.pyplot as plt
-import numpy as np
-
-
-class Node:
-    def __init__(self, x, y):
-        self.x = x
-        self.y = y
-
-
-def attractive_potential(x, y, goal, K_att, func):
-    if func == "p":
-        return K_att * (np.hypot(x - goal.x, y - goal.y)) ** 2
-    else:
-        return K_att * (np.hypot(x - goal.x, y - goal.y))
-
-
-def repulsive_potential(x, y, K_rep):
-    global obslist
-    influence_region = 1
-    min_dist = float("inf")
-    dist_list = [np.hypot(x - o[0], y - o[1]) for o in obslist]
-    closest_index = dist_list.index(min(dist_list))
-    dq = np.hypot(x - obslist[closest_index][0], y - obslist[closest_index][1])
-    region = obslist[closest_index][2] + influence_region
-    if dq <= region:
-        if dq <= 0.3:
-            dq = 0.3
-        return 0.5 * K_rep * (1 / dq - 1 / region) ** 2  # gamma = 2
-    else:
-        return 0
+from pathplan import PotentialField, normalise_shape
+from pathplan._cli import (
+    add_output_arguments,
+    add_world_arguments,
+    build_world,
+    check_output_arguments,
+    non_negative_int,
+    output_figure,
+    positive_float,
+    pyplot_figure,
+)
+from pathplan.apf import MODES, SHAPES, descend_continuous, descend_grid
+from pathplan.plotting import animate_apf, figure_size, plot_apf
 
 
-def get_potential_matrix(goal, grid_size, params, func, minx=0, maxx=30):
-    global obslist
-    min_x = min_y = minx
-    max_x = max_y = maxx
-    x_grid = int(round((max_x - min_x) / grid_size))
-    y_grid = int(round((max_y - min_y) / grid_size))
-
-    potential_grid = [[0.0 for i in range(y_grid)] for i in range(x_grid)]
-
-    for i in range(x_grid):
-        x = i * grid_size + min_x
-        for j in range(y_grid):
-            y = j * grid_size + min_y
-            u_att = attractive_potential(x, y, goal, params[0], func)
-            u_rep = repulsive_potential(x, y, params[1])
-            uf = u_rep + u_att
-            potential_grid[i][j] = uf
-
-    return potential_grid, min_x, min_y
+def shape_name(text: str) -> str:
+    try:
+        return normalise_shape(text)
+    except ValueError as err:
+        raise argparse.ArgumentTypeError(str(err)) from None
 
 
-def potential_field_planning(start, goal, grid_size, params, func):
-    pmap, minx, miny = get_potential_matrix(goal, grid_size, params, func)
-    robot_path = Node(start.x, start.y)
-    move = []
-    directions = [0, 1, 1]  # move at max 1 step
-    for i in directions:
-        for j in directions:
-            move.append([i, j])
-    move.remove([0, 0])  # [0,0] => robot doesnt move
-    path = [start]
-    d = np.hypot(start.x - goal.x, start.y - goal.y)
-    lim = 0
-    while d >= grid_size:
-        min_potential = float("inf")
-        min_pot_x, min_pot_y = -100, -100
-        for i, _ in enumerate(move):
-            moved_x = int(robot_path.x + move[i][0])
-            moved_y = int(robot_path.y + move[i][1])
-            if (
-                moved_x >= len(pmap)
-                or moved_y >= len(pmap[0])
-                or moved_x < 0
-                or moved_y < 0
-            ):
-                p = float("inf")  # outside area
-                print("outside region!")
-            else:
-                p = pmap[moved_x][moved_y]
-            if min_potential > p:
-                min_potential = p
-                min_pot_x = moved_x
-                min_pot_y = moved_y
-        robot_path.x = min_pot_x
-        robot_path.y = min_pot_y
-        x_final = robot_path.x * grid_size + minx
-        y_final = robot_path.y * grid_size + miny
-        d = np.hypot(goal.x - x_final, goal.y - y_final)
-        path.append(Node(x_final, y_final))
-        lim += 1
-
-    print("Done!!")
-    return path, pmap
+def non_negative_float(text: str) -> float:
+    value = float(text)
+    if not value >= 0:
+        raise argparse.ArgumentTypeError(f"{text!r} must be >= 0")
+    return value
 
 
-def main(grid_size, func, ETA, K):
-    global obslist
-    start = Node(1, 1)
-    goal = Node(20, 20)
-    obslist = [(4.5, 3, 2), (3, 12, 2), (15, 15, 3)]  # [(x, y, radius)]
-    grid_size = 0.5
-    path, pmap = potential_field_planning(start, goal, grid_size, [K, ETA], func)
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        description="Artificial potential field planning in a 2-D world with discs or a 3-D world with spheres.",
+        epilog="Exit status: 0 if the goal was reached, 1 if the robot got stuck or hit the move "
+               "limit, 2 for invalid arguments.",
+    )
+    parser.add_argument("-m", "--mode", choices=MODES, default="grid",
+                        help="descend on a grid of nodes or in continuous space; default=grid")
+    parser.add_argument("-g", "--grid", type=positive_float, default=0.5,
+                        help="grid spacing in world units (grid mode); default=0.5")
+    parser.add_argument("--step", type=positive_float, default=0.25,
+                        help="step length in world units (continuous mode); default=0.25")
+    parser.add_argument("-f", "--function", type=shape_name, default="conical",
+                        metavar="{" + ",".join(SHAPES) + "}",
+                        help="attractive potential shape (c and p are accepted for conical and "
+                             "paraboloid); default=conical")
+    parser.add_argument("-a", "--attractive", type=positive_float, default=1.0,
+                        help="attractive gain k_att; default=1")
+    parser.add_argument("-r", "--repulsive", type=non_negative_float, default=10.0,
+                        help="repulsive gain k_rep; default=10")
+    parser.add_argument("-q", "--influence", type=positive_float, default=2.0,
+                        help="influence radius rho_0, measured from an obstacle's surface; default=2")
+    parser.add_argument("--switch", type=positive_float, default=5.0,
+                        help="distance d* where the combined shape turns from quadratic to conical; default=5")
+    parser.add_argument("-n", "--max-steps", type=non_negative_int, default=1000,
+                        help="stop after this many moves; default=1000")
+    parser.add_argument("--no-profile", action="store_true",
+                        help="omit the plot of the potential along the path")
+    add_world_arguments(parser)
+    add_output_arguments(parser)
+    return parser
 
-    """
-	Plotting
-	"""
-    figure, axes = plt.subplots()
-    plt.rcParams["figure.figsize"] = (15, 15)
 
-    # plotting the obstacles
-    for obs in obslist:
-        obstacle = plt.Circle((obs[0], obs[1]), obs[2], color="black", fill=False)
-        axes.add_artist(obstacle)
+def main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    check_output_arguments(args, parser)
+    world, start, goal = build_world(args, parser)
+    try:
+        field = PotentialField(world, goal, args.function, args.attractive, args.repulsive,
+                               args.influence, args.switch)
+        if args.mode == "grid":
+            result = descend_grid(field, start, args.grid, args.max_steps)
+        else:
+            result = descend_continuous(field, start, args.step, args.max_steps)
+    except ValueError as err:
+        parser.error(str(err))
 
-    # plotting path
-    plt.plot(1, 1, "kp")  # start
-    plt.plot(20, 20, "kp")  # goal
-    x_cord = []
-    y_cord = []
-    for v in path:
-        x_cord.append(v.x)
-        y_cord.append(v.y)
-    plt.plot(x_cord, y_cord, "r-", linewidth=1, label="Final Path")
-
-    axes.set_aspect(1)
-    plt.xlim(0, 30)
-    plt.ylim(0, 30)
-    plt.legend()
-    plt.title("Configuration Space")
-    plt.savefig("./images/apf.png")
-    # plt.show()
-    return figure
+    print(result.message)
+    if args.animate is not None:
+        animate_apf(field, start, result, args.animate, frames=args.frames, view=tuple(args.view))
+        print(f"Animation written to {args.animate}")
+    fig = pyplot_figure(figure_size(world, 9.0 if world.dim == 2 else 8.0, profile=not args.no_profile))
+    plot_apf(field, start, result, fig, profile=not args.no_profile, view=tuple(args.view))
+    output_figure(fig, args)
+    return 0 if result.success else 1
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Artificial Potential Function")
-    parser.add_argument(
-        "-g", "--grid", type=float, help="Grid size; Default=0.5", default=0.5
-    )
-    parser.add_argument(
-        "-f",
-        "--function",
-        type=str,
-        help="Attractive Potential function(p=paraboloid, c=conical); Default=c",
-        default="c",
-    )
-    parser.add_argument(
-        "-a",
-        "--attractive",
-        type=float,
-        help="Attractive Potential Gain; Default=1",
-        default=1,
-    )
-    parser.add_argument(
-        "-r",
-        "--repulsive",
-        type=float,
-        help="Repuslive Potential Gain; Default=5000",
-        default=5000,
-    )
-    args = parser.parse_args()
-
-    grid_size = args.grid
-    func = args.function
-    K = args.attractive
-    ETA = args.repulsive
-
-    main(grid_size, func, ETA, K)
+    sys.exit(main())

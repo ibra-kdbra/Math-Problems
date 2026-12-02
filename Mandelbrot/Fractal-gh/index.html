@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Mandelbrot Fractal</title>
+  <meta name="description" content="Explore the Mandelbrot set in your browser: drag, zoom and pinch, smooth colours, shareable links, no installation.">
+  <meta name="theme-color" content="#041a08">
+  <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <main id="launch-page">
+    <h1>Mandelbrot Fractal</h1>
+    <p class="lead">
+      The Mandelbrot set holds every complex number <i>c</i> for which the orbit of 0 under
+      <i>z</i>&nbsp;&rarr;&nbsp;<i>z</i><sup>2</sup>&nbsp;+&nbsp;<i>c</i> stays bounded.
+      Points outside are coloured by how many steps they take to escape.
+    </p>
+
+    <button id="launch-fractal" class="launch" type="button">Launch Fractal</button>
+    <p class="escape-times">
+      Higher maximum escape time (finer detail, slower):
+      <button type="button" data-escape-time="448">448</button>
+      <button type="button" data-escape-time="896">896</button>
+      <button type="button" data-escape-time="1792">1792</button>
+    </p>
+
+    <div class="table-wrap">
+      <table class="controls">
+        <caption>Controls</caption>
+        <thead>
+          <tr><th scope="col">Action</th><th scope="col">Mouse and keyboard</th><th scope="col">Touch</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">Zoom in 5&times;</th><td>click the point</td><td>tap with 1 finger</td></tr>
+          <tr><th scope="row">Zoom out 5&times;</th><td>Alt (Option) + click, or right-click</td><td>tap with 2 fingers</td></tr>
+          <tr><th scope="row">Whole set again</th><td>Shift + click, or <kbd>0</kbd></td><td>tap with 3 fingers</td></tr>
+          <tr><th scope="row">Move the view</th><td>drag, or arrow keys</td><td>drag with 1 finger</td></tr>
+          <tr><th scope="row">Zoom smoothly</th><td>mouse wheel, <kbd>+</kbd> / <kbd>-</kbd></td><td>pinch with 2 fingers</td></tr>
+          <tr><th scope="row">Zoom to a box</th><td>Shift + drag, or right-drag</td><td>&ndash;</td></tr>
+          <tr><th scope="row">Back to this page</th><td><kbd>Esc</kbd></td><td>tap with 4 fingers</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">
+      The place you zoomed to is kept when you come back here, so you can relaunch it with a
+      different maximum escape time. Press <kbd>?</kbd> in the picture for all keys; the address
+      of the page always describes the view, so a link can be shared.
+    </p>
+  </main>
+
+  <div id="stage" hidden>
+    <canvas id="fractal-canvas" tabindex="0" role="img" aria-label="The Mandelbrot set"></canvas>
+    <div id="box" hidden></div>
+    <div id="drawing" role="status" hidden>Drawing&hellip;</div>
+    <p id="readout" aria-hidden="true"></p>
+    <p id="announce" class="visually-hidden" role="status" aria-live="polite"></p>
+    <p id="toast" role="status" aria-live="polite" hidden></p>
+
+    <div id="toolbar" role="toolbar" aria-label="View controls">
+      <button type="button" data-action="zoom-out" title="Zoom out (-)" aria-label="Zoom out">&minus;</button>
+      <button type="button" data-action="zoom-in" title="Zoom in (+)" aria-label="Zoom in">+</button>
+      <button type="button" data-action="home" title="Whole set (0)">Whole set</button>
+      <button type="button" data-action="smooth" title="Smooth colours (S)" aria-pressed="true">Smooth</button>
+      <button type="button" data-action="palette" title="Next colour scheme (C)">Colours</button>
+      <button type="button" data-action="detail" title="Maximum escape time (E)">Detail</button>
+      <button type="button" data-action="save" title="Save the picture as PNG (P)">Save</button>
+      <button type="button" data-action="link" title="Copy a link to this view (L)">Link</button>
+      <button type="button" data-action="fullscreen" title="Fullscreen (F)">Full</button>
+      <button type="button" data-action="help" title="Keys and gestures (?)" aria-haspopup="dialog">?</button>
+      <button type="button" data-action="exit" title="Back to the start page (Esc)">Exit</button>
+    </div>
+
+    <div id="help" role="dialog" aria-modal="true" aria-labelledby="help-title" hidden>
+      <div class="help-card">
+        <h2 id="help-title">Keys and gestures</h2>
+        <dl>
+          <dt>Click, tap</dt><dd>zoom in 5&times;</dd>
+          <dt>Alt-click, right-click, 2-finger tap</dt><dd>zoom out 5&times;</dd>
+          <dt>Drag</dt><dd>move the view</dd>
+          <dt>Shift-drag, right-drag</dt><dd>zoom to the box</dd>
+          <dt>Wheel, pinch</dt><dd>zoom about the pointer</dd>
+          <dt>Arrow keys</dt><dd>move (hold Shift for big steps)</dd>
+          <dt><kbd>+</kbd> <kbd>-</kbd></dt><dd>zoom in / out 2&times;</dd>
+          <dt><kbd>0</kbd>, Home, Shift-click, 3-finger tap</dt><dd>whole set</dd>
+          <dt><kbd>R</kbd></dt><dd>starting view</dd>
+          <dt><kbd>S</kbd></dt><dd>smooth colours on or off</dd>
+          <dt><kbd>C</kbd></dt><dd>next colour scheme (Shift: previous)</dd>
+          <dt><kbd>E</kbd></dt><dd>next maximum escape time (Shift: previous)</dd>
+          <dt><kbd>P</kbd></dt><dd>save the picture as PNG</dd>
+          <dt><kbd>L</kbd></dt><dd>copy a link to this view</dd>
+          <dt><kbd>F</kbd></dt><dd>fullscreen on or off</dd>
+          <dt><kbd>?</kbd>, <kbd>H</kbd></dt><dd>this list</dd>
+          <dt><kbd>Esc</kbd>, 4-finger tap</dt><dd>close this list, then back to the start page</dd>
+        </dl>
+        <button type="button" id="help-close">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/engine.js"></script>
+  <script src="js/mandelbrot.js"></script>
+  <script src="js/progressive.js"></script>
+  <script src="js/viewstate.js"></script>
+  <script src="js/viewer.js"></script>
+</body>
+</html>

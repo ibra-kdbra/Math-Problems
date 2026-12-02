@@ -1,0 +1,11 @@
+---
+/** Cross-reference to a numbered environment on the same page; the label is filled in at build time. */
+interface Props {
+  to: string;
+  label?: string;
+}
+
+const { to, label } = Astro.props;
+---
+
+<a class="ref" href={`#${to}`}>{label ?? to}</a>

@@ -1,10 +1,9 @@
 ---
 title: Cryptographic Clang
-description: Implementation of AES, CMAC, SHA256, HMAC, and RSA in C.
+description: Readable C11 implementations of AES, SHA-256, HMAC, big integers and RSA, checked against the standards, Python and OpenSSL.
 ---
 
-import { Aside, Steps, Badge, Card, CardGrid } from '@astrojs/starlight/components'
-import { GroupName, TextBlock } from '../../../components/components'
+import { GroupName, TextBlock, Aside, Steps, Algorithm, Definition } from '../../../components/components'
 
 <div class="space-y-0">
 <GroupName>Security Algorithms</GroupName>
@@ -12,64 +11,115 @@ import { GroupName, TextBlock } from '../../../components/components'
 </div>
 
 <TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
-A collection of fundamental cryptographic algorithms implemented in C for educational and demonstration purposes.
+A small C11 library of classic cryptographic algorithms, checked against published test vectors, Python and `openssl`. Teaching code, not an audited library.
 </TextBlock>
 
-## Implemented Algorithms
+## The mathematics
 
-The library includes implementations for several widely-used cryptographic primitives:
+**AES.** Bytes are elements of $\mathrm{GF}(2^8) = \mathrm{GF}(2)[x]/(x^8 + x^4 + x^3 + x + 1)$; addition is XOR. Each of the $N_r = 10, 12, 14$ rounds applies SubBytes, ShiftRows, MixColumns and AddRoundKey.
 
-<CardGrid>
-  <Card title="AES" icon="seti:c">
-    Advanced Encryption Standard with support for CBC mode.
-  </Card>
+<Definition term="AES S-box" id="def-aes-sbox">
+$S(b) = M\,b^{-1} \oplus \texttt{63}$, where $b^{-1} = b^{254}$ is the inverse in $\mathrm{GF}(2^8)$ (and $0 \mapsto 0$) and $M$ is the affine map $v \mapsto v \oplus (v \lll 1) \oplus (v \lll 2) \oplus (v \lll 3) \oplus (v \lll 4)$.
+</Definition>
 
-  <Card title="SHA256" icon="seti:c">
-    Secure Hash Algorithm 256-bit for data integrity.
-  </Card>
+No table is read. Four blocks sit in eight 64-bit words (word $k$ holds bit $k$ of every byte), and SubBytes works in the tower field $\mathrm{GF}(2^4)[Y]/(Y^2 + Y + 8)$, where
 
-  <Card title="HMAC" icon="seti:c">
-    Hash-based Message Authentication Code using SHA256.
-  </Card>
+$$
+(hY + l)^{-1} = \frac{h}{N}\,Y + \frac{h + l}{N}, \qquad N = 8h^2 + hl + l^2, \qquad N^{-1} = N^{14}.
+$$
 
-  <Card title="RSA" icon="seti:c">
-    Asymmetric encryption and digital signatures using large number arithmetic.
-  </Card>
-</CardGrid>
+**Modes and MACs.** CBC computes $C_i = E_K(P_i \oplus C_{i-1})$ with $C_0 = IV$ and PKCS#7 padding. CMAC (RFC 4493) takes the last CBC block under subkeys derived from $L = E_K(0^{128})$. HMAC is
 
-## Key Components
+$$
+\mathrm{HMAC}(K, m) = H\big((K' \oplus \mathrm{opad}) \,\|\, H((K' \oplus \mathrm{ipad}) \,\|\, m)\big).
+$$
 
-### Symmetric Encryption
-- `aes.c` / `aes.h`: Core AES implementation.
-- `aes_cbc.c`: Cipher Block Chaining mode for AES.
-- `aes_cmac.c`: Cipher-based Message Authentication Code.
+**Montgomery exponentiation.** Numbers are kept as $aR \bmod m$ with $R = 2^{32n}$, so $\mathrm{REDC}(aR \cdot bR) = abR \bmod m$ needs no division.
 
-### Hashing & Authentication
-- `sha256.c`: The hashing engine.
-- `hmac.c`: Keyed-hash message authentication.
+<Algorithm caption="Fixed-window exponentiation (secret exponents)" input="base $b$, exponent $e$ in 4-bit windows $w_{t-1} \dots w_0$ ($t$ fixed by the size of $m$)" output="$b^e \bmod m$">
+1. $T[i] \gets b^i$ in Montgomery form, for $i = 0, \dots, 15$
+2. $r \gets T[0]$ (the number 1)
+3. **for** $j = t - 1$ **down to** $0$ **do**
+   1. $r \gets r^2$ four times
+   2. $f \gets T[w_j]$, read by scanning all 16 entries under masks
+   3. $r \gets r \cdot f$
+4. **return** $r$ converted out of Montgomery form
+</Algorithm>
 
-### Public Key Cryptography
-- `rsa.c`: RSA key generation and encryption.
-- `bignum.c`: Custom big integer library for handling large primes and modular exponentiation.
+Each window costs four squarings and one multiplication whatever its value, so nothing depends on the exponent.
 
-## Building and Usage
+**RSA.** Key generation draws primes $p, q$ of $k/2$ bits (40 Miller-Rabin rounds) and sets
 
-The project includes a `Makefile` for easy compilation of the source files and demonstration clients.
+$$
+n = pq, \qquad d = e^{-1} \bmod \lambda(n), \qquad \lambda(n) = \operatorname{lcm}(p - 1, q - 1).
+$$
+
+A PKCS#1 v1.5 signature is $s = \mathrm{EM}^d \bmod n$ with `EM = 00 01 FF..FF 00 || DigestInfo(SHA-256) || SHA-256(M)`. Verification rebuilds EM and compares all $k$ bytes.
+
+The private operation uses the Chinese remainder theorem (Garner),
+
+$$
+\begin{aligned}
+m_1 &= c^{d_p} \bmod p, & m_2 &= c^{d_q} \bmod q, \\
+h &= q^{-1}(m_1 - m_2) \bmod p, & m &= m_2 + h\,q,
+\end{aligned}
+$$
+
+about three times faster than one exponentiation modulo $n$, with blinding and a result check against CRT faults.
+
+**RSA-OAEP.** For a $k$-byte modulus, a message $M$ of at most $k - 66$ bytes, $H = $ SHA-256, a label $L$ and a random 32-byte seed:
+
+$$
+\begin{aligned}
+DB &= H(L) \,\|\, 0^{\,k - |M| - 66} \,\|\, \texttt{01} \,\|\, M, \\
+\mathit{maskedDB} &= DB \oplus \mathrm{MGF1}(\mathit{seed},\ k - 33), \\
+\mathit{maskedSeed} &= \mathit{seed} \oplus \mathrm{MGF1}(\mathit{maskedDB},\ 32), \\
+c &= \big(\texttt{00} \,\|\, \mathit{maskedSeed} \,\|\, \mathit{maskedDB}\big)^e \bmod n.
+\end{aligned}
+$$
+
+`rsa_encrypt` and `rsa_decrypt` are textbook RSA, for teaching only.
+
+## Run it
+
+Needs a C11 compiler and `make`; randomness comes from `/dev/urandom`.
 
 <Steps>
-1. **Compile the library**
+1. **Compile and run the demos**
    ```bash
    make
+   ./aes_client
+   ./aes_client -m "some text" -i 000102030405060708090a0b0c0d0e0f
+   ./signature_client -b 2048 -m "hello" -o keys
+   openssl dgst -sha256 -verify keys/public.pem -signature keys/message.sig keys/message.txt
    ```
+   `aes_client` encrypts with AES-128-CBC (random IV, or `-i`) and authenticates with AES-CMAC. `signature_client` signs, verifies and runs RSA-OAEP; `-o` writes `public.pem`, `private.pem`, `message.txt`, `message.sig`, and `-p` prints the private key.
 
-2. **Run Demonstration**
-   Execute the compiled clients (e.g., `aes_client` or `signature_client`) to see the algorithms in action.
+2. **Test**
+   ```bash
+   make test
+   ```
+   Known-answer tests, big-integer identities, OpenSSL cross-checks and differential tests against Python, under AddressSanitizer and UBSan (`make test SANITIZE=0` turns them off, `make test CC=clang` uses clang).
+
+3. **Measure**
+   ```bash
+   make bench
+   ```
 </Steps>
 
-<Aside type="danger" title="Educational Use Only">
-These implementations are intended for demonstration and learning purposes. They are not audited for security and should not be used in production environments where security is critical.
+A 2048-bit signature takes about 7.5 ms on one core; AES-128 runs at about 6.5 MB/s per block and 25 MB/s in four-block batches.
+
+<Aside type="caution" title="Raw RSA and CBC">
+`rsa_public_raw`, `rsa_private_raw`, `rsa_encrypt` and `rsa_decrypt` are bare permutations: use `rsa_oaep_encrypt` and `sign()` / `verify()`. Authenticate CBC ciphertext, as `aes_client` does.
 </Aside>
 
-<Aside type="note">
-Explore the source at [Security_Algorithms/Cryptographic_Clang](https://github.com/ibra-kdbra/Math-Problems/tree/main/Security_Algorithms/Cryptographic_Clang).
+<Aside type="danger" title="Educational use only">
+Key generation is not constant time, and the code is not audited.
 </Aside>
+
+## References
+
+- FIPS 197 (AES); FIPS 180-4 (SHA-256); NIST SP 800-38A (CBC) and SP 800-38B (CMAC).
+- RFC 2104 (HMAC), RFC 4231 (HMAC-SHA-2 test vectors), RFC 4493 (AES-CMAC), RFC 8017 (PKCS#1 v2.2: RSASSA-PKCS1-v1_5, RSAES-OAEP).
+- D. Boneh, R. DeMillo and R. Lipton, *On the Importance of Eliminating Errors in Cryptographic Computations*, Journal of Cryptology 2001 (the CRT fault attack).
+- J. Manger, *A Chosen Ciphertext Attack on RSA Optimal Asymmetric Encryption Padding (OAEP)*, CRYPTO 2001.

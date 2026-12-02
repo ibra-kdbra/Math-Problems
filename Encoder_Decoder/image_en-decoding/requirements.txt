@@ -1,0 +1,4 @@
+# The codec itself is dependency-free C++17. These packages are only needed
+# for the test suite (`make test`): Pillow provides the reference JPEG codec.
+Pillow==13.0.0
+pytest==9.2.0

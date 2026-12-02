@@ -1,22 +1,14 @@
-#include <QApplication>
+#include <QGuiApplication>
 #include <QQmlApplicationEngine>
-#include <QQmlContext>
-#include <QDir>
-#include <QStandardPaths>
 #include <QTranslator>
 #include <QLocale>
 #include <QDebug>
-#include <QIcon>
 
 #include "core/NumberTheoryEngine.h"
-#include "core/AlgorithmResult.h"
-
-// Register meta types for Qt signals
-#include <QMetaType>
 
 int main(int argc, char *argv[])
 {
-    QApplication app(argc, argv);
+    QGuiApplication app(argc, argv);
 
     // Set application properties
     app.setApplicationName("Number Theory Explorer");
@@ -24,15 +16,8 @@ int main(int argc, char *argv[])
     app.setOrganizationName("Math-Problems");
     app.setOrganizationDomain("math-problems.local");
 
-    // Set application icon (if available)
-    // app.setWindowIcon(QIcon(":/icons/app.png"));
-
-    // Register C++ types with QML
+    // Register the engine with QML (results reach QML as plain maps, see AlgorithmResult::toVariantMap)
     qmlRegisterType<NumberTheoryEngine>("NumberTheory", 1, 0, "NumberTheoryEngine");
-    qmlRegisterType<AlgorithmResult>("NumberTheory", 1, 0, "AlgorithmResult");
-
-    // Register meta types for Qt signals
-    qRegisterMetaType<QList<ExecutionStep>>("QList<ExecutionStep>");
 
     // Create QML application engine
     QQmlApplicationEngine engine;

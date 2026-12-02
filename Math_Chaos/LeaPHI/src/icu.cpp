@@ -44,12 +44,15 @@ void apply_drag_offset(float x_pos, float y_pos) {
 
 // public interface  +=+ - +=+ - +=+ - +=+ - +=+ - +=+ - +=+ - +=+ - +=+ - +=+ +
 
-void icu_window_size(GLFWwindow* win, int w, int h) {
+void icu_window_size(GLFWwindow* /*win*/, int w, int h) {
+    if (w <= 0 || h <= 0) {
+        return; // minimised
+    }
     GL(glViewport(0, 0, w, h));
     global.camera.set_aspect(float(w)/h);
 }
 
-void icu_key(GLFWwindow* win, int key, int scode, int action, int mods) {
+void icu_key(GLFWwindow* win, int key, int /*scode*/, int action, int /*mods*/) {
     if (action == GLFW_PRESS) {
         switch (key) {
             case GLFW_KEY_Q:
@@ -62,7 +65,7 @@ void icu_key(GLFWwindow* win, int key, int scode, int action, int mods) {
     }
 }
 
-void icu_mouse_button(GLFWwindow* win, int button, int action, int mods) {
+void icu_mouse_button(GLFWwindow* /*win*/, int button, int action, int mods) {
     if (mods == GLFW_MOD_SHIFT && button == GLFW_MOUSE_BUTTON_LEFT) {
         button = GLFW_MOUSE_BUTTON_MIDDLE;
     }
@@ -88,7 +91,7 @@ void icu_mouse_button(GLFWwindow* win, int button, int action, int mods) {
     }
 }
 
-void icu_cursor_pos(GLFWwindow* win, double x_pos, double y_pos) {
+void icu_cursor_pos(GLFWwindow* /*win*/, double x_pos, double y_pos) {
     if (global.mouse.LMB_down) {
         /* apply_orbit_rotation(x_pos, y_pos); */
     }
@@ -103,7 +106,7 @@ void icu_cursor_pos(GLFWwindow* win, double x_pos, double y_pos) {
     global.mouse.last_pos = glm::ivec2(x_pos, y_pos);
 }
 
-void icu_scroll(GLFWwindow* win, double x_offset, double y_offset) {
+void icu_scroll(GLFWwindow* /*win*/, double /*x_offset*/, double y_offset) {
     float speed = 4.0f;
     global.camera.zoom(speed*-y_offset);
 }
@@ -125,6 +128,7 @@ void gui_window() {
 void setup_gui() {
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
+    ImGui::GetIO().IniFilename = nullptr; // the panel is fixed; do not write imgui.ini
     ImGui::StyleColorsDark();
     ImGui_ImplGlfw_InitForOpenGL(global.window.get_GLFWwindow(), true);
     ImGui_ImplOpenGL3_Init("#version 150");

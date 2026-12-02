@@ -1,0 +1,310 @@
+---
+/**
+ * Documentation shell (issue #372): header, domain sidebar (a drawer below 1024px), article with
+ * breadcrumbs, the page title as the only H1, "On this page" rail with scrollspy (1280px and up),
+ * previous/next links and footer.
+ *
+ * The sidebar and the rail are pinned for the whole page: both are sticky columns that span every row
+ * of the shell, the footer included, so they stay under the header at the full remaining height (each
+ * with its own scroll) even when the page is scrolled to the bottom. The footer lives in the content
+ * column, to the right of the sidebar.
+ *
+ * Slots: `lead` (hero and facts, at the width of the article), `wide` (the Explore section, which spans
+ * the main column and, from 1280px, the column of the "On this page" rail, so that an explorer has room
+ * for a stage and a controls panel), `rail` and `after`. From 1280px the main column is a subgrid of
+ * the shell: the lead and wide parts form the first row, the article and the rail start in the second.
+ */
+import Breadcrumbs, { type Crumb } from '../components/shell/Breadcrumbs.astro';
+import PageFooterNav from '../components/shell/PageFooterNav.astro';
+import Sidebar from '../components/shell/Sidebar.astro';
+import SiteFooter from '../components/shell/SiteFooter.astro';
+import SiteHeader from '../components/shell/SiteHeader.astro';
+import Toc, { type TocItem } from '../components/shell/Toc.astro';
+import BaseLayout from './BaseLayout.astro';
+
+interface Props {
+  title: string;
+  description: string;
+  headings?: TocItem[];
+  /** Render the title as the page's H1 (false when the page body has its own H1). */
+  renderTitle?: boolean;
+  /** Accepted for compatibility with older callers; titles carry no kicker. */
+  eyebrow?: string;
+  eyebrowHue?: number;
+  crumbs?: Crumb[];
+  editUrl?: string;
+  /** Pagefind filters, e.g. { domain: 'Fractal geometry', language: ['C++'] }. */
+  filters?: Record<string, string | string[]>;
+  /** Index the page for search. */
+  searchable?: boolean;
+  /** Show the inline (narrow-screen) table of contents above the content. */
+  inlineToc?: boolean;
+  jsonLd?: Record<string, unknown> | Record<string, unknown>[];
+  ogImage?: string;
+  pageType?: string;
+  /** The page's domain colour (1-11): the page takes that domain's ink as its accent. */
+  hue?: number;
+  /** Whether the `lead` / `wide` slots carry content. A slot filled by a conditional expression is always
+   * "present" to Astro, so a page that fills one conditionally says so here. Defaults to the slot's presence. */
+  lead?: boolean;
+  wide?: boolean;
+}
+
+const {
+  title,
+  description,
+  headings = [],
+  renderTitle = true,
+  crumbs = [],
+  editUrl,
+  filters = {},
+  searchable = true,
+  inlineToc = true,
+  jsonLd,
+  ogImage,
+  pageType = 'page',
+  hue,
+  lead: leadProp,
+  wide: wideProp,
+} = Astro.props;
+
+const hasLead = leadProp ?? Astro.slots.has('lead');
+const hasWide = wideProp ?? Astro.slots.has('wide');
+
+const filterEntries = Object.entries(filters).flatMap(([name, value]) =>
+  (Array.isArray(value) ? value : [value]).map((v) => [name, v] as const),
+);
+---
+
+<BaseLayout title={title} description={description} jsonLd={jsonLd} ogImage={ogImage} hue={hue}>
+  <SiteHeader hasSidebar />
+  <div class="docs-shell" data-wide={hasWide ? '' : undefined}>
+    <Sidebar />
+    <main id="main" class="docs-main" tabindex="-1">
+      <div class="docs-top">
+        <div class="docs-top__narrow" data-pagefind-ignore>
+          {crumbs.length > 0 && <Breadcrumbs items={crumbs} />}
+        </div>
+        {
+          hasLead && (
+            <div class="docs-top__lead" data-pagefind-body={searchable ? '' : undefined}>
+              <slot name="lead" />
+            </div>
+          )
+        }
+        {
+          hasWide && (
+            <div class="docs-top__wide" data-pagefind-body={searchable ? '' : undefined}>
+              <slot name="wide" />
+            </div>
+          )
+        }
+      </div>
+      <article class:list={['docs-article', { 'docs-article--after-wide': hasWide }]} data-pagefind-body={searchable ? '' : undefined} data-page-type={pageType}>
+        {
+          renderTitle && (
+            <header class="page-header">
+              <h1 class="page-title">{title}</h1>
+              <p class="lead page-header__lead">{description}</p>
+            </header>
+          )
+        }
+        {
+          inlineToc && (
+            <div data-pagefind-ignore>
+              <Toc items={headings} variant="inline" />
+            </div>
+          )
+        }
+        <div class="prose page-content">
+          <slot />
+        </div>
+        <slot name="after" />
+        <div data-pagefind-ignore>
+          <PageFooterNav editUrl={editUrl} />
+        </div>
+        {filterEntries.map(([name, value]) => <span data-pagefind-filter={name} hidden>{value}</span>)}
+        <span data-pagefind-meta="type" hidden>{pageType}</span>
+      </article>
+    </main>
+    <aside class="docs-rail" aria-label="Page tools">
+      <div class="docs-rail__inner">
+        <Toc items={headings} variant="rail" />
+        <slot name="rail" />
+      </div>
+    </aside>
+    <div class="docs-footer">
+      <SiteFooter variant="docs" />
+    </div>
+  </div>
+</BaseLayout>
+
+<style>
+  .docs-shell {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    max-inline-size: var(--page-max);
+    margin-inline: auto;
+    padding-inline: var(--gutter);
+  }
+
+  @media (min-width: 64rem) {
+    .docs-shell {
+      grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+      grid-template-rows: 1fr auto;
+      column-gap: var(--space-8);
+    }
+
+    .docs-shell > :global(.sidebar) {
+      grid-column: 1;
+      grid-row: 1 / span 2;
+    }
+
+    .docs-main {
+      grid-column: 2;
+      grid-row: 1;
+    }
+
+    .docs-footer {
+      grid-column: 2;
+      grid-row: 2;
+    }
+  }
+
+  @media (min-width: 80rem) {
+    .docs-shell {
+      grid-template-columns: var(--sidebar-width) minmax(0, 1fr) var(--toc-width);
+      grid-template-rows: auto 1fr auto;
+      column-gap: var(--space-10);
+    }
+
+    .docs-shell > :global(.sidebar) {
+      grid-row: 1 / span 3;
+    }
+
+    /* The main column shares the shell's rows and its own two columns (content and rail) with its children. */
+    .docs-main {
+      grid-column: 2 / 4;
+      grid-row: 1 / span 2;
+      display: grid;
+      grid-template-columns: subgrid;
+      grid-template-rows: subgrid;
+    }
+
+    .docs-footer {
+      grid-column: 2;
+      grid-row: 3;
+    }
+
+    .docs-top {
+      grid-column: 1 / -1;
+      grid-row: 1;
+    }
+
+    /* Without an Explore section nothing spans the rail's column: the title block stays in the content
+       column and the rail starts level with the breadcrumbs, in the same place on every page. */
+    .docs-shell:not([data-wide]) .docs-top {
+      grid-column: 1;
+    }
+
+    .docs-article {
+      grid-column: 1;
+      grid-row: 2;
+      inline-size: 100%;
+    }
+  }
+
+  .docs-main {
+    min-inline-size: 0;
+    padding-block: var(--space-6) var(--space-12);
+    outline: none;
+  }
+
+  @media (max-width: 63.999rem) {
+    .docs-main {
+      grid-row: 1;
+    }
+  }
+
+  .docs-top {
+    min-inline-size: 0;
+  }
+
+  /* One left edge for the breadcrumbs, the hero, the facts, the Explore section and the article. */
+  .docs-top__narrow,
+  .docs-article {
+    max-inline-size: var(--content-max);
+  }
+
+  .docs-top__lead,
+  .docs-top__wide {
+    min-inline-size: 0;
+  }
+
+  .docs-article {
+    min-inline-size: 0;
+  }
+
+  .docs-article--after-wide {
+    margin-block-start: var(--space-section);
+  }
+
+  .docs-article--after-wide .page-content > :global(:first-child) {
+    margin-block-start: 0;
+  }
+
+  .page-header {
+    margin-block-end: var(--space-8);
+  }
+
+  .page-title {
+    color: var(--color-heading);
+    font-family: var(--font-serif);
+    font-size: var(--text-4xl);
+    font-weight: 650;
+    line-height: 1.1;
+    letter-spacing: var(--tracking-tight);
+  }
+
+  .page-header__lead {
+    margin-block-start: var(--space-4);
+  }
+
+  .docs-rail {
+    display: none;
+  }
+
+  .docs-footer {
+    min-inline-size: 0;
+  }
+
+  @media (min-width: 80rem) {
+    .docs-rail {
+      display: block;
+      grid-column: 3;
+      grid-row: 2 / span 2;
+    }
+
+    .docs-shell:not([data-wide]) .docs-rail {
+      grid-row: 1 / span 3;
+    }
+
+    .docs-shell:not([data-wide]) .docs-rail__inner {
+      padding-block-start: var(--space-8);
+    }
+
+    /* Pinned like the sidebar: under the header, never taller than the viewport, its own scroll. */
+    .docs-rail__inner {
+      position: sticky;
+      inset-block-start: calc(var(--header-height) + var(--space-8));
+      display: grid;
+      gap: var(--space-8);
+      max-block-size: calc(100dvh - var(--header-height) - var(--space-8));
+      padding-block: 0 var(--space-8);
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      scrollbar-width: thin;
+      scrollbar-color: var(--color-border-strong) transparent;
+    }
+  }
+</style>

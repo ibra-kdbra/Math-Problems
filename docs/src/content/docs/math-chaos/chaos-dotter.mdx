@@ -1,10 +1,9 @@
 ---
 title: Chaos Dotter
-description: Basic mathematical visualization for Chaos Game.
+description: A browser demo of the chaos game, where a point that keeps jumping towards random polygon corners draws a fractal.
 ---
 
-import { Aside, Steps, Badge, Card, CardGrid } from '@astrojs/starlight/components'
-import { GroupName, TextBlock } from '../../../components/components'
+import { GroupName, TextBlock, Aside, Steps } from '../../../components/components'
 
 <div class="space-y-0">
 <GroupName>Math Chaos</GroupName>
@@ -12,99 +11,50 @@ import { GroupName, TextBlock } from '../../../components/components'
 </div>
 
 <TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
-This HTML project creates an interactive visualization of a mathematical concept known as the **Chaos Game**.
-It generates fractal patterns by repeatedly plotting a point that moves a certain percentage toward randomly chosen vertices of a polygon.
+In the **chaos game** a point jumps part of the way towards a randomly chosen corner of a regular polygon, again and again. The random jumps trace a precise fractal. The page needs no libraries and works offline.
 </TextBlock>
 
-## Key Features
+## The mathematics
 
-<CardGrid>
-  <Card title="Interactive Canvas" icon="star">
-    <ul>
-      <li>Real-time fractal generation on HTML5 canvas</li>
-      <li>Dynamic polygon vertex selection</li>
-      <li>Adjustable movement percentage</li>
-      <li>Smooth animation at 60 FPS</li>
-    </ul>
-  </Card>
+<TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
+Take the corners $v_0, \dots, v_{n-1}$ of a regular $n$-gon and a ratio $r$ with $0 < r < 1$. From a point $p$, pick a corner $v$ at random and move to
 
-  <Card title="Audio Integration" icon="music">
-    <ul>
-      <li>Ambient background music</li>
-      <li>Loop-enabled playback</li>
-      <li>Enhances the chaotic atmosphere</li>
-    </ul>
-  </Card>
+$$
+p' = p + r\,(v - p).
+$$
 
-  <Card title="User Controls" icon="settings">
-    <ul>
-      <li>Vertex count input (minimum 3)</li>
-      <li>Distance ratio slider</li>
-      <li>One-click pattern generation</li>
-    </ul>
-  </Card>
-</CardGrid>
+Each move shrinks the picture by $1-r$ towards one corner. The points therefore settle onto a set made of $n$ copies of itself, each scaled by $1-r$. For small $r$ the copies overlap and the polygon fills in. For large $r$ they separate into dust.
 
-## How It Works
+The sharpest pictures appear when neighbouring copies just touch, at the "kissing" ratio
 
-<Aside type="tip">
-For optimal results, experiment with different vertex counts and ratios. Try the golden ratio (61.8%) for particularly beautiful patterns!
-</Aside>
+$$
+r(n) = 1 - \frac{1}{2\left(1 + \sum_{k=1}^{\lfloor n/4 \rfloor} \cos\frac{2\pi k}{n}\right)}.
+$$
+
+It gives 50 % for 3 or 4 vertices, 61.8 % (the inverse golden ratio) for 5 and 66.7 % for 6. The page shows it for the current vertex count.
+</TextBlock>
+
+## How it works
 
 <Steps>
-  1. **Initialize Audio**
-     Audio playback begins automatically with `Gesaffelstei-Aleph.mp3` looped in the background.
-
-  2. **Setup Parameters**
-     - Choose polygon vertex count (≥3)
-     - Set movement ratio (e.g., 0.618 for golden ratio)
-
-  3. **Canvas Preparation**
-     - Position vertices equidistantly on a circle
-     - Initialize starting point randomly
-     - Clear previous drawings
-
-  4. **Chaos Generation**
-     - Select random vertex
-     - Move current point toward vertex by specified ratio
-     - Plot new point
-     - Repeat thousands of times for pattern emergence
+  1. Place the vertices evenly on a circle, the first at the top, and pick a random start point inside the polygon.
+  2. Choose a random vertex (drawn in red) and move the point the chosen percentage of the way towards it.
+  3. Plot the new point and repeat. About 300 points appear per second, and the fractal takes shape after a few thousand.
 </Steps>
 
-## Technical Details
+Enter the distance in **percent**: type `61.8`, not `0.618`. The vertex count is a whole number from 3 to 50 and the percentage lies strictly between 0 and 100. An invalid count is rejected with a message; an invalid percentage resets to 61.8 %. "Amaze me!" clears the canvas and restarts.
 
-### Libraries & Dependencies
-<Badge text="jQuery 3.1.1" variant="success" /> <Badge text="Semantic UI 2.4.2" variant="success" />
-
-### Core Elements
-- **Canvas**: Primary drawing surface
-- **Inputs**: Parameter collection
-- **Button**: Trigger generation
-- **Audio**: Background ambiance
-
-### Key Functions
-<ul>
-  <li><code>playForSide()</code> - Input validation and initialization</li>
-  <li><code>init()</code> - Canvas preparation</li>
-  <li><code>draw()</code> - Main chaos algorithm loop</li>
-  <li><code>colorCircle()</code>, <code>colorRect()</code> - Canvas drawing helpers</li>
-</ul>
-
-<CardGrid>
-  <Card title="Showcase" icon="rocket">
-    <p>Interactive fractal visualization demonstrating the beauty of mathematical chaos.</p>
-    <p>Try different vertex counts to discover unique patterns!</p>
-  </Card>
-
-  <Card title="Recommendations">
-    <ul>
-      <li><strong>Vertices</strong>: Start with 5 or 6 for interesting symmetries</li>
-      <li><strong>Ratio</strong>: 0.5 creates dense patterns; 0.67 produces triangles</li>
-      <li><strong>Golden Ratio</strong>: 61.8% often yields the most visually striking results</li>
-    </ul>
-  </Card>
-</CardGrid>
+| Vertices | Percentage | Result |
+|---|---|---|
+| 3 | 50 | Sierpinski triangle |
+| 5 | 61.8 | five touching pentagons |
+| 6 | 66.7 | hexagonal snowflake |
+| 3 | 30 | the copies overlap and the triangle fills in |
 
 <Aside type="note">
-Inspired by the Chaos Game mathematical concept. See the original implementation at [ibra-kdbra/Chaos_Dotter](https://github.com/ibra-kdbra/Math-Problems/tree/main/Math_Chaos/Chaos_Dotter).
+To run it locally, serve the folder with `python3 -m http.server 8000` or open `index.html` directly. `node --test` runs the unit tests for the DOM-free maths in `chaos.js`.
 </Aside>
+
+## References
+
+- M. F. Barnsley, *Fractals Everywhere*, Academic Press, 1988: the chaos game and iterated function systems.

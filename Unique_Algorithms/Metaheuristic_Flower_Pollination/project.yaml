@@ -1,0 +1,24 @@
+# Project manifest: read by CI, the docs site and the knowledge graph.
+# Schema: schemas/project.schema.json  ·  Concepts: knowledge/concepts.yaml
+schema: 1
+id: flower-pollination
+name: Flower Pollination Algorithm
+summary: 'The Flower Pollination Algorithm: global pollination by symmetric Levy-flight steps (Mantegna) toward
+  the best flower and local pollination between random flowers; vectorised objectives, eight test functions,
+  convergence plots, a GIF of the swarm and a command line.'
+domain: optimisation
+languages: [Python]
+build:
+  system: python
+  commands: [python3 -m venv .venv, .venv/bin/pip install -r requirements.txt]
+  requires:
+    pip: [numpy, matplotlib, pytest]
+run: {command: .venv/bin/python MH_flower_pollination_algorithm.py --seed 1, gui: false, headless: .venv/bin/python
+    MH_flower_pollination_algorithm.py --seed 1 --iterations 200}
+test: {command: .venv/bin/python -m pytest}
+license: MIT
+upstream: null
+concepts: [metaheuristics, levy-flights, benchmark-functions]
+related: [firefly-algorithm, bat-searching]
+docs: unique-algorithms/flower-pollination
+status: working

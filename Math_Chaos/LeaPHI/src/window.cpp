@@ -1,7 +1,7 @@
 #include "window.hpp"
 
 #include <assert.h>
-#include <sstream>
+#include <cstdio>
 #include <stdexcept>
 
 #include "icu.hpp"
@@ -12,15 +12,13 @@
 #define N_SAMPLES 1
 #define V_SYNC_FLAG true
 
-void error_callback(int error, const char* description) {
-    std::stringstream ss;
-    ss << "glfw_error_callback(): " << description;
-    throw std::runtime_error(ss.str());
+// Called from C code inside GLFW, so it must not throw: log the error. Failures
+// that matter (glfwInit, glfwCreateWindow) are reported by their return values.
+static void error_callback(int error, const char* description) {
+    std::fprintf(stderr, "GLFW error %d: %s\n", error, description);
 }
 
-void set_callbacks(GLFWwindow* win) {
-    glfwSetErrorCallback(error_callback);
-
+static void set_callbacks(GLFWwindow* win) {
     glfwSetWindowSizeCallback(win, icu_window_size);
     glfwSetKeyCallback(win, icu_key);
     glfwSetMouseButtonCallback(win, icu_mouse_button);
@@ -33,6 +31,7 @@ void set_callbacks(GLFWwindow* win) {
 int Window::m_n_windows = 0;
 
 Window::Window(const char* title, unsigned width, unsigned height) {
+    glfwSetErrorCallback(error_callback);
     if (m_n_windows == 0 && glfwInit() == GLFW_FALSE) {
         throw std::runtime_error("Window() error - glfwInit() failed");
     }
@@ -55,7 +54,6 @@ Window::Window(const char* title, unsigned width, unsigned height) {
     set_callbacks(m_window);
     this->set_vsync(V_SYNC_FLAG);
 
-    assert(glfwGetError(NULL) == GLFW_NO_ERROR);
     m_last_update_time = glfwGetTime();
     m_n_windows++;
 }

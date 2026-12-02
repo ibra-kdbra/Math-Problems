@@ -1,0 +1,205 @@
+---
+/**
+ * /graph/: the interactive knowledge graph. The layout is computed at build time (clustered d3-force,
+ * src/lib/graph-layout.ts) so the first frame is stable; the React island src/islands/graph/ draws it on a
+ * canvas with a live simulation, search, filters, a side panel and a minimap. The list view below exposes the
+ * same nodes and links to keyboard and screen-reader users and works without JavaScript.
+ */
+import SiteFooter from '../components/shell/SiteFooter.astro';
+import SiteHeader from '../components/shell/SiteHeader.astro';
+import { t } from '../i18n/ui';
+import { getKnowledge } from '../lib/knowledge';
+import { fullGraphLayout, NODE_RADIUS } from '../lib/graph-layout';
+import GraphExplorer from '../islands/graph/GraphExplorer';
+import BaseLayout from '../layouts/BaseLayout.astro';
+
+const k = await getKnowledge();
+const laid = fullGraphLayout(k);
+const index = new Map(laid.map((n, i) => [n.id, i]));
+const data = {
+  nodes: laid.map((n) => ({
+    id: n.id,
+    type: n.type,
+    label: n.label,
+    url: n.url,
+    domain: n.type === 'domain' ? n.id.slice(7) : (n.domain ?? ''),
+    hue: n.hue,
+    x: n.x,
+    y: n.y,
+    ax: n.ax ?? 0,
+    ay: n.ay ?? 0,
+    r: Math.round(NODE_RADIUS[n.type](n.degree) * 10) / 10,
+    degree: n.degree,
+    summary: n.summary ?? '',
+    languages: n.languages ?? [],
+    broken: n.status === 'broken',
+  })),
+  edges: k.graph.edges.map((e) => ({ s: index.get(e.source)!, t: index.get(e.target)!, type: e.type })),
+  domains: k.domains.map((d) => ({ id: d.id, name: d.name, hue: d.hue, projects: d.projects.length, concepts: d.concepts.length })),
+};
+const labels = {
+  title: t('graph.title'),
+  description: t('graph.description'),
+  stats: t('graph.stats', { nodes: laid.length, edges: k.graph.edges.length }),
+  search: t('graph.search'),
+  searchPlaceholder: t('graph.searchPlaceholder'),
+  noMatch: t('graph.noMatch'),
+  filters: t('graph.filters'),
+  types: t('graph.types'),
+  domains: t('graph.domains'),
+  all: t('graph.all'),
+  none: t('graph.none'),
+  typeProject: t('graph.type.project'),
+  typeConcept: t('graph.type.concept'),
+  typeDomain: t('graph.type.domain'),
+  typeOneProject: t('graph.typeOne.project'),
+  typeOneConcept: t('graph.typeOne.concept'),
+  typeOneDomain: t('graph.typeOne.domain'),
+  open: t('graph.open'),
+  zoomIn: t('graph.zoomIn'),
+  zoomOut: t('graph.zoomOut'),
+  reset: t('graph.reset'),
+  canvasLabel: t('graph.canvasLabel'),
+  listView: t('graph.listView'),
+  legend: t('graph.legend'),
+  edgeUses: t('graph.edge.uses'),
+  edgeRelated: t('graph.edge.related'),
+  edgeBroader: t('graph.edge.broader'),
+  edgeInDomain: t('graph.edge.in-domain'),
+};
+const byId = new Map(laid.map((n) => [n.id, n]));
+const edgeLabel = (type: string) => t(`graph.edge.${type}` as 'graph.edge.uses');
+const neighboursOf = (id: string) =>
+  k.graph.edges
+    .filter((e) => e.source === id || e.target === id)
+    .map((e) => ({ other: byId.get(e.source === id ? e.target : e.source)!, type: e.type, outgoing: e.source === id }));
+---
+
+<BaseLayout title={t('graph.title')} description={t('graph.description')} ogType="website" bodyClass="graph-body">
+  <SiteHeader />
+  <main id="main" class="graph-page" tabindex="-1">
+    <GraphExplorer client:load data={data} labels={labels} />
+
+    <section class="graph-list" id="graph-list" aria-labelledby="graph-list-title" tabindex="-1">
+      <h2 id="graph-list-title">{t('graph.listView')}</h2>
+      <p>{t('graph.listHint')}</p>
+      {
+        k.domains.map((d) => {
+          const members = [byId.get(`domain:${d.id}`)!, ...d.concepts.map((c) => byId.get(`concept:${c.id}`)!), ...d.projects.map((p) => byId.get(`project:${p.id}`)!)];
+          return (
+            <details class="graph-list__domain" style={`--hue: var(--domain-${d.hue})`}>
+              <summary>
+                <span class="dot" style="--dot-color: var(--hue)" aria-hidden="true" />
+                <h3>{d.name}</h3>
+                <span class="graph-list__count">{members.length}</span>
+              </summary>
+              <ul>
+                {members.map((n) => (
+                  <li id={`list-${n.id.replace(':', '-')}`}>
+                    <a href={n.url}>{n.label}</a> <span class="graph-list__type">{n.type}</span>
+                    <a class="graph-list__focus" href={`/graph/?focus=${encodeURIComponent(n.id)}`} aria-label={`in graph: ${n.label}`}>in graph</a>
+                    <ul class="graph-list__links">
+                      {neighboursOf(n.id).map(({ other, type, outgoing }) => (
+                        <li>
+                          {outgoing ? edgeLabel(type) : `${edgeLabel(type)} ←`} <a href={other.url}>{other.label}</a>
+                        </li>
+                      ))}
+                    </ul>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          );
+        })
+      }
+    </section>
+  </main>
+  <SiteFooter />
+</BaseLayout>
+
+<style>
+  .graph-page {
+    outline: none;
+  }
+
+  .graph-list:focus {
+    outline: none;
+  }
+
+  .graph-list {
+    max-inline-size: 60rem;
+    margin-inline: auto;
+    padding: var(--space-12) var(--gutter) var(--space-16);
+    font-family: var(--font-sans);
+  }
+
+  .graph-list > h2 {
+    color: var(--color-heading);
+    font-family: var(--font-serif);
+    font-size: var(--text-2xl);
+    font-weight: 620;
+  }
+
+  .graph-list > p {
+    margin-block: var(--space-2) var(--space-6);
+    color: var(--color-fg-muted);
+  }
+
+  .graph-list__domain {
+    border-block-start: 1px solid var(--color-border);
+  }
+
+  .graph-list__domain summary {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding-block: var(--space-3);
+    cursor: pointer;
+  }
+
+  .graph-list__domain h3 {
+    display: inline;
+    color: var(--color-heading);
+    font-family: var(--font-serif);
+    font-size: var(--text-lg);
+    font-weight: 620;
+  }
+
+  .graph-list__count {
+    margin-inline-start: auto;
+    color: var(--color-fg-muted);
+    font-size: var(--text-xs);
+  }
+
+  .graph-list__domain > ul {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+    gap: var(--space-4);
+    margin: 0 0 var(--space-6);
+    padding: 0;
+    list-style: none;
+    font-size: var(--text-sm);
+  }
+
+  .graph-list__type {
+    color: var(--color-fg-muted);
+    font-size: var(--text-2xs);
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-wide);
+  }
+
+  .graph-list__focus {
+    margin-inline-start: var(--space-1-5);
+    font-size: var(--text-2xs);
+    font-weight: 600;
+  }
+
+  .graph-list__links {
+    margin: var(--space-1) 0 0;
+    padding-inline-start: var(--space-3);
+    border-inline-start: 2px solid color-mix(in srgb, var(--hue) 40%, var(--color-border));
+    color: var(--color-fg-muted);
+    font-size: var(--text-xs);
+    list-style: none;
+  }
+</style>

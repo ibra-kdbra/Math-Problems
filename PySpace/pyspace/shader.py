@@ -1,128 +1,59 @@
-import os
-from ctypes import *
+"""``Shader``: a scene and a camera compiled to an OpenGL program, with settable live parameters.
 
-from OpenGL.GL import *
+::
 
-from . import camera
-from .util import _PYSPACE_GLOBAL_VARS, to_str, to_vec3
+    shader = Shader(scene, camera)       # camera: a Camera, RenderOptions or None
+    program = shader.compile()           # needs a current OpenGL context
+    shader.set("0", 1.5)                 # a live parameter (any number given as a string)
+    shader.draw((640, 480), pose)        # one frame; pose: see pyspace.flight
+
+``Shader.source`` gives the GLSL text without needing a context.
+"""
+
+from __future__ import annotations
+
+import numpy as np
+
+from .camera import Camera
+from .options import RenderOptions
+from .renderer import Renderer
+from .scene import Object
 
 
 class Shader:
-    def __init__(self, obj):
-        self.obj = obj
-        self.keys = {}
+    def __init__(self, scene: Object, camera: Camera | RenderOptions | None = None):
+        if isinstance(camera, Camera):
+            options = camera.to_options()
+        else:
+            options = camera or RenderOptions()
+        self.renderer = Renderer(scene, options)
+        self.values: dict[str, float] = {name: 0.0 for name in sorted(scene.live_names())}
 
-    def set(self, key, val):
-        if key in _PYSPACE_GLOBAL_VARS:
-            cur_val = _PYSPACE_GLOBAL_VARS[key]
-            if type(val) is float and type(cur_val) is not float:
-                val = to_vec3(val)
-        _PYSPACE_GLOBAL_VARS[key] = val
-        if key in self.keys:
-            key_id = self.keys[key]
-            if type(val) is float:
-                glUniform1f(key_id, val)
-            else:
-                glUniform3fv(key_id, 1, val)
+    @property
+    def options(self) -> RenderOptions:
+        return self.renderer.options
 
-    def get(self, key):
-        if key in _PYSPACE_GLOBAL_VARS:
-            return _PYSPACE_GLOBAL_VARS[key]
-        return None
+    @property
+    def live_names(self) -> list[str]:
+        """The live parameters of the scene, sorted."""
+        return list(self.values)
 
-    def compile(self, cam):
-        # Open the shader source
-        vert_dir = os.path.join(os.path.dirname(__file__), "vert.glsl")
-        frag_dir = os.path.join(os.path.dirname(__file__), "frag.glsl")
-        v_shader = open(vert_dir).read()
-        f_shader = open(frag_dir).read()
+    def source(self) -> str:
+        """The complete fragment shader (no OpenGL context needed)."""
+        from .compiler import fragment_shader
 
-        # Create code for all defines
-        define_code = ""
-        for k in cam.params:
-            param = to_str(cam.params[k])
-            define_code += "#define " + k + " " + param + "\n"
-        define_code += "#define DE de_" + self.obj.name + "\n"
-        define_code += "#define COL col_" + self.obj.name + "\n"
-        split_ix = f_shader.index("// [/pydefine]")
-        f_shader = f_shader[:split_ix] + define_code + f_shader[split_ix:]
+        return fragment_shader(self.renderer.scene, self.renderer.options)[0]
 
-        # Create code for all keys
-        var_code = ""
-        for k in _PYSPACE_GLOBAL_VARS:
-            typ = "float" if type(_PYSPACE_GLOBAL_VARS[k]) is float else "vec3"
-            var_code += "uniform " + typ + " _" + k + ";\n"
+    def compile(self) -> int:
+        """Compile and link the program (again after changing ``options``); returns its id."""
+        return self.renderer.build()
 
-        split_ix = f_shader.index("// [/pyvars]")
-        f_shader = f_shader[:split_ix] + var_code + f_shader[split_ix:]
+    def set(self, name: str, value: float) -> None:
+        """Set the value of a live parameter; it is uploaded with the next ``draw``."""
+        if name not in self.values:
+            known = ", ".join(map(repr, self.values)) or "none"
+            raise KeyError(f"the scene has no live parameter {name!r} (it has: {known})")
+        self.values[name] = float(value)
 
-        # Create code for all pyspace
-        nested_refs = {}
-        space_code = self.obj.compiled(nested_refs)
-
-        # Also add forward declarations
-        forwared_decl_code = ""
-        for k in nested_refs:
-            forwared_decl_code += nested_refs[k].forwared_decl()
-        space_code = forwared_decl_code + space_code
-
-        split_ix = f_shader.index("// [/pyspace]")
-        f_shader = f_shader[:split_ix] + space_code + f_shader[split_ix:]
-
-        # Debugging the shader
-        # open('frag_gen.glsl', 'w').write(f_shader)
-
-        # Compile program
-        program = self.compile_program(v_shader, f_shader)
-
-        # Get variable ids for each uniform
-        for k in _PYSPACE_GLOBAL_VARS:
-            self.keys[k] = glGetUniformLocation(program, "_" + k)
-
-        # Return the program
-        return program
-
-    def compile_shader(self, source, shader_type):
-        shader = glCreateShader(shader_type)
-        glShaderSource(shader, source)
-        glCompileShader(shader)
-
-        status = c_int()
-        glGetShaderiv(shader, GL_COMPILE_STATUS, byref(status))
-        if not status.value:
-            self.print_log(shader)
-            glDeleteShader(shader)
-            raise ValueError("Shader compilation failed")
-        return shader
-
-    def compile_program(self, vertex_source, fragment_source):
-        vertex_shader = None
-        fragment_shader = None
-        program = glCreateProgram()
-
-        if vertex_source:
-            print("Compiling Vertex Shader...")
-            vertex_shader = self.compile_shader(vertex_source, GL_VERTEX_SHADER)
-            glAttachShader(program, vertex_shader)
-        if fragment_source:
-            print("Compiling Fragment Shader...")
-            fragment_shader = self.compile_shader(fragment_source, GL_FRAGMENT_SHADER)
-            glAttachShader(program, fragment_shader)
-
-        glBindAttribLocation(program, 0, "vPosition")
-        glLinkProgram(program)
-
-        if vertex_shader:
-            glDeleteShader(vertex_shader)
-        if fragment_shader:
-            glDeleteShader(fragment_shader)
-
-        return program
-
-    def print_log(self, shader):
-        length = c_int()
-        glGetShaderiv(shader, GL_INFO_LOG_LENGTH, byref(length))
-
-        if length.value > 0:
-            log = create_string_buffer(length.value)
-            print(glGetShaderInfoLog(shader))
+    def draw(self, size: tuple[int, int], pose: np.ndarray, previous: np.ndarray | None = None) -> None:
+        self.renderer.draw(size, pose, self.values, previous)

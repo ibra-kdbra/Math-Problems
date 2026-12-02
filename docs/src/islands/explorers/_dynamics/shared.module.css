@@ -1,0 +1,179 @@
+/* Styles shared by the dynamics explorers (inside the workbench frame). Tokens only. */
+
+/*
+ * A stage that is always dark: particle and glow pictures are drawn additively on a night plate, in
+ * both themes. `color-scheme: dark` makes light-dark() tokens (the stage colours) resolve to their
+ * dark values inside this box, and useThemeColors(spec, stageRef) reads them from here.
+ */
+.plate {
+  color-scheme: dark;
+}
+
+/* Touch behaviour comes from <Stage touch="...">; no touch-action here. */
+.canvas {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  outline-offset: -3px;
+}
+
+.grab {
+  cursor: grab;
+}
+
+.grab:active {
+  cursor: grabbing;
+}
+
+.crosshair {
+  cursor: crosshair;
+}
+
+/* ---- Panel pieces ------------------------------------------------------------------------------ */
+/* The view switch at the very top of a panel, where the preset chips normally start. */
+.switcher {
+  padding-block: var(--space-3) var(--space-1);
+}
+
+.field {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.fieldLabel {
+  color: var(--color-fg);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.textInput {
+  inline-size: 100%;
+  min-block-size: 2.5rem;
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+  color: var(--color-fg);
+  font-family: var(--font-mono);
+  font-size: var(--text-base);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.textInput:focus-visible {
+  border-color: var(--color-accent);
+  background: var(--color-surface);
+}
+
+.textInput[aria-invalid='true'] {
+  border-color: var(--color-danger);
+}
+
+p.error {
+  margin: 0;
+  color: var(--color-danger);
+  font-size: var(--text-xs);
+  line-height: var(--leading-snug);
+}
+
+p.hintText {
+  margin: 0;
+  color: var(--color-fg-muted);
+  font-size: var(--text-xs);
+  line-height: var(--leading-snug);
+}
+
+/* A one-line status under a group of buttons; empty most of the time. */
+p.note {
+  min-block-size: 1.2em;
+  margin: 0;
+  color: var(--color-fg-muted);
+  font-size: var(--text-xs);
+  line-height: var(--leading-snug);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 2.5rem;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-full);
+  background: var(--color-surface);
+  color: var(--color-fg);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.chip:hover {
+  border-color: var(--color-accent-border);
+  background: var(--color-accent-soft);
+}
+
+.chip[aria-pressed='true'] {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+  color: var(--color-accent-strong);
+}
+
+.fallbackSvg {
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+/* A chart in the "Values" section: a caption and a plot, no box. */
+.chartBlock {
+  display: grid;
+  gap: var(--space-1);
+  margin: var(--space-3) 0 0;
+}
+
+.chartTitle {
+  margin: 0;
+  color: var(--color-fg-muted);
+  font-size: var(--text-xs);
+  line-height: var(--leading-snug);
+}
+
+.chartCanvas {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+/* Formulas in the "Model" section. */
+.formulaRow {
+  min-inline-size: 0;
+  overflow-x: auto;
+  padding-block: var(--space-1);
+}
+
+.formulaRow :global(.katex-display) {
+  margin: 0;
+  text-align: start;
+}
+
+p.formulaCaption {
+  margin: 0;
+  color: var(--color-fg-muted);
+  font-size: var(--text-sm);
+}
+
+/* A strip of colour in the panel (a palette ramp). */
+.ramp {
+  block-size: 0.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}

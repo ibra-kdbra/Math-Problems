@@ -1,10 +1,9 @@
 ---
 title: Chaos Patterns
-description: A collection of fractals and patterns generated through chaotic iterations.
+description: Five small C++ programs that draw a fern, three fractals and a strange attractor from simple iterated maps.
 ---
 
-import { Aside, Steps, Badge, Card, CardGrid } from '@astrojs/starlight/components'
-import { GroupName, TextBlock, Math } from '../../../components/components'
+import { GroupName, TextBlock } from '../../../components/components'
 
 <div class="space-y-0">
 <GroupName>Math Chaos</GroupName>
@@ -12,75 +11,76 @@ import { GroupName, TextBlock, Math } from '../../../components/components'
 </div>
 
 <TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
-This collection explores various mathematical patterns that emerge from simple iterative processes and chaotic systems, ranging from biological-looking ferns to abstract fractal sets.
+Each program iterates one simple map and lets the picture emerge. Four write binary PPM images; the Tinkerbell map opens in an OpenGL window.
 </TextBlock>
 
-## Featured Patterns
+| Program | Method | Output |
+|---|---|---|
+| `barnsley-fern` | chaos game with four affine maps | `fern.ppm` |
+| `burning-ship` | escape time of a map with absolute values | `burning-ship.ppm` |
+| `mandelbrot-set` | escape time of $z^2 + c$ | `mandelbrot.ppm` |
+| `sierpinski-gasket` | chaos game, jump halfway to a random corner | `gasket.ppm` |
+| `tinkerbell-map` | orbit of a quadratic map of the plane | a window |
 
-<CardGrid>
-  <Card title="Barnsley Fern" icon="tree">
-    An Iterated Function System (IFS) fractal that closely resembles a natural fern, created using affine transformations.
-  </Card>
+## The mathematics
 
-  <Card title="Burning Ship Fractal" icon="star">
-    A fractal similar to the Mandelbrot set but generated with absolute values, resulting in a distinct "burning ship" appearance.
-  </Card>
+### Barnsley fern
 
-  <Card title="Sierpinski Gasket" icon="triangle">
-    A classic fractal based on a triangle with a recursive subdivision into smaller triangles.
-  </Card>
+Four affine maps, one picked at random for each point, build an organic shape from a few numbers.
 
-  <Card title="Tinkerbell Map" icon="random">
-    A discrete-time dynamical system that exhibits chaotic behavior and forms a unique attractor shape.
-  </Card>
-</CardGrid>
+| Map | Role | $(x, y) \mapsto$ | Chance |
+|---|---|---|---|
+| $f_1$ | stem | $(0,\; 0.16\,y)$ | 1 % |
+| $f_2$ | successively smaller leaflets | $(0.85x + 0.04y,\; -0.04x + 0.85y + 1.6)$ | 85 % |
+| $f_3$ | largest left leaflet | $(0.2x - 0.26y,\; 0.23x + 0.22y + 1.6)$ | 7 % |
+| $f_4$ | largest right leaflet | $(-0.15x + 0.28y,\; 0.26x + 0.24y + 0.44)$ | 7 % |
 
-## Deep Dive: Barnsley Fern
+The tip of the fern is the fixed point of $f_2$, about $(2.6556,\ 9.9585)$. The whole attractor lies in $[-2.1820,\ 2.6558] \times [0,\ 9.9983]$.
 
-The Barnsley fern is a classic example of how complex, organic-looking structures can be generated from just four simple linear equations.
+### Mandelbrot set
 
-### The Algorithm
-The fern is constructed using a **Chaos Game** approach with four different affine transformations ($f_1$ to $f_4$), each chosen with a specific probability:
+$$
+z_{n+1} = z_n^2 + c, \quad z_0 = 0
+$$
 
-1. **Stem generation ($f_1$)**: Maps a point to the Y-axis (1% probability).
-2. **Successive leaflets ($f_2$)**: Handles the main body of the fern (85% probability).
-3. **Left-hand leaflet ($f_3$)**: Creates the left branches (7% probability).
-4. **Right-hand leaflet ($f_4$)**: Creates the right branches (7% probability).
+A point is coloured by the number of steps before $|z| > 2$. Points still inside after the iteration limit (2048 by default) are taken to be in the set and drawn black. The set is symmetric about the real axis.
 
-### Implementation Snippet (C++)
-```cpp
-// Choose transformation based on random probability
-int p = rand() % 100;
-if (p == 1) {
-    a = f1(a); // Stem
-} else if (p < 86) {
-    a = f2(a); // Body
-} else if (p < 94) {
-    a = f3(a); // Left branch
-} else {
-    a = f4(a); // Right branch
-}
+### Burning Ship
+
+$$
+z_{n+1} = \bigl(|\operatorname{Re} z_n| + i\,|\operatorname{Im} z_n|\bigr)^2 + c
+$$
+
+Taking absolute values before squaring breaks the mirror symmetry: in the 800 × 800 image, 73 % of pixels differ from their reflection in the real axis. The "ship" sits near $c = -1.75 - 0.03i$. Escaped points use the smooth escape time $n + 1 - \log_2 \log |z_n|$; points that never escape are black.
+
+### Sierpinski gasket
+
+Start at a corner and repeatedly jump halfway to a random one of the three corners. The visited points converge onto the Sierpinski triangle, the attractor of the three maps $p \mapsto (p + v_k)/2$.
+
+### Tinkerbell map
+
+$$
+\begin{aligned}
+x_{n+1} &= x_n^2 - y_n^2 + a\,x_n + b\,y_n \\
+y_{n+1} &= 2 x_n y_n + c\,x_n + d\,y_n
+\end{aligned}
+$$
+
+The program uses $a = 0.9$, $b = -0.6013$, $c = 2.0$, $d = 0.5$ and plots 100 000 points of the orbit of $(-0.72, -0.64)$, coloured from red to blue. The view fits the whole attractor; drag to pan and scroll to zoom.
+
+## Build and run
+
+```bash
+cd Math_Chaos/Chaos_Patterns
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build
+ctest --test-dir build
+./build/barnsley-fern --size 10000 --iterations 500000000
+./build/tinkerbell-map     # needs libglfw3-dev
 ```
 
-## Other Patterns
+Each image program accepts `--size`, `--iterations` and `--out` (the two chaos games also `--seed`), and `--help` lists them. With the defaults each finishes in under a second; raise `--iterations` for a sharper chaos game or a deeper escape-time image. Without GLFW the four image programs still build.
 
-### Burning Ship Fractal
-Generated by the iteration:
+## References
 
-<Math displayMode={true} formula={`z_{n+1} = (|\\text{Re}(z_n)| + i|\\text{Im}(z_n)|)^2 + c`} />
-
-This variation of the Mandelbrot set calculation creates a striking symmetry along the real axis.
-
-### Tinkerbell Map
-A chaotic map defined by the following equations:
-
-<Math displayMode={true} formula={`\\begin{align} x_{n+1} &= x_n^2 - y_n^2 + a \\cdot x_n + b \\cdot y_n \\\\ y_{n+1} &= 2 x_n y_n + c \\cdot x_n + d \\cdot y_n \\end{align}`} />
-Common parameters used are $a=0.9, b=-0.6013, c=2.0, d=0.5$.
-
-<Aside type="tip">
-Generating these patterns often requires millions of iterations. Using high-performance languages like C++ allows for the generation of extremely high-resolution fractal images in a reasonable timeframe.
-</Aside>
-
-<Aside type="note">
-Explore the source and different patterns at [Math_Chaos/Chaos_Patterns](https://github.com/ibra-kdbra/Math-Problems/tree/main/Math_Chaos/Chaos_Patterns).
-</Aside>
+- M. F. Barnsley, *Fractals Everywhere*, Academic Press, 1988: iterated function systems and the chaos game.

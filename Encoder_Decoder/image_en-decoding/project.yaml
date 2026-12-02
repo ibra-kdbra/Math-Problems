@@ -1,0 +1,23 @@
+# Project manifest: read by CI, the docs site and the knowledge graph.
+# Schema: schemas/project.schema.json  ·  Concepts: knowledge/concepts.yaml
+schema: 1
+id: jpeg-codec
+name: JPEG Encoder and Decoder
+summary: A dependency-free C++17 JPEG codec - a baseline, extended and progressive Huffman JPEG decoder that writes
+  BMP and a baseline JFIF encoder that reads 24-bit BMP - implementing the DCT, quantisation, Huffman coding and YCbCr.
+domain: signals-coding
+languages: [C++]
+build:
+  system: make
+  commands: [make, python3 -m venv .venv, .venv/bin/pip install -r requirements.txt]
+  requires:
+    # Only for `make test` and `make demo`; the codec itself needs nothing but a C++17 compiler.
+    pip: [Pillow==13.0.0, pytest==9.2.0]
+run: {command: make demo, gui: false, headless: make demo}
+test: {command: make test}
+license: MIT
+upstream: null
+concepts: [discrete-cosine-transform, huffman-coding, lossy-compression, colour-spaces]
+related: [dnslib]
+docs: encoder-decoder/img-encoding
+status: working

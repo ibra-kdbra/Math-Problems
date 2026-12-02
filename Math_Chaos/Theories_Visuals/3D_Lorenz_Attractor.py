@@ -1,10 +1,15 @@
+"""Lorenz attractor three ways: scipy odeint, forward Euler and scipy solve_ivp (RK45).
+
+Usage: python 3D_Lorenz_Attractor.py [--save [PATH]]   (parameters are in parameters.py)
+"""
+
 import matplotlib.pyplot as plt
 import numpy as np
-from matplotlib import cm
 from matplotlib.collections import LineCollection
-from mpl_toolkits.mplot3d import Axes3D
-from parameters import beta, rho, sigma
 from scipy.integrate import odeint, solve_ivp
+
+from chaos import euler, lorenz_rhs, parse_args, show_or_save
+from parameters import beta, rho, sigma
 
 
 def gradient_line3d(ax, xs, ys, zs, cmap, alpha=1, linewidth=1):
@@ -30,25 +35,17 @@ def gradient_line3d(ax, xs, ys, zs, cmap, alpha=1, linewidth=1):
     return lc
 
 
-def main(inputs):
-    s = inputs["s"]
-    r = inputs["r"]
-    b = inputs["b"]
-
-    # Lorenz derivatives for odeint
-    def lorenz_deriv(X, t0, s=s, r=r, b=b):
-        x, y, z = X
-        return [s * (y - x), x * (r - z) - y, x * y - b * z]
-
+def make_figure(s, r, b):
+    """Integrate the Lorenz system with three methods and return the figure."""
+    # First subplot: scipy odeint (LSODA); odeint wants f(y, t, ...)
     t = np.linspace(0, 100, 10000)
-    positions1 = odeint(lorenz_deriv, [1.0, 1.0, 1.0], t)
-    positions2 = odeint(lorenz_deriv, [1.0, 1.0, -1.0], t)
+    positions1 = odeint(lorenz_rhs, [1.0, 1.0, 1.0], t, args=(s, r, b), tfirst=True)
+    positions2 = odeint(lorenz_rhs, [1.0, 1.0, -1.0], t, args=(s, r, b), tfirst=True)
 
     # Create a figure with 3 subplots
     fig = plt.figure(figsize=[18, 6])
     fig.suptitle("3D Lorenz Attractor", fontsize=16)
 
-    # First subplot (using odeint)
     ax1 = fig.add_subplot(131, projection="3d")
     ax1.set_xlabel("X Axis")
     ax1.set_ylabel("Y Axis")
@@ -74,39 +71,17 @@ def main(inputs):
         linewidth=1,
     )
 
-    # Second subplot (from the simple method)
+    # Second subplot: forward Euler with dt = 0.01
     ax2 = fig.add_subplot(132, projection="3d")
-    dt = 0.01
-    diffcoord = 10000
-    xs = np.empty(diffcoord + 1)
-    ys = np.empty(diffcoord + 1)
-    zs = np.empty(diffcoord + 1)
-    xs[0], ys[0], zs[0] = (0.0, 1.0, 1.05)
-    for i in range(diffcoord):
-        x_coordinate, y_coordinate, z_coordinate = (
-            s * (ys[i] - xs[i]),
-            r * xs[i] - ys[i] - xs[i] * zs[i],
-            xs[i] * ys[i] - b * zs[i],
-        )
-        xs[i + 1] = xs[i] + (x_coordinate * dt)
-        ys[i + 1] = ys[i] + (y_coordinate * dt)
-        zs[i + 1] = zs[i] + (z_coordinate * dt)
+    xs, ys, zs = euler(lorenz_rhs, (0.0, 1.0, 1.05), 0.01, 10000, args=(s, r, b)).T
     ax2.plot(xs, ys, zs, color="dodgerblue", lw=0.5)
     ax2.set_xlabel("X Axis")
     ax2.set_ylabel("Y Axis")
     ax2.set_zlabel("Z Axis")
 
-    # Third subplot (new code)
+    # Third subplot: scipy solve_ivp (RK45) with dense output
     ax3 = fig.add_subplot(133, projection="3d")
-
-    def lor(t, X, si, be, rh):
-        u, v, w = X
-        up = -s * (u - v)
-        vp = r * u - v - u * w
-        wp = -b * w + u * v
-        return up, vp, wp
-
-    soln = solve_ivp(lor, (0, 100), (0, 1, 1.05), args=(s, b, r), dense_output=True)
+    soln = solve_ivp(lorenz_rhs, (0, 100), (0, 1, 1.05), args=(s, r, b), dense_output=True)
     t_new = np.linspace(0, 100, 10000)
     x, y, z = soln.sol(t_new)
     se = 10
@@ -126,16 +101,14 @@ def main(inputs):
     # ! Uncomment if you wish to adjust the spacing between subplots
     # plt.subplots_adjust(hspace=0.05, wspace=0.05)  # hspace adjusts height, wspace adjusts width
 
-    plt.tight_layout()
-
-    fig.savefig("./assets/3d_lorenz.png")
-    # plt.show()
+    fig.tight_layout()
+    return fig
 
 
-# Inputs from parameters.py file
-inputs = {
-    "s": sigma,  # Sigma value for Lorenz system
-    "r": rho,  # Rho value for Lorenz system
-    "b": beta,  # Beta value for Lorenz system
-}
-main(inputs)
+def main(argv=None):
+    args = parse_args(__doc__.splitlines()[0], "3d_lorenz.png", argv)
+    show_or_save(make_figure(sigma, rho, beta), args.save)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,54 @@
+---
+/**
+ * Tabs. Panels are <TabItem label="...">; the tab list is built by src/scripts/tabs.ts. Without
+ * JavaScript every panel is shown with its label as a heading.
+ */
+---
+
+<div class="tabs" data-tabs>
+  <div class="tabs__list" role="tablist" hidden></div>
+  <slot />
+</div>
+
+<style>
+  .tabs {
+    margin-block: var(--space-6);
+  }
+
+  .tabs__list {
+    display: flex;
+    gap: var(--space-1);
+    overflow-x: auto;
+    border-block-end: 1px solid var(--color-border);
+  }
+
+  .tabs__list :global(button) {
+    padding: var(--space-2) var(--space-4);
+    border: 0;
+    border-block-end: 2px solid transparent;
+    background: none;
+    color: var(--color-fg-muted);
+    font-family: var(--font-sans);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .tabs__list :global(button[aria-selected='true']) {
+    border-block-end-color: var(--color-accent);
+    color: var(--color-accent-strong);
+  }
+
+  .tabs :global([data-tab-panel]) {
+    padding-block-start: var(--space-4);
+  }
+
+  .tabs:not([data-ready]) :global([data-tab-panel])::before {
+    content: attr(data-label);
+    display: block;
+    margin-block-end: var(--space-2);
+    font-family: var(--font-sans);
+    font-size: var(--text-sm);
+    font-weight: 700;
+  }
+</style>

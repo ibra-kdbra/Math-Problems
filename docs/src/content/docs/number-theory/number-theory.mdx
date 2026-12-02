@@ -1,63 +1,96 @@
 ---
 title: Number Theory
-description: Comprehensive collection of number theory algorithms and mathematical problem solutions.
+description: A Qt 6 / QML application that runs number theory algorithms step by step, and 23 standalone C++ algorithm and competitive-programming programs.
 ---
 
-import { GroupName, TextBlock, Math } from '../../../components/components'
+import { GroupName, TextBlock, Steps } from '../../../components/components'
 
 <div class="space-y-0">
 <GroupName>Number Theory</GroupName>
-# Number Theory
+# Number Theory Explorer
 </div>
 
 <TextBlock size="lg" maxWidth="3xl" weight="medium" isProse invertInDark>
-This section contains fundamental number theory algorithms and mathematical problem solutions. Number theory is a branch of pure mathematics devoted primarily to the study of integers and integer-valued functions.
+A Qt 6 / QML application that runs eleven classic number theory algorithms and shows how each result is reached, next to 23 standalone C++ programs (textbook algorithms and competitive-programming solutions), each checked against sample input and output.
 </TextBlock>
 
-## Mathematical Foundations
+![Number Theory Explorer showing the steps of the extended Euclidean algorithm for 99 and 78](/imgs/number_theory/number_theory.png)
 
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-Number theory encompasses various fundamental concepts including prime numbers, divisibility, modular arithmetic, and Diophantine equations. These concepts form the theoretical foundation for modern cryptography and computational number theory.
-</TextBlock>
+## The application
 
-### Core Areas Covered
+Pick an algorithm, type the inputs (or press *Try Example*) and press *Compute*; the result has tabs for steps, explanation and visualization. Inputs are signed 64-bit integers; invalid inputs are reported, never defaulted, and results that overflow 64 bits are errors. Results export as PDF, Markdown or JSON.
 
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-- **Prime Number Theory**: Algorithms for prime testing, factorization, and generation
-- **Modular Arithmetic**: Congruence relations, Chinese Remainder Theorem applications
-- **Diophantine Equations**: Integer solutions to polynomial equations
-- **Arithmetic Functions**: Properties of functions defined on integers
-- **Cryptographic Applications**: Number theory in modern cryptography
-</TextBlock>
+| Algorithm | Method and cost |
+|---|---|
+| GCD, extended GCD | Euclid, O(log min(a, b)); Bézout coefficients |
+| Modular inverse | the Bézout coefficient of a, reduced into [0, m) |
+| Modular exponentiation | square-and-multiply, O(log e) |
+| Primality test | trial division by 2, 3 and 6k ± 1 up to √n |
+| Prime sieve | Eratosthenes up to at most 10^7, O(n log log n) |
+| Euler's totient, divisor function | factorisation, O(√n) |
+| Matrix exponentiation | recurrence with up to 10 terms, companion matrix, O(k³ log n) |
+| Cube-free check | whether a cube k³ > 1 divides n |
+| LCM sum | sum of lcm(i, n), i = 1 … n, O(√n) |
 
-## Algorithmic Implementations
+## The mathematics
 
-<TextBlock size="lg" maxWidth="3xl" weight="medium" isProse invertInDark>
-The implementations in this directory demonstrate efficient computational approaches to classic number theory problems, with emphasis on algorithmic optimization and mathematical rigor.
-</TextBlock>
+**Euclid and Bézout.** Since $\gcd(a, b) = \gcd(b, a \bmod b)$, the extended algorithm gives
 
-### Computational Complexity
+$$
+ax + by = \gcd(a, b) \quad \text{for some integers } x, y,
+$$
 
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-Many number theory algorithms have unique computational characteristics:
-- **Deterministic vs. Probabilistic**: Trade-offs between certainty and efficiency
-- **Time Complexity**: From polynomial-time to exponential-time algorithms
-- **Space Complexity**: Memory requirements for large-scale computations
-- **Parallelization**: Opportunities for distributed computing approaches
-</TextBlock>
+and when $\gcd(a, m) = 1$, $x$ is the inverse of $a$ modulo $m$.
 
-## Applications
+**Fermat and Euler.** For prime $p \nmid a$, $a^{-1} \equiv a^{p-2} \pmod p$. In general
 
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-Number theory finds extensive applications in:
-- **Cryptography**: RSA, elliptic curve cryptography, digital signatures
-- **Computer Science**: Hash functions, random number generation, error detection
-- **Coding Theory**: Error-correcting codes, data compression
-- **Algorithm Design**: Primality testing, integer factorization
-</TextBlock>
+$$
+a^{\varphi(m)} \equiv 1 \pmod m, \qquad \varphi(n) = n \prod_{p \mid n} \left(1 - \frac{1}{p}\right).
+$$
 
-## Implementation Notes
+**Divisors.** If $n = p_1^{e_1} \cdots p_r^{e_r}$, a divisor chooses each exponent independently, so $d(n) = (e_1 + 1) \cdots (e_r + 1)$.
 
-<TextBlock size="sm" maxWidth="lg" isProse invertInDark>
-All implementations follow mathematical best practices and include comprehensive testing for numerical accuracy and performance optimization.
-</TextBlock>
+**LCM sum.** Grouping $i$ by $\gcd(i, n)$ gives
+
+$$
+\sum_{i=1}^{n} \operatorname{lcm}(i, n) = \frac{n}{2}\left(1 + \sum_{d \mid n} d\,\varphi(d)\right).
+$$
+
+**Linear recurrences.** For $a(i) = c_1 a(i-1) + \dots + c_k a(i-k)$, the $k \times k$ companion matrix $T$ maps $(a(i-k+1), \dots, a(i))$ to the next window, so $a(n)$ is the last entry of $T^{\,n-k+1}\,(a(0), \dots, a(k-1))^{\mathsf T}$ by repeated squaring.
+
+## Run it
+
+<Steps>
+1. Install the build tools, Qt 6 and the QML modules the interface imports (Ubuntu 24.04):
+    ```bash
+    sudo apt install cmake ninja-build g++ qt6-base-dev qt6-declarative-dev \
+        qml6-module-qtqml qml6-module-qtqml-models qml6-module-qtqml-workerscript qml6-module-qtquick \
+        qml6-module-qtquick-templates qml6-module-qtquick-controls qml6-module-qtquick-layouts \
+        qml6-module-qtquick-window qml6-module-qtquick-dialogs qml6-module-qt-labs-folderlistmodel
+    ```
+
+2. Configure, build and run, in `Number_Theory/` (without a display, prefix the run with `xvfb-run -a`):
+    ```bash
+    cmake -S . -B build -G Ninja
+    cmake --build build
+    ./build/NumberTheoryGUI
+    ```
+
+3. Run the tests: the engine's QtTest suite and a sample-I/O test for every algorithm program.
+    ```bash
+    ctest --test-dir build --output-on-failure
+    ```
+</Steps>
+
+`./deploy.sh` builds a Release, runs the tests and writes a tarball to `build/dist/` (an AppImage too, with linuxdeploy).
+
+## The algorithm programs
+
+Each file in [`algorithms/`](https://github.com/ibra-kdbra/Math-Problems/tree/main/Number_Theory/algorithms) is one C++17 program reading standard input: Euclid and extended Euclid, modular inverses (extended Euclid or Fermat), modular exponentiation, trial-division, plain and segmented sieves, Euler's totient sieve, and Fibonacci and linear-recurrence matrix powers. The CMake project builds them with AddressSanitizer and UBSan and runs every `algorithms/tests/<program>.<case>.in` against its `.expected` output. They also build without Qt (`cmake -S algorithms -B build-algorithms`), or one at a time:
+
+```bash
+g++ -std=c++17 -O2 algorithms/problems/SPOJ_LcmSum.cpp -o lcmsum
+./lcmsum < algorithms/tests/SPOJ_LcmSum.sample.in
+```
+
+The eleven solutions in [`algorithms/problems/`](https://github.com/ibra-kdbra/Math-Problems/tree/main/Number_Theory/algorithms/problems) (SPOJ GCD2, GCDEX, NFACTOR, LCMSUM, PRIME1, CUBEFR, DIVFACT and four HackerEarth-style problems) each begin with the problem statement, input format and method.

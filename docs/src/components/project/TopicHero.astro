@@ -1,0 +1,85 @@
+---
+/**
+ * Hero of a concept or domain page: the page's only H1, a lead paragraph (the definition), a few figures in
+ * one line, and a slot for what belongs to the heading (a formula). No kicker, no wash: the breadcrumbs
+ * already say where the page sits and the sidebar marks the domain.
+ */
+interface Stat {
+  value: string | number;
+  label: string;
+}
+
+interface Props {
+  title: string;
+  lead: string;
+  stats?: Stat[];
+}
+
+const { title, lead, stats = [] } = Astro.props;
+---
+
+<header class="topic-hero">
+  <h1 class="topic-hero__title">{title}</h1>
+  <p class="lead topic-hero__lead">{lead}</p>
+  {
+    stats.length > 0 && (
+      <dl class="topic-hero__stats">
+        {stats.map((s) => (
+          <div>
+            <dd>{s.value}</dd>
+            <dt>{s.label}</dt>
+          </div>
+        ))}
+      </dl>
+    )
+  }
+  <slot />
+</header>
+
+<style>
+  .topic-hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
+    gap: var(--space-4);
+    margin-block-end: var(--space-section);
+  }
+
+  .topic-hero__title {
+    margin: 0;
+    color: var(--color-heading);
+    font-family: var(--font-serif);
+    font-size: var(--text-4xl);
+    font-weight: 650;
+    line-height: 1.1;
+    letter-spacing: var(--tracking-tight);
+    text-wrap: balance;
+  }
+
+  .topic-hero__lead {
+    margin: 0;
+  }
+
+  .topic-hero__stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-6);
+    margin: 0;
+    color: var(--color-fg-muted);
+    font-family: var(--font-sans);
+    font-size: var(--text-sm);
+  }
+
+  .topic-hero__stats div {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-1-5);
+  }
+
+  .topic-hero__stats dd {
+    margin: 0;
+    color: var(--color-heading);
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+  }
+</style>

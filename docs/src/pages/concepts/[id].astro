@@ -1,0 +1,178 @@
+---
+/**
+ * /concepts/<id>/: one page per concept (issue #387): its definition and defining formula, the projects that
+ * use it (with pictures: backlinks), related concepts (broader, narrower, used together, same domain) and a
+ * local graph.
+ */
+import type { GetStaticPaths } from 'astro';
+import { getCollection } from 'astro:content';
+import MathBlock from '../../components/Math.astro';
+import LocalGraph from '../../components/graph/LocalGraph.astro';
+import CardList from '../../components/project/CardList.astro';
+import ConceptLinks from '../../components/project/ConceptLinks.astro';
+import ProjectCard from '../../components/project/ProjectCard.astro';
+import TopicHero from '../../components/project/TopicHero.astro';
+import { SITE_NAME, SITE_URL } from '../../config';
+import { t } from '../../i18n/ui';
+import { hasExplorer } from '../../islands/registry';
+import { CONCEPT_FORMULAS } from '../../lib/concept-formulas';
+import { getKnowledge, type Concept } from '../../lib/knowledge';
+import DocsLayout from '../../layouts/DocsLayout.astro';
+
+export const getStaticPaths = (async () => {
+  const concepts = await getCollection('concepts');
+  return concepts.map((c) => ({ params: { id: c.id } }));
+}) satisfies GetStaticPaths;
+
+const k = await getKnowledge();
+const concept = k.conceptById.get(Astro.params.id!)!;
+const domain = k.domainById.get(concept.domain)!;
+const broader = concept.broader ? k.conceptById.get(concept.broader) : undefined;
+const narrower = concept.narrower.map((id) => k.conceptById.get(id)!);
+const projects = concept.usedBy.map((id) => k.projectById.get(id)!).sort((a, b) => a.name.localeCompare(b.name));
+const formula = CONCEPT_FORMULAS[concept.id];
+const runnable = projects.filter((p) => p.demo || hasExplorer(p.id)).length;
+
+// Concepts that appear in the same projects, most shared first.
+const shared = new Map<string, number>();
+for (const p of projects) for (const c of p.concepts) if (c !== concept.id) shared.set(c, (shared.get(c) ?? 0) + 1);
+
+interface Relation {
+  concept: Concept;
+  label: string;
+  detail?: string;
+}
+const related: Relation[] = [];
+const seen = new Set([concept.id]);
+const add = (c: Concept | undefined, label: string, detail?: string) => {
+  if (!c || seen.has(c.id)) return;
+  seen.add(c.id);
+  related.push({ concept: c, label, detail });
+};
+add(broader, t('concept.relation.broader'));
+for (const c of narrower) add(c, t('concept.relation.narrower'));
+[...shared.entries()]
+  .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+  .slice(0, 8)
+  .forEach(([id, n]) => add(k.conceptById.get(id), t('concept.relation.together'), t('concept.sharedProjects', { n })));
+domain.concepts.slice(0, 40).forEach((c) => related.length < 14 && add(c, t('concept.relation.sibling')));
+
+const headings = [
+  { depth: 2, slug: 'used-by', text: t('concept.usedBy') },
+  ...(related.length ? [{ depth: 2, slug: 'related', text: t('concept.related') }] : []),
+  { depth: 2, slug: 'neighbourhood', text: t('project.localGraph') },
+];
+
+const stats = [
+  { value: projects.length, label: t('concept.figure.projects') },
+  ...(narrower.length ? [{ value: narrower.length, label: t('concept.figure.narrower') }] : []),
+  ...(runnable ? [{ value: runnable, label: t('concept.figure.interactive') }] : []),
+];
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'DefinedTerm',
+  name: concept.name,
+  description: concept.summary,
+  url: new URL(concept.url, Astro.site ?? SITE_URL).href,
+  inDefinedTermSet: { '@type': 'DefinedTermSet', name: `${SITE_NAME} concepts`, url: new URL('/concepts/', Astro.site ?? SITE_URL).href },
+};
+---
+
+<DocsLayout
+  title={concept.name}
+  description={concept.summary}
+  headings={headings}
+  renderTitle={false}
+  crumbs={[{ label: t('concept.index.title'), href: '/concepts/' }, { label: domain.name, href: domain.url }, { label: concept.name }]}
+  filters={{ domain: domain.name, type: 'Concept' }}
+  jsonLd={jsonLd}
+  ogImage={`/og/concepts/${concept.id}.png`}
+  pageType="Concept"
+  hue={domain.hue}
+>
+  <TopicHero slot="lead" title={concept.name} lead={concept.summary} stats={stats}>
+    {
+      formula && (
+        <figure class="formula-card" aria-label={t('concept.formula')}>
+          <figcaption class="formula-card__label">{t('concept.formula')}</figcaption>
+          <div class="formula-card__tex"><MathBlock formula={formula.tex} displayMode /></div>
+          <p class="formula-card__note">{formula.note}</p>
+        </figure>
+      )
+    }
+  </TopicHero>
+
+  <h2 id="used-by">{t('concept.usedBy')}</h2>
+  {
+    projects.length ? (
+      <CardList>
+        {projects.map((p) => (
+          <li>
+            <ProjectCard project={p} />
+          </li>
+        ))}
+      </CardList>
+    ) : (
+      <p>{t('concept.notUsed')}</p>
+    )
+  }
+
+  {
+    related.length > 0 && (
+      <>
+        <h2 id="related">{t('concept.related')}</h2>
+        <ConceptLinks
+          class="related-concepts"
+          items={related.map((r) => ({
+            href: r.concept.url,
+            name: r.concept.name,
+            note: r.detail ? `${r.label} · ${r.detail}` : r.label,
+            summary: r.concept.summary,
+          }))}
+        />
+      </>
+    )
+  }
+
+  <h2 id="neighbourhood">{t('project.localGraph')}</h2>
+  <LocalGraph focus={`concept:${concept.id}`} depth={2} />
+</DocsLayout>
+
+<style>
+  /* The defining formula: a quiet block between two hairlines, not a card. */
+  .formula-card {
+    inline-size: 100%;
+    max-inline-size: 44rem;
+    margin: var(--space-2) 0 0;
+    padding-block: var(--space-4);
+    border-block: 1px solid var(--color-border);
+  }
+
+  .formula-card__label {
+    color: var(--color-fg-muted);
+    font-family: var(--font-sans);
+    font-size: var(--text-xs);
+    font-weight: 600;
+  }
+
+  .formula-card__tex {
+    margin-block: var(--space-2);
+    overflow-x: auto;
+    overflow-y: hidden;
+    font-size: 1.2rem;
+    text-align: center;
+  }
+
+  .formula-card__tex :global(.katex-display) {
+    margin: var(--space-2) 0;
+  }
+
+  .formula-card__note {
+    margin: 0;
+    color: var(--color-fg-muted);
+    font-family: var(--font-sans);
+    font-size: var(--text-sm);
+    line-height: var(--leading-snug);
+  }
+</style>

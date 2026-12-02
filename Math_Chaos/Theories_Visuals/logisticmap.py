@@ -1,35 +1,32 @@
-import time
+"""Bifurcation diagram of the logistic map x_{n+1} = r x_n (1 - x_n).
 
-import matplotlib.image as mpimg
+Usage: python logisticmap.py [--save [PATH]]   (the r range is in parameters.py)
+"""
+
 import matplotlib.pyplot as plt
 import numpy as np
+
+from chaos import bifurcation, parse_args, show_or_save
 from parameters import endv, inv
-from scipy.integrate import solve_ivp
 
 
-def main(inputs):
-    global inv
-    global endv
-    inv = inputs["inv"]
-    endv = inputs["endv"]
-    interval = (inv, endv)  # start, end
-    accuracy = 0.0001
-    reps = 600  # number of repetitions
-    numtoplot = 200
-    lims = np.zeros(reps)
-    plt7, biax = plt.subplots()
-    plt7.set_size_inches(16, 9)
-    lims[0] = np.random.rand()
-    for r in np.arange(interval[0], interval[1], accuracy):
-        for i in range(reps - 1):
-            lims[i + 1] = r * lims[i] * (1 - lims[i])
-        biax.plot([r] * numtoplot, lims[reps - numtoplot :], "b.", markersize=0.02)
-    biax.set(xlabel="r", ylabel="X Axis", title="Logistic Map")
-    # Save the plot to an image file
-    plt7.savefig("./assets/LogisticMap.png")
-    # plt.show()
+def make_figure(r_start, r_end, r_step=0.0001, iterations=599, keep=200, x0=None):
+    """Plot the last `keep` of `iterations` iterates for every r in [r_start, r_end) and return the figure."""
+    if x0 is None:
+        x0 = np.random.rand()  # one random start, shared by every r
+    r_values = np.arange(r_start, r_end, r_step)
+    tail = bifurcation(r_values, x0, iterations, keep)
+    fig, ax = plt.subplots()
+    fig.set_size_inches(16, 9)
+    ax.plot(np.broadcast_to(r_values, tail.shape).ravel(), tail.ravel(), "b.", markersize=0.02)
+    ax.set(xlabel="r", ylabel="x (population)", title="Logistic Map")
+    return fig
 
 
-# Calling main function with example inputs
-inputs = {"inv": inv, "endv": endv}
-main(inputs)
+def main(argv=None):
+    args = parse_args(__doc__.splitlines()[0], "LogisticMap.png", argv)
+    show_or_save(make_figure(inv, endv), args.save)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,8 @@
+# hunters: a cycle of predators and prey, drawn with comet tails and trails
+particles = 6000
+types = 5
+seed = 11
+preset = predator-prey
+style = comet
+trails = on
+trail-persistence = 0.8

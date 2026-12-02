@@ -1,0 +1,174 @@
+---
+title: Mandelbrot Fractal (web)
+description: A dependency-free browser app that draws the Mandelbrot set in Web Workers, with touch, mouse and keyboard zoom and shareable links.
+---
+
+import { Album, ControlsTable, GroupName, TextBlock } from '../../../components/components'
+import { fractalghSamples } from '../../../data/albumImages.ts'
+
+export const fractalControls = [
+  { key: 'Launch Fractal', description: 'Open the fractal fullscreen (448, 896 or 1792 for a higher maximum escape time)' },
+  { key: 'Click / 1-finger tap', description: 'Zoom in 5x, centred on that point' },
+  { key: 'Alt-click / right-click / 2-finger tap', description: 'Zoom out 5x (centred on the point, or about the centre for a tap)' },
+  { key: 'Shift-click / 0 / Home / 3-finger tap', description: 'Show the whole set again' },
+  { key: 'Esc / 4-finger tap', description: 'Close the help, then leave fullscreen and return to the launch page' },
+  { key: 'Drag / 1-finger drag', description: 'Move the view (the picture moves at once, the sharp one follows)' },
+  { key: 'Wheel / pinch', description: 'Zoom about the pointer or the fingers' },
+  { key: 'Shift-drag / right-drag', description: 'Zoom to the rubber-band box' },
+  { key: 'Arrow keys', description: 'Move the view by 10% (Shift: 50%)' },
+  { key: '+ / -', description: 'Zoom in / out 2x about the centre' },
+  { key: 'R', description: 'Back to the starting view and escape time' },
+  { key: 'S', description: 'Smooth colours on or off' },
+  { key: 'C / E', description: 'Next colour scheme / next maximum escape time (Shift: backwards)' },
+  { key: 'P', description: 'Save the picture as a PNG' },
+  { key: 'L', description: 'Copy a link to this view' },
+  { key: 'F', description: 'Fullscreen on or off' },
+  { key: '? / H', description: 'List of keys and gestures' },
+];
+
+<div class="space-y-0">
+<GroupName>Mandelbrot</GroupName>
+# Mandelbrot Fractal Generator
+</div>
+
+<TextBlock size="lg" maxWidth="3xl" isProse invertInDark>
+Explore the Mandelbrot set with mouse, keyboard or fingers. Plain HTML, CSS and JavaScript with Web Workers, and links that share a view.
+</TextBlock>
+
+<Album title="Launch page and views of the set" images={fractalghSamples} columns={2} />
+
+## Run locally
+
+Serve the `Mandelbrot/Fractal-gh` folder with any static web server:
+
+```bash
+cd Mandelbrot/Fractal-gh
+python3 -m http.server 8000
+# open http://localhost:8000/
+```
+
+<TextBlock size="sm" maxWidth="3xl" isProse invertInDark>
+It also works from a sub-folder or straight from disk (without Web Workers).
+</TextBlock>
+
+## Controls
+
+<ControlsTable controls={fractalControls} />
+
+<TextBlock size="sm" maxWidth="3xl" isProse invertInDark>
+The maximum escape time is 224 by default.
+</TextBlock>
+
+**The address bar** carries the view:
+
+`#x=-0.74364&y=0.13182&w=0.0001&m=1792&s=1&p=fire`
+
+These are the centre $x + iy$, the width $w$, the maximum escape time $m$, smooth colouring `s` and the scheme `p`. Only plain decimals are accepted, with the centre within 4 of the origin and the width between $10^{-14}$ and 100.
+
+## The mathematics
+
+<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
+Each canvas pixel is a point $c = x + iy$, with the largest imaginary part at the top. Starting from $z_0 = 0$ the app iterates
+
+$$
+z_{n+1} = z_n^2 + c
+$$
+
+and records the escape time
+
+$$
+n(c) = \min\bigl(M,\ \min\{\, n \ge 1 : |z_n| > 2 \,\}\bigr)
+$$
+
+where $M$ is the maximum escape time. Once $|z_n| > 2$ the orbit escapes. Points with $n(c) = M$ are drawn dark green; escape times of 2 or less are black.
+
+**Shortcuts for the inside.** The main cardioid and the period-2 disc never escape. With $q = (x - \tfrac14)^2 + y^2$ they are
+
+$$
+q\,\bigl(q + x - \tfrac14\bigr) \le \tfrac14 y^2
+\qquad\text{or}\qquad
+(x + 1)^2 + y^2 \le \tfrac{1}{16},
+$$
+
+Brent's cycle test catches other interior points: once the orbit returns to within $10^{-15}$ of its position at the last power-of-two step, it is on an attracting cycle.
+
+**Smooth colouring.** An escaping point is iterated to $|z_n| > 256$ and gets
+
+$$
+\nu = n - \log_2 \ln |z_n| .
+$$
+
+</TextBlock>
+
+## Colour schemes
+
+<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
+The default `cube` follows the edges of the RGB colour cube through all eight corners:
+
+$$
+\text{black} \to \text{green} \to \text{cyan} \to \text{blue}
+\to \text{magenta} \to \text{red} \to \text{yellow} \to \text{white}
+$$
+
+Each of the 7 segments ramps one channel, with $s = M/7$ escape times per segment and at most 256 levels, so $M$ is at most $7 \cdot 256 = 1792$, at least 14, and rounded down to a multiple of 7.
+
+`fire`, `ice`, `rainbow` and `grey` are cyclic gradients with periods of 64, 64, 48 and 32 escape times.
+</TextBlock>
+
+## View and limits
+
+<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
+The default view is $-2.1 \le x \le 0.8$, $-1.2 \le y \le 1.2$, widened along one axis to match the canvas. Zooming in stops when a pixel would be narrower than 16 units in the last place (roughly $10^{12}$ magnification on a 1000 px canvas); zooming out stops at width 100.
+</TextBlock>
+
+## How it draws
+
+<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
+1. A canvas of 120,000 pixels or more gets two passes: one sample per 8 × 8 block, then every pixel.
+2. Workers pick up bands of rows as they get free; a new request cancels the queue.
+3. During a gesture the last picture is moved and scaled at once; the new view is computed when it ends.
+4. Without workers the same bands run on the page, one per timer tick.
+</TextBlock>
+
+## Using the renderer
+
+<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
+`js/engine.js` holds the numbers, `js/mandelbrot.js` is the renderer, `js/progressive.js` and `js/worker.js` draw in the background, `js/viewstate.js` handles the address.
+</TextBlock>
+
+```js
+const fractal = new mandelbrot.Fractal(canvas); // also available as the global Fractal
+fractal.update({ pxWidth: 1600, pxHeight: 1000, maxEscapeTime: 448 }); // true if it redrew
+
+// draw in the background instead of on the calling thread
+const renderer = new mandelbrot.ProgressiveRenderer();
+const background = new mandelbrot.Fractal(canvas, { renderer });
+```
+
+<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
+`update(options)` applies the options it is given, in this order, and redraws once.
+</TextBlock>
+
+| Option | Effect |
+| --- | --- |
+| `distortion: bool` | `true` keeps rectangles as given; `false` (default) widens them to fit |
+| `pxWidth`, `pxHeight` | Resize the canvas (1 to 8192 each, at most 36 million pixels), refitting the last requested rectangle |
+| `defaults: true` | Default view and maximum escape time, which also become the starting options |
+| `resetToDefaultCords`, `resetCords`, `resetMaxEscapeTime: true` | Default view / starting view / starting maximum escape time |
+| `cords: {xCartMin, xCartMax, yCartMin, yCartMax}` | Show this rectangle of the plane (non-finite or empty rectangles are ignored) |
+| `maxEscapeTime: number` | Set $M$ (clamped to 14-1792, rounded down to a multiple of 7) |
+| `palette: name` | `cube`, `classic`, `fire`, `ice`, `rainbow` or `grey` |
+| `smooth: bool` | Smooth colouring (default `true`) |
+| `zoomInPxPoint` / `zoomOutPxPoint: {xPx, yPx}` | Zoom in / out 5x, centred on the plane point under that canvas position |
+| `zoomInPxBox: {xPxMin, xPxMax, yPxMin, yPxMax}` | Show the plane rectangle under that canvas box |
+| `setAsStartingOptions: true` | Remember the current view and $M$ as the starting options |
+
+## Tests
+
+```bash
+node --test tests/*.test.js
+```
+
+<TextBlock size="sm" maxWidth="3xl" isProse invertInDark>
+The unit tests compare 9,000 points with a plain loop. A Playwright smoke test (skipped without Playwright) drives the app in headless Chromium.
+</TextBlock>

@@ -1,0 +1,201 @@
+---
+/**
+ * Hero of a project page, generated from the manifest and the page: title, summary and the primary actions
+ * (run the live demo, explore, view the source) with a small picture beside them (the explorer's own static
+ * frame, a screenshot of the demo, or the first picture of the page). The domain is in the breadcrumbs.
+ */
+import { Image } from 'astro:assets';
+import { treeUrl } from '../../config';
+import { t } from '../../i18n/ui';
+import { hasExplorer, loadExplorer } from '../../islands/registry';
+import { demoPoster, heroMedia } from '../../lib/hero-media';
+import { getKnowledge } from '../../lib/knowledge';
+import Icon from '../Icon.astro';
+
+interface Props {
+  id: string;
+  title: string;
+  description: string;
+  docId: string;
+  sourceFile?: string;
+}
+
+const { id, title, description, docId, sourceFile } = Astro.props;
+const k = await getKnowledge();
+const project = k.projectById.get(id)!;
+const explorerExists = hasExplorer(id);
+const hasDemo = Boolean(project.demo);
+// What the hero shows, in order of preference: the explorer's own static frame, the poster of the live demo
+// (a real screenshot of it running), the first picture of the page.
+const Fallback = explorerExists ? (await loadExplorer(id)).Fallback : undefined;
+const media = Fallback ? null : (demoPoster(project) ?? heroMedia(docId, title, sourceFile));
+const alt = t('project.heroMedia', { name: project.name });
+---
+
+<header class="project-hero" data-project-hero>
+  <div class="project-hero__text">
+    <h1 class="project-hero__title">{title}</h1>
+    <p class="lead project-hero__lead">{description}</p>
+    <div class="project-hero__actions">
+      {
+        hasDemo && (
+          <a class="button button--primary" href="#live-demo" data-launch-demo={id}>
+            <Icon name="play" />{t('project.runDemo')}
+          </a>
+        )
+      }
+      {
+        explorerExists && (
+          <a class:list={['button', !hasDemo && 'button--primary']} href="#explorer">
+            <Icon name="sparkles" />{t('project.exploreAction')}
+          </a>
+        )
+      }
+      <a class="button" href={treeUrl(project.path)}>
+        <Icon name="code" />{t('page.viewSource')}
+      </a>
+    </div>
+  </div>
+  {
+    Fallback && (
+      <div class="project-hero__media project-hero__media--explorer" data-hero-kind="explorer">
+        <div class="project-hero__frame">
+          <Fallback />
+        </div>
+        <a class="project-hero__play" href="#explorer" aria-label={t('project.exploreLabel', { name: project.name })}>
+          <span aria-hidden="true"><Icon name="sparkles" size={20} /></span>
+        </a>
+      </div>
+    )
+  }
+  {
+    media && (
+      <div class="project-hero__media" data-hero-kind={media.kind}>
+        {media.kind === 'asset' ? (
+          <Image
+            class="project-hero__image"
+            src={media.asset}
+            alt={alt}
+            widths={[480, 720]}
+            sizes="(min-width: 80rem) 22rem, 40vw"
+            loading="lazy"
+            decoding="async"
+          />
+        ) : (
+          <img class="project-hero__image" src={media.src} alt={alt} loading="lazy" decoding="async" />
+        )}
+        {hasDemo && (
+          <a class="project-hero__play" href="#live-demo" data-launch-demo={id} aria-label={t('project.runDemoLabel', { name: project.name })}>
+            <span aria-hidden="true"><Icon name="play" size={20} /></span>
+          </a>
+        )}
+      </div>
+    )
+  }
+</header>
+
+<style>
+  .project-hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-6);
+    align-items: start;
+  }
+
+  .project-hero__title {
+    margin: 0;
+    color: var(--color-heading);
+    font-family: var(--font-serif);
+    font-size: var(--text-4xl);
+    font-weight: 650;
+    line-height: 1.1;
+    letter-spacing: var(--tracking-tight);
+  }
+
+  .project-hero__lead {
+    margin: var(--space-4) 0 0;
+  }
+
+  .project-hero__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-3);
+    margin-block-start: var(--space-6);
+  }
+
+  .project-hero__actions .button {
+    min-block-size: 2.75rem;
+    padding-inline: var(--space-5);
+  }
+
+  /* The picture beside the text is a hint of what runs below; on a phone the Explore section is the next
+     thing to see, so it is left out. */
+  .project-hero__media {
+    position: relative;
+    display: none;
+    aspect-ratio: 16 / 10;
+    overflow: hidden;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    background: var(--stage-bg);
+  }
+
+  @media (min-width: 40rem) {
+    .project-hero__media {
+      display: block;
+    }
+  }
+
+  @media (min-width: 64rem) {
+    .project-hero {
+      grid-template-columns: minmax(0, 1fr) 15rem;
+      gap: var(--space-8);
+    }
+  }
+
+  @media (min-width: 80rem) {
+    .project-hero {
+      grid-template-columns: minmax(0, 1fr) 17rem;
+    }
+  }
+
+  .project-hero__frame {
+    display: grid;
+    inline-size: 100%;
+    block-size: 100%;
+    padding: var(--space-3);
+  }
+
+  .project-hero__image {
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: cover;
+    object-position: top center;
+  }
+
+  .project-hero__play {
+    position: absolute;
+    inset-block-end: var(--space-2);
+    inset-inline-end: var(--space-2);
+    display: grid;
+    place-items: center;
+    inline-size: 2.5rem;
+    block-size: 2.5rem;
+    border-radius: 50%;
+    background: var(--color-accent);
+    color: var(--color-on-accent);
+    box-shadow: var(--shadow-sm);
+    transition: background-color var(--duration) var(--ease-out);
+  }
+
+  .project-hero__play:hover {
+    background: var(--color-accent-strong);
+    color: var(--color-on-accent);
+  }
+
+  .project-hero__play span {
+    display: grid;
+    place-items: center;
+    translate: 1px 0;
+  }
+</style>

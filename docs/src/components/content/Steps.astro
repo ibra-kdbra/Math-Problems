@@ -1,0 +1,66 @@
+---
+/** Numbered steps: wraps an ordered list and draws each item as a step on a vertical track. */
+---
+
+<div class="steps"><slot /></div>
+
+<style>
+  .steps {
+    margin-block: var(--space-6);
+  }
+
+  .steps > :global(ol) {
+    margin: 0;
+    padding: 0 !important;
+    list-style: none;
+    counter-reset: step;
+  }
+
+  .steps > :global(ol > li) {
+    position: relative;
+    margin: 0 !important;
+    padding-inline-start: 2.75rem;
+    padding-block-end: var(--space-6);
+    counter-increment: step;
+  }
+
+  .steps > :global(ol > li)::before {
+    content: counter(step);
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-start: 0;
+    display: grid;
+    place-items: center;
+    inline-size: 1.9rem;
+    block-size: 1.9rem;
+    border: 1px solid var(--color-accent-border);
+    border-radius: 50%;
+    background: var(--color-accent-soft);
+    color: var(--color-accent-strong);
+    font-family: var(--font-sans);
+    font-size: var(--text-sm);
+    font-weight: 700;
+    line-height: 1;
+  }
+
+  .steps > :global(ol > li)::after {
+    content: '';
+    position: absolute;
+    inset-block: 2.3rem 0.4rem;
+    inset-inline-start: calc(0.95rem - 0.5px);
+    inline-size: 1px;
+    background: var(--color-border);
+  }
+
+  .steps > :global(ol > li:last-child) {
+    padding-block-end: 0;
+  }
+
+  .steps > :global(ol > li:last-child)::after {
+    display: none;
+  }
+
+  .steps > :global(ol > li > * + *) {
+    margin-block-start: 0.6em;
+  }
+</style>

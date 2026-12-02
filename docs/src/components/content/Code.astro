@@ -1,0 +1,13 @@
+---
+import CodeBlock from '../CodeBlock.astro';
+
+interface Props {
+  code: string;
+  lang?: string;
+  title?: string;
+}
+
+const { code, lang = 'text', title } = Astro.props;
+---
+
+<CodeBlock code={code} lang={lang} label={title} />

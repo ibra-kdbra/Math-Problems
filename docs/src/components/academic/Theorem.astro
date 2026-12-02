@@ -1,0 +1,12 @@
+---
+import Environment from './Environment.astro';
+
+interface Props {
+  /** Optional name or attribution; may contain $...$ math. */
+  name?: string;
+  id?: string;
+  number?: string | number;
+}
+---
+
+<Environment kind="theorem" {...Astro.props}><slot /></Environment>

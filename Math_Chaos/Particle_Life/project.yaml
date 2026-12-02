@@ -1,0 +1,23 @@
+# Project manifest: read by CI, the docs site and the knowledge graph.
+# Schema: schemas/project.schema.json  ·  Concepts: knowledge/concepts.yaml
+schema: 1
+id: particle-life
+name: Particle Life
+summary: Thousands of particles of several types interact through an asymmetric attraction matrix with short-range
+  repulsion and friction, producing cell-like emergent structures.
+domain: complex-systems
+languages: [Java]
+build:
+  system: gradle
+  commands: [./gradlew build installDist]
+  requires:
+    apt: [libgl1-mesa-dri]
+    other: [JDK 17 to 24 (tested with 21)]
+run: {command: ./gradlew run, gui: true, headless: timeout 20 xvfb-run -a build/install/Particle_Life/bin/Particle_Life}
+test: {command: ./gradlew test}
+license: MIT
+upstream: null
+concepts: [particle-systems, self-organisation, euler-method]
+related: [primordial-particle-system, gravity-particles, lenia, physarum]
+docs: math-chaos/particle-life
+status: working

@@ -1,0 +1,65 @@
+# Local checks that mirror CI. Install once with:
+#   pip install pre-commit && pre-commit install
+# Run on everything with: pre-commit run --all-files
+default_install_hook_types: [pre-commit]
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: check-added-large-files
+        args: [--maxkb=1024]
+      - id: check-case-conflict
+      - id: check-merge-conflict
+      - id: check-yaml
+        args: [--allow-multiple-documents]
+      - id: check-json
+        exclude: (^|/)(tsconfig|jsconfig)\.json$
+      - id: check-executables-have-shebangs
+      - id: check-shebang-scripts-are-executable
+      - id: mixed-line-ending
+        args: [--fix=no]
+      - id: detect-private-key
+        # test_rsa.c only checks that exported keys start with the PEM header line
+        exclude: ^Security_Algorithms/Cryptographic_Clang/tests/test_rsa\.c$
+
+  - repo: https://github.com/shellcheck-py/shellcheck-py
+    rev: v0.11.0.1
+    hooks:
+      - id: shellcheck
+
+  - repo: local
+    hooks:
+      - id: validate-manifests
+        name: validate project manifests
+        entry: python3 scripts/validate_manifests.py
+        language: python
+        additional_dependencies: [PyYAML==6.0.3, jsonschema==4.26.0]
+        files: (^|/)project\.yaml$|^schemas/|^knowledge/
+        pass_filenames: false
+      - id: third-party
+        name: THIRD_PARTY.md is up to date
+        entry: python3 scripts/third_party.py --check
+        language: python
+        additional_dependencies: [PyYAML==6.0.3]
+        files: (^|/)project\.yaml$|^THIRD_PARTY\.md$
+        pass_filenames: false
+      - id: readme-index
+        name: README project index is up to date
+        entry: python3 scripts/readme_index.py --check
+        language: python
+        additional_dependencies: [PyYAML==6.0.3]
+        files: (^|/)project\.yaml$|^README\.md$|^knowledge/
+        pass_filenames: false
+      - id: markdown-links
+        name: relative Markdown links resolve
+        entry: python3 scripts/check_links.py
+        language: system
+        files: \.md$
+      - id: no-binaries
+        name: no compiled executables or object files
+        entry: python3 scripts/check_binaries.py
+        language: system
+      - id: path-names
+        name: no spaces, parentheses or case-only clashes in paths
+        entry: python3 scripts/check_paths.py
+        language: system

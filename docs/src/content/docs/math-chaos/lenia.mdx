@@ -1,10 +1,19 @@
 ---
 title: Lenia
-description: A 2D cellular automata with continuous space, time, and states.
+description: A cellular automaton with continuous states, space and time, in the browser, NumPy and Octave, with 63 catalogued creatures.
 ---
 
-import { Aside, Steps, Badge, Card, CardGrid } from '@astrojs/starlight/components'
-import { GroupName, TextBlock } from '../../../components/components'
+import { GroupName, TextBlock, Album, Tabs, TabItem } from '../../../components/components'
+
+export const appImages = [
+  { src: '/imgs/lenia/web.png', alt: 'The browser app following a snail creature, with the creature gallery on the right', caption: 'The page: the world, controls and the catalogue gallery.' },
+  { src: '/imgs/lenia/web-stats.png', alt: 'The Statistics tab with the table of 19 measures and three plots', caption: 'The Statistics tab: 19 measures and plots over time.' },
+  { src: '/imgs/lenia/web-3d.png', alt: 'A 3D surface of the potential field', caption: 'A field as a 3D surface (here the potential).' },
+  { src: '/imgs/lenia/web-3d-path.png', alt: 'A 3D trajectory of mass, speed and area through time', caption: 'A trajectory of three statistics, coloured by time.' },
+  { src: '/imgs/lenia/web-beta.png', alt: 'A cube of ring heights with a dot for every creature', caption: 'The beta cube: every creature as a point in ring-height space.' },
+  { src: '/imgs/lenia/web-phone.png', alt: 'The page at phone width: the world above, controls and panel below', caption: 'At phone width the panel moves below the world.' },
+  { src: '/imgs/lenia/catalogue.png', alt: 'All 63 creatures of the catalogue after 200 steps', caption: 'The catalogue after 200 steps.' }
+];
 
 <div class="space-y-0">
 <GroupName>Math Chaos</GroupName>
@@ -12,64 +21,95 @@ import { GroupName, TextBlock } from '../../../components/components'
 </div>
 
 <TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
-Lenia is a mathematical framework for **cellular automata** that operates with continuous space, time, and states. It produces a remarkably large variety of complex and lifelike structures, often referred to as "digital life forms."
+Every cell holds a number in $[0, 1]$, sees a smooth ring-shaped neighbourhood and changes in small steps. Under the right rules the field organises itself into creatures that glide, circle, rotate or pulse. Conway's Game of Life is a Lenia rule too.
 </TextBlock>
 
-## Core Concept
+<Album images={appImages} />
 
-Unlike traditional cellular automata (such as Conway's Game of Life) which operate on a discrete grid with binary states, Lenia generalizes these rules into continuous domains. This continuity allows for smooth motion and the emergence of stable, mobile patterns with surprising biological resemblances.
+## The mathematics
 
-### Key Characteristics
-- **Continuous Space**: Particles can exist at any coordinate, not just discrete grid cells.
-- **Continuous States**: Cell values range smoothly from 0.0 to 1.0.
-- **Continuous Time**: State updates are calculated using differential equations or small time steps.
+<TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
+The world is a wrapping grid $A$. One step convolves it with a kernel $K$ and applies a growth map $G$:
 
-## Platform Support
+$$
+U = K * A, \qquad A \leftarrow \operatorname{clip}\big(A + \Delta t\, G(U),\ 0,\ 1\big)
+$$
 
-<CardGrid>
-  <Card title="JavaScript" icon="seti:javascript">
-    The original implementation, feature-rich and interactive within the browser.
-  </Card>
+The kernel radius $R$ sets the spatial resolution and $T = 1/\Delta t$ the temporal one.
 
-  <Card title="Python" icon="seti:python">
-    The fastest version, optimized for performance and now featuring GPU acceleration.
-  </Card>
+With $r = |d| / R$, the interval $[0, 1)$ is cut into $B$ equal rings of heights $\beta_1, \dots, \beta_B$, each holding a core function $c$:
 
-  <Card title="Matlab" icon="settings">
-    Includes advanced tools for statistical analysis and pattern categorization.
-  </Card>
+$$
+K_s(r) = \beta_i\, c\big(Br - (i - 1)\big) \quad \text{for } \tfrac{i-1}{B} \le r < \tfrac{i}{B}, \qquad
+K(d) = \frac{K_s(|d|/R)}{\sum_{d'} K_s(|d'|/R)}
+$$
 
-  <Card title="Jupyter/R" icon="document">
-    Demonstration-focused versions for research and reproducibility.
-  </Card>
-</CardGrid>
+The cores are polynomial $(4r(1-r))^4$, exponential $\exp\big(4 - 1/(r(1-r))\big)$ and rectangle (1 on $[1/4, 3/4]$). A fourth kernel, life, is the $3 \times 3$ Moore neighbourhood with weight 1 for the eight neighbours and $1/2$ for the cell.
 
-## Simulation Variants
+The growth map is $+1$ when the potential $U$ is near $\mu$ and $-1$ when far, with width $\sigma$:
 
-Depending on the version used, Lenia provides different tools for exploring these complex systems:
+$$
+G_{\text{poly}}(u) = 2\max\Big(0,\ 1 - \frac{(u-\mu)^2}{9\sigma^2}\Big)^4 - 1, \qquad
+G_{\text{gauss}}(u) = 2e^{-(u-\mu)^2/2\sigma^2} - 1
+$$
 
-1. **Interactive Mode**: Real-time manipulation of parameters and kernel functions to discover new life forms.
-2. **Statistical Analysis**: Tools for tracking the population dynamics and stability of generated patterns.
-3. **3D Rendering**: Visualization support using plotting libraries like `plot.ly` for higher-dimensional projections.
+The rectangle map is $+1$ for $|u - \mu| \le \sigma$ and $-1$ otherwise.
 
-## Getting Started
+With the Moore kernel, $\mu = 3/8.5$, $\sigma = 0.75/8.5$, the rectangle map and $\Delta t = 1$, the update is exactly one generation of Conway's rule; the tests check it.
+</TextBlock>
 
-### Python Version
-The Python implementation is recommended for the best performance.
+## How it works
 
-<Steps>
-1. **Prerequisites**
-   Ensure Python 3 is installed along with relevant libraries for numerical computation.
+<TextBlock size="base" maxWidth="3xl" isProse={true} invertInDark={true}>
+1. Build the kernel once per rule and transform it. It is real because it is symmetric.
+2. Each step: $K * A = \mathcal{F}^{-1}(\mathcal{F}K \cdot \mathcal{F}A)$, costing $O(N \log N)$ rather than $O(NR^2)$.
+3. Apply $G$, scale by $\Delta t$, add and clip.
+4. Cells farther than $R$ from every non-zero cell stay 0 when $G(0) \le 0$, so only a window around the pattern (span plus margin $R$) is transformed, about 20 times faster in a 256 × 256 world.
+5. Measure mass, centre of mass (a circular mean on the torus), speed, heading, rotation and 15 more statistics, 19 in all, identical in the page, the package and the Octave script.
+</TextBlock>
 
-2. **Execution**
-   Run the main script to start the simulation window. GPU support will be utilized if available.
-</Steps>
+## Creatures
 
-<Aside type="tip">
-Try loading different "species" presets to see how subtle changes in the kernel function leads to drastically different behaviors, from static clusters to oscillating "pulsars" and mobile "gliders."
-</Aside>
+<TextBlock size="base" maxWidth="3xl" isProse={true} invertInDark={true}>
+`creatures.json` (format `lenia-creatures/1`) stores 63 creatures: rule, size, cells (base64 bytes, value = byte / 255), kind, family and speed. `python -m lenia discover` fills a disc with random values, runs 1500 steps, splits the result into patterns and runs each alone for 2000 steps. A pattern is kept when its mass varies by less than 15 % over the last 400 steps, it stays in one piece and its radius of gyration stays below $1.6R$.
 
-<Aside type="note">
-Based on the research and implementation by the Lenia community.
-Explore the source at [Math_Chaos/Lenia](https://github.com/ibra-kdbra/Math-Problems/tree/main/Math_Chaos/Lenia).
-</Aside>
+| Kind | Count | Behaviour |
+|---|---|---|
+| Glider | 26 | travels faster than $0.01R$ per unit time, mostly in one direction |
+| Orbiter | 11 | travels as fast but circles round a point |
+| Rotator | 5 | stays in place and turns steadily |
+| Stationary | 8 | keeps its power spectrum to within 1.5 % |
+| Oscillator | 13 | keeps changing shape in place |
+
+Six families group the rules: Plain, Smooth, Sharp, Rings, Wide and Life. Every Lenia creature has $\Delta t = 0.1$ and Life has 1. Files loaded from outside are validated strictly.
+</TextBlock>
+
+## Run it
+
+<Tabs>
+  <TabItem label="Browser">
+    Open `Math_Chaos/Lenia/web/index.html`, or from `Math_Chaos/Lenia` run `python3 -m http.server -d web 8000` and open http://localhost:8000/. Plain JavaScript, works offline.
+  </TabItem>
+  <TabItem label="Python">
+    From `Math_Chaos/Lenia`:
+    ```bash
+    python3 -m venv .venv && .venv/bin/pip install -r python/requirements.txt
+    cd python
+    ../.venv/bin/python -m lenia run comet --steps 500 --trajectory path.png --csv stats.csv
+    ```
+    `python -m lenia --help` lists `list`, `show`, `run`, `gallery`, `discover`, `life`, `validate`, `merge` and `export-js`. Two notebooks, `tour.ipynb` and `analysis.ipynb`, need `pip install jupyterlab`.
+  </TabItem>
+  <TabItem label="Octave">
+    From `Math_Chaos/Lenia/octave`, with GNU Octave 7+ or MATLAB:
+    ```bash
+    octave-cli --eval "lenia_run('comet', 300, 128)"
+    octave --no-gui --eval "lenia_gui('comet')"    # window with sliders for mu, sigma, dt
+    ```
+  </TabItem>
+</Tabs>
+
+Tests: `.venv/bin/python -m pytest python` and `node --test 'web/test/*.test.js'`.
+
+## References
+
+- B. W.-C. Chan, *Lenia: Biology of Artificial Life*, Complex Systems 28(3), 251-286, 2019.

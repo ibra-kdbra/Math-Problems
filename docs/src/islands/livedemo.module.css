@@ -1,0 +1,239 @@
+/*
+ * The live-demo frame: the same make as the explorer workbench (one border around the whole thing, a header
+ * with a serif title and the actions, a hairline, then the stage), so a page with a demo and a page with an
+ * explorer feel like one product. Inside it only spacing and hairlines, never a box in a box.
+ *
+ * The demos are separate apps inside an iframe and bring their own panels, so the stage is tall: the height
+ * follows the window (capped), and grows once more to the app's own height when that is only a little taller
+ * (see LiveDemo.tsx), so their controls are in view without scrolling inside the frame.
+ */
+
+.root {
+  min-inline-size: 0;
+}
+
+.demo {
+  container-type: inline-size;
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  min-inline-size: 0;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  background: var(--color-surface);
+  color: var(--color-fg);
+  font-family: var(--font-sans);
+}
+
+/* ---- Header --------------------------------------------------------------------------------- */
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-4);
+}
+
+@container (min-width: 34rem) {
+  .header {
+    padding: var(--space-4) var(--space-5);
+  }
+}
+
+/* On a phone the title is enough: every row of height goes to the demo. */
+@container (max-width: 34rem) {
+  .summary {
+    display: none;
+  }
+}
+
+.heading {
+  flex: 1 1 14rem;
+  min-inline-size: 0;
+}
+
+.title {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: var(--color-heading);
+  font-family: var(--font-serif);
+  font-size: var(--text-xl);
+  font-weight: 650;
+  letter-spacing: var(--tracking-tight);
+  line-height: var(--leading-tight);
+}
+
+.summary {
+  max-inline-size: 44rem;
+  margin: var(--space-1) 0 0;
+  color: var(--color-fg-muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+}
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-block-size: 2.5rem;
+  padding-inline: var(--space-2);
+  border-radius: var(--radius-md);
+  color: var(--color-fg-muted);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.link:hover {
+  color: var(--color-accent-strong);
+}
+
+/* ---- Stage ---------------------------------------------------------------------------------- */
+.viewport {
+  --demo-height: clamp(32rem, calc(100dvh - 9rem), 60rem);
+  position: relative;
+  overflow: hidden;
+  block-size: var(--demo-grown, var(--demo-height));
+  min-block-size: 0;
+  border-block-start: 1px solid var(--color-border);
+  background: var(--stage-bg);
+}
+
+@container (max-width: 34rem) {
+  .viewport {
+    --demo-height: clamp(30rem, calc(100dvh - 8rem), 44rem);
+  }
+}
+
+.frame {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  border: 0;
+  background: var(--stage-bg);
+}
+
+/* ---- Poster --------------------------------------------------------------------------------- */
+.poster {
+  position: absolute;
+  inset: 0;
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.posterImage {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  max-inline-size: none;
+  object-fit: contain;
+  object-position: center;
+}
+
+.posterEmpty {
+  position: absolute;
+  inset: 0;
+  background: var(--stage-bg-2);
+}
+
+.posterPlay {
+  position: absolute;
+  inset-inline-start: 50%;
+  inset-block-start: 50%;
+  translate: -50% -50%;
+  inline-size: max-content;
+  max-inline-size: calc(100% - 2rem);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: 3rem;
+  padding: var(--space-2) var(--space-5) var(--space-2) var(--space-4);
+  border-radius: var(--radius-full);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font-size: var(--text-sm);
+  font-weight: 650;
+  box-shadow: var(--shadow-md);
+  transition: background-color var(--duration) var(--ease-out);
+}
+
+.poster:hover .posterPlay,
+.poster:focus-visible .posterPlay {
+  background: var(--color-accent-strong);
+}
+
+.poster:focus-visible {
+  outline-offset: -4px;
+}
+
+/* ---- Loading -------------------------------------------------------------------------------- */
+.loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: var(--stage-bg);
+  pointer-events: none;
+}
+
+.spinner {
+  inline-size: 2rem;
+  block-size: 2rem;
+  border: 3px solid var(--stage-edge);
+  border-block-start-color: var(--color-accent);
+  border-radius: 50%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .spinner {
+    animation: spin 0.9s linear infinite;
+  }
+}
+
+@keyframes spin {
+  to {
+    rotate: 360deg;
+  }
+}
+
+/* ---- Full screen: the frame fills the window (the workbench's full-screen mode) --------------- */
+.demo[data-fullscreen] {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  border: 0;
+  border-radius: 0;
+}
+
+.demo[data-fullscreen] .viewport {
+  block-size: auto;
+}
+
+/* Without JavaScript the run buttons do nothing: leave the picture and the plain link. */
+:global(html.no-js) .posterPlay,
+:global(html.no-js) [data-demo-run] {
+  display: none;
+}
+
+:global(html.no-js) .poster {
+  cursor: default;
+  pointer-events: none;
+}

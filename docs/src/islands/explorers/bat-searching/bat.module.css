@@ -1,0 +1,59 @@
+/* One space at a time: the objective space (first canvas) or the decision space (second). */
+.split {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: 1fr;
+  padding-block-end: 4.75rem;
+}
+
+.split > canvas {
+  min-inline-size: 0;
+  min-block-size: 0;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.split:not([data-view='decision']) > canvas:last-child,
+.split[data-view='decision'] > canvas:first-child {
+  display: none;
+}
+
+/* The two convergence charts cover the canvases, clear of the values box, the toolbar and the transport. */
+.chartLayer {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  padding: calc(3.25rem + 3 * 1.625rem) var(--space-4) 5.25rem;
+  background: var(--stage-bg);
+}
+
+.charts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-4);
+  block-size: 100%;
+  min-block-size: 0;
+}
+
+.chart {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: var(--space-1);
+  min-inline-size: 0;
+  min-block-size: 0;
+  margin: 0;
+}
+
+.chartTitle {
+  color: var(--stage-ink-muted);
+  font-size: var(--text-xs);
+  line-height: var(--leading-snug);
+}
+
+@container (max-width: 36rem) {
+  .charts {
+    grid-template-columns: 1fr;
+    grid-auto-rows: minmax(9rem, 1fr);
+  }
+}

@@ -1,0 +1,25 @@
+# Project manifest: read by CI, the docs site and the knowledge graph.
+# Schema: schemas/project.schema.json  ·  Concepts: knowledge/concepts.yaml
+schema: 1
+id: sorting-visualization
+name: Sorting Algorithms Visualization
+summary: A Qt Widgets app that animates bubble, recursive bubble, cocktail, gnome, quick, heap, insertion, selection,
+  shell and comb sort on columns in several initial orders, with pause and single-step, a speed slider, fading
+  highlights and counters for comparisons, swaps and array accesses; the algorithms are plain C++ templates tested
+  without Qt.
+domain: discrete-maths
+languages: [C++]
+build:
+  system: cmake
+  commands: [cmake -S . -B build -DCMAKE_BUILD_TYPE=Release, cmake --build build]
+  requires:
+    apt: [qt6-base-dev, cmake, g++]
+run: {command: ./build/SortingVisualization, gui: true, headless: timeout 10 xvfb-run -a ./build/SortingVisualization
+    --start}
+test: {command: ctest --test-dir build --output-on-failure}
+license: MIT
+upstream: null
+concepts: [sorting-algorithms, algorithmic-complexity]
+related: [number-theory]
+docs: sorting-algorithms/sorting-visualization
+status: working

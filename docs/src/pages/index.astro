@@ -1,0 +1,769 @@
+---
+/**
+ * Home page: a live hero (a Lorenz particle flow in WebGL2 over a static poster) with the domain
+ * spectrum, three places to start, the gallery of every project (filters and search), the knowledge
+ * graph teaser and a quick start.
+ */
+import CodeBlock from '../components/CodeBlock.astro';
+import Icon from '../components/Icon.astro';
+import DomainSpectrum from '../components/landing/DomainSpectrum.astro';
+import GraphPreview from '../components/landing/GraphPreview.astro';
+import LorenzArt from '../components/landing/LorenzArt.astro';
+import Tex from '../components/Math.astro';
+import SiteFooter from '../components/shell/SiteFooter.astro';
+import SiteHeader from '../components/shell/SiteHeader.astro';
+import { REPO_URL, SITE_DESCRIPTION, SITE_NAME, SITE_URL } from '../config';
+import { t } from '../i18n/ui';
+import HeroAttractor from '../islands/home/HeroAttractor';
+import ProjectGallery from '../islands/home/ProjectGallery';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { galleryData } from '../lib/gallery';
+import { getKnowledge } from '../lib/knowledge';
+
+const k = await getKnowledge();
+const gallery = await galleryData();
+
+/** Three ways in: one project from each of the first three domains, with the equation that drives it. */
+const starts = [
+  {
+    id: 'lorenz-attractor',
+    title: 'The Lorenz system',
+    note: 'Three coupled equations whose solutions never repeat and never settle. Tiny differences in the start grow until the paths have nothing in common.',
+    tex: String.raw`\begin{aligned}\dot x &= \sigma\,(y - x)\\ \dot y &= x\,(\rho - z) - y\\ \dot z &= x y - \beta z\end{aligned}`,
+  },
+  {
+    id: 'mandelbrot-explorer',
+    title: 'The Mandelbrot set',
+    note: 'Iterate one line from zero. The values of c whose orbit stays bounded draw the most intricate boundary in mathematics.',
+    tex: String.raw`z_{n+1} = z_n^{2} + c, \qquad z_0 = 0`,
+  },
+  {
+    id: 'lenia',
+    title: 'Continuous life: Lenia',
+    note: 'Cellular automata with continuous states, space and time. A kernel measures the neighbourhood, a growth map decides who thrives.',
+    tex: String.raw`A \leftarrow \operatorname{clip}\!\big(A + \Delta t\, G(K * A),\ 0,\ 1\big)`,
+  },
+].map((s) => {
+  const p = k.projectById.get(s.id)!;
+  const g = gallery.projects.find((x) => x.id === s.id)!;
+  const d = k.domainById.get(p.domain)!;
+  const action = g.explorer ? 'Open the explorer' : g.demo ? 'Run the live demo' : 'Read the project page';
+  return { ...s, href: g.url, domain: d.name, hue: d.hue, image: g.image, action };
+});
+
+const jsonLd = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    name: SITE_NAME,
+    url: SITE_URL,
+    description: SITE_DESCRIPTION,
+    inLanguage: 'en',
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'SoftwareSourceCode',
+    name: SITE_NAME,
+    codeRepository: REPO_URL,
+    programmingLanguage: k.languages,
+    description: SITE_DESCRIPTION,
+  },
+];
+
+const steps = [
+  { title: 'Clone the repository', text: 'Every project lives in one repository, each in its own folder.' },
+  { title: 'Install the task runner', text: 'One pip install. A project lists the system packages it needs with the deps command.' },
+  { title: 'Run a project', text: 'The run command builds it when needed and opens it.' },
+];
+
+const quickstart = [
+  `git clone ${REPO_URL}.git && cd Math-Problems`,
+  'pip install -r scripts/requirements.txt',
+  'python3 scripts/mp.py list                    # every project, its status and build system',
+  'python3 scripts/mp.py deps lorenz-attractor   # the system packages it needs',
+  'python3 scripts/mp.py ci lorenz-attractor     # build, test and smoke-run it',
+  'python3 scripts/mp.py run lorenz-attractor    # open it',
+].join('\n');
+
+---
+
+<BaseLayout title={`${SITE_NAME} · ${t('site.tagline')}`} bareTitle description={SITE_DESCRIPTION} ogType="website" jsonLd={jsonLd} bodyClass="landing">
+  <SiteHeader />
+  <main id="main" tabindex="-1" data-pagefind-ignore="all">
+    <section class="hero" aria-labelledby="hero-title" data-hero>
+      <div class="hero__stage">
+        <LorenzArt class="hero__poster" />
+        <div class="hero__inner">
+          <div class="hero__text">
+            <h1 id="hero-title" class="hero__title">Mathematics you can <em>run</em></h1>
+            <p class="hero__lead">
+              {k.projects.length} programs that turn academic mathematics into something you can watch, poke and break, each documented with its
+              equations beside the code.
+            </p>
+            <div class="hero__actions">
+              <a class="button button--primary hero__button" href="#projects">
+                Browse the projects
+                <Icon name="chevron-down" />
+              </a>
+              <a class="button hero__button" href="/graph/">
+                <Icon name="graph" />
+                Knowledge graph
+              </a>
+              <a class="hero__link" href="/getting-started/introduction/">
+                Start here
+                <Icon name="arrow-right" />
+              </a>
+            </div>
+          </div>
+        </div>
+        <HeroAttractor client:idle />
+      </div>
+      <div class="hero__spectrum">
+        <div class="hero__spectrum-inner">
+          <DomainSpectrum />
+        </div>
+      </div>
+    </section>
+
+    <section class="band band--alt" aria-labelledby="start-title">
+      <div class="band__inner">
+        <header class="band__head">
+          <h2 id="start-title">Start with these</h2>
+          <p>Three projects that show what the collection is for. Each one opens something you can run.</p>
+        </header>
+        <ul class="starts" role="list">
+          {
+            starts.map((s, i) => (
+              <li class:list={['starts__item', i === 0 && 'starts__item--lead']}>
+                <a class="start" data-hue={s.hue} data-start={s.id} href={s.href}>
+                  <div class="start__pic">
+                    {s.image ? (
+                      <img
+                        src={s.image.src}
+                        srcset={s.image.srcset}
+                        sizes="(min-width: 64rem) 40vw, 90vw"
+                        width={s.image.width}
+                        height={s.image.height}
+                        alt=""
+                        loading="lazy"
+                        decoding="async"
+                      />
+                    ) : (
+                      <LorenzArt class="start__art" />
+                    )}
+                  </div>
+                  <div class="start__body">
+                    <p class="start__domain">
+                      <span class="start__dot" aria-hidden="true" />
+                      {s.domain}
+                    </p>
+                    <h3 class="start__title">{s.title}</h3>
+                    <div class="start__tex">
+                      <Tex formula={s.tex} displayMode />
+                    </div>
+                    <p class="start__note">{s.note}</p>
+                    <span class="start__action">
+                      {s.action}
+                      <Icon name="arrow-right" />
+                    </span>
+                  </div>
+                </a>
+              </li>
+            ))
+          }
+        </ul>
+      </div>
+    </section>
+
+    <section id="projects" aria-labelledby="projects-title" style="border-block-end: 1px solid var(--color-border); scroll-margin-block-start: var(--header-height);">
+      <noscript>
+        <style is:inline>
+          [data-gallery-filters],
+          [data-gallery-filters-button],
+          [data-gallery-search],
+          [data-gallery-status] {
+            display: none !important;
+          }
+          [data-gallery-layout] {
+            display: block !important;
+          }
+        </style>
+      </noscript>
+      <ProjectGallery client:visible projects={gallery.projects} domains={gallery.domains} keywords={gallery.keywords} />
+    </section>
+
+    <section class="band band--alt" aria-labelledby="graph-title">
+      <div class="band__inner band__inner--split band__inner--graph">
+        <header class="band__head">
+          <h2 id="graph-title">How it fits together</h2>
+          <p>
+            Every project links to the concepts it implements, and every concept sits in one of {k.domains.length} areas. Follow a shared idea from
+            one program to the next.
+          </p>
+          <div class="band__actions">
+            <a class="button button--primary" href="/graph/"><Icon name="graph" />Open the graph</a>
+            <a class="button" href="/concepts/"><Icon name="sigma" />{t('nav.concepts')}</a>
+          </div>
+        </header>
+        <GraphPreview />
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="quickstart-title">
+      <div class="band__inner band__inner--split">
+        <header class="band__head">
+          <h2 id="quickstart-title">Run it yourself</h2>
+          <ol class="steps" role="list">
+            {
+              steps.map((s) => (
+                <li class="steps__item">
+                  <span class="steps__title">{s.title}</span>
+                  <span class="steps__text">{s.text}</span>
+                </li>
+              ))
+            }
+          </ol>
+          <p class="band__note">Every project has a manifest, so one task runner can list, build, test and run any of them.</p>
+          <a class="button" href="/getting-started/quickstart/">Read the quickstart guide <Icon name="arrow-right" /></a>
+        </header>
+        <div class="quickstart">
+          <CodeBlock code={quickstart} lang="bash" label="Shell" />
+        </div>
+      </div>
+    </section>
+  </main>
+  <SiteFooter />
+</BaseLayout>
+
+<style>
+  main {
+    outline: none;
+  }
+
+  /* ---- Hero: the art and the words on a neutral ground, the domain spectrum on its own strip ---- */
+  .hero {
+    border-block-end: 1px solid var(--color-border);
+    background: var(--color-bg);
+  }
+
+  .hero__stage {
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    align-items: center;
+    min-block-size: clamp(28rem, calc(100svh - var(--header-height) - 11rem), 42rem);
+    overflow: hidden;
+  }
+
+  /* A veil under the text keeps it readable wherever the attractor wanders. */
+  .hero__stage::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    background: linear-gradient(180deg, var(--color-bg) calc(100% - 24rem), transparent calc(100% - 17rem));
+    pointer-events: none;
+  }
+
+  @media (min-width: 56rem) {
+    .hero__stage::after {
+      background: linear-gradient(90deg, var(--color-bg) 0%, color-mix(in srgb, var(--color-bg) 82%, transparent) 30%, transparent 62%);
+    }
+  }
+
+  .hero :global(.hero__poster) {
+    position: absolute;
+    z-index: 0;
+    inset-inline: 0;
+    inset-block-end: 0;
+    inline-size: 100%;
+    max-block-size: 20rem;
+    opacity: 0.8;
+    transition: opacity 900ms var(--ease-out);
+  }
+
+  @media (min-width: 56rem) {
+    .hero :global(.hero__poster) {
+      inset-inline: auto 3%;
+      inset-block: 8% 8%;
+      inline-size: 54%;
+      max-block-size: none;
+    }
+  }
+
+  /* The live picture replaces the poster once it is drawing (or showing its finished frame). */
+  .hero:has([data-hero-state='live']) :global(.hero__poster),
+  .hero:has([data-hero-state='still']) :global(.hero__poster) {
+    opacity: 0;
+  }
+
+  .hero__inner {
+    position: relative;
+    z-index: 2;
+    inline-size: 100%;
+    max-inline-size: var(--page-max);
+    margin-inline: auto;
+    padding: var(--space-10) var(--gutter) 21rem;
+  }
+
+  @media (min-width: 56rem) {
+    .hero__inner {
+      padding-block: var(--space-12);
+    }
+  }
+
+  .hero__text {
+    max-inline-size: 38rem;
+  }
+
+  .hero__title {
+    margin-block: 0 var(--space-5);
+    color: var(--color-heading);
+    font-family: var(--font-serif);
+    font-size: clamp(2.75rem, 1.2rem + 5.4vw, 5rem);
+    font-weight: 650;
+    line-height: 0.98;
+    letter-spacing: -0.03em;
+    text-wrap: balance;
+  }
+
+  /* The one word that is the point: set in the serif's italic, in the same ink as the rest. */
+  .hero__title em {
+    padding-inline-end: 0.06em;
+    font-style: italic;
+    font-weight: 600;
+  }
+
+  .hero__lead {
+    max-inline-size: 32rem;
+    margin: 0;
+    color: var(--color-fg-muted);
+    font-family: var(--font-serif);
+    font-size: var(--text-xl);
+    line-height: 1.5;
+    text-wrap: pretty;
+  }
+
+  .hero__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+    margin-block-start: var(--space-8);
+  }
+
+  .hero__button {
+    min-block-size: 2.75rem;
+    padding-inline: var(--space-5);
+    font-size: var(--text-sm);
+  }
+
+  /* "Start here" is a quiet text link, not a third button. */
+  .hero__link {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1-5);
+    min-block-size: 2.75rem;
+    padding-inline: var(--space-3);
+    border-radius: var(--radius-md);
+    color: var(--color-fg-muted);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    text-decoration: underline;
+    text-decoration-color: var(--color-border-strong);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.35em;
+    transition: color var(--duration-fast) var(--ease-out);
+  }
+
+  .hero__link:hover {
+    color: var(--color-heading);
+    text-decoration-color: currentColor;
+  }
+
+  .hero__link :global(svg) {
+    inline-size: 1em;
+    block-size: 1em;
+    transition: translate var(--duration) var(--ease-out);
+  }
+
+  .hero__link:hover :global(svg) {
+    translate: 0.2em 0;
+  }
+
+  .hero__spectrum {
+    border-block-start: 1px solid var(--color-border);
+    background: var(--color-bg);
+  }
+
+  .hero__spectrum-inner {
+    max-inline-size: var(--page-max);
+    margin-inline: auto;
+    padding: var(--space-4) var(--gutter) var(--space-3);
+  }
+
+  @media (min-width: 40rem) {
+    .hero__spectrum-inner {
+      padding-block: var(--space-5) var(--space-4);
+    }
+  }
+
+  /* ---- Bands: sections on a steady rhythm; alternate grounds only where they help -------------- */
+  .band {
+    scroll-margin-block-start: var(--header-height);
+  }
+
+  .band--alt {
+    border-block: 1px solid var(--color-border);
+    background: var(--color-surface-2);
+  }
+
+  .band__inner {
+    max-inline-size: var(--page-max);
+    margin-inline: auto;
+    padding: var(--space-12) var(--gutter);
+  }
+
+  @media (min-width: 64rem) {
+    .band__inner {
+      padding-block: var(--space-16);
+    }
+
+    .band__inner--split {
+      display: grid;
+      grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+      gap: var(--space-12);
+      align-items: center;
+    }
+
+    .band__inner--graph {
+      grid-template-columns: minmax(0, 0.7fr) minmax(0, 1.3fr);
+    }
+  }
+
+  .band__head {
+    margin-block-end: var(--space-8);
+  }
+
+  .band__inner--split .band__head {
+    margin-block-end: var(--space-8);
+  }
+
+  @media (min-width: 64rem) {
+    .band__inner--split .band__head {
+      margin-block-end: 0;
+    }
+  }
+
+  .band__head h2 {
+    margin: 0;
+    color: var(--color-heading);
+    font-family: var(--font-serif);
+    font-size: var(--text-3xl);
+    font-weight: 620;
+    line-height: 1.1;
+    letter-spacing: var(--tracking-tight);
+    text-wrap: balance;
+  }
+
+  .band__head p {
+    max-inline-size: 36rem;
+    margin-block: var(--space-3) var(--space-5);
+    color: var(--color-fg-muted);
+    font-family: var(--font-serif);
+    font-size: var(--text-lg);
+    line-height: 1.5;
+    text-wrap: pretty;
+  }
+
+  .band__head p strong {
+    color: var(--color-fg);
+    font-weight: 650;
+  }
+
+  .band__head .band__note {
+    margin-block: var(--space-6) var(--space-5);
+    font-size: var(--text-md);
+  }
+
+  .band__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+  }
+
+  .band__actions .button,
+  .band__head > .button {
+    min-block-size: 2.75rem;
+    padding-inline: var(--space-5);
+  }
+
+  /* ---- Start with these: one large tile and two beside it, each in its domain's tint ---------- */
+  .starts {
+    display: grid;
+    gap: var(--space-5);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  @media (min-width: 64rem) {
+    .starts {
+      grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+      grid-template-rows: 1fr 1fr;
+    }
+
+    .starts__item--lead {
+      grid-row: span 2;
+    }
+  }
+
+  .starts__item {
+    container: starts / inline-size;
+    min-inline-size: 0;
+  }
+
+  .start {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+    block-size: 100%;
+    padding: var(--space-3);
+    border: 1px solid var(--d-line);
+    border-radius: var(--radius-xl);
+    background: var(--d-soft);
+    color: var(--color-fg);
+    text-decoration: none;
+    overflow: hidden;
+    transition: border-color var(--duration) var(--ease-out);
+  }
+
+  .start:hover {
+    border-color: var(--d);
+    color: var(--color-fg);
+  }
+
+  .start:focus-visible {
+    outline: 3px solid var(--color-focus);
+    outline-offset: 3px;
+  }
+
+  .start__pic {
+    position: relative;
+    aspect-ratio: 16 / 10;
+    border: 1px solid var(--d-line);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface);
+    overflow: hidden;
+  }
+
+  .start__pic img {
+    position: absolute;
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: cover;
+    transition: scale var(--duration-slow) var(--ease-out);
+  }
+
+  .start:hover .start__pic img {
+    scale: 1.03;
+  }
+
+  .start__body {
+    container-type: inline-size;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    min-inline-size: 0;
+    padding: var(--space-1) var(--space-2) var(--space-2);
+  }
+
+  .start__domain {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin: 0;
+    color: var(--d-ink);
+    font-size: var(--text-sm);
+    font-weight: 650;
+  }
+
+  .start__dot {
+    flex: none;
+    inline-size: 0.625rem;
+    block-size: 0.625rem;
+    border-radius: var(--radius-full);
+    background: var(--d);
+  }
+
+  .start__title {
+    margin: 0;
+    color: var(--color-heading);
+    font-family: var(--font-serif);
+    font-size: var(--text-2xl);
+    font-weight: 640;
+    line-height: var(--leading-tight);
+    letter-spacing: var(--tracking-tight);
+  }
+
+  /* The equation sits between two hairlines in the tile's own line colour. It shrinks with the tile so the
+     widest formula always fits: a scrolling box inside a link could not be reached from the keyboard. */
+  .start__tex {
+    display: grid;
+    align-items: center;
+    min-block-size: 4.5rem;
+    padding-block: var(--space-3);
+    border-block: 1px solid var(--d-line);
+    overflow: hidden;
+    font-size: min(1.25rem, 5.4cqi);
+  }
+
+  .start__tex :global(.math-display),
+  .start__tex :global(.katex-display) {
+    margin: 0;
+  }
+
+  .start__note {
+    flex: 1;
+    margin: 0;
+    max-inline-size: 38rem;
+    color: var(--color-fg-muted);
+    font-size: var(--text-base);
+    line-height: var(--leading-normal);
+    text-wrap: pretty;
+  }
+
+  .start__action {
+    display: inline-flex;
+    align-items: center;
+    align-self: flex-start;
+    gap: var(--space-2);
+    min-block-size: 2.75rem;
+    padding-inline: var(--space-5);
+    border-radius: var(--radius-md);
+    background: var(--color-accent);
+    color: var(--color-on-accent);
+    font-size: var(--text-sm);
+    font-weight: 650;
+    white-space: nowrap;
+    box-shadow: var(--shadow-xs);
+  }
+
+  .start__action :global(svg) {
+    inline-size: 1.05em;
+    block-size: 1.05em;
+    transition: translate var(--duration) var(--ease-out);
+  }
+
+  .start:hover .start__action :global(svg) {
+    translate: 0.25em 0;
+  }
+
+  /* Wide enough for the picture to sit beside the words. */
+  @container starts (min-width: 34rem) {
+    .start {
+      grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+      align-items: stretch;
+      gap: var(--space-4);
+    }
+
+    .start__pic {
+      aspect-ratio: auto;
+      min-block-size: 12rem;
+    }
+
+    .start__body {
+      justify-content: center;
+      padding: var(--space-2) var(--space-3) var(--space-2) 0;
+    }
+
+    .start__title {
+      font-size: var(--text-xl);
+    }
+  }
+
+  /* The lead tile stacks again in the wide two-column layout, with a bigger picture and title. */
+  @media (min-width: 64rem) {
+    .starts__item--lead .start {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: minmax(0, 1fr) auto;
+    }
+
+    .starts__item--lead .start__pic {
+      aspect-ratio: auto;
+      min-block-size: 16rem;
+    }
+
+    .starts__item--lead .start__body {
+      padding: var(--space-1) var(--space-3) var(--space-3);
+    }
+
+    .starts__item--lead .start__title {
+      font-size: var(--text-3xl);
+    }
+
+    .starts__item--lead .start__tex {
+      font-size: min(1.5rem, 5.4cqi);
+    }
+  }
+
+  /* ---- Run it yourself ------------------------------------------------------------------------- */
+  .steps {
+    display: grid;
+    gap: var(--space-4);
+    margin: var(--space-6) 0 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: step;
+  }
+
+  .steps__item {
+    position: relative;
+    display: grid;
+    gap: var(--space-0-5);
+    padding-inline-start: 3rem;
+    counter-increment: step;
+  }
+
+  .steps__item::before {
+    content: counter(step);
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-start: 0;
+    display: grid;
+    place-items: center;
+    inline-size: 2rem;
+    block-size: 2rem;
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-full);
+    background: var(--color-surface);
+    color: var(--color-heading);
+    font-size: var(--text-sm);
+    font-weight: 650;
+    font-variant-numeric: lining-nums tabular-nums;
+  }
+
+  .steps__title {
+    color: var(--color-heading);
+    font-size: var(--text-base);
+    font-weight: 650;
+    line-height: 2rem;
+  }
+
+  .steps__text {
+    max-inline-size: 30rem;
+    color: var(--color-fg-muted);
+    font-size: var(--text-sm);
+    line-height: var(--leading-normal);
+  }
+
+  .quickstart {
+    min-inline-size: 0;
+  }
+
+  .quickstart :global(.code-block) {
+    margin: 0;
+    box-shadow: var(--shadow-sm);
+  }
+</style>

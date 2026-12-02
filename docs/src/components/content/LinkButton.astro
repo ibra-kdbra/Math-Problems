@@ -1,0 +1,18 @@
+---
+import Icon from '../Icon.astro';
+
+interface Props {
+  href: string;
+  variant?: 'primary' | 'secondary' | 'minimal';
+  icon?: string;
+  iconPlacement?: 'start' | 'end';
+}
+
+const { href, variant = 'primary', icon, iconPlacement = 'end' } = Astro.props;
+---
+
+<a class:list={['button', { 'button--primary': variant === 'primary', 'button--ghost': variant === 'minimal' }]} href={href}>
+  {icon && iconPlacement === 'start' && <Icon name={icon} />}
+  <slot />
+  {icon && iconPlacement === 'end' && <Icon name={icon} />}
+</a>

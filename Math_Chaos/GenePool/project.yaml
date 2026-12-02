@@ -1,0 +1,24 @@
+# Project manifest: read by CI, the docs site and the knowledge graph.
+# Schema: schemas/project.schema.json  ·  Concepts: knowledge/concepts.yaml
+schema: 1
+id: genepool
+name: GenePool
+summary: An artificial-life simulation in which creatures with genetically encoded bodies swim by fluid drag, collide, eat
+  and choose mates, so that natural and sexual selection evolve better swimmers over time.
+domain: complex-systems
+languages: [JavaScript, HTML, CSS]
+build: {system: static}
+run: {command: python3 -m http.server -d GenePool 8000, gui: true, headless: node --test test/browser.test.js}
+test: {command: node --test}
+license: MIT
+upstream: null
+concepts: [evolutionary-algorithms, agent-based-models, self-organisation]
+related: [particle-life, primordial-particle-system, lenia]
+docs: math-chaos/genepool
+demo:
+  root: GenePool
+  entry: index.html
+  poster: demo-poster.webp
+  aspect: 16 / 10
+ci: {toolchains: [node]}
+status: working

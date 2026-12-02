@@ -1,10 +1,9 @@
 ---
 title: DNS Protocol Library
-description: Simple C++ library designed for encoding and decoding of DNS protocol packets.
+description: A C++20 library that encodes and decodes DNS messages, with name compression, loop-proof decompression, a toy server, a dig-like client and fuzz tests.
 ---
 
-import { GroupName, TextBlock, TextNumber, CommandChecklist } from '../../../components/components'
-import { Steps } from '@astrojs/starlight/components'
+import { GroupName, TextBlock, CommandChecklist, Steps, Aside, Algorithm, Definition } from '../../../components/components'
 
 <div class="space-y-0">
 <GroupName>Encoder Decoder</GroupName>
@@ -12,64 +11,106 @@ import { Steps } from '@astrojs/starlight/components'
 </div>
 
 <TextBlock size="lg" maxWidth="3xl" isProse invertInDark>
-Simple C++ library designed for encoding and decoding of DNS protocol packets. It doesn't provide
-any functionality related to network (listening for packets, sending packets, etc.). Library is strictly
-focused on handling of DNS protocol packets - mapping of raw (wire) data to C++ structures (classes)
-and vice versa.
+dnslib maps DNS messages to plain C++ values and back, with name compression and loop-proof decompression. It does no networking; `fakesrv` (toy server), `dnsq` (dig-like client), `dnsdump` and `dnsbench` use it.
 </TextBlock>
 
-### Current implementation covers
+Covers RFC 1035, 2782, 2915, 3596, 3597 (unknown types print as `\# length hex`), 4034, 4035, 6891 and 7766.
 
-<TextNumber
-  size="lg"
-  theme="dark"
-  items={[
-    { code: "RFC 1035", description: "DOMAIN NAMES - IMPLEMENTATION AND SPECIFICATION" },
-    { code: "RFC 2915", description: "The Naming Authority Pointer (NAPTR) DNS Resource Record" },
-    { code: "RFC 3596", description: "DNS Extensions to Support IP Version 6" }
-  ]}
-/>
+## The mathematics
 
+A message is a header and four sections (questions, answers, authority, additional); integers are big-endian. The flags word is:
 
-### Other tests
+| bit | 15 | 14–11 | 10 | 9 | 8 | 7 | 6 | 5 | 4 | 3–0 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| field | QR | OPCODE | AA | TC | RD | RA | Z | AD | CD | RCODE |
+
+A record is `NAME TYPE CLASS TTL RDLENGTH RDATA`.
+
+<Definition term="Domain name on the wire" id="def-wire-name">
+A sequence of labels, each a length byte $\ell_i \in [1, 63]$ followed by $\ell_i$ bytes, ended by a zero byte for the root. The whole name is limited to
+
+$$
+\sum_{i=1}^{k} (1 + \ell_i) + 1 \le 255
+$$
+
+bytes (253 characters of text).
+</Definition>
+
+A length byte with top bits `11` starts a two-byte **compression pointer** to an earlier offset
+
+$$
+\text{offset} = 256\,(b_0 \bmod 64) + b_1, \qquad 0 \le \text{offset} < 2^{14}.
+$$
+
+<Algorithm caption="Encoding a name with compression" input="labels $l_1, \dots, l_k$; table $T$ from name suffixes (letters folded to lower case) to offsets" output="the name's bytes">
+1. **for** $i = 1, \dots, k$ **do**
+   1. **if** the suffix $l_i.\dots.l_k$ is in $T$ **then** write the pointer to $T[l_i.\dots.l_k]$ and **stop**
+   2. **if** the current offset is below $2^{14}$ **then** add the suffix to $T$ at the current offset
+   3. write the length of $l_i$ and its bytes
+2. write the zero byte
+</Algorithm>
+
+Only whole suffixes are shared; SRV and NAPTR names are never compressed.
+
+**Safe decompression.** A pointer is followed only if it points strictly backwards, below the name's start and the previous target, so targets decrease and decoding ends. Also:
+
+- at most 128 pointers per name; names expand to at most 255 bytes;
+- an inflated record count is rejected before memory is reserved;
+- the retired label types `01` and `10` are rejected.
+
+## Record types
+
+Record data is a `std::variant` in `dns::rdata` (A, AAAA, MX, SOA, SRV, NAPTR, NS-like names, TXT, OPT, DS, DNSKEY, RRSIG, NSEC, others as `Opaque`). Malformed input throws `dns::Error`.
+
+## Run the programs
+
+<Steps>
+1. Build and test (CMake 3.16+, C++20; `build.sh` also takes `-d DIR`, `-j N`, `-c`, `--asan`, `--fuzz`, `--release`, `--debug`):
+    ```
+    ./build.sh -t
+    ```
+
+2. Start the toy server and query it from a second terminal:
+    ```
+    ./build/fakesrv -p 5300 -v
+    ./build/dnsq -p 5300 -t MX www.example.test
+    ./build/dnsq -p 5300 -T -D www.example.test
+    ```
+
+3. Decode a saved message, or time the library:
+    ```
+    ./build/dnsdump -d fuzz/corpus/seed-soa.bin
+    ./build/dnsbench
+    ```
+</Steps>
+
+| Program | Options |
+| --- | --- |
+| `fakesrv` | `-p PORT` (0 picks a free port), `-b ADDRESS`, `-4 IPV4`, `-6 IPV6` (answer addresses), `-t TTL`, `-c COUNT`, `-v`, `--no-tcp` |
+| `dnsq` | `-s SERVER`, `-p PORT`, `-t TYPE`, `-c CLASS`, `-x ADDRESS` (reverse), `-w SECONDS`, `-n` (clear RD), `-T` (TCP), `-U`, `-b SIZE` (EDNS payload), `-D` (DO bit), `-S`, `-C`, `-h` |
+| `dnsdump` | `[-x] [-e] [-d] [FILE...]`; `-e` shows the re-encoding, `-d` dig layout |
+
+`dnsq` also works against a real resolver. `fakesrv` answers A, AAAA, TXT, MX and ANY; names starting with `nxdomain` get NXDOMAIN. UDP answers above 512 bytes (or the client's EDNS size, at most 1232) set TC.
+
+## Tests
+
+`ctest --test-dir build` runs unit tests, a fuzz corpus, `dnsq` against `fakesrv` and, with dnspython installed (`pip install -r tests/requirements.txt`), 3000 random messages that must re-encode identically.
 
 <CommandChecklist
   theme="light"
   size="lg"
   commands={[
-    { label: "Memory check with valgrind", code: "valgrind --leak-check=full ./unittests" },
-    { label: "Lint with cppcheck", code: "cppcheck --enable=all *cpp" },
-    { label: "Fake server tested against", code: "Codenomicon DNS suite" }
+    { label: "Tests under AddressSanitizer and UBSan", code: "./build.sh -d build-asan --asan -t" },
+    { label: "Fuzz with libFuzzer (clang)", code: "./build.sh -d build-fuzz --fuzz && cp -r fuzz/corpus /tmp/dnslib-corpus && build-fuzz/fuzz_decode -max_len=512 -max_total_time=300 /tmp/dnslib-corpus" }
   ]}
 />
 
+<Aside type="note" title="Limitations">
+No zone transfers, zone files, DNSSEC validation or TSIG. The server is a single-threaded demonstration.
+</Aside>
 
+## References
 
-### Usage
-
-<Steps>
-1. Install cmake tools
-    ``` 
-    sudo apt install cmake
-    ```
-
-2. Create Build directory
-    ```
-    mkdir build && cd build
-    ```
-
-3. Generate build artifacts
-    ```
-    cmake ../src
-    ```
-
-4. Build binaries
-    ```
-    make
-    ```
-
-5. Run unittests
-    ```
-    ./unittests
-    ```
-</Steps>
+- RFC 1035, *Domain Names: Implementation and Specification* (message format, compression).
+- RFC 2782 (SRV), RFC 2915 (NAPTR), RFC 3596 (AAAA), RFC 3597 (unknown RR types).
+- RFC 4034 and RFC 4035 (DNSSEC resource records and the AD and CD bits), RFC 6891 (EDNS(0)), RFC 7766 (DNS over TCP).

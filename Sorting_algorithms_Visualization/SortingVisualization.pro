@@ -1,40 +1,27 @@
-#-------------------------------------------------
+# qmake project: builds the same SortingVisualization program as CMakeLists.txt (not the tests).
 #
-# Project created by QtCreator 2024-11-18T15:15:59
-#
-#-------------------------------------------------
-
-QT       += core gui
-
-greaterThan(QT_MAJOR_VERSION, 4): QT += widgets
-
-TARGET = find
+#   qmake6 && make        (Qt 6)
+#   qmake  && make        (Qt 5.15, when qmake is the Qt 5 one)
+QT += core gui widgets
+CONFIG += c++17 warn_on
+TARGET = SortingVisualization
 TEMPLATE = app
 
-# The following define makes your compiler emit warnings if you use
-# any feature of Qt which has been marked as deprecated (the exact warnings
-# depend on your compiler). Please consult the documentation of the
-# deprecated API in order to know how to port your code away from it.
-DEFINES += QT_DEPRECATED_WARNINGS
-
-# You can also make your code fail to compile if you use deprecated APIs.
-# In order to do so, uncomment the following line.
-# You can also select to disable deprecated APIs only up to a certain version of Qt.
-#DEFINES += QT_DISABLE_DEPRECATED_BEFORE=0x060000    # disables all the APIs deprecated before Qt 6.0.0
-
-DEFINES += QT_DEPRECATED_WARNINGS
-
-SOURCES += \
-    src/main.cpp \
-    src/visualization.cpp \
-    src/algorithms.cpp
+INCLUDEPATH += src
 
 HEADERS += \
-    include/visualization.h \
-    include/algorithms.h
+    src/bar_canvas.hpp \
+    src/sort_algorithms.hpp \
+    src/sort_window.hpp \
+    src/sort_worker.hpp
 
-FORMS += \
-    src/widget.ui
+SOURCES += \
+    src/bar_canvas.cpp \
+    src/main.cpp \
+    src/sort_window.cpp \
+    src/sort_worker.cpp
 
-QMAKE_CXXFLAGS += -std=gnu++14
-
+# Plain "make install" puts the program in /usr/local/bin (or PREFIX/bin).
+isEmpty(PREFIX): PREFIX = /usr/local
+target.path = $$PREFIX/bin
+INSTALLS += target

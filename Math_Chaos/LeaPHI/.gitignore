@@ -1,6 +1,6 @@
-build/
-pictures/
-imgui.ini
+# Build outputs
+/LeaPHI
+/build/
+*.o
 compile_commands.json
-.cache/*
-.vscode/*
+imgui.ini

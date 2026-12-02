@@ -1,15 +1,22 @@
 #include "worker_thread.h"
 
-WorkerThread::WorkerThread(int id, std::vector<Complex>* _hints) :
-    hints(_hints),
-    samples_so_far(0),
-    mt(rd()),
-    dist(std::uniform_real_distribution<double>(-p.fuzz, p.fuzz)),
-    hint_dist(std::uniform_int_distribution<int>(0, _hints->size() - 1)),
-    seed(id)
+#include <algorithm>
+#include <stdexcept>
+
+static const std::vector<Complex>& require_hints(const std::vector<Complex>& hints)
 {
-    mt.seed(seed);
+    if (hints.empty())
+        throw std::invalid_argument("WorkerThread needs at least one hint");
+    return hints;
 }
+
+WorkerThread::WorkerThread(int id, const std::vector<Complex>& _hints) :
+    hints(require_hints(_hints)),
+    samples_so_far(0),
+    mt(static_cast<std::mt19937::result_type>(id)),
+    dist(-p.fuzz, p.fuzz),
+    hint_dist(0, _hints.size() - 1)
+{}
 
 void WorkerThread::start()
 {
@@ -17,7 +24,7 @@ void WorkerThread::start()
 }
 
 
-void WorkerThread::record(Complex& o)
+void WorkerThread::record(const Complex& o)
 {
     int d = 0;
 
@@ -32,16 +39,7 @@ void WorkerThread::record(Complex& o)
 
         if (in_bounds(i) && in_bounds(j))
         {
-            int index = p.dim*j + i;
-
-            auto got = point_map.find(index);
-            if (got == point_map.end())
-            {
-                point_map.insert({index, 1});
-            } else
-            {
-                got->second++;
-            }
+            point_map[p.dim*j + i]++;
         }
 
         d++;
@@ -50,8 +48,7 @@ void WorkerThread::record(Complex& o)
 
 Complex WorkerThread::get_rand()
 {
-    int idx = hint_dist(mt);
-    Complex hint = hints->at(idx);
+    Complex hint = hints[hint_dist(mt)];
 
     hint.r += dist(mt);
     hint.i += dist(mt);
@@ -70,7 +67,8 @@ void WorkerThread::compute()
 
 bool WorkerThread::iteration()
 {
-    for (int i=0; i<p.samples_per_iteration; i++)
+    const int batch = std::min(p.samples_per_iteration, p.samples - samples_so_far);
+    for (int i=0; i<batch; i++)
     {
         Complex cur {0.0, 0.0};
         Complex original = get_rand();
@@ -90,7 +88,7 @@ bool WorkerThread::iteration()
         }
     }
 
-    samples_so_far += p.samples_per_iteration;
+    samples_so_far += batch;
 
     return samples_so_far >= p.samples;
 }
@@ -105,8 +103,5 @@ void WorkerThread::finish()
 
 WorkerThread::~WorkerThread()
 {
-    if (t.joinable())
-    {
-        t.join();
-    }
+    finish();
 }

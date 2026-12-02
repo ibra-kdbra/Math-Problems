@@ -1,83 +1,54 @@
-#include <fstream>
-#include <math.h>
+// Burning Ship fractal on the square [-2, 2] x [-2, 2] with smooth escape-time colouring, written as a
+// binary PPM. Points that do not escape (the inside of the fractal) are black.
+//   burning-ship [--size SIDE] [--iterations N] [--out FILE]
+
+#include <array>
+#include <cstdio>
+#include <string>
 #include <vector>
-#include <iostream> //remove after debugging
-#include <complex>
 
-#define PREC 5
-#define MAX_ITER 100000
-#define WIDTH 800
-#define HEIGHT 800
+#include "../common/options.h"
+#include "../common/ppm.h"
+#include "burning_ship.h"
 
-typedef unsigned int u32;
-typedef unsigned char u8;
-typedef double db;
+static const char USAGE[] =
+    "usage: burning-ship [--size SIDE] [--iterations N] [--out FILE]\n"
+    "  --size        width and height of the square image in pixels (default 800)\n"
+    "  --iterations  iterations before a point counts as inside (default 1000)\n"
+    "  --out         output file (default burning-ship.ppm)\n";
 
-db setP(db num) {
-  num = (int)(num * (pow(10,PREC)));
-  db res = (db)(num / pow(10,PREC));
-  return res;
-}
+// Colour palette indexed by the escape time
+static const std::array<std::array<unsigned char, 3>, 16> PALETTE = {{
+    {66, 30, 15}, {25, 7, 26}, {9, 1, 47}, {4, 4, 73},
+    {0, 7, 100}, {12, 44, 138}, {24, 82, 177}, {57, 125, 209},
+    {134, 181, 229}, {211, 236, 248}, {241, 233, 191}, {248, 201, 95},
+    {255, 170, 0}, {204, 128, 0}, {153, 87, 0}, {106, 52, 3},
+}};
 
-db iterate(const std::complex<db>& zorc) {
-  std::complex<db> z(0.0, 0.0);
-  db iter = 0;
-  while (abs(z) <= 2.0 && iter < MAX_ITER) {
-    db x = abs(z.real());
-    db y = abs(z.imag());
-    z = std::complex<db>(x, y) * std::complex<db>(x, y) + zorc;
-    ++iter;
-  }
-  if (iter < MAX_ITER) {
-    db log_zn = log(z.real()*z.real() + z.imag()*z.imag()) / 2;
-    db nu = log(log_zn/log(2)) / log(2);
-    iter = iter + 1 - nu;
-  }
-  return iter;
-}
+int main(int argc, char** argv) {
+    const chaos::Options options(argc, argv, {"size", "iterations", "out"}, USAGE);
+    const int side = static_cast<int>(options.integer("size", 800, 1, 100000));
+    const int max_iterations = static_cast<int>(options.integer("iterations", 1000, 1, 100000000));
+    const std::string out = options.text("out", "burning-ship.ppm");
 
-// Define a color palette
-std::vector<std::vector<u8>> palette = {
-  {66, 30, 15},
-  {25, 7, 26},
-  {9, 1, 47},
-  {4, 4, 73},
-  {0, 7, 100},
-  {12, 44, 138},
-  {24, 82, 177},
-  {57, 125, 209},
-  {134, 181, 229},
-  {211, 236, 248},
-  {241, 233, 191},
-  {248, 201, 95},
-  {255, 170, 0},
-  {204, 128, 0},
-  {153, 87, 0},
-  {106, 52, 3}
-};
-
-int main() {
-  std::ofstream ofs("output.ppm");
-  ofs << "P3\n" << WIDTH << ' ' << HEIGHT << ' ' << "255\n";
-  for (int y = 0; y < HEIGHT; ++y) {
-    for (int x = 0; x < WIDTH; ++x) {
-      db real = (db)x / WIDTH * 4.0 - 2.0;
-      db imag = (db)y / HEIGHT * 4.0 - 2.0;
-      std::complex<db> c(real, imag);
-      db value = iterate(c);
-      // Use the escape time to index into the color palette
-      std::vector<u8> color1 = palette[(int)value % palette.size()];
-      std::vector<u8> color2 = palette[((int)value+1) % palette.size()];
-      db t = value - (int)value; // Get fractional part of value
-      // Interpolate between the two colors
-      std::vector<u8> color = {
-        (u8)(color1[0] * (1-t) + color2[0] * t),
-        (u8)(color1[1] * (1-t) + color2[1] * t),
-        (u8)(color1[2] * (1-t) + color2[2] * t)
-      };
-      ofs << (int)color[0] << ' ' << (int)color[1] << ' ' << (int)color[2] << '\n';
+    // Row y shows Im c = -2 + 4y/side, so the imaginary axis points down and the ship stands upright
+    std::vector<unsigned char> rgb(static_cast<std::size_t>(side) * static_cast<std::size_t>(side) * 3, 0);
+    for (int y = 0; y < side; ++y) {
+        for (int x = 0; x < side; ++x) {
+            const double real = static_cast<double>(x) / side * 4.0 - 2.0;
+            const double imag = static_cast<double>(y) / side * 4.0 - 2.0;
+            const double value = burning_ship::smooth_escape_time(real, imag, max_iterations);
+            if (value >= max_iterations) continue;  // inside: black
+            // Interpolate between two neighbouring palette colours with the fractional part
+            const int whole = static_cast<int>(value);
+            const double t = value - whole;
+            const auto& from = PALETTE[static_cast<std::size_t>(whole) % PALETTE.size()];
+            const auto& to = PALETTE[static_cast<std::size_t>(whole + 1) % PALETTE.size()];
+            unsigned char* pixel = &rgb[(static_cast<std::size_t>(y) * side + x) * 3];
+            for (int k = 0; k < 3; ++k) pixel[k] = static_cast<unsigned char>(from[k] * (1 - t) + to[k] * t);
+        }
     }
-  }
-  ofs.close();
-  std::cout << "Fractal generated and saved to 'output.ppm'.\n";
+    if (!chaos::write_ppm(out, side, side, rgb)) return 1;
+    std::printf("wrote %s (%d x %d)\n", out.c_str(), side, side);
+    return 0;
 }

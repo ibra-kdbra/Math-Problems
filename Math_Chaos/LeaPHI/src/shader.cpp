@@ -4,13 +4,14 @@
 
 #include <assert.h>
 #include <stdexcept>
+#include <filesystem>
 #include <fstream>
 #include <sstream>
-#include <utility> // Add this line
+#include <utility>
 
 #include "util.hpp"
 
-void read_source(const char* path, std::string& source) {
+static void read_source(const char* path, std::string& source) {
     assert(source.size() == 0);
 
     std::ifstream file(path);
@@ -25,7 +26,7 @@ void read_source(const char* path, std::string& source) {
     source = ss.str();
 }
 
-GLuint compile_shader(const char* source, GLenum type) {
+static GLuint compile_shader(const char* source, GLenum type) {
     GLuint shader_id;
 
     GL(shader_id = glCreateShader(type));
@@ -46,7 +47,7 @@ GLuint compile_shader(const char* source, GLenum type) {
     return shader_id;
 }
 
-GLuint create_program(const std::string& v_source, const std::string& f_source) {
+static GLuint create_program(const std::string& v_source, const std::string& f_source) {
     GLuint program_id;
 
     GLuint v_shader_id = compile_shader(v_source.c_str(), GL_VERTEX_SHADER);
@@ -63,7 +64,7 @@ GLuint create_program(const std::string& v_source, const std::string& f_source) 
     if (!success) {
         GL(glGetProgramInfoLog(program_id, 512, NULL, info_log));
         std::stringstream ss;
-        ss << "rhader linking error: \n" << info_log;
+        ss << "shader linking error: \n" << info_log;
         throw std::runtime_error(ss.str());
     }
 
@@ -73,7 +74,10 @@ GLuint create_program(const std::string& v_source, const std::string& f_source) 
     return program_id;
 }
 
-void destroy_program(GLuint program_id) {
+static void destroy_program(GLuint program_id) {
+    if (program_id == 0) {
+        return; // moved-from object
+    }
     GL(glUseProgram(0));
     GL(glDeleteProgram(program_id));
 }
@@ -87,25 +91,14 @@ Shader::Shader(const char* name, const char* v_path, const char* f_path) : m_pro
     m_program_id = create_program(m_v_source, m_f_source);
 }
 
-Shader::Shader(const Shader& other) {
-    m_v_source = other.m_v_source;
-    m_f_source = other.m_f_source;
-    m_program_id = create_program(m_v_source, m_f_source);
-    m_program_name = std::move(other.m_program_name);
-    // cache not copied, because I'm not sure it would work
-}
-Shader& Shader::operator=(Shader other) {
-    swap(*this, other);
-    return *this;
-}
-Shader::Shader(Shader&& other) {
+Shader::Shader(Shader&& other) noexcept {
     m_v_source = std::move(other.m_v_source);
     m_f_source = std::move(other.m_f_source);
     m_program_id = std::exchange(other.m_program_id, 0);
     m_program_name = std::move(other.m_program_name);
     m_uniform_location_cache = std::move(other.m_uniform_location_cache);
 }
-Shader& Shader::operator=(Shader&& other) {
+Shader& Shader::operator=(Shader&& other) noexcept {
     if (this != &other) {
         destroy_program(m_program_id);
 
@@ -122,7 +115,7 @@ Shader::~Shader() {
     destroy_program(m_program_id);
 }
 
-void swap(Shader& first, Shader& second) {
+void swap(Shader& first, Shader& second) noexcept {
     using std::swap; // enables ADL
 
     swap(first.m_v_source, second.m_v_source);
@@ -204,4 +197,24 @@ GLint Shader::uniform_location(const std::string& name) const {
     m_uniform_location_cache[name] = location;
 
     return location;
+}
+
+std::string resource_path(const std::string& relative) {
+    const std::string local = "res/" + relative;
+    std::error_code ec;
+    if (std::filesystem::exists(local, ec)) {
+        return local;
+    }
+#ifdef LEAPHI_RES_DIR
+    return std::string(LEAPHI_RES_DIR) + "/" + relative;
+#else
+    return local;
+#endif
+}
+
+const Shader& basic_shader() {
+    static const Shader shader("basic",
+                               resource_path("shaders/basic.vert").c_str(),
+                               resource_path("shaders/basic.frag").c_str());
+    return shader;
 }

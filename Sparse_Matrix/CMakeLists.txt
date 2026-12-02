@@ -1,132 +1,76 @@
-cmake_minimum_required(VERSION 3.24.0)
-project(
-	sparse_matrix_math
-	VERSION 0.2.0
-	DESCRIPTION "Library for sparse matrices" 
-)
-include(FetchContent)
+cmake_minimum_required(VERSION 3.20)
+project(sparse_matrix_math
+	VERSION 2.0.0
+	DESCRIPTION "Header-only sparse matrices with preconditioned Krylov solvers"
+	LANGUAGES CXX)
 
-set(CMAKE_CXX_STANDARD 17)
-set(CMAKE_CXX_STANDARD_REQUIRED ON)
+option(SMM_WITH_MULTITHREADING "Run products, dot products and vector updates in parallel with oneTBB" ON)
+option(SMM_WITH_TESTS "Build the tests (and the example program they run)" OFF)
+option(SMM_WITH_EXAMPLES "Build the example program solve_mtx" OFF)
+option(SMM_WITH_INSTALL "Generate the install target and the CMake package" OFF)
+set(SMM_SCIPY_TESTS AUTO CACHE STRING
+	"Compare against SciPy: AUTO (when Python can import numpy and scipy), ON (required) or OFF")
+set_property(CACHE SMM_SCIPY_TESTS PROPERTY STRINGS AUTO ON OFF)
 
-add_library(${PROJECT_NAME} INTERFACE ./include/sparse_matrix_math.h)
+include(GNUInstallDirs)
 
-option(SMM_WITH_MULTITHREADING "Should the computations be multithreaded." ON)
-option(SMM_WITH_TESTS "Should add unit test solution to the project" OFF)
-option(SMM_WITH_INSTALL "Should generate install target" OFF)
+add_library(sparse_matrix_math INTERFACE)
+add_library(sparse_matrix_math::sparse_matrix_math ALIAS sparse_matrix_math)
+target_compile_features(sparse_matrix_math INTERFACE cxx_std_17)
+target_include_directories(sparse_matrix_math INTERFACE
+	$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+	$<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
 
-target_compile_features(${PROJECT_NAME} INTERFACE cxx_std_17)
-
-# Unit tests setup
-if(${SMM_WITH_TESTS})
-	# Most projects don't need to call find_package and check <name>_FOUND
-	# variable when working with FetchContent, because fetch content has
-	# FIND_PACKAGE_ARGS which if passed will first try to execute find_package
-	# with those arguments and then fallback on FetchContent. However for this
-	# project we need to include a file doctest.cmake. If find_package finds
-	# the package we can do it with include(doctest) because it is installed
-	# into <package>/lib/cmake and cmake knows where to search for it. If
-	# find_package fails and FetchContent does a fallback the file would be
-	# in ${doctest_SOURCE_DIR}/scripts/cmake/doctest.cmake. It seems like there
-	# is no way to tell if FetchContent_Declare with FIND_PACKAGE_ARGS did
-	# find_package successfully or it had to fallback, because FetchContent_Declare
-	# does not set <package>_FOUND even if the package was found.
-	set(doctest_version 2.4.8)
-	find_package(doctest ${doctest_version} QUIET)
-	set(doctest_cmake_path "doctest")
-	if(NOT ${doctest_FOUND})
-		message(STATUS "Doctest was not found. Proceeding to download it.")
-		FetchContent_Declare(
-			doctest
-			GIT_REPOSITORY https://github.com/doctest/doctest.git
-			GIT_TAG "v${doctest_version}"
-		)
-		set(DOCTEST_NO_INSTALL ON CACHE BOOL "")
-		set(DOCTEST_WITH_MAIN_IN_STATIC_LIB OFF CACHE BOOL "")
-		FetchContent_MakeAvailable(doctest)
-		set(doctest_cmake_path ${doctest_SOURCE_DIR}/scripts/cmake/doctest.cmake)
+if(SMM_WITH_MULTITHREADING)
+	find_package(TBB 2021.5 CONFIG QUIET)
+	if(NOT TBB_FOUND)
+		if(SMM_WITH_INSTALL)
+			message(FATAL_ERROR
+				"oneTBB was not found. Install it (apt install libtbb-dev) or configure with "
+				"-DSMM_WITH_MULTITHREADING=OFF: an installed package cannot depend on a TBB built inside this tree.")
+		endif()
+		message(STATUS "oneTBB was not found: building oneTBB v2023.2.0 from source")
+		include(FetchContent)
+		set(TBB_TEST OFF CACHE BOOL "" FORCE)
+		set(TBB_EXAMPLES OFF CACHE BOOL "" FORCE)
+		set(TBB_STRICT OFF CACHE BOOL "" FORCE)
+		set(TBB_INSTALL OFF CACHE BOOL "" FORCE)
+		FetchContent_Declare(oneTBB
+			GIT_REPOSITORY https://github.com/uxlfoundation/oneTBB.git
+			GIT_TAG v2023.2.0
+			GIT_SHALLOW TRUE)
+		FetchContent_MakeAvailable(oneTBB)
 	endif()
-	include(${doctest_cmake_path})
+	target_link_libraries(sparse_matrix_math INTERFACE TBB::tbb)
+	target_compile_definitions(sparse_matrix_math INTERFACE SMM_MULTITHREADING)
+endif()
+
+if(SMM_WITH_TESTS OR SMM_WITH_EXAMPLES)
+	add_subdirectory(examples)
+endif()
+
+if(SMM_WITH_TESTS)
 	enable_testing()
-
-	add_subdirectory("test" "test")
+	add_subdirectory(tests)
 endif()
 
-# Multithreading setup
-if(${SMM_WITH_MULTITHREADING})
-	set(tbb_version "2021.5.0")
-	FetchContent_Declare(
-		tbb
-		GIT_REPOSITORY https://github.com/oneapi-src/oneTBB.git
-		GIT_TAG "v${tbb_version}"
-		FIND_PACKAGE_ARGS
-			NAMES TBB
-			VERSION ${tbb_version}
-	)
-	set(TBB_TEST OFF CACHE BOOL "")
-	FetchContent_MakeAvailable(tbb)
-	target_link_libraries(${PROJECT_NAME} INTERFACE TBB::tbb)
-	target_compile_definitions(${PROJECT_NAME} INTERFACE -DSMM_MULTITHREADING)
-endif()
-
-if(${SMM_WITH_INSTALL})
-	include(GNUInstallDirs)
+if(SMM_WITH_INSTALL)
 	include(CMakePackageConfigHelpers)
-
-	if(UNIX)
-		include(GNUInstallDirs)
-		set(include_install_dir ${CMAKE_INSTALL_INCLUDEDIR})
-		set(config_install_dir "${CMAKE_INSTALL_LIBDIR}/cmake/${PROJECT_NAME}")
-		set(lib_install_dir ${CMAKE_INSTALL_LIBDIR})
-	else()
-		set(include_install_dir "include")
-		set(config_install_dir "lib/cmake/${PROJECT_NAME}")
-		set(lib_install_dir "lib")
-	endif()
-	set(targets_export_name "${PROJECT_NAME}Targets")
-
-	install(
-		TARGETS ${PROJECT_NAME}
-		EXPORT ${targets_export_name}
-		ARCHIVE DESTINATION ${lib_install_dir}
-		INCLUDES DESTINATION ${include_install_dir}
-	)
-
-	install(
-		EXPORT ${targets_export_name}
-		FILE "${targets_export_name}.cmake"
-		NAMESPACE ${PROJECT_NAME}::
-		DESTINATION ${config_install_dir}
-	)
-
-	write_basic_package_version_file(
-		"${PROJECT_NAME}ConfigVersion.cmake"
-		VERSION ${PROJECT_VERSION}
-		COMPATIBILITY SameMinorVersion
-	)
-
-	configure_package_config_file(
-		"${PROJECT_SOURCE_DIR}/cmake/Config.cmake.in"
-		"${PROJECT_BINARY_DIR}/${PROJECT_NAME}Config.cmake"
-		INSTALL_DESTINATION ${config_install_dir}
-	)
-
-	install(
-		FILES
-			"${PROJECT_BINARY_DIR}/${PROJECT_NAME}Config.cmake"
-			"${PROJECT_BINARY_DIR}/${PROJECT_NAME}ConfigVersion.cmake"
-		DESTINATION ${config_install_dir}
-	)
-
-	install(
-		FILES ${PROJECT_SOURCE_DIR}/include/sparse_matrix_math.h
-		DESTINATION ${include_install_dir}
-	)
+	set(SMM_PACKAGE_DIR "${CMAKE_INSTALL_LIBDIR}/cmake/sparse_matrix_math")
+	install(TARGETS sparse_matrix_math EXPORT sparse_matrix_mathTargets)
+	install(FILES include/sparse_matrix_math.h DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}")
+	install(DIRECTORY include/smm DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}")
+	install(EXPORT sparse_matrix_mathTargets
+		NAMESPACE sparse_matrix_math::
+		DESTINATION "${SMM_PACKAGE_DIR}")
+	configure_package_config_file(cmake/sparse_matrix_mathConfig.cmake.in
+		"${CMAKE_CURRENT_BINARY_DIR}/sparse_matrix_mathConfig.cmake"
+		INSTALL_DESTINATION "${SMM_PACKAGE_DIR}")
+	write_basic_package_version_file("${CMAKE_CURRENT_BINARY_DIR}/sparse_matrix_mathConfigVersion.cmake"
+		COMPATIBILITY SameMajorVersion
+		ARCH_INDEPENDENT)
+	install(FILES
+		"${CMAKE_CURRENT_BINARY_DIR}/sparse_matrix_mathConfig.cmake"
+		"${CMAKE_CURRENT_BINARY_DIR}/sparse_matrix_mathConfigVersion.cmake"
+		DESTINATION "${SMM_PACKAGE_DIR}")
 endif()
-
-target_include_directories(
-	${PROJECT_NAME}
-	INTERFACE
-		$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-		$<INSTALL_INTERFACE:${include_install_dir}>
-)

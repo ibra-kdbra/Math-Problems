@@ -1,0 +1,204 @@
+.canvas {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  cursor: crosshair;
+  outline-offset: -3px;
+}
+
+.pictureBox {
+  position: absolute;
+  inset: 0;
+}
+
+.pictureBox[data-hidden] {
+  visibility: hidden;
+}
+
+.labTitle {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: var(--stage-ink);
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  font-weight: 650;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.labGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20.5rem), 1fr));
+  gap: var(--space-5) var(--space-4);
+}
+
+.fig {
+  display: grid;
+  align-content: start;
+  gap: var(--space-1-5);
+  min-inline-size: 0;
+  margin: 0;
+}
+
+.figCap {
+  color: var(--stage-ink);
+  font-size: var(--text-xs);
+  font-weight: 650;
+  line-height: 1.3;
+}
+
+.figNote {
+  margin: 0;
+  color: var(--stage-ink-muted);
+  font-size: var(--text-xs);
+  line-height: 1.35;
+}
+
+.wrap {
+  position: relative;
+  min-inline-size: 0;
+}
+
+.grid {
+  inline-size: 100%;
+  border-collapse: separate;
+  border-spacing: 1px;
+  table-layout: fixed;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.grid td {
+  position: relative;
+  block-size: 2.25rem;
+  padding: 0;
+  border-radius: 2px;
+  background: var(--color-surface-2);
+  color: var(--color-fg);
+  text-align: center;
+  vertical-align: middle;
+  overflow: hidden;
+}
+
+.grid td[data-corner] {
+  vertical-align: bottom;
+  padding-block-end: 0.125rem;
+}
+
+.grid td[data-selected='true'] {
+  outline: 2px solid var(--color-accent);
+  outline-offset: -2px;
+}
+
+.order {
+  position: absolute;
+  inset-block-start: 1px;
+  inset-inline-start: 2px;
+  font-size: 0.75rem;
+  line-height: 1;
+  opacity: 0.8;
+}
+
+.path {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  pointer-events: none;
+}
+
+.path polyline {
+  fill: none;
+  stroke: var(--color-accent);
+  stroke-width: 0.06;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  stroke-dasharray: 0.0001 0.12;
+  stroke-opacity: 0.9;
+}
+
+.pathSolid polyline {
+  stroke-dasharray: none;
+  stroke-width: 0.045;
+  stroke-opacity: 0.55;
+}
+
+.editCell {
+  all: unset;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  inline-size: 100%;
+  block-size: 100%;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.editCell:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+
+.symbols {
+  border-collapse: collapse;
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.symbols th,
+.symbols td {
+  padding: var(--space-1-5) var(--space-3);
+  border-block-end: 1px solid var(--stage-edge);
+  text-align: start;
+  white-space: nowrap;
+}
+
+.symbols th {
+  color: var(--stage-ink-muted);
+  font-weight: 650;
+}
+
+.symbols td.mono {
+  font-family: var(--font-mono);
+}
+
+.scroll {
+  overflow-x: auto;
+  max-inline-size: 100%;
+}
+
+.fileRow {
+  display: grid;
+  gap: var(--space-1-5);
+}
+
+.fileInput {
+  inline-size: 100%;
+  min-inline-size: 0;
+  font-size: var(--text-xs);
+  color: var(--color-fg-muted);
+}
+
+.fileInput::file-selector-button {
+  margin-inline-end: var(--space-2);
+  padding: var(--space-1-5) var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-fg);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.stat {
+  color: var(--color-fg-muted);
+  font-size: var(--text-xs);
+}
+
+.fallbackSvg {
+  inline-size: 100%;
+  block-size: 100%;
+}

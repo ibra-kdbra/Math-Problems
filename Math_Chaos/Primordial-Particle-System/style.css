@@ -14,7 +14,7 @@ html {
   background: #f9f9f9;
   font-size: 3.333vw;
   font-weight: 300;
-  font-family: "Roboto", sans-serif;
+  font-family: "Roboto", system-ui, "Segoe UI", Helvetica, Arial, sans-serif;
   line-height: 1;
 }
 body {
@@ -118,6 +118,19 @@ hr {
   color: #fff;
   background: transparent;
   cursor: pointer;
+}
+#mediacontrols button svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: currentColor;
+}
+#mediacontrols .exit,
+#mediacontrols .is-fullscreen .enter {
+  display: none;
+}
+#mediacontrols .is-fullscreen .exit {
+  display: block;
 }
 #mediacontrols .right {
   display: none;
@@ -393,4 +406,16 @@ input[type="button"] {
     margin-left: -1rem;
     margin-right: 0.5rem;
   }
+}
+
+/* ?embed=1: inside the documentation site, which shows the title and links to the source. */
+.embed #title,
+.embed #footer {
+  display: none;
+}
+.embed #simulation {
+  top: 0;
+}
+.embed .popout {
+  top: 0 !important;
 }

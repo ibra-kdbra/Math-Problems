@@ -1,10 +1,9 @@
 ---
 title: LeaPHI
-description: Procedural growth pattern generation based on the golden ratio phi.
+description: A growing rosette of procedurally generated leaves arranged by the golden angle.
 ---
 
-import { Aside, Steps, Badge, Card, CardGrid } from '@astrojs/starlight/components'
-import { GroupName, TextBlock } from '../../../components/components'
+import { GroupName, TextBlock, Aside, Steps } from '../../../components/components'
 
 <div class="space-y-0">
 <GroupName>Math Chaos</GroupName>
@@ -12,68 +11,50 @@ import { GroupName, TextBlock } from '../../../components/components'
 </div>
 
 <TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
-LeaPHI is a procedural generation project that explores the emergence of natural growth patterns in plants, specifically focusing on how the **golden ratio (phi)** governs the arrangement and development of leaves and stems.
+Many plants arrange their leaves by the golden ratio $\varphi$. LeaPHI grows such a plant: Bézier-curve leaves, each filled with a triangulated mesh, sprout around a centre and slow down as they mature. Every shape is driven by a few parameters.
 </TextBlock>
 
-## Core Principles
+## The mathematics
 
-The project aims to replicate the "natural and organic" look of plants by simulating several key biological and mathematical rules:
+<TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
+- **Golden angle.** Leaf $i$ is rotated by $i$ times $\pi(3 - \sqrt 5) \approx 2.39996$ rad $\approx 137.5^\circ$. This splits a full turn in the golden ratio, and because $\varphi$ is the number hardest to approximate by fractions, no two leaves ever line up.
+- **Leaf outline.** The vein and the upper margin are cubic Bézier curves
 
-### 1. The Golden Ratio (Phi)
-New leaves and branches typically emerge at an angle related to the golden ratio (~137.5 degrees), which allows for optimal space filling and exposure to sunlight without overlap.
+  $$
+  B(u) = (1-u)^3 P_0 + 3(1-u)^2 u\,P_1 + 3(1-u)u^2 P_2 + u^3 P_3
+  $$
 
-### 2. Cubic Bézier Curves
-Leaf contours are procedurally generated using Bézier curves. The shape is controlled by a growth-stage factor and a random seed, ensuring each leaf is unique while maintaining a characteristic species look.
+  evaluated with de Casteljau's algorithm at 16 parameters. The lower margin mirrors the upper one, and both bend along the vein. The control points depend on the growth stage $g \in [0,1]$: a young leaf is short and narrow, a grown one wider. For $g > 1$ the leaf simply scales up by $(\text{size} + g - 1)/\text{size}$. A random factor bends each vein, so every leaf is unique.
+- **Growth.** Leaf $i$ sprouts at time $i \cdot \text{spawn rate}$ and has growth stage
 
-### 3. Logarithmic Growth
-To mimic real plant development, the growth rate is adjusted using a **decadic logarithm**. This ensures that leaves grow rapidly in their early stages and slow down as they mature and increase in size.
+  $$
+  g = \log_{10}\bigl(\text{growth rate} \cdot (t - i \cdot \text{spawn rate}) + 1\bigr)
+  $$
 
-## Technical Implementation
+  so leaves grow fast at first and ever more slowly as they get bigger.
+- **Mesh.** The closed outline is triangulated by ear clipping, then made Delaunay by edge flips (`src/triangulation.cpp`).
+</TextBlock>
 
-<CardGrid>
-  <Card title="Delaunay Triangulation" icon="puzzle">
-    Uses Shewchuk's Triangle library to generate high-quality 2D meshes for the leaf surfaces.
-  </Card>
+## Controls
 
-  <Card title="OpenGL Rendering" icon="rocket">
-    Hardware-accelerated rendering using OpenGL 3.3+ for smooth growth animations.
-  </Card>
+| Input | Action |
+|---|---|
+| `Space` | start or pause the growth |
+| `Q` | quit |
+| Mouse wheel | zoom (changes the field of view) |
+| Middle-drag, or `Shift` + left-drag | pan |
+| *growth time* slider | scrub the timeline |
+| *growth rate* slider | how fast each leaf grows |
+| *spawn rate* slider | time between two new leaves |
 
-  <Card title="Parametric Modeling" icon="settings">
-    Every aspect of the plant—from stem curvature to leaf size—is driven by mathematical parameters.
-  </Card>
+Leaf shapes and colours come from an unseeded `rand()`, so every run shows the same plant.
 
-  <Card title="Interactive Animation" icon="play">
-    Real-time timeline control for growth rate and leaf spawn frequency.
-  </Card>
-</CardGrid>
+## Build and run
 
-## Building and Running
-
-LeaPHI requires a C++ compiler and several graphics libraries.
+LeaPHI needs CMake 3.16+, a C++17 compiler, OpenGL 3.3, GLEW, GLM and GLFW 3.3+. CMake fetches Dear ImGui on the first configure, so that needs network access to github.com.
 
 <Steps>
-1. **Prerequisites**
-   Install CMake, OpenGL, GLEW, GLM, and GLFW3.
-
-2. **Configure and Build**
-   The project includes a `run.sh` script to simplify the build process:
-   ```bash
-   ./run.sh cmake
-   ./run.sh make
-   ```
-
-3. **Execution**
-   ```bash
-   ./run.sh
-   ```
+1. Install the prerequisites: `sudo apt install cmake g++ libglfw3-dev libglew-dev libglm-dev`
+2. From `Math_Chaos/LeaPHI`, build and test with `./run.sh cmake`, `./run.sh make` and `./run.sh test`.
+3. Run `./run.sh`, or `./build/LeaPHI` from any directory.
 </Steps>
-
-<Aside type="tip">
-Experiment with the random seed and growth rate parameters in the UI to discover a wide variety of plant-like structures!
-</Aside>
-
-<Aside type="note">
-Inspired by the phyllotaxis patterns found in sunflowers, pinecones, and succulents.
-Explore the source at [Math_Chaos/LeaPHI](https://github.com/ibra-kdbra/Math-Problems/tree/main/Math_Chaos/LeaPHI).
-</Aside>

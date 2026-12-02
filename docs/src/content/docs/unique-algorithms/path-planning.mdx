@@ -1,13 +1,20 @@
 ---
 title: Path Planning Algorithms
-description: Advanced path planning algorithms including Bi-RRT and Artificial Potential Fields for robotics navigation.
+description: Bidirectional RRT and artificial potential field planners for a point robot among discs or spheres, in 2-D and 3-D.
 ---
 
-import { GroupName, TextBlock, Album, Math } from '../../../components/components'
+import { GroupName, TextBlock, Album } from '../../../components/components'
 
 export const pathPlanningImages = [
-  { src: '/imgs/path_planning/bi_rrt.png', alt: 'Bi-RRT Path Planning Visualization' },
-  { src: '/imgs/path_planning/apf.png', alt: 'Artificial Potential Field Visualization' }
+  { src: '/imgs/path_planning/bi_rrt.png', alt: 'Bi-RRT in the 2-D scattered scenario: both trees and the smoothed path' },
+  { src: '/imgs/path_planning/apf.png', alt: 'Artificial potential field in 2-D: the path over the potential contours and the potential along the path' },
+  { src: '/imgs/path_planning/apf_trap.png', alt: 'Potential field stuck in a local minimum in front of a cup of discs' }
+];
+
+export const pathPlanning3dImages = [
+  { src: '/imgs/path_planning/bi_rrt_3d.png', alt: 'Bi-RRT threading the window of a wall of spheres, with top and side projections' },
+  { src: '/imgs/path_planning/apf_3d.png', alt: 'Artificial potential field in the 3-D scattered scenario with the potential along the path' },
+  { src: '/imgs/path_planning/apf_3d_trap.png', alt: 'Potential field stuck in a 3-D cup of spheres' }
 ];
 
 <div class="space-y-0">
@@ -16,201 +23,111 @@ export const pathPlanningImages = [
 </div>
 
 <TextBlock size="lg" maxWidth="3xl" weight="medium" isProse invertInDark>
-Comprehensive path planning implementation featuring Bi-Directional Rapidly-exploring Random Trees (Bi-RRT) and Artificial Potential Field (APF) methods for robot navigation in complex environments.
+Two planners for a point robot among discs (2-D) or spheres (3-D): a bidirectional random tree (Bi-RRT) that finds a path if one exists, and an artificial potential field (APF) that rolls downhill and can get stuck.
 </TextBlock>
 
 <Album title="Path Planning Visualizations" images={pathPlanningImages} columns={2} />
 
-## Algorithm Overview
+<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
+Every edge is checked exactly: the distance from an obstacle's centre to the nearest point of the segment must exceed its radius. The code works in any dimension.
+</TextBlock>
+
+## Bi-directional RRT
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-Path planning is fundamental to robotics and autonomous systems, determining optimal collision-free paths from start to goal positions while respecting environmental constraints and kinematic limitations.
+Two trees grow, from the start and the goal, and try to join. A tree steps from its nearest node toward a uniform sample $q_{rand}$:
+
+$$
+q_{new} = q_{near} + \alpha\,\frac{q_{rand} - q_{near}}{\lVert q_{rand} - q_{near}\rVert}
+$$
+
+with step size $\alpha$. Each iteration:
+
+1. **Sample** a uniform point, or with probability `goal_bias` the root of the other tree.
+2. **Extend** the active tree one step toward it, if collision-free.
+3. **Connect**: the other tree extends greedily toward the new node.
+4. **Swap** the trees.
+5. **Extract** the path once joined, with optional shortcut smoothing.
 </TextBlock>
-
-## Bi-Directional RRT
-
-<TextBlock size="lg" maxWidth="3xl" weight="medium" isProse invertInDark>
-An efficient sampling-based algorithm that grows two trees simultaneously from start and goal positions, significantly improving convergence speed over traditional single-tree RRT.
-</TextBlock>
-
-### Algorithm Principles
-
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-Bi-RRT operates on the principle of dual exploration:
-- **Simultaneous Tree Growth**: Two trees expand from start and goal positions
-- **Random Sampling**: Generates random configurations in configuration space
-- **Tree Connection**: Attempts to connect trees when they approach each other
-- **Path Extraction**: Once connected, extracts complete path
-</TextBlock>
-
-### Mathematical Foundation
-
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-  The algorithm explores configuration space C using random sampling:
-  <Math 
-    displayMode={true} 
-    formula={`q_{rand} \\sim U(C_{free})`} 
-  />
-
-  Tree expansion follows:
-  <Math 
-    displayMode={true}
-    formula={`q_{new} = q_{near} + \\alpha \\cdot \\frac{q_{rand} - q_{near}}{|q_{rand} - q_{near}|}`}
-  />
-
-  Where <Math formula={`\\alpha`} /> is the step size parameter.
-</TextBlock>
-
-### Implementation Details
 
 ```bash
-# Bi-RRT execution with custom iterations
-python bi_rrt.py --iter 200
-
-# Default configuration (100 iterations)
-python bi_rrt.py
+python3 bi_rrt.py                                  # defaults: 1000 iterations, step 1.0, goal bias 0.05, fresh seed
+python3 bi_rrt.py --iter 200 --seed 1 --save bi_rrt.png
+python3 bi_rrt.py --scenario wall3d --seed 2 --animate wall.gif   # 3-D, with the camera turning
 ```
 
-## Artificial Potential Fields
-
-<TextBlock size="lg" maxWidth="3xl" weight="medium" isProse invertInDark>
-A physics-inspired approach that models the environment as potential fields, where obstacles generate repulsive forces and the goal generates attractive forces.
-</TextBlock>
-
-### Potential Field Theory
+## Artificial potential fields
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-  The total potential at any point q is the superposition:
+The goal attracts, obstacles repel, and the robot descends the total potential
 
-  <Math 
-    displayMode={true} 
-    formula={`U(q) = U_{att}(q) + \\sum_{i=1}^{n} U_{rep_i}(q)`} 
-  />
+$$
+U(q) = U_{att}(q) + \sum_{i=1}^{n} U_{rep_i}(q).
+$$
 
-  Where:
-  - <Math formula={`U_{att}(q)`} /> is the attractive potential from the goal
-  - <Math formula={`U_{rep_i}(q)`} /> is the repulsive potential from obstacle i
+**Attractive potential**, chosen with `--function` (`conical`, `paraboloid` or `combined`). With $\rho = |q - q_{goal}|$:
+
+- Paraboloid: $\tfrac{1}{2} k_{att} \rho^2$; conical: $k_{att} \rho$
+- Combined: quadratic up to the switch distance $d^*$, conical beyond:
+
+$$
+U_{att}(q) = \begin{cases} \frac{1}{2} k_{att} \rho^2 & \rho \leq d^* \\ k_{att} d^* \rho - \frac{1}{2} k_{att} (d^*)^2 & \rho > d^* \end{cases}
+$$
+
+**Repulsive potential.** For obstacle $i$ with centre $c_i$ and radius $r_i$, let $s_i = |q - c_i| - r_i$ be the distance to its surface:
+
+$$
+U_{rep_i}(q) = \begin{cases}
+      \frac{1}{2} k_{rep} \left(\frac{1}{s_i} - \frac{1}{\rho_0}\right)^2 & \text{if } 0 < s_i \leq \rho_0 \\
+      0 & \text{if } s_i > \rho_0 \\
+      +\infty & \text{inside the obstacle}
+    \end{cases}
+$$
+
+**Descent.** *Grid mode* (default) moves to the neighbour (8 in 2-D, 26 in 3-D) with the lowest potential if collision-free; *continuous mode* takes normalised gradient steps, halved until the potential drops. It stops on the goal, at a local minimum, or after `--max-steps`.
 </TextBlock>
 
-### Attractive Potential Functions
-
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-  Two formulations are supported:
-
-  **Parabolic Function**:
-  <Math 
-    displayMode={true} 
-    formula={`U_{att}(q) = \\frac{1}{2} \\kappa |q - q_{goal}|^2`} 
-  />
-
-  **Conical Function**:
-  <Math 
-    displayMode={true} 
-    formula={`U_{att}(q) = \\kappa |q - q_{goal}|`} 
-  />
-</TextBlock>
-
-### Repulsive Potential
-
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-  For obstacle i with distance <Math formula={`d_i = |q - q_{obs_i}|`} />:
-  <Math 
-    displayMode={true}
-    formula={`
-      U_{rep_i}(q) = \\begin{cases}
-        \\frac{1}{2} \\eta \\left(\\frac{1}{d_i} - \\frac{1}{Q}\\right)^2 & \\text{if } d_i \\leq Q \\\\
-        0 & \\text{if } d_i > Q
-      \\end{cases}
-    `}
-  />
-
-  Where <Math formula={`Q`} /> is the influence distance and <Math formula={`\\eta`} /> is the repulsive gain.
-</TextBlock>
-### Implementation
+| Option | Meaning | Default |
+| --- | --- | --- |
+| `-m`, `--mode` | `grid` or `continuous` | `grid` |
+| `-g`, `--grid` | lattice spacing (grid mode) | 0.5 |
+| `--step` | step length (continuous mode) | 0.25 |
+| `-f`, `--function` | attractive shape | `conical` |
+| `-a`, `--attractive` | gain $k_{att}$ | 1 |
+| `-r`, `--repulsive` | gain $k_{rep}$ | 10 |
+| `-q`, `--influence` | radius $\rho_0$, from the obstacle's surface | 2 |
+| `--switch` | distance $d^*$ of the combined shape | 5 |
+| `-n`, `--max-steps` | move limit | 1000 |
 
 ```bash
-# Custom configuration
-python pf.py --grid 0.5 --function conical --attractive 1 --repulsive 5000
-
-# Default settings
-python pf.py
+python3 pf.py                                              # defaults
+python3 pf.py --grid 1.0 --function paraboloid --save apf.png
+python3 pf.py --mode continuous --scenario cup             # the trap: reports the local minimum
+python3 pf.py --animate apf.gif                            # the descent, with the potential profile beside it
 ```
 
-## Streamlit Visualization
-
-<TextBlock size="lg" maxWidth="3xl" weight="medium" isProse invertInDark>
-Interactive web-based visualization using Streamlit for real-time algorithm demonstration and parameter tuning.
-</TextBlock>
-
-### Features
+## Three dimensions
 
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-- **Real-time Visualization**: Watch algorithms explore the space
-- **Parameter Adjustment**: Modify algorithm parameters during execution
-- **Multiple Algorithms**: Switch between Bi-RRT and APF methods
-- **Environment Customization**: Define custom obstacle configurations
-- **Path Analysis**: Examine generated paths and algorithm performance
+Use `--dim 3` or a scenario (`scattered3d`, `wall3d`, `cup3d`); `--size W H D`, `--obstacles "x,y,z,r;..."`, `--start X Y Z`, `--goal X Y Z` describe your own world, and `--view ELEV AZIM` sets the camera. In `wall3d` the potential field stops in front of a wall whose only window is off the straight line, while Bi-RRT threads it; `cup3d` is the local-minimum trap.
 </TextBlock>
 
-### Launch Interface
+<Album title="3-D planning" images={pathPlanning3dImages} columns={3} />
+
+## Run it
 
 ```bash
-streamlit run app.py
+pip install -r requirements.txt        # Python 3.12 or 3.13: NumPy, Matplotlib, Streamlit
+pip install -r requirements-dev.txt    # adds pytest
+python3 -m pytest                      # headless test suite
+streamlit run app.py                   # the interactive app
 ```
 
-## Algorithm Comparison
-
-<TextBlock size="lg" maxWidth="3xl" weight="medium" isProse invertInDark>
-Different path planning approaches offer distinct advantages for various scenarios.
-</TextBlock>
-
-### Bi-RRT Characteristics
-
-**Advantages:**
-- **Probabilistic Completeness**: Guaranteed to find a path if one exists
-- **High-Dimensional Support**: Works well in complex configuration spaces
-- **Fast Convergence**: Bidirectional search improves efficiency
-- **Optimality**: Can approach optimal solutions with sufficient iterations
-
-**Limitations:**
-- **Non-Deterministic**: Path quality varies between runs
-- **Parameter Sensitivity**: Performance depends on step size and iterations
-- **Memory Usage**: Tree structures can grow large
-
-### APF Characteristics
-
-**Advantages:**
-- **Deterministic**: Reproducible paths for given configurations
-- **Real-time Capability**: Suitable for dynamic environments
-- **Smooth Paths**: Naturally generates smooth trajectories
-- **Local Optimality**: Converges to local minima
-
-**Limitations:**
-- **Local Minima**: Can get trapped in non-optimal solutions
-- **Narrow Passage Difficulty**: Struggles with tight corridors
-- **Parameter Tuning**: Requires careful gain selection
-- **Completeness Issues**: Not guaranteed to find paths
-
-## Applications
-
 <TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-- **Mobile Robotics**: Autonomous navigation in unknown environments
-- **Manipulator Planning**: Robot arm trajectory planning
-- **Autonomous Vehicles**: Self-driving car path planning
-- **Game AI**: Non-player character navigation
-- **Aerospace**: Aircraft trajectory optimization
+The Streamlit app replans on every change and offers both planners, 2-D and 3-D scenarios (one `x, y, r` or `x, y, z, r` per line), a replay slider and the path length. The command-line tools write files only to `--save` or `--animate`.
 </TextBlock>
-## Technical Requirements
 
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-```bash
-pip install -r requirements.txt
-```
+## References
 
-Dependencies include NumPy for numerical computations, Matplotlib for visualization, and Streamlit for the interactive interface.
-</TextBlock>
-## Implementation Notes
-
-<TextBlock size="sm" maxWidth="lg" isProse invertInDark>
-The modular design allows easy extension with additional algorithms and supports both 2D and 3D planning spaces with minimal modification.
-</TextBlock>
+- J. J. Kuffner and S. M. LaValle, "RRT-Connect: An efficient approach to single-query path planning", ICRA (2000).
+- O. Khatib, "Real-time obstacle avoidance for manipulators and mobile robots", International Journal of Robotics Research 5(1) (1986).

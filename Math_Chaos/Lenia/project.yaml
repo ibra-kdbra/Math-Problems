@@ -1,0 +1,34 @@
+# Project manifest: read by CI, the docs site and the knowledge graph.
+# Schema: schemas/project.schema.json  ·  Concepts: knowledge/concepts.yaml
+schema: 1
+id: lenia
+name: Lenia
+summary: 'Continuous cellular automata: a real-valued grid is convolved by FFT with a smooth ring-shaped kernel and
+  updated by a growth function, producing self-organising gliders, rotators and oscillators; a browser app with a
+  63-creature catalogue, statistics and 3D plots, a NumPy package with a creature search and notebooks, and Octave
+  functions with an interactive window.'
+domain: complex-systems
+languages: [JavaScript, Python, Octave]
+build:
+  system: python
+  commands: [python3 -m venv .venv, .venv/bin/pip install -r python/requirements.txt]
+  requires:
+    apt: [octave, fonts-freefont-otf, xvfb, libgl1-mesa-dri]
+    pip: [numpy, matplotlib, pillow, pytest, scipy, nbformat, nbclient, ipykernel, ipywidgets]
+    other: [a web browser for web/index.html; Node.js 22 for the JavaScript tests; Playwright with Chromium for the
+        browser test (skipped without it)]
+run: {command: python3 -m http.server -d web 8000, gui: true, headless: cd python && ../.venv/bin/python -m lenia run
+    comet --steps 300 --report 100}
+test: {command: .venv/bin/python -m pytest python && node --test 'web/test/*.test.js'}
+license: MIT
+upstream: null
+concepts: [cellular-automata, convolution, fast-fourier-transform, self-organisation, euler-method]
+related: [particle-life, primordial-particle-system, genepool]
+docs: math-chaos/lenia
+demo:
+  root: web
+  entry: index.html
+  poster: screenshots/demo-poster.webp
+  aspect: 16 / 10
+ci: {toolchains: [node]}
+status: working

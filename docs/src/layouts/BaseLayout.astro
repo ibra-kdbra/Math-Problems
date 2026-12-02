@@ -1,0 +1,115 @@
+---
+/**
+ * The HTML document: <head> metadata (SEO, Open Graph, JSON-LD, canonical URL), the theme bootstrap
+ * that runs before first paint, the global stylesheet and site-wide scripts.
+ */
+import '../styles/global.css';
+import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from '../config';
+import { dirFor, t } from '../i18n/ui';
+import { withSlash } from '../lib/urls';
+
+interface Props {
+  title: string;
+  description?: string;
+  /** Use the title as is (landing page) instead of "Title · Math-Problems". */
+  bareTitle?: boolean;
+  ogType?: 'website' | 'article';
+  /** Path of the page's Open Graph image, relative to the site root. */
+  ogImage?: string;
+  ogImageAlt?: string;
+  jsonLd?: Record<string, unknown> | Record<string, unknown>[];
+  noindex?: boolean;
+  locale?: string;
+  bodyClass?: string;
+  /** Domain colour (1-11) for the whole page: sets data-hue on the body (see tokens.css). */
+  hue?: number;
+}
+
+const {
+  title,
+  description = SITE_DESCRIPTION,
+  bareTitle = false,
+  ogType = 'article',
+  ogImage = '/og/default.png',
+  ogImageAlt,
+  jsonLd,
+  noindex = false,
+  locale = 'en',
+  bodyClass,
+  hue,
+} = Astro.props;
+
+const site = Astro.site ?? new URL(SITE_URL);
+const canonical = new URL(withSlash(Astro.url.pathname), site).href;
+const fullTitle = bareTitle ? title : `${title} · ${SITE_NAME}`;
+const ogImageUrl = new URL(ogImage, site).href;
+const ld = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
+---
+
+<!doctype html>
+<html lang={locale} dir={dirFor(locale)} class="no-js">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    {noindex && <meta name="robots" content="noindex" />}
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="sitemap" href="/sitemap-index.xml" />
+    <meta name="generator" content={Astro.generator} />
+    <meta name="theme-color" content="#fbfbfc" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0f1013" media="(prefers-color-scheme: dark)" />
+    <meta name="color-scheme" content="light dark" />
+
+    <meta property="og:site_name" content={SITE_NAME} />
+    <meta property="og:type" content={ogType} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:locale" content="en_GB" />
+    <meta property="og:image" content={ogImageUrl} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={ogImageAlt ?? title} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={ogImageUrl} />
+    {ld.map((data) => <script is:inline type="application/ld+json" set:html={JSON.stringify(data)} />)}
+
+    <script is:inline>
+      // Apply the persisted colour theme before first paint (no flash). "system" follows the OS.
+      (function () {
+        var root = document.documentElement;
+        root.classList.remove('no-js');
+        var pref = 'system';
+        try {
+          var stored = localStorage.getItem('theme');
+          if (stored === 'light' || stored === 'dark') pref = stored;
+        } catch (e) {}
+        var dark = pref === 'dark' || (pref === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        root.dataset.theme = dark ? 'dark' : 'light';
+        root.dataset.themePref = pref;
+      })();
+    </script>
+    <slot name="head" />
+  </head>
+  <body class={bodyClass} data-hue={hue}>
+    <a class="skip-link" href="#main">{t('skip.link')}</a>
+    <script
+      is:inline
+      type="application/json"
+      id="ui-strings"
+      set:html={JSON.stringify({
+        'album.dialog': t('album.dialog'),
+        'album.close': t('album.close'),
+        'equation.scroll': t('equation.scroll'),
+      })}
+    />
+    <slot />
+    <script>
+      import '../scripts/site';
+    </script>
+  </body>
+</html>

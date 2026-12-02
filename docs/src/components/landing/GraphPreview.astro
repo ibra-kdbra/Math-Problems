@@ -1,0 +1,117 @@
+---
+/**
+ * Static preview of the whole knowledge graph (build-time layout), linking to /graph/. The section around it
+ * carries the text links, so the picture stays out of the tab order and the accessibility tree.
+ */
+import { getKnowledge } from '../../lib/knowledge';
+import { DOMAIN_LABELS as DOMAIN_SHORT } from '../../lib/domain-labels';
+import { fullGraphLayout, NODE_RADIUS } from '../../lib/graph-layout';
+
+const k = await getKnowledge();
+const nodes = fullGraphLayout(k);
+const byId = new Map(nodes.map((n) => [n.id, n]));
+const xs = nodes.map((n) => n.x);
+const ys = nodes.map((n) => n.y);
+const pad = 40;
+const minX = Math.min(...xs) - pad;
+const minY = Math.min(...ys) - pad;
+const width = Math.max(...xs) - minX + pad + 60;
+const height = Math.max(...ys) - minY + pad;
+---
+
+<a class="graph-preview" href="/graph/" tabindex="-1" aria-hidden="true">
+  <svg viewBox={`${minX} ${minY} ${width} ${height}`} aria-hidden="true" focusable="false">
+    <g class="gp-edges">
+      {
+        k.graph.edges.map((e) => {
+          const a = byId.get(e.source)!;
+          const b = byId.get(e.target)!;
+          return <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} class={`gp-edge gp-edge--${e.type}`} />;
+        })
+      }
+    </g>
+    <g>
+      {
+        nodes.map((n) => (
+          <circle cx={n.x} cy={n.y} r={NODE_RADIUS[n.type](n.degree)} class={`gp-node gp-node--${n.type}`} style={`--node-color: var(--domain-${n.hue})`} />
+        ))
+      }
+    </g>
+    <g>
+      {
+        nodes
+          .filter((n) => n.type === 'domain')
+          .map((n) => (
+            <text x={n.x + NODE_RADIUS.domain(n.degree) + 5} y={n.y} dominant-baseline="central" class="gp-label">
+              {DOMAIN_SHORT[n.id.replace(/^domain:/, '')] ?? n.label}
+            </text>
+          ))
+      }
+    </g>
+  </svg>
+</a>
+
+<style>
+  .graph-preview {
+    position: relative;
+    display: block;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-xl);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-sm);
+    overflow: hidden;
+    text-decoration: none;
+    transition:
+      box-shadow var(--duration) var(--ease-out),
+      border-color var(--duration) var(--ease-out);
+  }
+
+  .graph-preview:hover {
+    border-color: var(--color-accent-border);
+    box-shadow: var(--shadow-md);
+  }
+
+  .graph-preview svg {
+    inline-size: 100%;
+    block-size: auto;
+    padding: var(--space-4);
+  }
+
+  .gp-edge {
+    stroke: var(--graph-edge);
+    stroke-width: 1;
+  }
+
+  .gp-edge--related {
+    stroke-dasharray: 4 3;
+  }
+
+  .gp-node {
+    fill: var(--node-color);
+    stroke: var(--color-surface);
+    stroke-width: 1.5;
+  }
+
+  .gp-node--concept {
+    fill: var(--color-surface);
+    stroke: var(--node-color);
+    stroke-width: 2;
+  }
+
+  .gp-node--domain {
+    fill: color-mix(in srgb, var(--node-color) 22%, var(--color-surface));
+    stroke: var(--node-color);
+    stroke-width: 2.5;
+  }
+
+  .gp-label {
+    fill: var(--color-fg);
+    font-family: var(--font-sans);
+    font-size: 17px;
+    font-weight: 650;
+    paint-order: stroke;
+    stroke: var(--color-surface);
+    stroke-width: 4px;
+    stroke-linejoin: round;
+  }
+</style>

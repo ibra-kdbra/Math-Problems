@@ -1,4 +1,7 @@
 bin/
+obj/
+.pytest_cache/
+__pycache__/
 *.jpg
 *.jpeg
 *.bmp

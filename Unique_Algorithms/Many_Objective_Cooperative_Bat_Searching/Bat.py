@@ -1,257 +1,115 @@
-# Abstract Bat Class
+"""The bats: state and the echolocation moves, vectorised over all bats.
+
+Bat ``i`` has a position ``x_i``, velocity ``v_i``, loudness ``A_i`` (starts at ``A0``) and
+pulse rate ``r_i`` (starts at 0).  In iteration ``t`` it proposes a candidate:
+
+    f_i = f_min + (f_max - f_min) b,                       b ~ U(0, 1)
+    v_i <- w v_i + f_i (x*_i - x_i) + c b' (mean(x_left, x_right) - x_i),   y_i = x_i + v_i
+
+where ``x*_i`` is its leader (an archive member) and the last term pulls it towards the mean of
+its two neighbours on the communication ring of its swarm (the cooperation).  With probability
+``1 - r_i`` the candidate is instead a local random walk around the leader,
+
+    y_i = x*_i + eps * mean(A) * s * (ub - lb),            eps ~ U(-1, 1)^D,
+
+and it is accepted when ``rand < A_i`` and the old position does not dominate it; on acceptance
+
+    A_i <- alpha A_i,        r_i = r0 (1 - exp(-gamma t)).
+
+Yang writes the velocity term as ``(x_i - x*) f_i`` with ``w = 1``; with that sign the distance to
+the leader grows geometrically, so the attracting sign and an inertia ``w < 1`` are used.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
 import numpy as np
-from numpy.random import rand, seed
-from Objective import Objective
 
-# from copy import deepcopy
+from pareto import dominates
+
+__all__ = ["BatParameters", "Bats"]
 
 
-class Bat:
+@dataclass(frozen=True)
+class BatParameters:
+    """The tunable constants of the bat dynamics (see the optimiser's docstring)."""
 
-    def __init__(
-        self,
-        numOfFeature,
-        featureRange,
-        f_min,
-        f_max,
-        w1,
-        w2,
-        w3,
-        A_base,
-        alpha,
-        r_base,
-        gama,
-        epsilon,
-        objectiveFunction,
-    ):
+    f_min: float = 0.0
+    f_max: float = 2.0
+    inertia: float = 0.7
+    cooperation: float = 0.5
+    loudness: float = 1.0
+    pulse_rate: float = 0.5
+    alpha: float = 0.9
+    gamma: float = 0.9
+    walk_scale: float = 0.1
 
-        seed(int(rand(1)[0] * 100))
+    def __post_init__(self) -> None:
+        if not 0 < self.alpha < 1:
+            raise ValueError("alpha must lie in (0, 1)")
+        if self.gamma <= 0:
+            raise ValueError("gamma must be positive")
+        if not 0 <= self.pulse_rate <= 1:
+            raise ValueError("pulse_rate must lie in [0, 1]")
+        if self.f_max < self.f_min:
+            raise ValueError("f_max must not be smaller than f_min")
+        if self.loudness <= 0:
+            raise ValueError("loudness must be positive")
+        if self.walk_scale < 0 or self.cooperation < 0:
+            raise ValueError("walk_scale and cooperation must be non-negative")
 
-        self.x = []
-        for i in range(numOfFeature):
-            self.x.append(
-                featureRange[i][0]
-                + ((featureRange[i][1] - featureRange[i][0]) * rand(1)[0])
-            )
-        self.x = np.array(self.x)
-        self.x_new = self.x
-        self.xBest = self.x
-        self.x_history = []
 
-        self.v = np.zeros(numOfFeature)
-        self.v_new = np.zeros(numOfFeature)
-        self.v_history = []
+class Bats:
+    """Positions, velocities, objective values, loudness and pulse rate of all bats."""
 
-        self.A_base = A_base
-        self.A = 0
-        self.A_history = []
+    def __init__(self, x: np.ndarray, f: np.ndarray, parameters: BatParameters) -> None:
+        self.parameters = parameters
+        self.x = np.asarray(x, dtype=float).copy()
+        self.v = np.zeros_like(self.x)
+        self.f = np.asarray(f, dtype=float).copy()
+        self.loudness = np.full(len(self.x), parameters.loudness)
+        self.pulse_rate = np.zeros(len(self.x))
 
-        self.r = r_base
-        self.r_new = 0
-        self.r_history = []
+    def __len__(self) -> int:
+        return len(self.x)
 
-        self.fitnessValue = 999999999
-        self.fitnessValue_new = 999999999
-        self.fitnessValue_history = []
+    def propose(self, leaders: np.ndarray, left: np.ndarray, right: np.ndarray, mean_loudness: np.ndarray,
+                lower: np.ndarray, upper: np.ndarray, rng: np.random.Generator):
+        """Candidate positions of every bat and their velocities.
 
-        self.objectiveValues = []
-        self.objectiveValues_new = []
-        self.objectiveValues_history = []
+        ``left`` and ``right`` are the indices of each bat's ring neighbours and
+        ``mean_loudness`` the loudness ``mean(A)`` that scales each bat's random walk (per swarm).
+        Returns ``(candidates, velocities)``; candidates are clipped to the box and a bat that hits
+        the wall loses that velocity component.
+        """
+        p = self.parameters
+        n, d = self.x.shape
+        width = upper - lower
+        freq = p.f_min + (p.f_max - p.f_min) * rng.random((n, 1))
+        neighbours = 0.5 * (self.x[left] + self.x[right])
+        v = (p.inertia * self.v + freq * (leaders - self.x)
+             + p.cooperation * rng.random((n, 1)) * (neighbours - self.x))
+        np.clip(v, -width, width, out=v)
+        candidates = self.x + v
 
-        self.generation = 0
-        self.f_min = f_min
-        self.f_max = f_max
-        self.w1 = w1
-        self.w2 = w2
-        self.w3 = w3
-        self.alpha = alpha
-        self.gama = gama
-        self.epsilon = epsilon
-        self.objectiveFunction = objectiveFunction
+        walk = rng.random(n) > self.pulse_rate
+        eps = rng.uniform(-1.0, 1.0, (int(np.count_nonzero(walk)), d))
+        candidates[walk] = leaders[walk] + eps * (mean_loudness[walk, None] * p.walk_scale * width)
 
-        self.neighbors = []
+        outside = (candidates < lower) | (candidates > upper)
+        np.clip(candidates, lower, upper, out=candidates)
+        v[outside] = 0.0
+        return candidates, v
 
-    def update_v_BA(self, p, vType=0, xType=0):
-        X = 0
-        V = 0
-        if xType == 0:
-            X = self.x
-        else:
-            X = self.x_new
-        if vType == 0:
-            V = self.v
-        else:
-            V = self.v_new
-
-        f = self.calc_f()
-        Xdif = X - p
-        self.v_new = V + (Xdif * f)
-        return True
-
-    def update_v_CBA(self, p, vType=0, xType=0):
-        X = 0
-        V = 0
-        if xType == 0:
-            X = self.x
-        else:
-            X = self.x_new
-        if vType == 0:
-            V = self.v
-        else:
-            V = self.v_new
-
-        f = self.calc_f()
-        Xdif = p - X
-        Vsum = np.zeros(len(V))
-        for item in self.neighbors:
-            Vsum = Vsum + (item.v - V)
-        w2 = 0 + (2 * self.w2 * rand(1)[0])
-        w3 = 0 + (2 * self.w3 * rand(1)[0])
-
-        self.v_new = (self.w1 * V) + (w2 * Vsum) + (w3 * Xdif * f)
-
-        return True
-
-    def update_x_byV(self, xType=0):
-        X = 0
-        if xType == 0:
-            X = self.x
-        else:
-            X = self.x_new
-
-        self.x_new = X + self.v_new
-        return True
-
-    def update_x_byX(self, p, xType=0):
-        X = 0
-        if xType == 0:
-            X = self.x
-        else:
-            X = self.x_new
-
-        k = rand(1)[0]
-        self.x_new = X + (k * (p - X))
-        return True
-
-    def update_A(self):
-        self.A = self.alpha * pow(self.A_base, self.generation)
-
-    def update_r(self):
-        self.r_new = self.r * (1 - np.exp(-1 * self.gama * self.generation))
-
-    def randomWalk(self, xType=0):
-        X = 0
-        if xType == 0:
-            X = self.x
-        else:
-            X = self.x_new
-
-        self.x_new = X + (self.epsilon * self.A)
-        return True
-
-    def walkAroundBest(self, p):
-        k = rand(1)[0]
-        self.x_new = self.xBest + (k * (p - self.xBest))
-        return True
-
-    def calc_f(self):
-        beta = rand(1)[0]
-        f = self.f_min + ((self.f_max - self.f_min) * beta)
-        f = f / (self.f_max - self.f_min)
-        return f
-
-    def calc_ObjectiveValues(self, xType=0):
-        X = 0
-        if xType == 0:
-            X = self.x
-        else:
-            X = self.x_new
-
-        self.objectiveValues_new = []
-        for item in self.objectiveFunction:
-            fInput = []  # feature input
-            for index in item.parameterIndex:
-                fInput.append(X[index])
-            self.objectiveValues_new.append(item.function(fInput))
-
-    def calc_Fitness(self, allBats, oType=0):
-        fitVal = 0
-        if oType == 0:
-            for i in range(len(self.objectiveFunction)):
-                # allBats.sort(key=lambda x: x.objectiveValues[i])
-                newAllBats = sorted(allBats, key=lambda x: x.objectiveValues[i])
-                mmin = newAllBats[0].objectiveValues[i]
-                mmax = newAllBats[-1].objectiveValues[i]
-                fitVal = fitVal + (
-                    (self.objectiveValues[i] - mmin) / (mmax - mmin)
-                )  # normal
-        else:
-            for i in range(len(self.objectiveFunction)):
-                # allBats.sort(key=lambda x: x.objectiveValues_new[i])
-                newAllBats = sorted(allBats, key=lambda x: x.objectiveValues_new[i])
-                mmin = newAllBats[0].objectiveValues_new[i]
-                mmax = newAllBats[-1].objectiveValues_new[i]
-                fitVal = fitVal + ((self.objectiveValues_new[i] - mmin) / (mmax - mmin))
-
-        self.fitnessValue_new = fitVal
-        return True
-
-    def dominanceCheck(self, otherBat):
-        dominance = True
-        for i in range(len(self.objectiveValues)):
-            if self.objectiveValues[i] >= otherBat.objectiveValues[i]:
-                dominance = False
-                break
-        return dominance
-
-    def copy(self, otherBat):
-        self.x_new = otherBat.x_new
-        self.v_new = otherBat.v_new
-        self.objectiveValues_new = otherBat.objectiveValues_new
-        self.fitnessValue_new = otherBat.fitnessValue_new
-        return True
-
-    def findNeighbors(self, selfIndex, graph, allBats):
-        for i in range(len(graph)):
-            if graph[selfIndex][i] == 1:
-                self.neighbors.append(allBats[i])
-        return True
-
-    def submitIteration(self):
-
-        self.x_history.append(self.x)
-        self.x = self.x_new
-
-        self.v_history.append(self.v)
-        self.v = self.v_new
-
-        self.objectiveValues_history.append(self.objectiveValues)
-        self.objectiveValues = self.objectiveValues_new
-
-        self.fitnessValue_history.append(self.fitnessValue)
-        self.fitnessValue = self.fitnessValue_new
-
-        self.r_history.append(self.r)
-        self.r = self.r_new
-
-        self.A_history.append(self.A)
-
-        self.generation = self.generation + 1
-
-        if self.fitnessValue_new >= self.fitnessValue:
-            self.xBest = self.x_new
-
-        return True
-
-    def __str__(self):
-        name = (
-            "X : "
-            + str(self.x)
-            + "\n"
-            + "fitness : "
-            + str(self.fitnessValue)
-            + "\n"
-            + "Objective :"
-            + str(self.objectiveValues)
-        )
-        return name
+    def accept(self, candidates: np.ndarray, velocities: np.ndarray, f_candidates: np.ndarray, t: int,
+               rng: np.random.Generator) -> np.ndarray:
+        """Move the bats that accept their candidate; returns the acceptance mask."""
+        p = self.parameters
+        accept = (rng.random(len(self)) < self.loudness) & ~dominates(self.f, f_candidates)
+        self.x = np.where(accept[:, None], candidates, self.x)
+        self.f = np.where(accept[:, None], f_candidates, self.f)
+        self.loudness[accept] *= p.alpha
+        self.pulse_rate[accept] = p.pulse_rate * (1.0 - np.exp(-p.gamma * t))
+        self.v = velocities
+        return accept

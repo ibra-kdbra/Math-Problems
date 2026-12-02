@@ -1,0 +1,43 @@
+.dot {
+  display: inline-block;
+  inline-size: 0.6rem;
+  block-size: 0.6rem;
+  border-radius: var(--radius-full);
+}
+
+/* The counters view: a table in the stage, larger than a table in the panel. */
+.counters {
+  font-size: var(--text-sm);
+}
+
+.counters caption {
+  caption-side: bottom;
+  padding: var(--space-2) 0 0;
+}
+
+.counters th,
+.counters td {
+  padding-block: var(--space-2);
+}
+
+/* The growth view: the chart fills the stage. */
+.growth {
+  --hud-rows: 2;
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  gap: var(--space-2);
+  padding: calc(3.25rem + var(--hud-rows) * 1.75rem) var(--space-4) 5.25rem;
+  background: var(--stage-bg);
+}
+
+.growthChart {
+  min-block-size: 0;
+}
+
+@container explorer (max-width: 34rem) {
+  .progress {
+    display: none;
+  }
+}

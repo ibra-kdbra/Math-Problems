@@ -1,0 +1,138 @@
+---
+/** Previous / next links in reading order (Guides, then each domain), plus "Edit this page". */
+import { t } from '../../i18n/ui';
+import { getNavigation } from '../../lib/nav';
+import { normalisePath } from '../../lib/urls';
+import Icon from '../Icon.astro';
+
+interface Props {
+  editUrl?: string;
+}
+
+const { editUrl } = Astro.props;
+const { sequence } = await getNavigation();
+const here = normalisePath(Astro.url.pathname);
+const index = sequence.findIndex((l) => normalisePath(l.href) === here);
+const prev = index > 0 ? sequence[index - 1] : undefined;
+const next = index >= 0 && index < sequence.length - 1 ? sequence[index + 1] : undefined;
+---
+
+<div class="page-end">
+  {
+    editUrl && (
+      <p class="page-end__edit">
+        <a href={editUrl}>
+          <Icon name="edit" size={16} />
+          {t('page.edit')}
+        </a>
+      </p>
+    )
+  }
+  {
+    (prev || next) && (
+      <nav class="pager" aria-label={t('pager.label')}>
+        {prev ? (
+          <a class="pager__link pager__link--prev" href={prev.href} rel="prev">
+            <span class="pager__dir">
+              <Icon name="arrow-left" size={14} />
+              {t('pager.prev')}
+            </span>
+            <span class="pager__title">{prev.label}</span>
+          </a>
+        ) : (
+          <span />
+        )}
+        {next && (
+          <a class="pager__link pager__link--next" href={next.href} rel="next">
+            <span class="pager__dir">
+              {t('pager.next')}
+              <Icon name="arrow-right" size={14} />
+            </span>
+            <span class="pager__title">{next.label}</span>
+          </a>
+        )}
+      </nav>
+    )
+  }
+</div>
+
+<style>
+  .page-end {
+    margin-block-start: var(--space-section);
+    padding-block-start: var(--space-6);
+    border-block-start: 1px solid var(--color-border);
+    font-family: var(--font-sans);
+  }
+
+  .page-end__edit a {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--color-fg-muted);
+    font-size: var(--text-sm);
+    text-decoration: none;
+  }
+
+  .page-end__edit a:hover {
+    color: var(--color-accent-strong);
+    text-decoration: underline;
+  }
+
+  .pager {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: var(--space-3);
+    margin-block-start: var(--space-6);
+  }
+
+  @media (min-width: 40rem) {
+    .pager {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+
+  .pager__link {
+    display: grid;
+    gap: var(--space-1);
+    padding: var(--space-4) var(--space-5);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    color: var(--color-fg);
+    text-decoration: none;
+    transition:
+      border-color var(--duration-fast) var(--ease-out),
+      box-shadow var(--duration-fast) var(--ease-out),
+      transform var(--duration-fast) var(--ease-out);
+  }
+
+  .pager__link:hover {
+    border-color: var(--color-accent-border);
+    box-shadow: var(--shadow-sm);
+    color: var(--color-fg);
+  }
+
+  .pager__link--next {
+    text-align: end;
+    grid-column: -2;
+  }
+
+  .pager__dir {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    color: var(--color-fg-muted);
+    font-size: var(--text-sm);
+    font-weight: 500;
+  }
+
+  .pager__link--next .pager__dir {
+    justify-content: flex-end;
+  }
+
+  .pager__title {
+    color: var(--color-heading);
+    font-family: var(--font-serif);
+    font-size: var(--text-lg);
+    font-weight: 600;
+  }
+</style>

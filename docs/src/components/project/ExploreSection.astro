@@ -1,0 +1,73 @@
+---
+/**
+ * The "Explore" section of a project page: the project's interactive explorer (a React island in
+ * src/islands/explorers/<project-id>/) and its live demo (declared in the manifest), when they
+ * exist. Renders nothing for projects that have neither. Placed in DocsLayout's `wide` slot, so it
+ * spans the whole main column (and, from 1280px, the column of the "On this page" rail).
+ */
+import Demo from '../../islands/Demo.astro';
+import Explorer from '../../islands/Explorer.astro';
+import { hasExplorer } from '../../islands/registry';
+import { t } from '../../i18n/ui';
+import { getKnowledge } from '../../lib/knowledge';
+
+interface Props {
+  id: string;
+}
+
+const k = await getKnowledge();
+const project = k.projectById.get(Astro.props.id)!;
+const explorer = hasExplorer(project.id);
+const demo = project.demo;
+---
+
+{
+  (explorer || demo) && (
+    <section id="explore" class="explore" aria-labelledby="explore-title">
+      <header class="explore__head">
+        <h2 id="explore-title" class="explore__title">{t('project.explore')}</h2>
+      </header>
+      <div class="explore__stack">
+        {explorer && (
+          <div id="explorer" class="explore__item">
+            <Explorer id={project.id} />
+          </div>
+        )}
+        {demo && (
+          <div id="live-demo" class="explore__item">
+            <Demo id={project.id} />
+          </div>
+        )}
+      </div>
+    </section>
+  )
+}
+
+<style>
+  .explore {
+    margin-block: var(--space-section) 0;
+  }
+
+  .explore__head {
+    margin-block-end: var(--space-4);
+  }
+
+  .explore__title {
+    margin: 0;
+    color: var(--color-heading);
+    font-family: var(--font-serif);
+    font-size: var(--text-2xl);
+    font-weight: 620;
+    letter-spacing: var(--tracking-tight);
+    line-height: var(--leading-tight);
+  }
+
+  .explore__stack {
+    display: grid;
+    gap: var(--space-group);
+  }
+
+  .explore__item {
+    min-inline-size: 0;
+  }
+</style>

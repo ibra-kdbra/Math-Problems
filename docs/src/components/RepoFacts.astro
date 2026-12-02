@@ -1,0 +1,85 @@
+---
+/** Languages and build systems across the repository, counted from the manifests. */
+import { getKnowledge } from '../lib/knowledge';
+import { buildSystemLabel } from '../lib/format';
+import { t } from '../i18n/ui';
+
+const k = await getKnowledge();
+const count = (values: string[]) => {
+  const m = new Map<string, number>();
+  for (const v of values) m.set(v, (m.get(v) ?? 0) + 1);
+  return [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+};
+const languages = count(k.projects.flatMap((p) => p.languages));
+const builds = count(k.projects.map((p) => buildSystemLabel(p.build.system)));
+const working = k.projects.filter((p) => p.status === 'working').length;
+---
+
+<div class="repo-facts">
+  <section aria-labelledby="facts-languages">
+    <h3 id="facts-languages">{t('facts.languages')}</h3>
+    <ul role="list">{languages.map(([name, n]) => <li><span>{name}</span><span class="repo-facts__n">{n}</span></li>)}</ul>
+  </section>
+  <section aria-labelledby="facts-builds">
+    <h3 id="facts-builds">{t('facts.builds')}</h3>
+    <ul role="list">{builds.map(([name, n]) => <li><span>{name}</span><span class="repo-facts__n">{n}</span></li>)}</ul>
+    <p class="repo-facts__note">{t('facts.working', { working, total: k.projects.length })}</p>
+  </section>
+</div>
+
+<style>
+  .repo-facts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+    gap: var(--space-4);
+    margin-block: var(--space-6);
+    font-family: var(--font-sans);
+  }
+
+  .repo-facts section {
+    padding: var(--space-4) var(--space-5);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface);
+  }
+
+  .repo-facts h3 {
+    margin: 0 0 var(--space-2) !important;
+    font-family: var(--font-sans) !important;
+    font-size: var(--text-xs) !important;
+    font-weight: 700 !important;
+    letter-spacing: var(--tracking-wide) !important;
+    text-transform: uppercase;
+    color: var(--color-fg-muted) !important;
+  }
+
+  .repo-facts ul {
+    margin: 0;
+    padding: 0 !important;
+    list-style: none;
+    font-size: var(--text-sm);
+  }
+
+  .repo-facts li {
+    display: flex;
+    justify-content: space-between;
+    margin: 0 !important;
+    padding-block: var(--space-1);
+    border-block-end: 1px solid var(--color-border);
+  }
+
+  .repo-facts li:last-child {
+    border-block-end: 0;
+  }
+
+  .repo-facts__n {
+    color: var(--color-fg-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .repo-facts__note {
+    margin-block-start: var(--space-3);
+    color: var(--color-fg-muted);
+    font-size: var(--text-xs);
+  }
+</style>

@@ -1,0 +1,21 @@
+# Project manifest: read by CI, the docs site and the knowledge graph.
+# Schema: schemas/project.schema.json  ·  Concepts: knowledge/concepts.yaml
+schema: 1
+id: perlin-noise
+name: Perlin Noise
+summary: A header-only C++17 gradient-noise library (1D, 2D and 3D Perlin noise, fBm octaves, turbulence, ridged noise,
+  tileable noise, constexpr evaluation, seeding, serialisable state and the classic PerlinNoise API) and an example that
+  writes fractal-noise images (palettes, hill shading, tiles, 3D slices) as BMP or PNG files.
+domain: geometry-graphics
+languages: [C++]
+build:
+  system: make
+  commands: [make]
+run: {command: ./example 8 8 12345, gui: false, headless: ./example 8 8 12345}
+test: {command: make test}
+license: MIT
+upstream: null
+concepts: [procedural-noise]
+related: [leaphi]
+docs: math-chaos/perlin-noise
+status: working

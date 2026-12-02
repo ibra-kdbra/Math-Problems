@@ -1,0 +1,415 @@
+---
+/**
+ * Interactive chart (issue #381): line, scatter or phase plot, rendered to SVG at build time (no
+ * layout shift, readable without JavaScript) and enhanced in the browser with a crosshair tooltip
+ * and series toggles (src/scripts/chart.ts). Colours come from the design tokens, so charts follow
+ * the theme switch without a reload. Every chart has a data-table view.
+ *
+ * Data: `series` ([{ name, points: [[x, y], ...] }]), or `rows` with `x` and `y` keys, or `src` (a
+ * JSON file in src/data/charts/ holding either form).
+ */
+import { t } from '../../i18n/ui';
+import { downsample, formatNumber, loadChartFile, niceTicks, seriesFromRows, type Series } from '../../lib/charts';
+
+interface Props {
+  type?: 'line' | 'scatter' | 'phase';
+  title: string;
+  caption?: string;
+  series?: Series[];
+  rows?: Record<string, number>[];
+  src?: string;
+  x?: string;
+  y?: string | string[];
+  xLabel?: string;
+  yLabel?: string;
+  /** Plot aspect ratio (width / height) on wide screens. */
+  aspect?: number;
+  xDomain?: [number, number];
+  yDomain?: [number, number];
+  /** Maximum points kept per series (for page weight). */
+  maxPoints?: number;
+}
+
+const {
+  type = 'line',
+  title,
+  caption,
+  x = 'x',
+  y = 'y',
+  xLabel,
+  yLabel,
+  aspect = 2,
+  xDomain,
+  yDomain,
+  maxPoints = type === 'scatter' ? 4000 : 1200,
+} = Astro.props;
+
+let series: Series[] = Astro.props.series ?? [];
+const fromRows = (rows: Record<string, number>[]) => seriesFromRows(rows, x, Array.isArray(y) ? y : [y]);
+if (Astro.props.rows) series = fromRows(Astro.props.rows);
+if (Astro.props.src) {
+  const file = loadChartFile(Astro.props.src) as { series?: Series[] } | Record<string, number>[];
+  series = Array.isArray(file) ? fromRows(file) : (file.series ?? []);
+}
+if (!series.length) throw new Error(`<Chart title="${title}"> has no data`);
+series = series.map((s) => ({ name: s.name, points: downsample(s.points.filter(([a, b]) => Number.isFinite(a) && Number.isFinite(b)), maxPoints) }));
+
+const all = series.flatMap((s) => s.points);
+const xt = niceTicks(xDomain?.[0] ?? Math.min(...all.map((p) => p[0])), xDomain?.[1] ?? Math.max(...all.map((p) => p[0])), 6);
+const yt = niceTicks(yDomain?.[0] ?? Math.min(...all.map((p) => p[1])), yDomain?.[1] ?? Math.max(...all.map((p) => p[1])), 5);
+const X0 = xDomain?.[0] ?? xt.min;
+const X1 = xDomain?.[1] ?? xt.max;
+const Y0 = yDomain?.[0] ?? yt.min;
+const Y1 = yDomain?.[1] ?? yt.max;
+const sx = (v: number) => ((v - X0) / (X1 - X0)) * 1000;
+const sy = (v: number) => 1000 - ((v - Y0) / (Y1 - Y0)) * 1000;
+const xTicks = xt.ticks.filter((v) => v >= X0 - 1e-9 && v <= X1 + 1e-9);
+const yTicks = yt.ticks.filter((v) => v >= Y0 - 1e-9 && v <= Y1 + 1e-9);
+
+const pathFor = (s: Series) =>
+  type === 'scatter'
+    ? s.points.map(([a, b]) => `M${sx(a).toFixed(1)} ${sy(b).toFixed(1)}h0`).join('')
+    : s.points.map(([a, b], i) => `${i ? 'L' : 'M'}${sx(a).toFixed(1)} ${sy(b).toFixed(1)}`).join('');
+
+const payload = {
+  type,
+  x: [X0, X1],
+  y: [Y0, Y1],
+  series: series.map((s) => ({ name: s.name, points: downsample(s.points, type === 'scatter' ? 1500 : 600).map(([a, b]) => [Number(a.toPrecision(6)), Number(b.toPrecision(6))]) })),
+};
+const tableRows = type === 'line' && series.length > 1 && series.every((s) => s.points.length === series[0]!.points.length)
+  ? downsample(series[0]!.points.map((p, i) => [p[0], ...series.map((s) => s.points[i]![1])]), 40)
+  : null;
+const id = `chart-${title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`;
+---
+
+<figure class:list={['chart', `chart--${type}`]} data-chart style={`--aspect:${aspect}`} aria-labelledby={`${id}-title`}>
+  <figcaption class="chart__head">
+    <span id={`${id}-title`} class="chart__title">{title}</span>
+    {caption && <span class="chart__caption">{caption}</span>}
+  </figcaption>
+  {
+    series.length > 1 && (
+      <div class="chart__legend" role="group" aria-label={t('chart.series')}>
+        {series.map((s, i) => (
+          <button type="button" class="chart__key" aria-pressed="true" data-series={i} style={`--c: var(--series-${(i % 4) + 1})`} aria-label={t('chart.toggleSeries', { name: s.name })}>
+            <span class="chart__swatch" aria-hidden="true" />
+            {s.name}
+          </button>
+        ))}
+      </div>
+    )
+  }
+  <div class="chart__frame">
+    {yLabel && <span class="chart__ylabel">{yLabel}</span>}
+    <div class="chart__plot" data-chart-plot>
+      <svg viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+        <g class="chart__grid">
+          {xTicks.map((v) => <line x1={sx(v)} x2={sx(v)} y1="0" y2="1000" />)}
+          {yTicks.map((v) => <line y1={sy(v)} y2={sy(v)} x1="0" x2="1000" />)}
+        </g>
+        {Y0 < 0 && Y1 > 0 && <line class="chart__zero" x1="0" x2="1000" y1={sy(0)} y2={sy(0)} />}
+        {series.map((s, i) => <path class="chart__series" data-series={i} d={pathFor(s)} style={`--c: var(--series-${(i % 4) + 1})`} />)}
+        <line class="chart__cursor" data-chart-cursor x1="0" x2="0" y1="0" y2="1000" visibility="hidden" />
+      </svg>
+      {xTicks.map((v) => <span class="chart__tick chart__tick--x" style={`left:${sx(v) / 10}%`}>{formatNumber(v)}</span>)}
+      {yTicks.map((v) => <span class="chart__tick chart__tick--y" style={`top:${sy(v) / 10}%`}>{formatNumber(v)}</span>)}
+      <div class="chart__tooltip" data-chart-tooltip hidden></div>
+    </div>
+    {xLabel && <span class="chart__xlabel">{xLabel}</span>}
+  </div>
+  <details class="chart__table">
+    <summary>{t('chart.table')}</summary>
+    <div class="table-scroll" tabindex="0" role="region" aria-label={`${title}: data`}>
+      {
+        tableRows ? (
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">{xLabel ?? x}</th>
+                {series.map((s) => <th scope="col">{s.name}</th>)}
+              </tr>
+            </thead>
+            <tbody>
+              {tableRows.map((r) => (
+                <tr>
+                  {r.map((v) => <td>{formatNumber(v)}</td>)}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : (
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">{t('chart.series')}</th>
+                <th scope="col">{xLabel ?? x}</th>
+                <th scope="col">{yLabel ?? (Array.isArray(y) ? y.join(', ') : y)}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {series.flatMap((s) =>
+                downsample(s.points, Math.max(8, Math.floor(60 / series.length))).map(([a, b]) => (
+                  <tr>
+                    <td>{s.name}</td>
+                    <td>{formatNumber(a)}</td>
+                    <td>{formatNumber(b)}</td>
+                  </tr>
+                )),
+              )}
+            </tbody>
+          </table>
+        )
+      }
+    </div>
+  </details>
+  <script type="application/json" data-chart-data set:html={JSON.stringify(payload)} />
+</figure>
+
+<script>
+  import { initCharts } from '../../scripts/chart';
+  initCharts();
+</script>
+
+<style>
+  .chart {
+    margin-block: var(--space-8) !important;
+    padding: var(--space-4) var(--space-4) var(--space-3);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface);
+    font-family: var(--font-sans);
+  }
+
+  .chart__head {
+    display: grid;
+    gap: var(--space-1);
+    margin: 0 0 var(--space-3) !important;
+    text-align: start !important;
+  }
+
+  .chart__title {
+    color: var(--color-heading);
+    font-size: var(--text-md);
+    font-weight: 650;
+  }
+
+  .chart__caption {
+    color: var(--color-fg-muted);
+    font-size: var(--text-sm);
+  }
+
+  .chart__legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1-5);
+    margin-block-end: var(--space-3);
+  }
+
+  .chart__key {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1-5);
+    padding: var(--space-0-5) var(--space-2-5, 0.625rem);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-full);
+    background: var(--color-surface);
+    color: var(--color-fg);
+    font-size: var(--text-xs);
+    font-weight: 600;
+  }
+
+  .chart__key[aria-pressed='false'] {
+    color: var(--color-fg-muted);
+    text-decoration: line-through;
+  }
+
+  .chart__swatch {
+    inline-size: 0.9rem;
+    block-size: 3px;
+    border-radius: 2px;
+    background: var(--c);
+  }
+
+  .chart__key[aria-pressed='false'] .chart__swatch {
+    opacity: 0.35;
+  }
+
+  .chart__frame {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    column-gap: var(--space-1);
+  }
+
+  .chart__ylabel {
+    grid-row: 1;
+    align-self: center;
+    color: var(--color-fg-muted);
+    font-size: var(--text-xs);
+    writing-mode: vertical-rl;
+    transform: rotate(180deg);
+  }
+
+  .chart__plot {
+    position: relative;
+    grid-column: 2;
+    aspect-ratio: var(--aspect);
+    margin-inline-start: 2.6rem;
+    margin-block-end: 1.6rem;
+    touch-action: pan-y;
+  }
+
+  @media (max-width: 40rem) {
+    .chart__plot {
+      aspect-ratio: auto;
+      block-size: 15rem;
+    }
+  }
+
+  .chart__plot svg {
+    display: block;
+    inline-size: 100%;
+    block-size: 100%;
+    overflow: visible;
+  }
+
+  .chart__grid line {
+    stroke: var(--chart-grid);
+    stroke-width: 1;
+    vector-effect: non-scaling-stroke;
+  }
+
+  .chart__zero {
+    stroke: var(--chart-axis);
+    stroke-width: 1;
+    vector-effect: non-scaling-stroke;
+  }
+
+  .chart__series {
+    fill: none;
+    stroke: var(--c);
+    stroke-width: 2;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+    vector-effect: non-scaling-stroke;
+    transition: opacity var(--duration) var(--ease-out);
+  }
+
+  .chart--phase .chart__series {
+    stroke-width: 1.2;
+    opacity: 0.9;
+  }
+
+  .chart--scatter .chart__series {
+    stroke-width: 2.2;
+  }
+
+  .chart__series[data-hidden] {
+    opacity: 0;
+  }
+
+  .chart__cursor {
+    stroke: var(--chart-axis);
+    stroke-width: 1;
+    stroke-dasharray: 3 3;
+    vector-effect: non-scaling-stroke;
+  }
+
+  .chart__tick {
+    position: absolute;
+    color: var(--color-fg-muted);
+    font-size: var(--text-2xs);
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+
+  .chart__tick--x {
+    inset-block-start: calc(100% + 0.45rem);
+    transform: translateX(-50%);
+  }
+
+  .chart__tick--y {
+    inset-inline-end: calc(100% + 0.45rem);
+    transform: translateY(-50%);
+  }
+
+  .chart__xlabel {
+    grid-column: 2;
+    color: var(--color-fg-muted);
+    font-size: var(--text-xs);
+    text-align: center;
+  }
+
+  .chart__tooltip {
+    position: absolute;
+    z-index: 2;
+    min-inline-size: 8rem;
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-md);
+    color: var(--color-fg);
+    font-size: var(--text-xs);
+    line-height: 1.5;
+    pointer-events: none;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .chart__tooltip :global(.tt-row) {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .chart__tooltip :global(.tt-row b) {
+    margin-inline-start: auto;
+    font-weight: 650;
+  }
+
+  .chart__tooltip :global(.tt-dot) {
+    inline-size: 0.6rem;
+    block-size: 0.6rem;
+    border-radius: 50%;
+    background: var(--c);
+  }
+
+  .chart__tooltip :global(.tt-x) {
+    color: var(--color-fg-muted);
+  }
+
+  .chart :global(.chart__marker) {
+    position: absolute;
+    inline-size: 9px;
+    block-size: 9px;
+    margin: -4.5px 0 0 -4.5px;
+    border: 2px solid var(--color-surface);
+    border-radius: 50%;
+    background: var(--c);
+    pointer-events: none;
+  }
+
+  .chart__table {
+    margin-block-start: var(--space-2);
+    font-size: var(--text-xs);
+  }
+
+  .chart__table summary {
+    color: var(--color-fg-muted);
+    cursor: pointer;
+    font-weight: 600;
+  }
+
+  .chart__table .table-scroll {
+    max-block-size: 16rem;
+    margin-block-start: var(--space-2);
+    overflow: auto;
+  }
+
+  .chart__table table {
+    font-size: var(--text-xs) !important;
+  }
+</style>

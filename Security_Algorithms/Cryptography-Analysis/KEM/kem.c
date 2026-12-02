@@ -1,166 +1,247 @@
 #include "kem.h"
-#include <oqs/oqs.h>
-#include <string.h>
-#include <time.h>
+
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <openssl/aes.h> // Used for AES encryption/decryption
-#include <openssl/evp.h> // Used for AES encryption/decryption
+#include <string.h>
 
-#include "../measure_performance.h"
-#include "../utils.h"
+#include <oqs/oqs.h>
+#include <openssl/core_names.h>
+#include <openssl/crypto.h>
+#include <openssl/evp.h>
+#include <openssl/kdf.h>
+#include <openssl/params.h>
+#include <openssl/rand.h>
 
+#include "../bench.h"
 
-// Function to encrypt plaintext using AES and the shared secret
-void aes_encrypt(const uint8_t *plaintext, int plaintext_len, uint8_t *ciphertext, uint8_t *key) {
-    unsigned char iv[AES_BLOCK_SIZE] = {0}; // Initialization vector set to zero
-    int ciphertext_len;
+#define DEM_KEY_LEN 32
+#define DEM_NONCE_LEN 12
+#define DEM_TAG_LEN 16
+#define DEM_OVERHEAD (DEM_NONCE_LEN + DEM_TAG_LEN)
 
-    EVP_CIPHER_CTX *ctx = EVP_CIPHER_CTX_new();
-    EVP_EncryptInit_ex(ctx, EVP_aes_128_cbc(), NULL, key, iv);
-    EVP_EncryptUpdate(ctx, ciphertext, &ciphertext_len, plaintext, plaintext_len);
-    int temp_len;
-    EVP_EncryptFinal_ex(ctx, ciphertext + ciphertext_len, &temp_len);
-    ciphertext_len += temp_len;
-    EVP_CIPHER_CTX_free(ctx);
+static const char DEM_INFO[] = "Cryptography-Analysis KEM-DEM AES-256-GCM";
+
+/* HKDF-SHA256 (RFC 5869) from the KEM shared secret to the AES-256 key. */
+static int derive_key(EVP_KDF *hkdf, const uint8_t *secret, size_t secret_len, uint8_t key[DEM_KEY_LEN]) {
+    EVP_KDF_CTX *ctx = EVP_KDF_CTX_new(hkdf);
+    OSSL_PARAM params[4];
+    params[0] = OSSL_PARAM_construct_utf8_string(OSSL_KDF_PARAM_DIGEST, (char *) "SHA256", 0);
+    params[1] = OSSL_PARAM_construct_octet_string(OSSL_KDF_PARAM_KEY, (void *) secret, secret_len);
+    params[2] = OSSL_PARAM_construct_octet_string(OSSL_KDF_PARAM_INFO, (void *) DEM_INFO, sizeof DEM_INFO - 1);
+    params[3] = OSSL_PARAM_construct_end();
+    const int ok = ctx != NULL && EVP_KDF_derive(ctx, key, DEM_KEY_LEN, params) == 1;
+    EVP_KDF_CTX_free(ctx);
+    return ok;
 }
 
-// Function to decrypt ciphertext using AES and the shared secret
-void aes_decrypt(uint8_t *ciphertext, int ciphertext_len, uint8_t *decryptedtext, uint8_t *key) {
-    unsigned char iv[AES_BLOCK_SIZE] = {0}; // Initialization vector set to zero
-    int decryptedtext_len;
+/* out = nonce || AES-256-GCM ciphertext || tag; returns 1 on success. */
+static int dem_encrypt(EVP_KDF *hkdf, const uint8_t *secret, size_t secret_len, const uint8_t *message,
+                       size_t message_len, uint8_t *out, size_t *out_len) {
+    uint8_t key[DEM_KEY_LEN];
+    EVP_CIPHER_CTX *ctx = NULL;
+    int len = 0, final_len = 0, ok = 0;
 
-    EVP_CIPHER_CTX *ctx = EVP_CIPHER_CTX_new();
-    EVP_DecryptInit_ex(ctx, EVP_aes_128_cbc(), NULL, key, iv);
-    EVP_DecryptUpdate(ctx, decryptedtext, &decryptedtext_len, ciphertext, ciphertext_len);
-    int temp_len;
-    EVP_DecryptFinal_ex(ctx, decryptedtext + decryptedtext_len, &temp_len);
-    decryptedtext_len += temp_len;
+    if (derive_key(hkdf, secret, secret_len, key) && RAND_bytes(out, DEM_NONCE_LEN) == 1 &&
+        (ctx = EVP_CIPHER_CTX_new()) != NULL &&
+        EVP_EncryptInit_ex(ctx, EVP_aes_256_gcm(), NULL, key, out) == 1 &&
+        EVP_EncryptUpdate(ctx, out + DEM_NONCE_LEN, &len, message, (int) message_len) == 1 &&
+        EVP_EncryptFinal_ex(ctx, out + DEM_NONCE_LEN + len, &final_len) == 1 &&
+        EVP_CIPHER_CTX_ctrl(ctx, EVP_CTRL_GCM_GET_TAG, DEM_TAG_LEN, out + DEM_NONCE_LEN + len + final_len) == 1) {
+        *out_len = (size_t) (DEM_NONCE_LEN + len + final_len + DEM_TAG_LEN);
+        ok = 1;
+    }
+    OPENSSL_cleanse(key, sizeof key);
     EVP_CIPHER_CTX_free(ctx);
-
-    decryptedtext[decryptedtext_len] = '\0'; // Null-terminate the decrypted text
+    return ok;
 }
 
-int run_KEM_performance_analysis(const char *kem_variant, const uint8_t *plaintext, KEM_performance_metrics *kem_performance_metrics) {
-    int plaintext_len = (int) strlen((const char *) plaintext);
-    int result = 0;
+/* Reverses dem_encrypt; returns 1 only if the tag is valid. */
+static int dem_decrypt(EVP_KDF *hkdf, const uint8_t *secret, size_t secret_len, const uint8_t *in, size_t in_len,
+                       uint8_t *message, size_t *message_len) {
+    uint8_t key[DEM_KEY_LEN];
+    EVP_CIPHER_CTX *ctx = NULL;
+    int len = 0, final_len = 0, ok = 0;
 
-    /**
-     * Declare all variables used in the KEM.
-     * This is useful for the cleanup section where we free all the memory, checking for NULL pointers.
-     */
-    uint8_t *kem_ciphertext = NULL;
-    uint8_t *shared_secret_encap = NULL;
-    uint8_t *shared_secret_decap = NULL;
-    uint8_t *public_key = NULL;
-    uint8_t *secret_key = NULL;
-    uint8_t *ciphertext = NULL;
-    uint8_t *decryptedtext = NULL;
+    if (in_len < DEM_OVERHEAD)
+        return 0;
+    const int body_len = (int) (in_len - DEM_OVERHEAD);
+    if (derive_key(hkdf, secret, secret_len, key) && (ctx = EVP_CIPHER_CTX_new()) != NULL &&
+        EVP_DecryptInit_ex(ctx, EVP_aes_256_gcm(), NULL, key, in) == 1 &&
+        EVP_DecryptUpdate(ctx, message, &len, in + DEM_NONCE_LEN, body_len) == 1 &&
+        EVP_CIPHER_CTX_ctrl(ctx, EVP_CTRL_GCM_SET_TAG, DEM_TAG_LEN, (void *) (in + DEM_NONCE_LEN + body_len)) == 1 &&
+        EVP_DecryptFinal_ex(ctx, message + len, &final_len) == 1) {
+        *message_len = (size_t) (len + final_len);
+        ok = 1;
+    }
+    OPENSSL_cleanse(key, sizeof key);
+    EVP_CIPHER_CTX_free(ctx);
+    return ok;
+}
 
-    // Measure memory usage before any operations
-    kem_performance_metrics->before_any_operations = measure_memory("KEM %s -- Before any operations", kem_variant);
+enum { OP_KEYGEN, OP_ENCAPS, OP_DECAPS, OP_DEM };   /* then encrypt/decrypt for each message */
+#define SERIES_COUNT (OP_DEM + 2 * BENCH_MESSAGE_COUNT)
 
-    // Initialize KEM
-    OQS_KEM *kem = OQS_KEM_new(kem_variant);
+#define FAIL(...) do { fprintf(stderr, "%s: ", name); fprintf(stderr, __VA_ARGS__); fputc('\n', stderr); \
+                       bench_print_openssl_errors(); failed = 1; goto done; } while (0)
+
+static int run_algorithm(const char *name, const bench_options *options, EVP_KDF *hkdf, FILE *csv,
+                         const char *library) {
+    OQS_KEM *kem = OQS_KEM_new(name);
     if (kem == NULL) {
-        fprintf(stderr, "Failed to initialize KEM\n");
+        fprintf(stderr, "%s: OQS_KEM_new failed\n", name);
         return 1;
     }
 
-    // Key generation
-    public_key = malloc(kem->length_public_key);
-    secret_key = malloc(kem->length_secret_key);
-    if (public_key == NULL || secret_key == NULL) {
-        fprintf(stderr, "Failed to allocate memory for public key or secret key\n");
-        result = 1;
-        goto cleanup;
-    }
-    start_timer();
-    OQS_KEM_keypair(kem, public_key, secret_key);
-    kem_performance_metrics->keypair_generation_time = stop_timer("KEM %s -- Key generation", kem_variant);
-    kem_performance_metrics->after_key_generation = measure_memory("KEM %s -- After key generation", kem_variant);
+    size_t longest = 0;
+    for (int m = 0; m < BENCH_MESSAGE_COUNT; m++)
+        if (bench_messages[m].len > longest)
+            longest = bench_messages[m].len;
 
-    // Encapsulation
-    kem_ciphertext = malloc(kem->length_ciphertext);
-    shared_secret_encap = malloc(kem->length_shared_secret);
-    if (kem_ciphertext == NULL || shared_secret_encap == NULL) {
-        fprintf(stderr, "Failed to allocate memory for ciphertext or shared secret\n");
-        result = 1;
-        goto cleanup;
-    }
-    start_timer();
-    OQS_KEM_encaps(kem, kem_ciphertext, shared_secret_encap, public_key);
-    kem_performance_metrics->encapsulation_time = stop_timer("KEM %s -- Encapsulation", kem_variant);
-    kem_performance_metrics->after_encapsulation = measure_memory("KEM %s -- After encapsulation", kem_variant);
+    uint8_t *public_key = malloc(kem->length_public_key);
+    uint8_t *secret_key = malloc(kem->length_secret_key);
+    uint8_t *ciphertext = malloc(kem->length_ciphertext);
+    uint8_t *secret_encaps = malloc(kem->length_shared_secret);
+    uint8_t *secret_decaps = malloc(kem->length_shared_secret);
+    uint8_t *sealed = malloc(longest + DEM_OVERHEAD);
+    uint8_t *opened = malloc(longest + DEM_OVERHEAD);
+    int failed = 0;
 
-    // Decapsulation
-    shared_secret_decap = malloc(kem->length_shared_secret);
-    if (shared_secret_decap == NULL) {
-        fprintf(stderr, "Failed to allocate memory for shared secret\n");
-        result = 1;
-        goto cleanup;
-    }
-    start_timer();
-    OQS_KEM_decaps(kem, shared_secret_decap, kem_ciphertext, secret_key);
-    kem_performance_metrics->decapsulation_time = stop_timer("KEM %s -- Decapsulation", kem_variant);
-    kem_performance_metrics->after_decapsulation = measure_memory("KEM %s -- After decapsulation", kem_variant);
-
-    // Verify that the shared secrets match
-    if (memcmp(shared_secret_encap, shared_secret_decap, kem->length_shared_secret) != 0) {
-        fprintf(stderr, "Shared secrets don't match!\n");
-    } else {
-        printf("Shared secrets match.\n");
+    bench_series series[SERIES_COUNT];
+    bench_series_init(&series[OP_KEYGEN], "keygen", 0, options->iterations);
+    bench_series_init(&series[OP_ENCAPS], "encaps", 0, options->iterations);
+    bench_series_init(&series[OP_DECAPS], "decaps", 0, options->iterations);
+    for (int m = 0; m < BENCH_MESSAGE_COUNT; m++) {
+        bench_series_init(&series[OP_DEM + 2 * m], "dem_encrypt", bench_messages[m].len, options->iterations);
+        bench_series_init(&series[OP_DEM + 2 * m + 1], "dem_decrypt", bench_messages[m].len, options->iterations);
     }
 
-    // Allocate memory for the ciphertext and decrypted text
-    ciphertext = calloc(plaintext_len + AES_BLOCK_SIZE, sizeof(uint8_t));
-    decryptedtext = calloc(plaintext_len + AES_BLOCK_SIZE, sizeof(uint8_t));
-    if (ciphertext == NULL || decryptedtext == NULL) {
-        fprintf(stderr, "Failed to allocate memory for ciphertext or decrypted text\n");
-        result = 1;
-        goto cleanup;
+    if (!public_key || !secret_key || !ciphertext || !secret_encaps || !secret_decaps || !sealed || !opened)
+        FAIL("out of memory");
+
+    for (int rep = 0; rep < options->warmup + options->iterations; rep++) {
+        const int measured = rep >= options->warmup;
+        double t0, t1;
+
+        t0 = bench_now();
+        if (OQS_KEM_keypair(kem, public_key, secret_key) != OQS_SUCCESS)
+            FAIL("key generation failed");
+        t1 = bench_now();
+        if (measured)
+            series[OP_KEYGEN].samples[series[OP_KEYGEN].count++] = t1 - t0;
+
+        t0 = bench_now();
+        if (OQS_KEM_encaps(kem, ciphertext, secret_encaps, public_key) != OQS_SUCCESS)
+            FAIL("encapsulation failed");
+        t1 = bench_now();
+        if (measured)
+            series[OP_ENCAPS].samples[series[OP_ENCAPS].count++] = t1 - t0;
+
+        t0 = bench_now();
+        if (OQS_KEM_decaps(kem, secret_decaps, ciphertext, secret_key) != OQS_SUCCESS)
+            FAIL("decapsulation failed");
+        t1 = bench_now();
+        if (measured)
+            series[OP_DECAPS].samples[series[OP_DECAPS].count++] = t1 - t0;
+
+        if (options->inject_fault)
+            secret_decaps[0] ^= 1;
+        if (memcmp(secret_encaps, secret_decaps, kem->length_shared_secret) != 0)
+            FAIL("the encapsulated and decapsulated shared secrets differ");
+
+        for (int m = 0; m < BENCH_MESSAGE_COUNT; m++) {
+            const bench_message *msg = &bench_messages[m];
+            size_t sealed_len = 0, opened_len = 0;
+
+            t0 = bench_now();
+            if (!dem_encrypt(hkdf, secret_encaps, kem->length_shared_secret, msg->data, msg->len, sealed, &sealed_len))
+                FAIL("AES-256-GCM encryption of the %s message failed", msg->name);
+            t1 = bench_now();
+            if (measured)
+                series[OP_DEM + 2 * m].samples[series[OP_DEM + 2 * m].count++] = t1 - t0;
+
+            t0 = bench_now();
+            if (!dem_decrypt(hkdf, secret_decaps, kem->length_shared_secret, sealed, sealed_len, opened, &opened_len))
+                FAIL("AES-256-GCM decryption of the %s message failed", msg->name);
+            t1 = bench_now();
+            if (measured)
+                series[OP_DEM + 2 * m + 1].samples[series[OP_DEM + 2 * m + 1].count++] = t1 - t0;
+
+            if (opened_len != msg->len || memcmp(opened, msg->data, msg->len) != 0)
+                FAIL("decryption did not return the %s message (%zu of %zu bytes)", msg->name, opened_len, msg->len);
+
+            /* a ciphertext with one modified byte must be rejected */
+            sealed[DEM_NONCE_LEN + msg->len / 2] ^= 0x01;
+            if (dem_decrypt(hkdf, secret_decaps, kem->length_shared_secret, sealed, sealed_len, opened, &opened_len))
+                FAIL("a modified ciphertext of the %s message was accepted", msg->name);
+        }
     }
 
-    // Encrypt the plaintext with AES using the shared secret from KEM encapsulation
-    start_timer();
-    aes_encrypt(plaintext, plaintext_len, ciphertext, shared_secret_encap);
-    kem_performance_metrics->encryption_time = stop_timer("KEM %s -- AES encryption", kem_variant);
-    kem_performance_metrics->after_encryption = measure_memory("KEM %s -- After AES encryption", kem_variant);
-
-    // Decrypt the ciphertext with AES using the shared secret from KEM decapsulation
-    start_timer();
-    aes_decrypt(ciphertext, plaintext_len, decryptedtext, shared_secret_decap);
-    kem_performance_metrics->decryption_time = stop_timer("KEM %s -- AES decryption", kem_variant);
-    kem_performance_metrics->after_decryption = measure_memory("KEM %s -- After AES decryption", kem_variant);
-
-    // Verify that the decrypted ciphertext matches the original plaintext
-    if (memcmp(plaintext, decryptedtext, 16) != 0) {
-        fprintf(stderr, "Decrypted text doesn't match the original plaintext!\n");
-    } else {
-        printf("Decrypted text matches the original plaintext.\n");
+    {
+        const bench_sizes sizes = {kem->length_public_key, kem->length_secret_key, kem->length_ciphertext};
+        bench_report(csv, "KEM", name, library, &sizes, series, SERIES_COUNT);
     }
 
-    kem_performance_metrics->after_all_operations = measure_memory("KEM %s -- After all operations", kem_variant);
-    puts("-------------------------------------");
+done:
+    for (int s = 0; s < SERIES_COUNT; s++)
+        bench_series_free(&series[s]);
+    if (secret_key)
+        OQS_MEM_secure_free(secret_key, kem->length_secret_key);
+    if (secret_encaps)
+        OQS_MEM_secure_free(secret_encaps, kem->length_shared_secret);
+    if (secret_decaps)
+        OQS_MEM_secure_free(secret_decaps, kem->length_shared_secret);
+    free(public_key);
+    free(ciphertext);
+    free(sealed);
+    free(opened);
+    OQS_KEM_free(kem);
+    return failed;
+}
 
-    // Cleanup section to avoid memory leaks
-    cleanup:
-    if (ciphertext != NULL)
-        free(ciphertext);
-    if (decryptedtext != NULL)
-        free(decryptedtext);
-    if (public_key != NULL)
-        free(public_key);
-    if (secret_key != NULL)
-        free(secret_key);
-    if (kem_ciphertext != NULL)
-        free(kem_ciphertext);
-    if (shared_secret_encap != NULL)
-        free(shared_secret_encap);
-    if (shared_secret_decap != NULL)
-        free(shared_secret_decap);
-    if (kem != NULL)
-        OQS_KEM_free(kem);
+int kem_benchmark_main(int argc, char **argv, const char *default_output, const char *const *algorithms,
+                       size_t algorithm_count) {
+    bench_options options;
+    const int parsed = bench_parse_args(argc, argv, default_output, &options);
+    if (parsed != 0)
+        return parsed > 0 ? 0 : 2;
 
-    return result;
+    char library[64];
+    snprintf(library, sizeof library, "liboqs %s", OQS_version());
+    printf("%s, %s; %d iterations after %d warm-up\n", library, OpenSSL_version(OPENSSL_VERSION), options.iterations,
+           options.warmup);
+
+    OQS_init();
+    EVP_KDF *hkdf = EVP_KDF_fetch(NULL, "HKDF", NULL);
+    if (hkdf == NULL) {
+        fprintf(stderr, "OpenSSL has no HKDF implementation\n");
+        bench_print_openssl_errors();
+        return 2;
+    }
+    FILE *csv = bench_csv_open(options.output);
+    if (csv == NULL) {
+        EVP_KDF_free(hkdf);
+        return 2;
+    }
+
+    int status = 0, ran = 0;
+    for (size_t i = 0; i < algorithm_count; i++) {
+        if (!OQS_KEM_alg_is_enabled(algorithms[i])) {
+            printf("%s: not enabled in this liboqs build, skipped\n", algorithms[i]);
+            continue;
+        }
+        ran++;
+        if (run_algorithm(algorithms[i], &options, hkdf, csv, library) != 0)
+            status = 1;
+    }
+    if (ran == 0) {
+        fprintf(stderr, "none of the algorithms is enabled in this liboqs build\n");
+        status = 1;
+    }
+
+    EVP_KDF_free(hkdf);
+    if (bench_csv_close(csv, options.output) != 0 && status == 0)
+        status = 2;
+    OQS_destroy();
+    return status;
 }

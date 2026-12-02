@@ -1,0 +1,23 @@
+# Project manifest: read by CI, the docs site and the knowledge graph.
+# Schema: schemas/project.schema.json  ·  Concepts: knowledge/concepts.yaml
+schema: 1
+id: leaphi
+name: LeaPHI
+summary: 'Grows a rosette of leaves procedurally: leaf outlines are cubic Bezier curves, filled by constrained Delaunay
+  triangulation and arranged around the centre by a divergence angle derived from the golden ratio.'
+domain: geometry-graphics
+languages: [C++, C]
+build:
+  system: cmake
+  commands: [cmake -S . -B build, cmake --build build]
+  requires:
+    apt: [libglfw3-dev, libglew-dev, libglm-dev, git]
+    other: ['network access to github.com on the first configure (FetchContent: Dear ImGui v1.92.9b)']
+run: {command: ./build/LeaPHI, gui: true, headless: timeout 10 xvfb-run -a ./build/LeaPHI}
+test: {command: ctest --test-dir build --output-on-failure}
+license: MIT
+upstream: null
+concepts: [phyllotaxis, golden-ratio, bezier-curves, delaunay-triangulation, quaternions]
+related: [perlin-noise]
+docs: math-chaos/leaphi
+status: working

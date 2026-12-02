@@ -1,107 +1,105 @@
 ---
-import { icons } from 'lucide-react'
-import { Icon } from './icon'
+/**
+ * Feature card. Serves both the old `components.ts` Card (`iconName`, `iconStyles`, `href`) and
+ * Starlight's Card (`icon`), so existing pages render unchanged.
+ */
+import Icon from './Icon.astro';
 
 interface Props {
-  iconName?: keyof typeof icons
-  title: string
-  iconStyles?: string
-  href?: string
+  title: string;
+  /** Starlight icon name, e.g. `rocket` or `seti:python`. */
+  icon?: string;
+  /** Former icon-library name, e.g. `Puzzle`. */
+  iconName?: string;
+  iconStyles?: string;
+  href?: string;
 }
 
-const { iconName, title, iconStyles, href } = Astro.props
+const { title, icon, iconName, iconStyles, href } = Astro.props;
+const iconKey = icon ?? iconName;
+const Tag = href ? 'a' : 'article';
 ---
 
-{
-  href ? (
-    <a href={href}>
-      <article class='card sl-flex'>
-        <p class='title sl-flex'>
-          {iconName && (
-            <span class='icon'>
-              <Icon name={iconName} className={iconStyles} />
-            </span>
-          )}
-          <span set:html={title} />
-        </p>
-        <div class='body'>
-          <slot />
-        </div>
-      </article>
-    </a>
-  ) : (
-    <article class='card sl-flex'>
-      <p class='title sl-flex'>
-        {iconName && (
-          <span class='icon'>
-            <Icon name={iconName} className={iconStyles} />
-          </span>
-        )}
-        <span set:html={title} />
-      </p>
-      <div class='body'>
-        <slot />
-      </div>
-    </article>
-  )
-}
+<Tag class:list={['card', { 'card--link': href }]} href={href}>
+  <p class="card__title">
+    {iconKey && (
+      <span class="card__icon">
+        <Icon name={iconKey} size={20} class={iconStyles} />
+      </span>
+    )}
+    <span set:html={title} />
+  </p>
+  <div class="card__body">
+    <slot />
+  </div>
+</Tag>
 
 <style>
   .card {
-    border: 1px solid hsl(var(--border) / 0.5);
-    border-radius: 0.75rem;
-    background: linear-gradient(135deg, hsl(var(--secondary) / 0.3), hsl(var(--background)));
-    box-shadow: inset 0 1px 1px hsl(var(--white) / 0.05), var(--shadow-sm);
-    transition: all 0.3s cubic-bezier(0.22, 1, 0.36, 1);
-    position: relative;
-    overflow: hidden;
-    padding: 1.25rem;
-    height: 100%;
-  }
-
-  .card::before {
-    content: '';
-    position: absolute;
-    top: 0; left: 0; right: 0; bottom: 0;
-    background: radial-gradient(circle at top left, hsl(var(--primary) / 0.15), transparent 60%);
-    opacity: 0;
-    transition: opacity 0.3s ease;
-    pointer-events: none;
-  }
-
-  .title {
-    font-size: 1.1rem;
-    font-weight: 600;
-    color: var(--sl-color-white);
-    margin-bottom: 0.75rem;
-    gap: 0.5rem;
-    align-items: center;
-  }
-
-  .body {
-    color: hsl(var(--muted-foreground));
-    font-size: 0.95rem;
-    line-height: 1.6;
-  }
-
-  a {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    block-size: 100%;
+    padding: var(--space-5);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-xs);
+    color: var(--color-fg);
+    font-family: var(--font-sans);
     text-decoration: none !important;
-    display: block;
-    height: 100%;
+    transition:
+      border-color var(--duration-fast) var(--ease-out),
+      box-shadow var(--duration) var(--ease-out),
+      transform var(--duration) var(--ease-out);
   }
 
-  a:hover > .card,
-  a:focus-visible > .card,
-  .card:hover {
-    border-color: hsl(var(--primary) / 0.5);
-    transform: translateY(-3px);
-    box-shadow: 0 8px 24px -6px hsl(var(--primary) / 0.15);
-    background: linear-gradient(135deg, hsl(var(--secondary) / 0.5), hsl(var(--background)));
+  .card--link:hover {
+    border-color: var(--color-accent-border);
+    box-shadow: var(--shadow-md);
+    color: var(--color-fg);
+    transform: translateY(-2px);
   }
 
-  a:hover > .card::before,
-  a:focus-visible > .card::before,
-  .card:hover::before {
-    opacity: 1;
+  .card__title {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    margin: 0 !important;
+    color: var(--color-heading);
+    font-family: var(--font-serif);
+    font-size: var(--text-lg);
+    font-weight: 620;
+    line-height: var(--leading-snug);
+  }
+
+  .card__icon {
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    inline-size: 2.25rem;
+    block-size: 2.25rem;
+    border-radius: var(--radius-md);
+    background: var(--color-accent-soft);
+    color: var(--color-accent);
+  }
+
+  .card__body {
+    color: var(--color-fg-muted);
+    font-size: var(--text-sm);
+    line-height: var(--leading-normal);
+  }
+
+  .card__body > :global(* + *) {
+    margin-block-start: var(--space-2);
+  }
+
+  .card__body :global(ul),
+  .card__body :global(ol) {
+    padding-inline-start: 1.2em;
+  }
+
+  .card__body :global(li + li) {
+    margin-block-start: var(--space-1);
   }
 </style>

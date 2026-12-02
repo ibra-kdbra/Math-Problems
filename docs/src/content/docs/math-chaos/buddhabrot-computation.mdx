@@ -1,71 +1,72 @@
 ---
-title: Buddhatbrot Computation
-description: JavaScript app that draws the Mandelbrot fractal and allows you to zoom in and explore the fractal (uses zero libraries).
+title: Buddhabrot Computation
+description: A multithreaded C++17 renderer that draws the orbits of escaping points as a greyscale density image.
 ---
 
-import { Album, GroupName, NumberWrapper, TextBlock} from '../../../components/components'
-import { Aside } from '@astrojs/starlight/components'
+import { Album, GroupName, TextBlock, Aside } from '../../../components/components'
 import { buddhabrotSamples } from '../../../data/albumImages';
 
 <div class="space-y-0">
 <GroupName>Math Chaos</GroupName>
-# Multithreaded Buddhatbrot Computation
+# Multithreaded Buddhabrot Computation
 </div>
 
 <TextBlock size="lg" maxWidth="3xl" isProse invertInDark>
-Rendering fractals with the [Buddhabrot technique](https://en.wikipedia.org/wiki/Buddhabrot) discovered
-by [Melinda Green](http://superliminal.com/fractals/).
+The [Buddhabrot](https://en.wikipedia.org/wiki/Buddhabrot) plots where escaping orbits travel, not how fast they escape. This offline C++17 program spreads the work over all CPU cores and writes a greyscale BMP.
 </TextBlock>
-
-## Algorithm Overview
-
-<TextBlock size="lg" maxWidth="3xl" isProse invertInDark>
-An optimization is implemented to compute "hint" points, i.e. points that are likely to produce viable samples.
-
-Only points that escape between the minimum and maximum recursion depth are relevant in later stages.
-
-Thus these points are saved as "hints" and are used for later computation.
-</TextBlock>
-
-## Optimization Details
-
-<TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
-<NumberWrapper content={`One hint file may be computed for multiple iterations of the image computation.
-
-It can be read from a file or computed when needed.
-
-The hint does not have to have the same exact parameters of the image, especially resolution.
-
-It just needs to provide quality candidate points for the threads to use in the recursion.
-
-Additionally, a histogram method is used to compute the final brightness of each pixel in the exported image.
-
-The darkest 1/256th of the pixels are assigned color (0,0,0),
-
-the next 1/256th get color (1,1,1), and so on until the brightest color, (255, 255, 255) is reached.
-
-Tested with clang++ on arch.`} />
-</TextBlock>
-
-<Aside type="note">Note</Aside>
-
-<TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
-<NumberWrapper content={`One hint file may be computed for multiple iterations of the image computation.
-
-It can be read from a file or computed when needed.
-
-The hint does not have to have the same exact parameters of the image, especially resolution.
-
-It just needs to provide quality candidate points for the threads to use in the recursion.
-
-Additionally, a histogram method is used to compute the final brightness of each pixel in the exported image.
-
-The darkest 1/256th of the pixels are assigned color (0,0,0),
-
-the next 1/256th get color (1,1,1), and so on until the brightest color, (255, 255, 255) is reached.
-
-Tested with clang++ on arch.`} />
-</TextBlock>
-
 
 <Album title="Buddhabrot Album" images={buddhabrotSamples} columns={2} />
+
+## The mathematics
+
+<TextBlock size="lg" maxWidth="3xl" isProse invertInDark>
+For a point $c$ in the complex plane, iterate from $z_0 = 0$:
+
+$$
+z_{n+1} = f(z_n) + c
+$$
+
+The point escapes when $|z_n| > 5$. A Mandelbrot image colours $c$ by how fast it escapes. A Buddhabrot draws the orbit: every escaping $c$ adds one hit to each pixel that $z_1, z_2, \dots$ visits, and the image is the density of hits. Only orbits that escape after more than 10 000 and fewer than 100 000 iterations are kept.
+
+`--formula` picks the map $f$:
+
+- `chesnut` (default): $f(z) = z^2 + z$
+- `mandelbrot`: $f(z) = z^2$, the classic image
+- `rabbit`: $f(z) = z^3 + 2z^2$
+</TextBlock>
+
+## How it works
+
+<TextBlock size="lg" maxWidth="3xl" isProse invertInDark>
+1. **Find hints.** Long escaping orbits are rare, so a first pass iterates the starting point of every pixel and keeps those that escape inside the depth window. Over 1024 × 1024 pixels this takes about 30 s with 4 threads, so a hint file per formula ships in `data/` and is loaded by default. It need not match the image size.
+2. **Sample.** Each thread picks a random hint, moves it by a random offset of up to $10^{-5}$ in each direction, and iterates it. A qualifying orbit adds its hits.
+3. **Colour.** Pixels are sorted by hit count and cut into 255 groups holding about 1/255 of all hits each. A pixel's level is the number of cuts below its count, and the image shows `255 - level`: unvisited pixels are white, the busiest black.
+</TextBlock>
+
+## Options
+
+```bash
+cd Math_Chaos/Buddhabrot_Computation
+make && make test
+./bin/buddhabrotter --samples 2000    # quick preview in seconds
+./bin/buddhabrotter --threads 4       # full render to images/chesnut.bmp
+./bin/buddhabrotter --formula mandelbrot
+```
+
+| Option | Meaning |
+|---|---|
+| `--threads N` | threads (default: hardware threads − 1, at least 1) |
+| `--formula NAME` | `chesnut`, `mandelbrot` or `rabbit` |
+| `--hints PATH` | hint file to load (default `data/<formula>_hints.bin`) |
+| `--recompute-hints` | run the hint pass instead of loading the file |
+| `--hints-out PATH` | save the hints the pass finds; shipped files are never overwritten |
+| `--samples N` | starting points per thread (default 100 000) |
+| `--out PATH` | output image (default `images/<formula>.bmp`; directories are created) |
+
+<Aside type="note">
+A full render took about 1.5 minutes with 4 threads on a 4-core machine. Each thread is seeded with its index, so the same options give the same image. Image size, depths, escape radius and view rectangle live in `params.h`.
+</Aside>
+
+## References
+
+- M. Green, [The Buddhabrot technique](http://superliminal.com/fractals/); see also the [Buddhabrot](https://en.wikipedia.org/wiki/Buddhabrot) article.

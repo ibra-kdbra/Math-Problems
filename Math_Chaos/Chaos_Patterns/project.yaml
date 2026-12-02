@@ -1,0 +1,23 @@
+# Project manifest: read by CI, the docs site and the knowledge graph.
+# Schema: schemas/project.schema.json  ·  Concepts: knowledge/concepts.yaml
+schema: 1
+id: chaos-patterns
+name: Chaos Patterns
+summary: 'Five small programs: a Barnsley fern, a Burning Ship renderer, a Mandelbrot renderer and a chaos-game
+  Sierpinski triangle that write PPM images, and a Tinkerbell map plotted with OpenGL.'
+domain: fractals
+languages: [C++]
+build:
+  system: cmake
+  commands: [cmake -S . -B build -DCMAKE_BUILD_TYPE=Release, cmake --build build]
+  requires:
+    apt: [libglfw3-dev, libgl1-mesa-dri, xvfb]
+run: {command: ./build/barnsley-fern, gui: false, headless: ./build/sierpinski-gasket --out build/gasket.ppm}
+test: {command: ctest --test-dir build --output-on-failure}
+license: MIT
+upstream: null
+concepts: [iterated-function-systems, barnsley-fern, chaos-game, sierpinski-triangle, burning-ship-fractal, mandelbrot-set,
+  escape-time-algorithm, tinkerbell-map, strange-attractors]
+related: [chaos-dotter, buddhabrot, mandelbrot-explorer, fractal-gh]
+docs: math-chaos/chaos-patterns
+status: working

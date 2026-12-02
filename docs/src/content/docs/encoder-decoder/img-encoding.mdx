@@ -1,10 +1,9 @@
 ---
 title: Image Encoder Decoder
-description: IMage encodes uncompressed BMPs and outputs them as baseline JPGs.
+description: A from-scratch C++17 JPEG codec that decodes baseline and progressive JPEG to BMP and encodes 24-bit BMP to baseline JPEG.
 ---
 
-import { GroupName, TextBlock } from '../../../components/components'
-import { Steps } from '@astrojs/starlight/components'
+import { GroupName, TextBlock, Steps } from '../../../components/components'
 
 <div class="space-y-0">
 <GroupName>Encoder Decoder</GroupName>
@@ -12,57 +11,62 @@ import { Steps } from '@astrojs/starlight/components'
 </div>
 
 <TextBlock size="lg" maxWidth="3xl" isProse invertInDark>
-IMage decodes all **standard** JPGs (baseline, progressive, subsampled) and outputs them in BMP format.
-This project was created inspired from the video series, [**Everything You Need to Know About JPEG**][yt].
-</TextBlock>
-[yt]: https://www.youtube.com/playlist?list=PLpsTn9TA_Q8VMDyOPrDKmSJYt1DLgDZU4
-
-## So what does this do?
-
-<TextBlock size="base" weight="normal" textAlign="justify" isProse invertInDark>
-IMage is a C++ JPG Encoder/Decoder. It enables users to:
-- **Encode uncompressed BMP images** into baseline JPG format.
-- **Decode all **standard** JPG images** (baseline, progressive, and subsampled) and convert them into BMP format.
+A JPEG codec written from scratch in C++17, with no dependencies. It implements every stage of ITU-T T.81: YCbCr conversion, chroma subsampling, the 8×8 discrete cosine transform, quantisation, zig-zag ordering, run-length and Huffman coding.
 </TextBlock>
 
-## Features
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-- Handles **standard** JPG formats including baseline, progressive, and subsampled JPGs.
-- Supports decoding of all JPG markers and **standard** quantization and Huffman tables.
-- Allows encoding of BMP images to JPG format using the Baseline DCT method.
-</TextBlock>
-### Decode JPG to BMP
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
+- **`bin/decoder`** turns a `.jpg` into a 24-bit `.bmp`. It reads `SOF0` (baseline), `SOF1` (extended sequential, 8-bit) and `SOF2` (progressive) files, greyscale or colour, with any sampling factors from 1 to 4, restart markers, 8- or 16-bit quantisation tables, optimised Huffman tables and Adobe RGB.
+- **`bin/encoder`** turns a 24-bit `.bmp` into a baseline JFIF `.jpg`. It accepts bottom-up and top-down rows and BMP headers of 12, 40, 108 and 124 bytes, and writes 4:4:4, 4:2:2, 4:2:0, 4:1:1 or 4:4:0.
 
-1. **Ensure the build environment is set up** (follow the encoding steps above).
-2. **Run the decoder**: Decode a JPG file and convert it to BMP format. `make`
-</TextBlock>
+Malformed, truncated or unsupported input fails with a clear message and exit status 1, never a crash; this is checked under AddressSanitizer and UBSan with a mutation fuzzer. Not supported: 12-bit, lossless, hierarchical, arithmetic-coded and CMYK files.
 
-## Data Structures
-### Quantization Table
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-The quantization tables are pre-defined for various quality settings (e.g., 50, 75, and 100). 
-Each table consists of 64 values that determine the level of compression for Y, Cb, and Cr components of the image.
-```sh
-  const QuantizationTable qTableY50 = { ... };
-```
-</TextBlock>
+## The mathematics
 
+**Quality.** The encoder starts from the example quantisation tables of T.81 Annex K (luma and chroma) and scales them for quality $q$ with the libjpeg convention, so `--quality 75` gives the same tables as Pillow or GIMP:
 
-### Huffman Tables
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
+$$
+s = \begin{cases} 5000/q & q < 50 \\ 200 - 2q & q \ge 50 \end{cases}, \qquad Q'_{ij} = \operatorname{clamp}\!\left(\left\lfloor \frac{Q_{ij}\,s + 50}{100} \right\rfloor,\ 1,\ 255\right).
+$$
 
-Huffman tables are used to efficiently encode and decode the image data. 
-The tables include both DC and AC tables for the Y, Cb, and Cr components.
+Quality 50 reproduces Annex K; quality 100 gives all ones.
 
-```sh
-  HuffmanTable hDCTableY = { ... };
-  HuffmanTable hACTableY = { ... };
-```
-</TextBlock>
+**Huffman tables.** A table is stored as a DHT segment carries it: the number of codes of each length 1 to 16, and the symbols in code order. Codes are assigned canonically. The encoder uses the Annex K.3 tables; the decoder builds a 9-bit lookup table plus a per-length fallback from whatever tables the file defines.
 
-### Common Issues
-<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
-- **Invalid JPG format**: If the decoder fails to read the JPG file, ensure that the image is in a **standard** format (baseline, progressive, or subsampled).
-- **Compression artifacts**: If encoding results in poor image quality, adjust the quantization table for a better quality setting (e.g., use a higher quality table such as `qTableY75` or `qTableY100`).
-</TextBlock>
+Partial blocks at the right and bottom edges are padded by repeating edge pixels.
+
+## Run it
+
+<Steps>
+1. **Build** in `Encoder_Decoder/image_en-decoding` (any C++17 compiler):
+   ```sh
+   make
+   ```
+2. **Decode** a JPEG; the output defaults to the input name with `.bmp`:
+   ```sh
+   bin/decoder photo.jpg            # -> photo.bmp
+   bin/decoder photo.jpg out.bmp
+   ```
+3. **Encode** a BMP; the defaults are quality 90 and 4:2:0, and the output name ends in `.jpg`:
+   ```sh
+   bin/encoder picture.bmp                          # -> picture.jpg
+   bin/encoder picture.bmp out.jpg --quality 75 --444
+   bin/encoder picture.bmp out.jpg -q 50 --sampling 4:2:2
+   ```
+4. **Test** against Pillow (libjpeg-turbo) as the reference codec:
+   ```sh
+   python3 -m pip install -r requirements.txt   # Pillow, pytest
+   make test
+   ```
+   `make demo` encodes and decodes a generated test pattern into `bin/demo/`.
+</Steps>
+
+## Error messages
+
+- **`unsupported JPEG: ...`**: the file uses a feature listed above as unsupported. Convert it first.
+- **`truncated ...` or `corrupt JPEG: ...`**: the file is damaged; the message names the segment, and no BMP is written.
+- **`unsupported BMP: ...`**: the encoder needs an uncompressed 24-bit BMP. Convert paletted, 32-bit and RLE BMPs first.
+- **Visible artefacts**: raise `--quality` (90 to 95), or use `--444` for graphics with sharp coloured edges.
+
+## References
+
+- ITU-T Recommendation T.81 (ISO/IEC 10918-1), *Digital compression and coding of continuous-tone still images*, including Annex K (example tables).
+- JFIF 1.02 and the BMP (Windows bitmap) header formats.

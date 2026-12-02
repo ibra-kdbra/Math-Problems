@@ -1,0 +1,81 @@
+/* Stage views of the modular-power mode (bits and the square-and-multiply ladder). Tokens only. */
+
+.bits {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1-5);
+  margin: 0 0 var(--space-4);
+  padding: 0;
+  list-style: none;
+}
+
+.bits li {
+  display: grid;
+  justify-items: center;
+  min-inline-size: 2.5rem;
+  padding: var(--space-1) var(--space-1-5);
+  border: 1px solid var(--stage-edge);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-fg-muted);
+  font-family: var(--font-mono);
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out);
+}
+
+.bits li[data-state='done'] {
+  border-color: var(--color-accent-border);
+}
+
+.bits li[data-state='done'][data-bit='1'] {
+  background: var(--color-accent-soft);
+  color: var(--color-accent-strong);
+}
+
+.bits li[data-state='current'] {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+.bitIndex {
+  font-size: var(--text-xs);
+}
+
+.bitValue {
+  font-size: var(--text-lg);
+  font-weight: 700;
+}
+
+.steps {
+  inline-size: 100%;
+  border-collapse: collapse;
+  color: var(--stage-ink);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.steps th,
+.steps td {
+  padding: var(--space-1-5) var(--space-3) var(--space-1-5) 0;
+  border-block-end: 1px solid var(--stage-edge);
+  text-align: start;
+  white-space: nowrap;
+}
+
+.steps thead th {
+  color: var(--stage-ink-muted);
+  font-family: var(--font-sans);
+  font-weight: 600;
+}
+
+.steps tr[data-multiplied='true'] td:last-child {
+  color: var(--color-accent-strong);
+  font-weight: 650;
+}
+
+.steps tr[data-current] {
+  background: var(--color-accent-soft);
+}

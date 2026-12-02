@@ -1,0 +1,55 @@
+---
+/**
+ * Hero poster: a Lorenz attractor trajectory computed at build time (RK4) and drawn as one SVG path.
+ * It is what the hero shows without JavaScript, with reduced motion before the live picture has
+ * loaded, and where WebGL2 is missing; the live island fades in over it. Decorative.
+ */
+import { downsample } from '../../lib/charts';
+import { lorenzTrajectory } from '../../lib/dynamics';
+
+interface Props {
+  class?: string;
+}
+
+const raw = lorenzTrajectory([0.1, 0, 0], 11000, 0.006).slice(900);
+const pts = downsample(raw, 3600).map(([x, , z]) => [x, -z] as const);
+const xs = pts.map((p) => p[0]);
+const ys = pts.map((p) => p[1]);
+const minX = Math.min(...xs);
+const minY = Math.min(...ys);
+const w = Math.max(...xs) - minX;
+const h = Math.max(...ys) - minY;
+const scale = 560 / Math.max(w, h);
+const d = pts
+  .map(([x, y], i) => `${i ? 'L' : 'M'}${((x - minX) * scale + 20).toFixed(1)} ${((y - minY) * scale + 20).toFixed(1)}`)
+  .join('');
+const vw = Math.round(w * scale + 40);
+const vh = Math.round(h * scale + 40);
+---
+
+<svg class:list={['lorenz-art', Astro.props.class]} viewBox={`0 0 ${vw} ${vh}`} aria-hidden="true" focusable="false">
+  <defs>
+    <linearGradient id="lorenz-gradient" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="var(--domain-1)"></stop>
+      <stop offset="50%" stop-color="var(--domain-7)"></stop>
+      <stop offset="100%" stop-color="var(--domain-2)"></stop>
+    </linearGradient>
+  </defs>
+  <path d={d} class="lorenz-art__path"></path>
+</svg>
+
+<style>
+  .lorenz-art {
+    inline-size: 100%;
+    block-size: auto;
+    overflow: visible;
+  }
+
+  .lorenz-art__path {
+    fill: none;
+    stroke: url(#lorenz-gradient);
+    stroke-width: 0.9;
+    stroke-linejoin: round;
+    opacity: 0.75;
+  }
+</style>

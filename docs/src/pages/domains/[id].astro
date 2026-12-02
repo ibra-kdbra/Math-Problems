@@ -1,0 +1,77 @@
+---
+/**
+ * /domains/<id>/: a mathematical domain, with a hero (figures for what it contains), its projects as cards
+ * with pictures and badges, its concepts with the projects that implement them, and a local graph.
+ */
+import type { GetStaticPaths } from 'astro';
+import { getCollection } from 'astro:content';
+import LocalGraph from '../../components/graph/LocalGraph.astro';
+import CardList from '../../components/project/CardList.astro';
+import ConceptLinks from '../../components/project/ConceptLinks.astro';
+import ProjectCard from '../../components/project/ProjectCard.astro';
+import TopicHero from '../../components/project/TopicHero.astro';
+import { t } from '../../i18n/ui';
+import { hasExplorer } from '../../islands/registry';
+import { getKnowledge } from '../../lib/knowledge';
+import DocsLayout from '../../layouts/DocsLayout.astro';
+
+export const getStaticPaths = (async () => {
+  const domains = await getCollection('domains');
+  return domains.map((d) => ({ params: { id: d.id } }));
+}) satisfies GetStaticPaths;
+
+const k = await getKnowledge();
+const domain = k.domainById.get(Astro.params.id!)!;
+// Projects with something to run first, then by name.
+const runnable = (p: (typeof domain.projects)[number]) => Number(Boolean(p.demo) || hasExplorer(p.id));
+const projects = [...domain.projects].sort((a, b) => runnable(b) - runnable(a) || a.name.localeCompare(b.name));
+const description = t('domain.description', {
+  projects: projects.length === 1 ? t('nav.projectCount', { n: 1 }) : t('nav.projectsCount', { n: projects.length }),
+  concepts: t('concept.count', { n: domain.concepts.length }),
+  name: domain.name.toLowerCase(),
+});
+const stats = [
+  { value: projects.length, label: t('domain.figure.projects') },
+  { value: domain.concepts.length, label: t('domain.figure.concepts') },
+  ...(projects.some((p) => runnable(p)) ? [{ value: projects.filter((p) => runnable(p)).length, label: t('domain.figure.interactive') }] : []),
+];
+const concepts = domain.concepts.map((c) => ({ ...c, projects: c.usedBy.length }));
+const headings = [
+  { depth: 2, slug: 'projects', text: t('domain.projects') },
+  { depth: 2, slug: 'concepts', text: t('project.concepts') },
+  { depth: 2, slug: 'neighbourhood', text: t('project.localGraph') },
+];
+---
+
+<DocsLayout
+  title={domain.name}
+  description={description}
+  headings={headings}
+  renderTitle={false}
+  crumbs={[{ label: domain.name }]}
+  filters={{ domain: domain.name, type: 'Domain' }}
+  ogImage={`/og/domains/${domain.id}.png`}
+  pageType="Domain"
+  hue={domain.hue}
+>
+  <TopicHero slot="lead" title={domain.name} lead={description} stats={stats} />
+
+  <h2 id="projects">{t('domain.projects')}</h2>
+  <CardList>
+    {
+      projects.map((p) => (
+        <li>
+          <ProjectCard project={p} showDomain={false} />
+        </li>
+      ))
+    }
+  </CardList>
+
+  <h2 id="concepts">{t('project.concepts')}</h2>
+  <ConceptLinks
+    items={concepts.map((c) => ({ href: c.url, name: c.name, note: c.projects ? t('concept.usedByCount', { n: c.projects }) : undefined, summary: c.summary }))}
+  />
+
+  <h2 id="neighbourhood">{t('project.localGraph')}</h2>
+  <LocalGraph focus={`domain:${domain.id}`} depth={2} height={460} />
+</DocsLayout>

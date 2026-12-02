@@ -1,0 +1,375 @@
+---
+/**
+ * A compact local graph: the neighbourhood of one node in a radial layout computed at build time
+ * (focus in the centre, direct links on the inner ring, second-hop nodes outside), rendered as a
+ * static SVG whose nodes link to their pages. Hovering or focusing a node highlights its links and
+ * dims the rest with generated CSS only (no client JavaScript).
+ */
+import { t } from '../../i18n/ui';
+import { getKnowledge } from '../../lib/knowledge';
+import { NODE_RADIUS, radialLayout } from '../../lib/graph-layout';
+
+interface Props {
+  focus: string;
+  depth?: number;
+  height?: number;
+}
+
+const { focus, depth = 2 } = Astro.props;
+const k = await getKnowledge();
+const { nodes, edges } = radialLayout(k, focus, depth, { r1x: 130, r1y: 100, r2x: 250, r2y: 185 });
+const index = new Map(nodes.map((n, i) => [n.id, i]));
+const hasRing2 = nodes.some((n) => n.ring === 2);
+const LABEL = 128;
+const halfW = (hasRing2 ? 250 : 130) + LABEL;
+const halfH = (hasRing2 ? 185 : 100) + (hasRing2 ? LABEL * 0.8 : 40);
+
+const neighbourClasses = new Map<string, string[]>();
+for (const e of edges) {
+  const a = index.get(e.source)!;
+  const b = index.get(e.target)!;
+  (neighbourClasses.get(e.source) ?? neighbourClasses.set(e.source, []).get(e.source)!).push(`nb-${b}`);
+  (neighbourClasses.get(e.target) ?? neighbourClasses.set(e.target, []).get(e.target)!).push(`nb-${a}`);
+}
+
+const uid = `lg-${focus.replace(/[^a-z0-9]/gi, '-')}`;
+const css = nodes
+  .map((_, i) => `.${uid}:has(.n-${i}:is(:hover,:focus-within)) :is(.n-${i},.e-${i},.nb-${i}){opacity:1}`)
+  .join('');
+
+const short = (s: string, max: number) => (s.length > max ? `${s.slice(0, max - 1)}…` : s);
+const deg = (a: number) => (a * 180) / Math.PI;
+
+function label(n: (typeof nodes)[number], r: number) {
+  if (n.ring === 0) return { x: 0, y: r + 16, anchor: 'middle', rotate: 0, text: short(n.label, 34) };
+  const cos = Math.cos(n.angle);
+  const sin = Math.sin(n.angle);
+  if (n.ring === 1) {
+    if (Math.abs(cos) > 0.55) {
+      return { x: n.x + (cos > 0 ? r + 5 : -r - 5), y: n.y + (sin >= 0 ? r + 6 : -r - 2), anchor: cos > 0 ? 'start' : 'end', rotate: 0, text: short(n.label, 26) };
+    }
+    const anchor = cos > 0.12 ? 'start' : cos < -0.12 ? 'end' : 'middle';
+    const dx = anchor === 'start' ? -r : anchor === 'end' ? r : 0;
+    return { x: n.x + dx, y: n.y + (sin > 0 ? r + 13 : -r - 6), anchor, rotate: 0, text: short(n.label, 26) };
+  }
+  const left = cos < 0;
+  const x = n.x + cos * (r + 5);
+  const y = n.y + sin * (r + 5);
+  return { x, y, anchor: left ? 'end' : 'start', rotate: deg(n.angle) + (left ? 180 : 0), text: short(n.label, 26) };
+}
+const focusNode = nodes[index.get(focus)!]!;
+const gradientId = (i: number) => `${uid}-g${i}`;
+---
+
+<figure class:list={['local-graph', uid]}>
+  <svg viewBox={`${-halfW} ${-halfH} ${halfW * 2} ${halfH * 2}`} role="group" aria-label={`${t('project.localGraph')}: ${focusNode.label}`}>
+    <defs>
+      {
+        edges.map((e, i) => {
+          const a = nodes[index.get(e.source)!]!;
+          const b = nodes[index.get(e.target)!]!;
+          return (
+            <linearGradient id={gradientId(i)} gradientUnits="userSpaceOnUse" x1={a.x} y1={a.y} x2={b.x} y2={b.y}>
+              <stop offset="0" stop-color={`var(--domain-${a.hue})`}></stop>
+              <stop offset="1" stop-color={`var(--domain-${b.hue})`}></stop>
+            </linearGradient>
+          );
+        })
+      }
+    </defs>
+    <g class="lg-rings" aria-hidden="true">
+      <ellipse rx="130" ry="100" class="lg-ring"></ellipse>
+      {hasRing2 && <ellipse rx="250" ry="185" class="lg-ring"></ellipse>}
+    </g>
+    <g class="lg-edges" aria-hidden="true">
+      {
+        edges.map((e, i) => {
+          const a = nodes[index.get(e.source)!]!;
+          const b = nodes[index.get(e.target)!]!;
+          const touchesFocus = e.source === focus || e.target === focus;
+          return (
+            <line
+              style={touchesFocus ? `stroke:url(#${gradientId(i)})` : undefined}
+              class:list={['lg-edge', `lg-edge--${e.type}`, `e-${index.get(e.source)}`, `e-${index.get(e.target)}`, { 'lg-edge--focus': touchesFocus }]}
+              x1={a.x}
+              y1={a.y}
+              x2={b.x}
+              y2={b.y}
+            />
+          );
+        })
+      }
+    </g>
+    <g class="lg-nodes">
+      {
+        nodes.map((n, i) => {
+          const r = n.ring === 0 ? 13 : n.type === 'domain' ? 10 : NODE_RADIUS[n.type](n.degree) * (n.ring === 1 ? 1.15 : 0.95);
+          const l = label(n, r);
+          return (
+            <g
+              class:list={['lg-node', `lg-node--${n.type}`, `lg-node--ring${n.ring}`, `n-${i}`, ...(neighbourClasses.get(n.id) ?? [])]}
+              style={`--node-color: var(--domain-${n.hue})`}
+            >
+              <circle class="lg-halo" cx={n.x} cy={n.y} r={r * (n.ring === 0 ? 2.9 : 2)} aria-hidden="true"></circle>
+              <a href={n.url} class="lg-dot" aria-label={`${n.label} (${n.type})`} aria-current={n.ring === 0 ? 'page' : undefined}>
+                <title>{n.label}</title>
+                <circle cx={n.x} cy={n.y} r={r} />
+                {n.type === 'domain' && <circle class="lg-core" cx={n.x} cy={n.y} r={r * 0.34} />}
+              </a>
+              <a href={n.url} class="lg-label" tabindex="-1" aria-hidden="true">
+                <text x={l.x} y={l.y} text-anchor={l.anchor} dominant-baseline={n.ring === 2 ? 'central' : undefined} transform={l.rotate ? `rotate(${l.rotate.toFixed(1)} ${l.x.toFixed(1)} ${l.y.toFixed(1)})` : undefined}>
+                  <tspan class="lg-full">{l.text}</tspan>
+                  <tspan class="lg-compact">{short(n.label, n.ring === 0 ? 24 : 15)}</tspan>
+                </text>
+              </a>
+            </g>
+          );
+        })
+      }
+    </g>
+  </svg>
+  <figcaption class="local-graph__legend">
+    <span><svg width="12" height="12" aria-hidden="true"><circle cx="6" cy="6" r="5" class="lg-key lg-key--project" /></svg>{t('graph.type.project')}</span>
+    <span><svg width="12" height="12" aria-hidden="true"><circle cx="6" cy="6" r="4" class="lg-key lg-key--concept" /></svg>{t('graph.type.concept')}</span>
+    <span><svg width="12" height="12" aria-hidden="true"><circle cx="6" cy="6" r="5" class="lg-key lg-key--domain" /></svg>{t('graph.type.domain')}</span>
+    <a href={`/graph/?focus=${encodeURIComponent(focus)}`}>{t('page.openInGraph')} →</a>
+  </figcaption>
+  <style set:html={css}></style>
+</figure>
+
+<style>
+  .local-graph {
+    margin-block: var(--space-4) var(--space-8);
+    padding: var(--space-2);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-xl);
+    background:
+      radial-gradient(circle at 1px 1px, var(--stage-grid) 1px, transparent 0) 0 0 / 22px 22px,
+      radial-gradient(70% 80% at 50% 45%, var(--stage-bg-2), transparent 80%),
+      var(--stage-bg);
+    box-shadow: var(--shadow-md);
+  }
+
+  .local-graph {
+    container-type: inline-size;
+    overflow: hidden;
+  }
+
+  .lg-compact {
+    display: none;
+  }
+
+  .local-graph svg {
+    inline-size: 100%;
+    block-size: auto;
+    max-block-size: 34rem;
+    overflow: visible;
+  }
+
+  .lg-ring {
+    fill: none;
+    stroke: var(--stage-edge);
+    stroke-dasharray: 2 6;
+  }
+
+  .lg-edge {
+    stroke: var(--graph-edge);
+    stroke-width: 1.1;
+    stroke-linecap: round;
+    transition: opacity var(--duration) var(--ease-out);
+  }
+
+  .lg-edge--related {
+    stroke-dasharray: 4 3;
+  }
+
+  .lg-edge--broader {
+    stroke-width: 1.7;
+  }
+
+  .lg-edge--in-domain {
+    stroke-opacity: 0.55;
+  }
+
+  .lg-edge--focus {
+    stroke-width: 2;
+    stroke-opacity: 0.95;
+  }
+
+  .lg-node {
+    cursor: pointer;
+    transition: opacity var(--duration) var(--ease-out);
+  }
+
+  .lg-halo {
+    fill: var(--node-color);
+    fill-opacity: 0.1;
+    pointer-events: none;
+  }
+
+  .lg-node--ring0 .lg-halo {
+    fill-opacity: 0.18;
+  }
+
+  .lg-node circle:not(.lg-halo) {
+    fill: var(--node-color);
+    stroke: var(--stage-bg);
+    stroke-width: 1.8;
+  }
+
+  .lg-node--concept circle:not(.lg-halo) {
+    fill: color-mix(in srgb, var(--node-color) 10%, var(--stage-bg));
+    stroke: var(--node-color);
+    stroke-width: 2;
+  }
+
+  .lg-node--domain circle:not(.lg-halo):not(.lg-core) {
+    fill: color-mix(in srgb, var(--node-color) 30%, var(--stage-bg));
+    stroke: var(--node-color);
+    stroke-width: 2.4;
+  }
+
+  .lg-node--domain .lg-core {
+    fill: var(--node-color);
+    stroke: none;
+  }
+
+  .lg-node--ring0 circle:not(.lg-halo):not(.lg-core) {
+    stroke: var(--stage-ink);
+    stroke-width: 2.6;
+  }
+
+  .lg-label {
+    text-decoration: none;
+  }
+
+  .lg-node text {
+    fill: var(--stage-ink);
+    font-family: var(--font-sans);
+    font-size: 12px;
+    font-weight: 560;
+    paint-order: stroke;
+    stroke: var(--stage-bg);
+    stroke-width: 4px;
+    stroke-linejoin: round;
+  }
+
+  .lg-node--ring2 text {
+    font-size: 10.5px;
+    font-weight: 500;
+    fill: var(--stage-ink-muted);
+  }
+
+  .lg-node--ring0 text {
+    font-size: 13.5px;
+    font-weight: 700;
+  }
+
+  .lg-node--domain text {
+    font-weight: 680;
+  }
+
+  .lg-node:hover text,
+  .lg-node:focus-within text {
+    fill: var(--stage-ink);
+    font-weight: 700;
+  }
+
+  .lg-dot:focus-visible {
+    outline: none;
+  }
+
+  .lg-dot:focus-visible circle:not(.lg-core) {
+    stroke: var(--color-focus);
+    stroke-width: 3.2;
+  }
+
+  .local-graph:has(.lg-node:is(:hover, :focus-within)) :is(.lg-node, .lg-edge) {
+    opacity: 0.16;
+  }
+
+  /* On a phone the drawing is scaled down about threefold: larger type, and second-hop labels only on hover. */
+  @container (max-width: 34rem) {
+    .lg-full {
+      display: none;
+    }
+
+    .lg-compact {
+      display: inline;
+    }
+
+    .lg-node text {
+      font-size: 25px;
+      stroke-width: 8px;
+    }
+
+    .lg-node--ring0 text {
+      font-size: 31px;
+    }
+
+    .lg-node--ring2 text {
+      display: none;
+    }
+
+    .lg-node--ring2:is(:hover, :focus-within) text {
+      display: inline;
+      font-size: 24px;
+    }
+  }
+
+  .local-graph__legend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-4);
+    margin: 0;
+    padding: var(--space-2) var(--space-3) var(--space-1);
+    border-block-start: 1px solid var(--stage-edge);
+    color: var(--stage-ink-muted);
+    font-family: var(--font-sans);
+    font-size: var(--text-xs);
+  }
+
+  .local-graph__legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1-5);
+  }
+
+  .local-graph__legend svg {
+    display: inline;
+  }
+
+  .local-graph__legend a {
+    margin-inline-start: auto;
+    padding: var(--space-1) var(--space-3);
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-full);
+    background: var(--color-surface);
+    color: var(--color-accent);
+    font-weight: 650;
+    text-decoration: none;
+  }
+
+  .local-graph__legend a:hover {
+    border-color: var(--color-accent);
+    color: var(--color-accent-strong);
+  }
+
+  .lg-key {
+    fill: var(--stage-ink-muted);
+    stroke: var(--stage-bg);
+  }
+
+  .lg-key--concept {
+    fill: var(--stage-bg);
+    stroke: var(--stage-ink-muted);
+    stroke-width: 1.5;
+  }
+
+  .lg-key--domain {
+    fill: var(--color-surface-3);
+    stroke: var(--stage-ink-muted);
+    stroke-width: 1.5;
+  }
+</style>

@@ -1,158 +1,77 @@
+#!/usr/bin/env python3
+"""Command-line front end for the bidirectional RRT (RRT-Connect) planner, in 2-D and 3-D.
+
+Examples:  python3 bi_rrt.py -i 500 --seed 7 --save out/bi_rrt.png
+           python3 bi_rrt.py --dim 3 --seed 1 --animate out/bi_rrt_3d.gif
+"""
+
+from __future__ import annotations
+
 import argparse
-import math
-import random
+import secrets
+import sys
 
-import matplotlib.pyplot as plt
-import numpy as np
-
-
-class Node:
-    def __init__(self, x, y):
-        self.x = x
-        self.y = y
-        self.path_so_far = []
-
-
-def get_random_point(lc=0, rc=30):
-    rand_point = Node(random.uniform(lc, rc), random.uniform(lc, rc))
-    return rand_point
+from pathplan import plan_birrt
+from pathplan._cli import (
+    add_output_arguments,
+    add_world_arguments,
+    build_world,
+    check_output_arguments,
+    non_negative_int,
+    output_figure,
+    positive_float,
+    pyplot_figure,
+)
+from pathplan.plotting import animate_birrt, figure_size, plot_birrt
 
 
-def merge_intersetion(node1, node2):
-    global obslist
-    for obs in obslist:
-        dr = np.hypot(node2.x - node1.x, node2.y - node1.y)
-        D = (node1.x - obs[0]) * (node2.y - obs[1]) - (node2.x - obs[0]) * (
-            node1.y - obs[1]
-        )
-        d = (obs[2] * dr) ** 2 - D**2
-        if d >= 0:
-            return False
-    return True
+def probability(text: str) -> float:
+    value = float(text)
+    if not 0.0 <= value <= 1.0:
+        raise argparse.ArgumentTypeError(f"{text!r} is not in [0, 1]")
+    return value
 
 
-def get_nearest_point(point, tree):
-    distance_list = [np.hypot(node.x - point.x, node.y - point.y) ** 2 for node in tree]
-    return distance_list.index(min(distance_list))
-
-
-def get_new_point(rnd_point, old_point, delta=1):
-    theta = math.atan((old_point.y - rnd_point.y) / (old_point.x - rnd_point.x))
-    temp_p1 = Node(
-        delta * math.cos(theta) + old_point.x, delta * math.sin(theta) + old_point.y
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        description="Bidirectional RRT (RRT-Connect) in a 2-D world with discs or a 3-D world with spheres.",
+        epilog="Exit status: 0 if a path was found, 1 if not, 2 for invalid arguments.",
     )
-    temp_p2 = Node(
-        -delta * math.cos(theta) + old_point.x, -delta * math.sin(theta) + old_point.y
-    )
-    temp_tree = [temp_p1, temp_p2]
-    new_node = temp_tree[get_nearest_point(rnd_point, temp_tree)]
-    val = merge_intersetion(new_node, old_point)
-    if (
-        val
-        and new_node.x >= 0
-        and new_node.y >= 0
-        and new_node.x <= 30
-        and new_node.y <= 30
-    ):
-        return new_node
-    return False
+    parser.add_argument("-i", "--iter", type=non_negative_int, default=1000,
+                        help="maximum number of iterations; default=1000")
+    parser.add_argument("-s", "--step", type=positive_float, default=1.0,
+                        help="tree step size (longest new edge); default=1.0")
+    parser.add_argument("-b", "--goal-bias", type=probability, default=0.05,
+                        help="probability of sampling the other tree's root; default=0.05")
+    parser.add_argument("--seed", type=int,
+                        help="random seed for a reproducible run; default: a fresh seed, printed")
+    parser.add_argument("--no-smooth", action="store_true", help="skip shortcut smoothing of the path")
+    add_world_arguments(parser)
+    add_output_arguments(parser)
+    return parser
 
 
-def add_point(tree):
-    rand_point = get_random_point()
-    min_dist_index = get_nearest_point(rand_point, tree)
-    old_point = tree[min_dist_index]
-    new_node = get_new_point(rand_point, old_point)
-    if new_node:
-        tree.append(new_node)
-        new_node.path_so_far = old_point.path_so_far + [new_node]
+def main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    check_output_arguments(args, parser)
+    world, start, goal = build_world(args, parser)
+    seed = args.seed if args.seed is not None else secrets.randbelow(2**31)
+    try:
+        result = plan_birrt(world, start, goal, step=args.step, max_iter=args.iter,
+                            goal_bias=args.goal_bias, seed=seed, smooth=not args.no_smooth)
+    except ValueError as err:
+        parser.error(str(err))
 
-
-def merge(tree1, tree2):
-    flag = 0
-    nl = []
-    for node in tree1[::-1]:
-        for n in tree2[::-1]:
-            if merge_intersetion(node, n):
-                nl.append((node, n, len(node.path_so_far) + len(n.path_so_far)))
-    if nl != []:
-        nl.sort(key=lambda x: x[2])
-        path = nl[0][0].path_so_far + nl[0][1].path_so_far[::-1]
-        print("Done!!")
-    else:
-        print("No path found")
-        path = None
-    return path
-
-
-def main(max_iter):
-    global obslist
-    obslist = [(4.5, 3, 2), (3, 12, 2), (15, 15, 3)]  # [(x, y, radius)]
-    start_node = Node(1, 1)
-    start_node.path_so_far.append(start_node)
-    goal_node = Node(20, 20)
-    goal_node.path_so_far.append(goal_node)
-    start_tree = [start_node]
-    goal_tree = [goal_node]
-    for i in range(max_iter):
-        add_point(start_tree)
-        add_point(goal_tree)
-    path = merge(start_tree, goal_tree)
-
-    """
-	Plotting
-	"""
-    if path:
-        figure, axes = plt.subplots()
-        plt.rcParams["figure.figsize"] = (15, 15)
-
-        # plotting the obstacles
-        for obs in obslist:
-            obstacle = plt.Circle((obs[0], obs[1]), obs[2], color="black")
-            axes.add_artist(obstacle)
-
-        # plotting both the trees
-        trees = [start_tree, goal_tree]
-        color = ["blue", "green"]
-        lab = ["Tree from start point", "Tree from end point"]
-        for i, tree in enumerate(trees):
-            x_cord = []
-            y_cord = []
-            for v in tree:
-                x_cord.append(v.x)
-                y_cord.append(v.y)
-            plt.scatter(x_cord, y_cord, c=[color[i]], label=lab[i])
-
-        # plotting path
-        plt.plot(1, 1, "kp")  # start
-        plt.plot(20, 20, "kp")  # goal
-        x_cord = []
-        y_cord = []
-        for v in path:
-            x_cord.append(v.x)
-            y_cord.append(v.y)
-        plt.plot(x_cord, y_cord, "r-", linewidth=1, label="Final Path")
-
-        axes.set_aspect(1)
-        plt.xlim(0, 30)
-        plt.ylim(0, 30)
-        plt.legend()
-        plt.title("Configuration Space")
-        plt.savefig("./images/bi_rrt.png")
-        # plt.show()
-        return figure
+    print(f"seed {seed}: {result.message}")
+    if args.animate is not None:
+        animate_birrt(world, result, args.animate, frames=args.frames, view=tuple(args.view))
+        print(f"Animation written to {args.animate}")
+    fig = pyplot_figure(figure_size(world, 8.0))
+    plot_birrt(world, result, fig, view=tuple(args.view))
+    output_figure(fig, args)
+    return 0 if result.success else 1
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Bi-Directional RRT")
-    parser.add_argument(
-        "-i",
-        "--iter",
-        type=int,
-        help="Number of iterations (integer); Default=100",
-        default=100,
-    )
-    args = parser.parse_args()
-    max_iter = args.iter
-
-    main(max_iter)
+    sys.exit(main())

@@ -1,0 +1,39 @@
+/* One picture at a time: the solution heat map, or the sparsity pattern. */
+.split {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: 1fr;
+  padding-block-end: 4.75rem;
+}
+
+.split > canvas {
+  min-inline-size: 0;
+  min-block-size: 0;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.split > canvas:last-child,
+.split[data-view='pattern'] > canvas:first-child {
+  display: none;
+}
+
+.split[data-view='pattern'] > canvas:last-child {
+  display: block;
+}
+
+/* The convergence chart covers the canvases, clear of the values box, the toolbar and the transport. */
+.chartLayer {
+  position: absolute;
+  inset: 0;
+  padding: calc(3.25rem + 3 * 1.625rem) var(--space-4) 5.25rem;
+  background: var(--stage-bg);
+}
+
+.dot {
+  display: inline-block;
+  inline-size: 0.6rem;
+  block-size: 0.6rem;
+  border-radius: var(--radius-full);
+}

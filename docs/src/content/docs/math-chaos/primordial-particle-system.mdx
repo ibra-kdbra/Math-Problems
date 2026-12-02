@@ -1,10 +1,9 @@
 ---
 title: Primordial Particle System
-description: A JavaScript implementation of the Primordial Particle System (PPS).
+description: Thousands of particles obey one turning rule and form cells that move, divide and die, in plain JavaScript.
 ---
 
-import { Aside, Steps, Badge, Card, CardGrid } from '@astrojs/starlight/components'
-import { GroupName, TextBlock } from '../../../components/components'
+import { GroupName, TextBlock, Aside, Steps } from '../../../components/components'
 
 <div class="space-y-0">
 <GroupName>Math Chaos</GroupName>
@@ -12,64 +11,60 @@ import { GroupName, TextBlock } from '../../../components/components'
 </div>
 
 <TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
-The Primordial Particle System is a simple yet powerful simulation where large numbers of particles interact through basic steering behaviors, leading to the emergence of complex, lifelike multicellular structures.
+Each particle only counts its neighbours and turns. From that one rule come chains, rotating clusters and cells that divide like living ones.
 </TextBlock>
 
-## Theoretical Background
+## The mathematics
 
-PPS is based on the idea that biological-like complexity can emerge from very simple kinetic rules. Particles in the system move with a constant speed and adjust their heading based on the number and orientation of neighboring particles within specific sensing radii.
+<TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
+Every particle has a position and a heading $\varphi$. At each step it counts the neighbours within radius $r$: $L$ on its left, $R$ on its right, $N = L + R$. It turns by
 
-### Emergent Behaviors
-- **String Formation**: Particles align to form long, flexible chains.
-- **Cellular Clusters**: Particles aggregate into stable, rotating or pulsating circular groups.
-- **Self-Replication**: Under certain parameters, clusters can exhibit behaviors similar to biological cell division.
+$$
+\Delta\varphi = \alpha + \beta\,N\,\operatorname{sign}(R - L)
+$$
 
-## Implementation Features
+then moves a constant step $v$ along its new heading. The world wraps around its edges. Positive angles turn right, clockwise on screen.
 
-<CardGrid>
-  <Card title="Web-Based" icon="seti:javascript">
-    Implemented using HTML5 Canvas and vanilla JavaScript for instant accessibility in any modern browser.
-  </Card>
+| Parameter | Meaning |
+|---|---|
+| $\alpha$ | intrinsic turn per step |
+| $\beta$ | extra turn per neighbour, towards the side with more neighbours (away when negative) |
+| $\gamma = v/r$ | step size relative to the neighbourhood radius |
+| density | average number of particles inside one neighbourhood disc; sets $r$ from the canvas area and particle count |
 
-  <Card title="Interactive Controls" icon="settings">
-    Real-time adjustment of parameters like sensing radius, rotation speed, and particle density.
-  </Card>
+Only the ratios matter, so a combination of $\alpha$, $\beta$ and $\gamma$ is a *species*, and its behaviour does not depend on screen size. The best-known species, $\alpha = 180^\circ$, $\beta = 17^\circ$, $\gamma = 0.134$ ($r = 5$, $v = 0.67$), is the "Cell-like behaviour" preset. Small changes to $\alpha$ and $\beta$ move the system between chaotic motion and stable clusters.
+</TextBlock>
 
-  <Card title="Version Evolution" icon="rocket">
-    Includes multiple iterations (v1.0 to v5.2) showcasing the refinement of the algorithm and performance.
-  </Card>
-
-  <Card title="Physics Engine" icon="random">
-    Custom kinetic engine optimized for handling hundreds of particles simultaneously on the web.
-  </Card>
-</CardGrid>
-
-## Getting Started
-
-Since this is a web-based project, no compilation is required.
+## How it works
 
 <Steps>
-1. **Open the Project**
-   Navigate to the `Math_Chaos/Primordial-Particle-System` directory.
-
-2. **Launch the Simulation**
-   Open `PPSv5.2.html` in any modern web browser.
-
-3. **Interact**
-   Use the on-screen controls (if available in the specific version) or modify the `PPSv5.js` constants to experiment with different behaviors.
+1. Particles are binned into a uniform grid whose cells are at least $r$ wide, so only the 3 × 3 block of cells around a particle is searched. This keeps up to 10 000 particles near-linear (the presets use 100 to 2 000).
+2. Each particle counts $L$ and $R$, turns by $\Delta\varphi$ and steps forward.
+3. The frame is drawn and the loop repeats.
 </Steps>
 
-## Key Components
+Two versions share the same motion law and neighbour search (`pps-core.js`):
 
-- **`PPSv5.js`**: The core simulation logic, including the spatial hashing and steering calculations.
-- **`PPSv5.2.html`**: The UI wrapper and rendering loop.
-- **`analysis.pdf`**: Detailed theoretical analysis of the system and its emergent properties.
+| | v1.0 | v5.2 |
+|---|---|---|
+| Species | one | several, each with its own radius (particle $i$ belongs to species $i \bmod k$) |
+| Presets | 18, cycled by clicking the caption or pressing `D` | 18 with a thumbnail gallery |
+| Extras | keyboard shortcuts, histograms of $N$, $L$, $R$, arrow display | striped start, strobe, tint, colour by species, full screen |
 
-<Aside type="tip">
-Try adjusting the "Alpha" (rotation angle) and "Beta" (neighborhood weighting) parameters. Small tweaks to these constants are the key to transitioning between chaotic motion and stable "life-like" clusters.
-</Aside>
+Settings can be shared in the URL, for example `PPSv1.0.html?180,17,0.134` or `PPSv5.2.html?3`. In v1.0, press any other key to list the shortcuts.
+
+## Run it
+
+<Steps>
+1. Open `PPSv5.2.html` or `PPSv1.0.html` in `Math_Chaos/Primordial-Particle-System`, or serve the folder with `python3 -m http.server 8000`.
+2. Pick a preset or move the sliders (alpha, beta, gamma, particle count, density, graphics).
+3. Run the tests with `node --test`: the motion law, the grid count against a brute-force count, and a headless browser test when Playwright is installed.
+</Steps>
 
 <Aside type="note">
-Implementation by ibra-kdbra.
-Explore the source at [Math_Chaos/Primordial-Particle-System](https://github.com/ibra-kdbra/Math-Problems/tree/main/Math_Chaos/Primordial-Particle-System).
+`analysis.pdf` in the folder analyses the parameter space (gamma, density) and the presets. The fonts load from Google Fonts and fall back to the browser's defaults offline.
 </Aside>
+
+## References
+
+- T. Schmickl, M. Stefanec and K. Crailsheim, *How a life-like system emerges from a simplistic particle motion law*, Scientific Reports 6, 37969, 2016. [doi:10.1038/srep37969](https://doi.org/10.1038/srep37969)

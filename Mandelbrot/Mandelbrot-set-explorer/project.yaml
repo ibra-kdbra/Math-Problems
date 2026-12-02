@@ -1,0 +1,25 @@
+# Project manifest: read by CI, the docs site and the knowledge graph.
+# Schema: schemas/project.schema.json  ·  Concepts: knowledge/concepts.yaml
+schema: 1
+id: mandelbrot-explorer
+name: Mandelbrot Set Explorer
+summary: A Tkinter explorer that computes Mandelbrot escape counts (whole and smooth) with NumPy in background worker
+  processes and colours them with random and preset palettes; click, drag, wheel and box zoom, history, status bar
+  and palette files.
+domain: fractals
+languages: [Python]
+build:
+  system: python
+  commands: [python3 -m venv .venv, .venv/bin/pip install -r requirements.txt]
+  requires:
+    apt: [python3-tk]
+    pip: [numpy, Pillow, pytest]
+run: {command: python3 framework.py, gui: true, headless: timeout 20 xvfb-run -a python3 framework.py -wi 160 -he
+    120 -s}
+test: {command: .venv/bin/python -m pytest}
+license: MIT
+upstream: null
+concepts: [mandelbrot-set, escape-time-algorithm, colour-mapping, complex-numbers]
+related: [fractal-gh, mandelbrot-coloring, buddhabrot]
+docs: mandelbrot/mandelbrot-explorer
+status: working

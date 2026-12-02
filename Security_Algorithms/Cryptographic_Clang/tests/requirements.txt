@@ -1,0 +1,2 @@
+# Optional: lets tests/crosscheck.py compare AES-CBC, CMAC and RSA with the cryptography package
+cryptography==50.0.2

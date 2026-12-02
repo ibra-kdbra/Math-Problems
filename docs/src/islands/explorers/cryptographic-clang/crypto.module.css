@@ -1,0 +1,265 @@
+/* The cryptography explorer: drawings and tables on the stage, so they use the stage's ink. Tokens only. */
+
+.svg {
+  display: block;
+  max-inline-size: none;
+  font-family: var(--font-mono);
+}
+
+.panelTitle {
+  fill: var(--stage-ink);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.panelNote {
+  fill: var(--stage-ink-muted);
+  font-family: var(--font-sans);
+  font-size: 12px;
+}
+
+.cell rect {
+  fill: var(--color-surface);
+  stroke: var(--stage-edge);
+  stroke-width: 1;
+  rx: 3;
+}
+
+.cell text {
+  fill: var(--color-fg);
+  font-size: 12px;
+}
+
+.cell[data-changed] rect {
+  fill: color-mix(in srgb, var(--domain-1) 24%, var(--color-surface));
+  stroke: var(--domain-1);
+}
+
+.cell[data-diff] rect {
+  stroke: var(--domain-2);
+  stroke-width: 1.5;
+}
+
+.cell[data-key] rect {
+  fill: color-mix(in srgb, var(--domain-4) 22%, var(--color-surface));
+  stroke: var(--domain-4);
+}
+
+.arrow {
+  fill: none;
+  stroke: var(--stage-ink-muted);
+  stroke-width: 1.4;
+}
+
+.arrowHead {
+  fill: var(--stage-ink-muted);
+}
+
+.opLabel {
+  fill: var(--stage-ink-muted);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.chartBlock {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+}
+
+.chartTitle {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: var(--stage-ink);
+  font-family: var(--font-sans);
+  font-size: var(--text-xs);
+  font-weight: 650;
+  letter-spacing: 0;
+  line-height: 1.4;
+  text-transform: none;
+}
+
+.chart {
+  display: block;
+  max-inline-size: none;
+  font-family: var(--font-sans);
+}
+
+.chart text {
+  fill: var(--stage-ink-muted);
+  font-size: 12px;
+}
+
+.chartLine {
+  fill: none;
+  stroke: var(--domain-2);
+  stroke-width: 2;
+}
+
+.chartDot {
+  fill: var(--domain-2);
+}
+
+.chartRef {
+  stroke: var(--stage-ink-muted);
+  stroke-dasharray: 4 3;
+  stroke-width: 1;
+}
+
+.chartGrid {
+  stroke: var(--stage-grid);
+  stroke-width: 1;
+}
+
+.chartSel {
+  fill: var(--stage-hover);
+}
+
+.table {
+  border-collapse: collapse;
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.table th,
+.table td {
+  padding: var(--space-1-5) var(--space-3);
+  border-block-end: 1px solid var(--stage-edge);
+  text-align: start;
+  white-space: nowrap;
+}
+
+.table th {
+  color: var(--stage-ink-muted);
+  font-weight: 650;
+}
+
+.table tr[data-active] td {
+  background: var(--stage-hover);
+}
+
+.table td.mono,
+.mono {
+  font-family: var(--font-mono);
+}
+
+/* Messages: plain coloured text, not a box. */
+.good,
+.bad {
+  margin: 0;
+  max-inline-size: 84ch;
+  font-size: var(--text-sm);
+  line-height: var(--leading-snug);
+  overflow-wrap: anywhere;
+}
+
+.good {
+  color: var(--color-fg);
+}
+
+.good strong,
+.good .mono {
+  color: var(--color-success);
+}
+
+.bad {
+  color: var(--color-danger);
+  font-weight: 600;
+}
+
+.verdictGood,
+.verdictBad {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: 700;
+}
+
+.verdictGood {
+  color: var(--color-success);
+}
+
+.verdictBad {
+  color: var(--color-danger);
+}
+
+.pitfalls {
+  display: grid;
+  gap: var(--space-2);
+  max-inline-size: 60ch;
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+}
+
+.pitfalls p {
+  margin: 0;
+}
+
+.hexBlock {
+  margin: 0;
+  color: var(--stage-ink);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-all;
+}
+
+.stack {
+  display: grid;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+
+.note {
+  margin: 0;
+  color: var(--stage-ink-muted);
+  font-size: var(--text-xs);
+  line-height: var(--leading-snug);
+  max-inline-size: 64ch;
+}
+
+/* The encoded message as a row of fields (signature view). */
+.em {
+  display: grid;
+  gap: var(--space-1-5);
+  margin: 0;
+  min-inline-size: 0;
+}
+
+.emBar {
+  display: flex;
+  gap: 2px;
+  min-inline-size: 28rem;
+}
+
+.emSeg {
+  display: grid;
+  gap: 2px;
+  justify-items: center;
+  min-inline-size: 2.5rem;
+  padding: var(--space-1-5) var(--space-1);
+  border: 1px solid var(--seg);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--seg) 30%, var(--color-surface));
+  color: var(--color-fg);
+}
+
+.emLabel {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+
+.emBytes {
+  color: var(--color-fg-muted);
+  font-size: var(--text-xs);
+}
+
+.fallbackSvg {
+  inline-size: 100%;
+  block-size: 100%;
+}

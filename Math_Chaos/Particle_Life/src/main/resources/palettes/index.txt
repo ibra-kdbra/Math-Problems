@@ -1,0 +1,13 @@
+# Palette files packaged with the program, in menu order (after the computed hue wheel and
+# perceptual ramps). Format of each file: one colour per line, "R G B" with integers 0..255 or
+# "#rrggbb"; other lines are comments.
+neon.map
+ember.map
+lagoon.map
+candy.map
+meadow.map
+rainbow-smooth-12.map
+rainbow-sunset.map
+yuv-to-rgb-curves-002.map
+yuv-to-rgb-curves-003.map
+okabe-ito.map

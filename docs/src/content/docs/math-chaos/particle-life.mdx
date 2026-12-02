@@ -1,78 +1,139 @@
 ---
 title: Particle Life
-description: A GUI-based framework for exploring emergent life-like behaviors in particle systems.
+description: Thousands of particles of several types attract or repel one another through an asymmetric matrix, and cells, chains and travelling creatures emerge.
 ---
 
-import { Aside, Steps, Badge, Card, CardGrid } from '@astrojs/starlight/components'
-import { GroupName, TextBlock } from '../../../components/components'
+import { GroupName, TextBlock, ControlsTable, Aside, Album } from '../../../components/components'
+
+export const particleImages = [
+  { src: '/imgs/particle_life/main.png', alt: 'Particle Life with its control panel: comet-shaped particles of five colours chasing each other', caption: 'hunters scene, comet style, trails and glow' },
+  { src: '/imgs/particle_life/gallery.jpg', alt: 'Seven packaged scenes: cells, chains, snakes, hunters, beads, rings and comets', caption: 'the seven packaged scenes after twelve simulated seconds' },
+  { src: '/imgs/particle_life/help.png', alt: 'The help overlay listing every key and mouse action', caption: 'help overlay (F1)' }
+];
 
 <div class="space-y-0">
 <GroupName>Math Chaos</GroupName>
-# Particle Life Simulation
+# Particle Life
 </div>
 
 <TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
-Particle Life is an interactive simulation where simple attraction and repulsion rules between different types of particles give rise to complex, life-like behaviors, including cells, clusters, and self-organizing structures.
+Coloured particles on a torus pull on or push away each other colour with their own strength, and the rules need not be mutual. One small matrix gives cells, chains, swarms and travelling creatures.
 </TextBlock>
 
-## Core Mechanics
+<Album title="Particle Life" images={particleImages} columns={3} />
 
-The simulation is based on a set of simple interactions between particle species. Each species has a specific attraction or repulsion force toward every other species (and itself).
+## The mathematics
 
-### Rules of Interaction
-- **Distance-based Forces**: Particles exert forces on each other based on their proximity.
-- **Color-coded Species**: Particles are grouped by color, where each color has a unique set of interaction rules.
-- **Emergence**: From these basic rules, higher-order structures emerge that appear to move, rotate, and interact in ways similar to microorganisms.
+<TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
+Particles live in the unit square $[0, 1)^2$, a torus by default (wrapping off gives a reflecting box). On a circle of circumference $L$ the shortest signed displacement is
 
-## Key Features
+$$
+\delta(a, b) = (b - a) - L\,\operatorname{rint}\!\left(\frac{b - a}{L}\right),
+$$
 
-<CardGrid>
-  <Card title="Java GUI" icon="rocket">
-    A robust graphical user interface built with Java, providing real-time control over the simulation.
-  </Card>
+and $d_{ij} = \sqrt{\delta(x_i, x_j)^2 + \delta(y_i, y_j)^2}$. With $n$ types the rules are an $n \times n$ matrix $M$: $M_{ab}$, usually in $[-1, 1]$, attracts (positive) or repels (negative) a type-$a$ particle towards type $b$. In general $M_{ab} \ne M_{ba}$.
 
-  <Card title="Rule Customization" icon="settings">
-    Adjust the attraction/repulsion matrix to discover entirely different "ecosystems."
-  </Card>
+Only pairs closer than $r_{\max}$ interact. With $r = d_{ij} / r_{\max}$, repulsion radius $\beta$ (default 0.3) and $a = M_{t_i t_j}$, the default **classic** law is
 
-  <Card title="Real-time Visualization" icon="eye">
-    Watch thousands of particles interact at high frame rates.
-  </Card>
+$$
+F(r, a) = \begin{cases}
+r / \beta - 1 & 0 \le r < \beta \\
+a \left(1 - \dfrac{|2r - 1 - \beta|}{1 - \beta}\right) & \beta \le r < 1 \\
+0 & r \ge 1.
+\end{cases}
+$$
 
-  <Card title="Cross-Platform" icon="laptop">
-    Built with Java/Gradle, allowing it to run on Windows, macOS, and Linux.
-  </Card>
-</CardGrid>
+The first branch is a repelling core $c(r)$ that stops collapse; the second is a tent $T(r)$ scaled by the matrix, so $F = c + aT$. Positive $F$ pulls along $\hat{\mathbf u}_{ij}$, the unit vector from $i$ to $j$.
 
-## Getting Started
+Eight laws exist (`--law`, key `v`): classic, smooth, swirl (tangential $aT$, so clusters rotate), inverse, inverse-square, rotator, rotator-attract and planets. `--help` and the help overlay list them.
 
-### Building from Source
+The acceleration sums over neighbours, with force scale $k$:
 
-To run the Particle Life app, you will need Java 16 or higher and Git.
+$$
+\mathbf a_i = k\, r_{\max} \sum_{\substack{j \ne i \\ d_{ij} < r_{\max}}} \big( F_\text{rad}\, \hat{\mathbf u}_{ij} + F_\text{tan}\, \hat{\mathbf u}_{ij}^{\perp} \big).
+$$
 
-<Steps>
-1. **Clone the Repository**
-   Ensure you have all the project files locally.
+A step is semi-implicit Euler with exponential friction (half-life $t_{1/2}$), using the old positions of all particles:
 
-2. **Run with Gradle**
-   Execute the following command in the project root:
-   ```bash
-   ./gradlew run
-   ```
-</Steps>
+$$
+\mathbf v_i \leftarrow 2^{-\Delta t / t_{1/2}}\, \mathbf v_i + \mathbf a_i\, \Delta t, \qquad \mathbf x_i \leftarrow \mathbf x_i + \mathbf v_i\, \Delta t.
+$$
 
-## Technical Details
+A short half-life gives calm structures, a long one lively chaos.
 
-### Framework Architecture
-- **Language**: Java
-- **Build System**: Gradle
-- **Rendering**: Custom rendering engine for efficient particle display.
+If $M$ is symmetric the pair forces cancel, momentum only decays and the system settles. An asymmetric $M$ breaks Newton's third law: with $M_{01} = 1$ and $M_{10} = -1$ the pair accelerates together and runs off. Larger groups combine such chases into travelling creatures.
+</TextBlock>
 
-<Aside type="tip">
-Try increasing the "friction" parameter to see more stable, static structures, or decrease it for highly dynamic, chaotic systems.
-</Aside>
+## How it works
 
-<Aside type="note">
-Based on the Particle Life concept.
-Explore the source at [Math_Chaos/Particle_Life](https://github.com/ibra-kdbra/Math-Problems/tree/main/Math_Chaos/Particle_Life).
-</Aside>
+<TextBlock size="base" maxWidth="3xl" isProse={true} invertInDark={true}>
+1. Sort particles into a $G \times G$ grid, $G = \lfloor 1 / r_{\max} \rfloor$, so interacting pairs lie in a $3 \times 3$ block of cells.
+2. Sum forces in parallel in a fixed order, so a run is reproducible from its seed on any thread count.
+3. Apply the friction and Euler update above.
+4. Draw the particles, optionally with trails and glow.
+</TextBlock>
+
+## Controls
+
+<TextBlock size="base" maxWidth="3xl" isProse={true} invertInDark={true}>
+In the matrix panel, left click adds 0.2 to a cell, right click subtracts 0.2, middle click sets 0.
+</TextBlock>
+
+<ControlsTable
+  controls={[
+    { key: "Left drag", description: "Mouse tool inside the cursor shape: drag, spawn or erase particles" },
+    { key: "Right / middle drag, arrows", description: "Move the camera" },
+    { key: "Scroll, + / -", description: "Zoom about the mouse" },
+    { key: "Ctrl / Shift + scroll", description: "Particle size / cursor size" },
+    { key: "z / Z", description: "Reset the view / zoom until the world fills the window" },
+    { key: "Space, n", description: "Pause or resume, advance one step" },
+    { key: "m", description: "New matrix from the current preset" },
+    { key: "r / R", description: "Next / previous matrix preset, applied at once" },
+    { key: "p, x / X", description: "Reset positions, next / previous position layout" },
+    { key: "t, y / Y", description: "Reassign the types, next / previous type layout" },
+    { key: "v / V", description: "Next / previous force law" },
+    { key: "w, d", description: "Toggle wrapping, fixed or automatic time step" },
+    { key: "s / S, l / L", description: "Next / previous style, palette" },
+    { key: "c, b", description: "Toggle trails, glow" },
+    { key: "1 2 3 4", description: "Mouse tool: drag, spawn, erase, inspect" },
+    { key: "g / G", description: "Next / previous cursor shape (circle, square, infinity)" },
+    { key: "a, h", description: "Toggle the advanced panel, hide the panel" },
+    { key: "F1, ?", description: "Help overlay with every key" },
+    { key: "Ctrl+C / Ctrl+V", description: "Copy / paste the matrix as text (Cmd on macOS)" },
+    { key: "Ctrl+S", description: "Save the scene to a .scene file" },
+    { key: "F10", description: "Start / stop recording PNG frames" },
+    { key: "F11, F12", description: "Full screen, save a screenshot" },
+  ]}
+/>
+
+## Build and run
+
+<TextBlock size="base" maxWidth="3xl" isProse={true} invertInDark={true}>
+Needs a JDK from 17 to 24 and OpenGL 3.3; the Gradle wrapper fetches the rest. On macOS the start scripts add `-XstartOnFirstThread`.
+</TextBlock>
+
+```bash
+cd Math_Chaos/Particle_Life
+./gradlew run                                    # build and start
+./gradlew run --args="--scene hunters"           # start from a packaged scene
+./gradlew test                                   # unit tests
+./gradlew build installDist                      # build, test and install
+build/install/Particle_Life/bin/Particle_Life --particles 20000 --types 8 --law swirl --style comet
+build/install/Particle_Life/bin/Particle_Life --benchmark 500 --warmup 50 --seed 7 --threads 4
+./gradlew platformZips                           # Windows, Linux and macOS distributions
+```
+
+<TextBlock size="base" maxWidth="3xl" isProse={true} invertInDark={true}>
+`--help` lists every option with range and default. The main ones are `--particles` (up to 500 000), `--types` (1 to 32), `--preset`, `--matrix FILE`, `--layout`, `--type-layout`, `--scene NAME|FILE`, `--seed`, `--law`, `--rmax`, `--beta`, `--half-life`, `--force-scale`, `--dt`, `--auto-dt`, `--no-wrap` and `--threads`. `--list` shows every preset, layout, law, style, palette and scene. Bad input exits with status 2.
+
+Defaults: 10 000 particles, 6 types, $r_{\max} = 0.03$, $\beta = 0.3$, $t_{1/2} = 0.04$ s, $k = 40$, $\Delta t = 0.01$ s.
+
+### Presets and file formats
+
+- **Matrix presets:** random, symmetric, chains, chains-2, chains-3, snakes, predator-prey, cells, zero.
+- **Scenes:** cells, chains, snakes, hunters, beads, rings, comets.
+- **Matrix file** (`--matrix`, clipboard): one row per line; spaces, commas, semicolons and brackets separate entries. The count must be a perfect square of at most $32^2$, each entry in $[-10, 10]$.
+- **Palette file** (`*.map`): one colour per line, `R G B` or `#rrggbb`.
+- **Scene file** (`--scene`, `Ctrl+S`): `key = value` lines; unknown keys and bad values are errors naming the line.
+- Input files are UTF-8 text of at most 1 MiB (256 KiB for palettes and scenes). Screenshots and recordings are PNG.
+</TextBlock>

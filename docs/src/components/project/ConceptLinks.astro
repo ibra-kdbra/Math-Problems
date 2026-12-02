@@ -1,0 +1,109 @@
+---
+/**
+ * A scannable list of concepts: name, a short muted note (how it relates, or how many projects use it) and a
+ * two-line summary. Used by the concept index, the domain pages and the related concepts of a concept page.
+ * No boxes: the grid's spacing groups the items, the name carries the link.
+ */
+export interface ConceptLink {
+  href: string;
+  name: string;
+  note?: string;
+  summary: string;
+}
+
+interface Props {
+  items: ConceptLink[];
+  class?: string;
+}
+
+const { items, class: className } = Astro.props;
+---
+
+<ul class:list={['concept-links', className]} role="list">
+  {
+    items.map((c) => (
+      <li>
+        <a class="concept-link" href={c.href}>
+          <span class="concept-link__head">
+            <span class="concept-link__name">{c.name}</span>
+            {c.note && <span class="concept-link__note">{c.note}</span>}
+          </span>
+          <span class="concept-link__summary">{c.summary}</span>
+        </a>
+      </li>
+    ))
+  }
+</ul>
+
+<style>
+  .concept-links {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+    gap: var(--space-2) var(--space-8);
+    margin: var(--space-4) 0 0 !important;
+    padding: 0 !important;
+    list-style: none;
+    max-inline-size: none !important;
+  }
+
+  .concept-links > :global(li) {
+    margin: 0 !important;
+  }
+
+  .concept-link {
+    display: grid;
+    gap: var(--space-1);
+    block-size: 100%;
+    padding: var(--space-3) var(--space-3);
+    margin-inline: calc(var(--space-3) * -1);
+    border-radius: var(--radius-md);
+    color: var(--color-fg);
+    font-family: var(--font-sans);
+    text-decoration: none;
+    transition: background-color var(--duration-fast) var(--ease-out);
+  }
+
+  .concept-link:hover {
+    background: var(--color-surface-2);
+    color: var(--color-fg);
+  }
+
+  .concept-link__head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+
+  .concept-link__name {
+    color: var(--color-accent);
+    font-family: var(--font-serif);
+    font-size: var(--text-md);
+    font-weight: 620;
+    line-height: var(--leading-snug);
+  }
+
+  .concept-link:hover .concept-link__name {
+    color: var(--color-accent-strong);
+    text-decoration: underline;
+    text-underline-offset: 0.18em;
+  }
+
+  .concept-link__note {
+    flex: none;
+    color: var(--color-fg-muted);
+    font-size: var(--text-xs);
+    white-space: nowrap;
+  }
+
+  .concept-link__summary {
+    display: -webkit-box;
+    overflow: hidden;
+    max-block-size: calc(2 * 1.35em);
+    color: var(--color-fg-muted);
+    font-size: var(--text-sm);
+    line-height: 1.35;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+</style>

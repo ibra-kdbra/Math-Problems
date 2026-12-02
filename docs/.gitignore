@@ -19,3 +19,10 @@ pnpm-debug.log*
 
 # macOS-specific files
 .DS_Store
+
+# test output
+test-results/
+playwright-report/
+
+# live demos copied from the projects at build time (scripts/prepare-demos.mjs)
+public/demos/

@@ -1,0 +1,24 @@
+# Project manifest: read by CI, the docs site and the knowledge graph.
+# Schema: schemas/project.schema.json  ·  Concepts: knowledge/concepts.yaml
+schema: 1
+id: cryptography-analysis
+name: Cryptography Performance Analysis
+summary: Benchmarks RSA-OAEP and ECDSA (OpenSSL 3) against post-quantum KEMs (ML-KEM, sntrup761, FrodoKEM, BIKE) and
+  signatures (Falcon, ML-DSA) from liboqs with one protocol, checking every result and writing median and p95 times
+  and key sizes to CSV.
+domain: cryptography
+languages: [C]
+build:
+  system: cmake
+  commands: [cmake -S . -B build, cmake --build build]
+  requires:
+    apt: [libssl-dev]
+    other: ['liboqs 0.16.0 (optional; pass -DCMAKE_PREFIX_PATH=<prefix>) for the post-quantum benchmarks']
+run: {command: ./build/ECC_analysis, gui: false, headless: ./build/ECC_analysis -n 2 -w 0 -o build/ECC-smoke.csv}
+test: {command: ctest --test-dir build}
+license: MIT
+upstream: null
+concepts: [public-key-cryptography, rsa, elliptic-curve-cryptography, post-quantum-cryptography]
+related: [cryptographic-clang]
+docs: security-algorithms/cryptography-analysis
+status: working

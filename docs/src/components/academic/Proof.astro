@@ -1,0 +1,92 @@
+---
+/**
+ * A proof, ending with the end-of-proof mark (∎). `of` names what is proved ("of Theorem 2");
+ * `collapsible` renders it as a disclosure that starts closed.
+ */
+import { t } from '../../i18n/ui';
+import { inlineMath } from '../../lib/inline-math';
+
+interface Props {
+  of?: string;
+  collapsible?: boolean;
+}
+
+const { of, collapsible = false } = Astro.props;
+const label = `${t('proof.label')}${of ? ` ${of}` : ''}`;
+---
+
+{
+  collapsible ? (
+    <details class="proof proof--collapsible">
+      <summary class="proof__label"><Fragment set:html={inlineMath(label)} />.</summary>
+      <div class="proof__body">
+        <slot />
+        <span class="qed" role="img" aria-label={t('proof.end')}>∎</span>
+      </div>
+    </details>
+  ) : (
+    <div class="proof">
+      <p class="proof__label"><Fragment set:html={inlineMath(label)} />.</p>
+      <div class="proof__body">
+        <slot />
+        <span class="qed" role="img" aria-label={t('proof.end')}>∎</span>
+      </div>
+    </div>
+  )
+}
+
+<style>
+  .proof {
+    position: relative;
+    margin-block: var(--space-4) var(--space-6);
+    padding-inline-start: var(--space-5);
+    border-inline-start: 1px solid var(--color-border-strong);
+  }
+
+  .proof__label {
+    display: inline;
+    margin: 0;
+    font-style: italic;
+    font-weight: 600;
+  }
+
+  .proof--collapsible .proof__label {
+    display: list-item;
+    cursor: pointer;
+  }
+
+  .proof__body {
+    display: inline;
+  }
+
+  .proof--collapsible .proof__body {
+    display: block;
+    margin-block-start: var(--space-2);
+  }
+
+  .proof__body > :global(:first-child) {
+    display: inline;
+  }
+
+  .proof--collapsible .proof__body > :global(:first-child) {
+    display: block;
+  }
+
+  .proof__body > :global(:first-child)::before {
+    content: ' ';
+  }
+
+  .proof__body > :global(* + *:not(.qed)) {
+    display: block;
+    margin-block-start: 0.8em;
+  }
+
+  .qed {
+    display: block;
+    margin-block-start: -1.7em;
+    color: var(--color-fg-muted);
+    font-size: 1.05em;
+    line-height: 1.7;
+    text-align: end;
+  }
+</style>

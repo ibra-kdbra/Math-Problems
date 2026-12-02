@@ -1,0 +1,34 @@
+name: New project
+description: Propose a new algorithm, simulation or visualisation for the repository.
+labels: ["type: enhancement"]
+body:
+  - type: input
+    id: name
+    attributes:
+      label: Project name
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What it does and the mathematics behind it
+      description: The problem, the method, and references (papers, textbooks).
+    validations:
+      required: true
+  - type: input
+    id: stack
+    attributes:
+      label: Language and build system
+      placeholder: e.g. C++17 with CMake, Python 3.12 with pyproject.toml
+  - type: textarea
+    id: related
+    attributes:
+      label: Related projects in this repository
+      description: Which existing projects or concepts does it connect to?
+  - type: checkboxes
+    id: origin
+    attributes:
+      label: Origin
+      options:
+        - label: This is original work, or third-party code whose licence and author are stated in the proposal.
+          required: true

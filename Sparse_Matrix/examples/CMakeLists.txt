@@ -1,0 +1,7 @@
+add_executable(solve_mtx solve_mtx.cpp)
+target_link_libraries(solve_mtx PRIVATE sparse_matrix_math)
+if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+	target_compile_options(solve_mtx PRIVATE -Wall -Wextra -Wpedantic)
+elseif(MSVC)
+	target_compile_options(solve_mtx PRIVATE /W4)
+endif()

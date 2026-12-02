@@ -1,0 +1,258 @@
+/*
+ * Design tokens (issue #371): the single source of colour, type, spacing, radius, elevation and
+ * motion for the site. Components use the semantic tokens (--color-*, --space-*, ...), never raw
+ * values.
+ *
+ * Theming: every colour is written once with light-dark(). The used colour scheme follows the
+ * operating system by default and is pinned by <html data-theme="light|dark">, which the inline
+ * script in BaseLayout sets from the persisted choice before first paint (no flash).
+ * Text/background pairs are AA (>= 4.5:1) in both themes; see the "Writing pages" guide.
+ */
+:root {
+  color-scheme: light dark;
+
+  /* ---- Typography ---------------------------------------------------------------------- */
+  --font-serif: 'Source Serif 4 Variable', 'Source Serif 4', 'Iowan Old Style', Georgia, 'Times New Roman', serif;
+  --font-sans: 'Inter Variable', Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --text-2xs: 0.75rem; /* alias of xs: nothing on the site is set below 12px */
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-md: 1.0625rem;
+  --text-lg: 1.1875rem;
+  --text-xl: clamp(1.1875rem, 1.05rem + 0.5vw, 1.375rem);
+  --text-2xl: 1.625rem;
+  --text-3xl: clamp(1.75rem, 1.4rem + 1.4vw, 2.25rem);
+  --text-4xl: clamp(2.125rem, 1.6rem + 2.2vw, 3rem);
+  --text-5xl: clamp(2.5rem, 1.7rem + 3.6vw, 4.25rem);
+
+  --leading-tight: 1.2;
+  --leading-snug: 1.35;
+  --leading-normal: 1.55;
+  --leading-prose: 1.7;
+  --tracking-tight: -0.015em;
+  --tracking-wide: 0.06em;
+
+  --measure: 70ch; /* comfortable line length for running text: 65-75 characters */
+
+  /* ---- Spacing (4px grid) -------------------------------------------------------------- */
+  --space-0-5: 0.125rem;
+  --space-1: 0.25rem;
+  --space-1-5: 0.375rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-10: 2.5rem;
+  --space-12: 3rem;
+  --space-16: 4rem;
+  --space-20: 5rem;
+  --space-24: 6rem;
+
+  /* Rhythm roles (one scale for every page): tight groups, generous separation, more space above a
+     heading than below it. */
+  --space-stack: var(--space-4); /* between paragraphs, list items of a group */
+  --space-group: var(--space-8); /* between groups inside a section (figures, tables, cards) */
+  --space-section: var(--space-12); /* above a section heading (h2) */
+
+  /* ---- Radius ---------------------------------------------------------------------------- */
+  --radius-xs: 3px;
+  --radius-sm: 5px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 18px;
+  --radius-full: 999px;
+
+  /* ---- Layout ---------------------------------------------------------------------------- */
+  --header-height: 3.75rem;
+  --sidebar-width: 17.5rem;
+  --toc-width: 15rem;
+  --content-max: 44rem;
+  --page-max: 92rem;
+  --gutter: clamp(1rem, 0.6rem + 1.6vw, 2rem);
+
+  /* ---- Motion ---------------------------------------------------------------------------- */
+  --duration-fast: 120ms;
+  --duration: 200ms;
+  --duration-slow: 360ms;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+
+  /* ---- Colour: a neutral shell; colour belongs to the domains ------------------------------- */
+  --color-bg: light-dark(#fbfbfc, #0f1013);
+  --color-surface: light-dark(#ffffff, #16171a);
+  --color-surface-2: light-dark(#f3f4f6, #1c1d20);
+  --color-surface-3: light-dark(#e9eaed, #242528);
+  --color-overlay: light-dark(rgb(15 16 19 / 0.42), rgb(0 0 0 / 0.62));
+  --color-border: light-dark(#e3e4e8, #2b2c30);
+  --color-border-strong: light-dark(#c8cad0, #414246);
+  --color-fg: light-dark(#1b1c1f, #e6e8ec);
+  --color-fg-muted: light-dark(#55575d, #afb1b5);
+  --color-fg-subtle: light-dark(#6b6d73, #9a9b9f);
+  --color-heading: light-dark(#0e0f11, #f3f5f9);
+
+  /* Accent: ink on general pages. Inside a domain (a project, domain or concept page, a gallery
+     tile) [data-hue] swaps these for the domain's own ink, tint and line (see the end of this file). */
+  --color-accent: light-dark(#17181b, #f2f3f5);
+  --color-accent-strong: light-dark(#000000, #ffffff);
+  --color-accent-soft: light-dark(#eceef1, #26272b);
+  --color-accent-border: light-dark(#c8cad0, #47494f);
+  --color-on-accent: light-dark(#ffffff, #111214);
+  --color-focus: light-dark(#236bcf, #76acfc);
+  --color-selection: light-dark(#d6e4fb, #24375a);
+  --color-mark: light-dark(#fdf0b8, #4b4113);
+
+  /* Code */
+  --color-code-bg: light-dark(#f5f6f8, #18191c);
+  --color-code-inline-bg: light-dark(#eef0f3, #232428);
+  --color-code-fg: light-dark(#23252a, #e2e4e8);
+  --color-code-border: light-dark(#e3e5e9, #2b2c30);
+
+  /* Status (always paired with an icon and a label) */
+  --color-note: light-dark(#236bcf, #76acfc);
+  --color-note-bg: light-dark(#eef4fd, #172234);
+  --color-tip: light-dark(#037e3f, #65c281);
+  --color-tip-bg: light-dark(#eaf7ef, #132419);
+  --color-caution: light-dark(#8a5c00, #e0ad48);
+  --color-caution-bg: light-dark(#fcf5e3, #2a2213);
+  --color-danger: light-dark(#c43f3e, #f28881);
+  --color-danger-bg: light-dark(#fdeeed, #321a19);
+  --color-success: light-dark(#037e3f, #65c281);
+
+  /* Mathematical environments */
+  --env-theorem: light-dark(#236bcf, #76acfc);
+  --env-theorem-bg: light-dark(#f1f6fd, #16202f);
+  --env-definition: light-dark(#057c79, #0ac3bf);
+  --env-definition-bg: light-dark(#ecf7f6, #12262a);
+  --env-example: light-dark(#906606, #d5a13c);
+  --env-example-bg: light-dark(#fbf6ea, #262012);
+  --env-remark: light-dark(#55575d, #afb1b5);
+  --env-algorithm: light-dark(#735acc, #aa9cf7);
+  --env-algorithm-bg: light-dark(#f4f1fd, #1f1b33);
+
+  /* Domains: each of the eleven owns one vivid colour, in a fixed order (never cycled).
+     base: dots, bars, art and graph nodes; ink: text and filled controls (>= 4.5:1 on the page and on
+     the tint); soft: tinted backgrounds; line: borders on the tint. Colour is never the only cue:
+     every domain colour sits next to its name. */
+  --domain-1: light-dark(#167afa, #68a5ff);
+  --domain-1-ink: light-dark(#236bcf, #76acfc);
+  --domain-1-soft: light-dark(#edf4ff, #152338);
+  --domain-1-line: light-dark(#c0d9fe, #2b4872);
+  --domain-2: light-dark(#eb6202, #ff8950);
+  --domain-2-ink: light-dark(#b84b03, #ee8f63);
+  --domain-2-soft: light-dark(#fff0ea, #351b10);
+  --domain-2-line: light-dark(#ffcab3, #6a3820);
+  --domain-3: light-dark(#05a152, #47cf79);
+  --domain-3-ink: light-dark(#037e3f, #65c281);
+  --domain-3-soft: light-dark(#e6f9ea, #102918);
+  --domain-3-line: light-dark(#b6e5c1, #205431);
+  --domain-4: light-dark(#e4a409, #fcb60d);
+  --domain-4-ink: light-dark(#906606, #d5a13c);
+  --domain-4-soft: light-dark(#fef2df, #2e2006);
+  --domain-4-line: light-dark(#f0d3a3, #5e4205);
+  --domain-5: light-dark(#df3c8c, #fb78b0);
+  --domain-5-ink: light-dark(#bc3e79, #ea86af);
+  --domain-5-soft: light-dark(#feeff4, #341924);
+  --domain-5-line: light-dark(#fec5da, #69344a);
+  --domain-6: light-dark(#039a97, #05cbc6);
+  --domain-6-ink: light-dark(#057c79, #0ac3bf);
+  --domain-6-soft: light-dark(#dffaf8, #012928);
+  --domain-6-line: light-dark(#a1e7e3, #025351);
+  --domain-7: light-dark(#7852e4, #a491ff);
+  --domain-7-ink: light-dark(#735acc, #aa9cf7);
+  --domain-7-soft: light-dark(#f3f2fe, #231f37);
+  --domain-7-line: light-dark(#d6d1fe, #473f70);
+  --domain-8: light-dark(#df2f36, #fd736d);
+  --domain-8-ink: light-dark(#c43f3e, #f28881);
+  --domain-8-soft: light-dark(#fef0ee, #361a18);
+  --domain-8-line: light-dark(#fec8c3, #6c3531);
+  --domain-9: light-dark(#049fd6, #47c6ff);
+  --domain-9-ink: light-dark(#00769f, #40b8ee);
+  --domain-9-soft: light-dark(#e7f6ff, #072635);
+  --domain-9-line: light-dark(#a9e0fe, #044e6b);
+  --domain-10: light-dark(#b13bb9, #dc7ee2);
+  --domain-10-ink: light-dark(#a449aa, #d48dd8);
+  --domain-10-soft: light-dark(#feedfe, #2e1b2f);
+  --domain-10-line: light-dark(#f0c8f1, #5d385f);
+  --domain-11: light-dark(#99bb08, #b2d546);
+  --domain-11-ink: light-dark(#607602, #9db854);
+  --domain-11-soft: light-dark(#f0f7e2, #1f260c);
+  --domain-11-line: light-dark(#cfdfac, #414e17);
+
+  /* Chart series (first slots of the same palette) and chart chrome */
+  --series-1: var(--domain-1);
+  --series-2: var(--domain-2);
+  --series-3: var(--domain-3);
+  --series-4: var(--domain-7);
+  --chart-grid: light-dark(#e9eaee, #26272b);
+  --chart-axis: light-dark(#b4b6bc, #4a4c52);
+
+  /* Graph */
+  --graph-edge: light-dark(rgb(40 42 48 / 0.24), rgb(220 222 228 / 0.2));
+  --graph-edge-strong: light-dark(rgb(27 28 31 / 0.85), rgb(242 243 245 / 0.9));
+  --graph-label: var(--color-fg);
+  --graph-halo: var(--color-bg);
+
+  /* Interactive stages: the drawing surface of explorers (src/islands/kit). A cool light grey in the
+     light theme, a deep blue-black in the dark one, so glowing trails read in both. */
+  --stage-bg: light-dark(#f1f2f4, #0a0b0f);
+  --stage-bg-2: light-dark(#fafbfc, #13151c);
+  --stage-ink: light-dark(#1b1c1f, #e6e8ec);
+  --stage-ink-muted: light-dark(#55575d, #a6a8ad);
+  --stage-grid: light-dark(rgb(15 16 19 / 0.08), rgb(255 255 255 / 0.07));
+  --stage-edge: light-dark(rgb(15 16 19 / 0.1), rgb(255 255 255 / 0.1));
+  --stage-hover: light-dark(rgb(15 16 19 / 0.07), rgb(255 255 255 / 0.1));
+
+  /* ---- Elevation ------------------------------------------------------------------------- */
+  --shadow-xs: 0 1px 2px light-dark(rgb(15 16 19 / 0.06), rgb(0 0 0 / 0.4));
+  --shadow-sm: 0 1px 2px light-dark(rgb(15 16 19 / 0.05), rgb(0 0 0 / 0.35)),
+    0 2px 6px light-dark(rgb(15 16 19 / 0.05), rgb(0 0 0 / 0.25));
+  --shadow-md: 0 2px 4px light-dark(rgb(15 16 19 / 0.05), rgb(0 0 0 / 0.35)),
+    0 8px 24px light-dark(rgb(15 16 19 / 0.08), rgb(0 0 0 / 0.4));
+  --shadow-lg: 0 12px 48px light-dark(rgb(15 16 19 / 0.16), rgb(0 0 0 / 0.55));
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 0ms;
+    --duration: 0ms;
+    --duration-slow: 0ms;
+  }
+}
+
+/* ---- Domain scope ----------------------------------------------------------------------------
+   Any element with data-hue="1".."11" (the body of a project, domain or concept page, a gallery tile,
+   a domain row) exposes its domain as --d, --d-ink, --d-soft and --d-line, and takes the domain's ink
+   as its accent, so links, focus rings, pressed chips, sliders and the explorer chrome all wear it. */
+[data-hue="1"] { --d: var(--domain-1); --d-ink: var(--domain-1-ink); --d-soft: var(--domain-1-soft); --d-line: var(--domain-1-line); }
+[data-hue="2"] { --d: var(--domain-2); --d-ink: var(--domain-2-ink); --d-soft: var(--domain-2-soft); --d-line: var(--domain-2-line); }
+[data-hue="3"] { --d: var(--domain-3); --d-ink: var(--domain-3-ink); --d-soft: var(--domain-3-soft); --d-line: var(--domain-3-line); }
+[data-hue="4"] { --d: var(--domain-4); --d-ink: var(--domain-4-ink); --d-soft: var(--domain-4-soft); --d-line: var(--domain-4-line); }
+[data-hue="5"] { --d: var(--domain-5); --d-ink: var(--domain-5-ink); --d-soft: var(--domain-5-soft); --d-line: var(--domain-5-line); }
+[data-hue="6"] { --d: var(--domain-6); --d-ink: var(--domain-6-ink); --d-soft: var(--domain-6-soft); --d-line: var(--domain-6-line); }
+[data-hue="7"] { --d: var(--domain-7); --d-ink: var(--domain-7-ink); --d-soft: var(--domain-7-soft); --d-line: var(--domain-7-line); }
+[data-hue="8"] { --d: var(--domain-8); --d-ink: var(--domain-8-ink); --d-soft: var(--domain-8-soft); --d-line: var(--domain-8-line); }
+[data-hue="9"] { --d: var(--domain-9); --d-ink: var(--domain-9-ink); --d-soft: var(--domain-9-soft); --d-line: var(--domain-9-line); }
+[data-hue="10"] { --d: var(--domain-10); --d-ink: var(--domain-10-ink); --d-soft: var(--domain-10-soft); --d-line: var(--domain-10-line); }
+[data-hue="11"] { --d: var(--domain-11); --d-ink: var(--domain-11-ink); --d-soft: var(--domain-11-soft); --d-line: var(--domain-11-line); }
+[data-hue] {
+  --color-accent: var(--d-ink);
+  --color-accent-strong: var(--d-ink);
+  --color-accent-soft: var(--d-soft);
+  --color-accent-border: var(--d-line);
+  --color-on-accent: light-dark(#ffffff, #0e0f12);
+  --color-focus: var(--d-ink);
+  --color-selection: var(--d-line);
+}

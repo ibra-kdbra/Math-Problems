@@ -1,510 +1,310 @@
-//--------------------------------------------------------------------------
-//                                                                        
-//    This file is part of GenePool Swimbots.                             
-//    Copyright (c) 2021 by Jeffrey Ventrella - All Rights Reserved.      
-//                                                                        
-//    See the README file or go to swimbots.com for full license details.           
-//    You may use, distribute, and modify this code only under the terms  
-//    of the "Commons Clause" license (commonsclause.com).                
-//                                                                        
-//    This software is intended for education, game design, and research. 
-//                                                                        
-// -------------------------------------------------------------------------- 
+// The text of the in-app information pages: what the program is, how a genome becomes a body, how bodies swim
+// and collide, how creatures live and breed, and how to use every control. Pages are static HTML written for this
+// program (no user input is ever inserted), shown one at a time in the Info tab.
+(function (root, factory) {
+    'use strict';
+    if (typeof module === 'object' && module.exports) {
+        module.exports = factory(require);
+    } else {
+        const ns = (root.GenePool = root.GenePool || {});
+        Object.assign(ns, factory(() => ns));
+    }
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+    'use strict';
 
-"use strict";
+    const PAGES = [
+        {
+            id: 'welcome', title: 'Welcome to the pool',
+            html: `<p>GenePool is a small artificial world. A square pool of water holds <b>creatures</b>, each made of a few
+jointed rods, and <b>food</b> that grows by itself. Nobody tells the creatures how to swim: a body and a rhythm of
+joint movements are written in a short genome, and the water decides where that body goes. Creatures that
+reach food and mates leave children; their children inherit a mixture of the parents' genes with a few
+random changes. Over thousands of steps the population usually becomes better at swimming.</p>
+<p>Use the tabs on the right: <b>Pool</b> starts and saves pools, <b>Swimbot</b> inspects and edits creatures,
+<b>Tweak</b> changes the rules of the ecosystem, <b>Graph</b> plots the history and <b>Info</b> (this tab) explains
+everything. Press <kbd>?</kbd> at any time for the keyboard and mouse help.</p>
+<p>Click a creature to see its genes. Let the pool run for a while, then look at the graph of mean speed.</p>`,
+        },
+        {
+            id: 'watching', title: 'How to watch a pool',
+            html: `<p>A new pool starts running at once. The line at the top left of the picture gives the time in steps, the number of
+creatures and food bits, and how many steps and frames per second your computer manages.</p>
+<ul><li>Early on most creatures twitch and drift; many die of hunger, because a random body rarely swims well.</li>
+<li>After a few thousand steps the survivors are the ones whose bodies move and who find food, and the mean speed in
+the graph starts to rise.</li>
+<li>Speed up with <kbd>]</kbd>, or choose <b>fastest</b>, to see long-term change; turn <b>rendering off</b> to
+spend all the time on the simulation.</li>
+<li>Try several seeds: every pool evolves a different answer.</li></ul>
+<p>A harsh preset can die out. That is a result too: start it again with another seed.</p>`,
+        },
+        {
+            id: 'pool', title: 'The pool and the water',
+            html: `<p>The pool is a square of 1600 by 1600 units with solid edges. The water is still and has no currents;
+it only resists motion (see <i>Water drag</i>). Food grows at random places, at the <i>food rate</i> in bits per
+step, up to the <i>most food</i> the pool may hold.</p>
+<p>Some presets divide the pool into <b>food regions</b>, where food grows only inside rectangles, and some put a
+<b>wall</b> into the water. Walls are solid for bodies and for sight: a creature cannot see food or a mate through
+a wall, and a wall stops the flow of genes between the two sides.</p>
+<p>You can draw your own walls with the wall tool (see <i>Mouse tools</i>).</p>`,
+        },
+        {
+            id: 'creatures', title: 'Creatures',
+            html: `<p>A creature is a <b>tree of rigid rods</b> joined at nodes. The first rod runs from the root to the head, where
+the mouth is; every other rod hangs from a node and swings about it. The rods have a length, a width and
+a colour. A body has between 2 and 16 rods.</p>
+<p>A creature also has an energy store, an age, a goal (food, a mate or nothing), a record of children and a
+generation number: founders are generation 0, a child is one deeper than its deeper parent.</p>
+<p>The yellow dot (<i>show mouth and genital</i>) marks the mouth at the head; the pink dot marks the genital at the
+root, where newborns appear.</p>`,
+        },
+        {
+            id: 'genome', title: 'The genome',
+            html: `<p>A genome is a list of 92 <b>genes</b>, each a whole number from 0 to 255 (one byte). A gene maps linearly to a
+range: a gene that decodes to the range [<i>a</i>, <i>b</i>] has the value <i>a</i> + (<i>b</i> &minus; <i>a</i>)&middot;<i>g</i>/255 for byte <i>g</i>.</p>
+<p>Twelve <b>global genes</b> describe the whole creature: how many segment blocks are used, the stroke period and
+skew, two hues, lightness, thickness, and the mate-choice and steering genes. Then come ten <b>segment blocks</b> of
+eight genes, one per rod: where it attaches, length, width, rest angle, amplitude, phase, turn and flags.</p>
+<p>Blocks beyond the segment count stay in the genome but are not used; a mutation of the count gene can switch them on
+later, so old information is kept silently. Open the Swimbot tab and the gene table to see every gene with its decoded value.</p>`,
+        },
+        {
+            id: 'development', title: 'From genes to a body',
+            html: `<p>Development reads the genes and builds the body:</p>
+<ol><li>Segment 0 runs from the root to the head and defines the body's direction.</li>
+<li>Each later block is a rod that hangs from a node. If its <i>attach</i> gene is below 128 it continues from the
+end of the previous rod; from 128 up it starts a branch at the root, the head or the end of an earlier rod.</li>
+<li>The <i>flags</i> gene picks the rod's colour (one of two hues) and, from 192 up, adds a <b>mirror twin</b> on the
+mirror-image node, so bodies can be bilaterally symmetric.</li></ol>
+<p>The head (segment 0) has no joint, so its attach, rest, amplitude, phase and turn genes are free. The attach gene
+of block 0 is used as the <b>diet</b>.</p>
+<p>Each rod has mass <i>m</i> = <i>L</i>&middot;<i>W</i> (length times width) and a moment of inertia <i>J</i> = <i>m</i><i>L</i><sup>2</sup>/12 about its middle.</p>`,
+        },
+        {
+            id: 'strokes', title: 'Joints and strokes',
+            html: `<p>Every joint moves rhythmically. The angle of rod <i>i</i>, measured from the rod it hangs from, is</p>
+<p class="math">&theta;<sub>i</sub>(<i>t</i>) = <i>s</i><sub>i</sub> ( &theta;<sub>0,i</sub> + <i>A</i><sub>i</sub> <i>w</i>(&omega;<i>t</i> + &phi;<sub>i</sub>) ) + &tau;<sub>i</sub> <i>u</i>,
+&nbsp; <i>w</i>(&psi;) = sin(&psi; + <i>a</i> sin &psi;).</p>
+<p>&theta;<sub>0</sub> is the rest angle, <i>A</i> the amplitude, &phi; the phase, &omega; = 2&pi;/<i>T</i> the common stroke
+frequency, <i>s</i> = &plusmn;1 the side (mirror twins swing the other way) and &tau;<i>u</i> the extra bend when the creature
+turns (<i>u</i> is the turning command between &minus;1 and 1).</p>
+<p>The <b>skew</b> <i>a</i> makes the stroke quicker one way than the other. A travelling wave down a chain of rods
+(phases that grow along the chain) or a two-part leg whose knee lags the hip give a stroke that is not simply a
+back-and-forth, and that is what pushes a body through water.</p>`,
+        },
+        {
+            id: 'swimming', title: 'How a body swims',
+            html: `<p>The <b>shape</b> of a body at each moment is fixed by its joint angles; the water decides where the body goes.
+The muscles are internal, so they can change neither the total momentum nor the total angular momentum of the creature.
+Writing <b>P</b> for linear momentum, <i>S</i> for angular momentum about the centre of mass, <i>M</i> for the mass and <i>I</i> for the
+moment of inertia:</p>
+<p class="math"><b>V</b> = <b>P</b>/<i>M</i>, &nbsp; &Omega; = (<i>S</i> &minus; <i>S</i><sub>shape</sub>)/<i>I</i>.</p>
+<p><i>S</i><sub>shape</sub> is the angular momentum of the limbs moving in the body frame. Only the water changes <b>P</b> and
+<i>S</i>: each step it adds the force and torque of the drag on every rod. Out of water a creature cannot move its centre of
+mass however it wriggles (it can still turn, like a falling cat).</p>`,
+        },
+        {
+            id: 'drag', title: 'Water drag',
+            html: `<p>Each rod feels <b>resistive-force</b> drag: with unit tangent <b>t</b> and normal <b>n</b>, a rod of length <i>L</i>
+moving with velocity <b>v</b> and spinning at rate &alpha;&#775; feels</p>
+<p class="math"><b>F</b> = &minus;<i>L</i> ( <i>k</i><sub>t</sub> (<b>v</b>&middot;<b>t</b>) <b>t</b> + <i>k</i><sub>n</sub> (<b>v</b>&middot;<b>n</b>) <b>n</b> ),
+&nbsp; <i>T</i> = &minus;<i>k</i><sub>n</sub> &alpha;&#775; <i>L</i><sup>3</sup>/12.</p>
+<p>Sideways motion meets about ten times the resistance of lengthwise motion (<i>k</i><sub>n</sub> = 0.25, <i>k</i><sub>t</sub> = 0.025). That
+difference is what lets an undulating or kicking body push itself forward: the rod moving sideways pushes against the water
+harder than the rod gliding along it. The power lost to the water is never negative.</p>
+<p>A purely reciprocal motion (a single flapping hinge) gets almost nowhere; you can test this by editing a creature's amplitudes.</p>`,
+        },
+        {
+            id: 'collisions', title: 'Collisions',
+            html: `<p>Bodies are solid. Every rod is a <b>capsule</b>: its segment thickened by half its width. Two bodies touch when
+the distance between two of their rods is smaller than the sum of the radii; the same holds between a rod and a
+wall or the edge of the pool. Whole bodies collide, limbs included, not just their centres.</p>
+<p>A body whose shape is prescribed answers a push <b>J</b> at a point <b>r</b> from its centre of mass only through its two
+momenta: <b>P</b> grows by <b>J</b> and <i>S</i> by <b>r</b> &times; <b>J</b>. The program applies equal and opposite
+impulses with a restitution <i>e</i> (the share of the approach speed that comes back) and Coulomb friction &mu;, so the total
+momentum and angular momentum of two colliding bodies are conserved exactly; the energy lost is counted. Overlap that the
+strokes cause is removed by moving the bodies apart.</p>
+<p>To keep this fast a grid finds bodies that might touch, so the cost grows with the number of creatures and not with
+its square. You can switch collisions off in the Tweak tab.</p>`,
+        },
+        {
+            id: 'energy', title: 'Energy and food',
+            html: `<p>Everything a creature does costs energy: each step it pays a small <b>living cost</b> proportional to its mass and a
+<b>swimming cost</b> proportional to the work it does against the water. Food bits hold energy (40 by default); a creature that
+reaches a bit with its mouth eats it. A creature that is full (150) stops eating. It dies when its energy runs
+out, or of old age.</p>
+<p>Energy is never created or lost unaccounted. The books balance at every step:</p>
+<p class="math">creatures + food + metabolised + lost at death + wasted = injected + grown.</p>
+<p>"Injected" is the energy of creatures you or a preset put in, "grown" that of all food, and "wasted" the part of a meal
+a creature cannot digest.</p>`,
+        },
+        {
+            id: 'diet', title: 'Food kinds and diet',
+            html: `<p>With one kind of food (the default) every creature digests every bit. In the Tweak tab you can raise the
+<i>food kinds</i> to 2, 3 or 4. Each bit then has a kind, and each creature has a <b>diet gene</b> (the attach gene of
+block 0) that says which kind it digests best.</p>
+<p>With <i>K</i> kinds, kind <i>k</i> sits at position <i>k</i>/(<i>K</i>&minus;1) between 0 and 1 and a creature of diet <i>d</i> digests it with efficiency
+max(0, 1 &minus; (<i>K</i>&minus;1)&middot;|<i>d</i> &minus; <i>k</i>/(<i>K</i>&minus;1)|). Creatures ignore food they digest worse than 20 %, and the undigested part of a
+meal is booked as waste. The preset <b>Two menus</b> puts one kind in each half of the pool and lets evolution sort out who eats what.</p>`,
+        },
+        {
+            id: 'senses', title: 'Senses and steering',
+            html: `<p>A creature looks around every eight steps within its <i>sight</i> radius (320 units; walls block the view).
+It wants, in order: a <b>mate</b>, if it is ready; else <b>food</b>, the nearest bit it can digest, unless it is full; else it wanders.</p>
+<p>Steering has two parts. <b>Run and tumble</b>: the creature keeps its turning bias while its averaged velocity points
+towards the goal, and draws a new random bias now and then when it does not. This finds targets whatever the body plan,
+even for creatures that swim tail first. Then the <b>steering gene</b> adds a homing term proportional to the angle between the
+head and the goal, and the turning command follows the result smoothly. Negative gains suit tail-first swimmers.</p>`,
+        },
+        {
+            id: 'mating', title: 'Choosing a mate',
+            html: `<p>A creature is <b>ready</b> when it is mature (1000 steps old), rested (1000 steps since it last mated) and has enough
+energy: more than half the birth energy plus 10, and more than its <i>libido</i> gene asks for.</p>
+<p>A ready creature rates every ready creature in sight by its own mate preference, drops those below its
+<i>choosiness</i>, and goes for the one with the best rating/(1 + <i>d</i>/100), where <i>d</i> is the distance. If that creature is free and likes the
+suitor too, it swims back. Mating happens when the two bodies touch (the gap between them is at most the <i>mating reach</i>) and the
+chosen mate, also ready, rates the suitor at least as high as its own choosiness. Otherwise the suitor is <b>refused</b> and
+leaves that mate alone for 600 steps.</p>`,
+        },
+        {
+            id: 'preferences', title: 'Mate preferences',
+            html: `<p>The preference gene picks one of seven tastes. A rating lies between 0 and 1:</p>
+<ul><li><b>anyone</b>: 1.</li>
+<li><b>colour</b>: 1 &minus; &Delta;<i>h</i>/180, where &Delta;<i>h</i> is the hue distance (degrees) between the candidate's head and the preferred hue.</li>
+<li><b>long</b> and <b>short</b>: the candidate's total rod length over 200, or one minus that.</li>
+<li><b>lively</b>: mean joint amplitude times the stroke frequency, over 0.08.</li>
+<li><b>alike</b>: 1 &minus; <i>d</i>/0.4 with the genome distance <i>d</i> (mean gene difference over 255); unrelated genomes are about one third apart.</li>
+<li><b>fast</b>: the candidate's averaged speed over 0.3.</li></ul>
+<p>The Graph tab can show how many creatures hold each taste. Tastes spread because creatures that choose well have children
+that are both preferred and good at choosing.</p>`,
+        },
+        {
+            id: 'reproduction', title: 'Reproduction',
+            html: `<p>The child's genome is a <b>crossover</b> of the parents' genomes: it starts reading from a random parent and
+switches to the other with probability 1/12 before each gene, so it inherits runs of about 12 genes from each.
+Then each gene <b>mutates</b> with the mutation rate (2 % by default): half the time by a step of 1 to 16 up or down, half the time
+to a fresh random byte.</p>
+<p>Each parent gives half the birth energy (60 in total). The child appears at the suitor's genital, one generation deeper than
+its deeper parent, and both parents rest. Births stop while the pool holds as many creatures as <i>most creatures</i> allows.</p>`,
+        },
+        {
+            id: 'natural', title: 'Natural selection',
+            html: `<p>Natural selection acts through food and energy. A body that cannot swim does not reach food and starves before it
+reaches maturity; one that swims too wastefully pays more than it gains. Only creatures that live long enough and are
+fed enough get to mate, so the genes of good swimmers are copied into the next generation more often.</p>
+<p>You can see it work: the mean speed in the graph climbs, the mean generation grows, and the diversity of the genomes first
+drops as a successful family spreads. Try the <b>Food race</b> preset to make speed a matter of survival.</p>`,
+        },
+        {
+            id: 'sexual', title: 'Sexual selection',
+            html: `<p>Mate choice is itself evolving. If creatures prefer a colour, creatures of that colour get more children, and the colour
+spreads even if it does nothing for swimming. If they prefer fast mates, speed is selected twice, by food and by
+attraction.</p>
+<p>Preference genes are inherited together with the traits they like, so a preference and its trait can reinforce each other.
+Watch the <i>preferences</i> chart together with the colour of the creatures in the pool.</p>`,
+        },
+        {
+            id: 'speciation', title: 'Gene flow and speciation',
+            html: `<p>Two populations stay different only if their genes do not mix. The preset <b>Genetic barrier</b> puts a wall across
+the pool: nothing, not even sight, passes, so the two halves evolve apart. <b>Speciation</b> starts two founder populations that
+prefer look-alikes on two food patches with empty water between them.</p>
+<p>Draw a wall of your own while a pool runs and watch the two sides diverge, or open a gap in it and see them mix again.
+Compare the mean genome distance between creatures on the two sides with the diversity chart.</p>`,
+        },
+        {
+            id: 'presets', title: 'The presets',
+            html: `<dl><dt>Random</dt><dd>200 random creatures all over the pool, food everywhere.</dd>
+<dt>Neighbourhoods</dt><dd>six families, each 26 mutated copies of one founder, in six places.</dd>
+<dt>Froggies</dt><dd>150 variants of a hand-made frog.</dd>
+<dt>Speciation</dt><dd>two founder populations that prefer look-alikes on two food patches.</dd>
+<dt>Food race</dt><dd>200 creatures on the left among food that grows mostly on the right.</dd>
+<dt>Big bang</dt><dd>200 creatures packed in a disc in the middle; collisions matter.</dd>
+<dt>Genetic barrier</dt><dd>a wall splits the pool; 80 creatures on each side.</dd>
+<dt>Two menus</dt><dd>two food kinds, one in each half, and creatures with opposite diets.</dd>
+<dt>Empty</dt><dd>only food; add creatures yourself.</dd></dl>
+<p>Founders get random ages up to 30 % of the life span so that they do not all die together. Harsh presets can die out.</p>`,
+        },
+        {
+            id: 'swimbots', title: 'Named swimbots',
+            html: `<p>The Swimbot tab can add ready-made creatures, each designed by hand to show one way of swimming:</p>
+<dl><dt>Darwin</dt><dd>a frog with kicking legs.</dd>
+<dt>Wallace</dt><dd>an eel with a travelling wave.</dd>
+<dt>Mendel</dt><dd>a butterfly swimmer with two flapping fins.</dd>
+<dt>Turing</dt><dd>a striped snake.</dd>
+<dt>Margulis</dt><dd>a flagellate with two beating tails.</dd>
+<dt>Wilson</dt><dd>an insect with three pairs of paddling legs.</dd>
+<dt>Dawkins</dt><dd>a tadpole.</dd>
+<dt>Dennett</dt><dd>a jelly with a quick closing stroke and a slow recovery.</dd></dl>
+<p>Add one, open its gene table, and change a single gene to see what it does. They also make good founders for your own experiments.</p>`,
+        },
+        {
+            id: 'camera', title: 'Camera and tracking',
+            html: `<p>Drag the water to pan, use the wheel (or pinch on a touch screen) to zoom around the pointer, press <kbd>F</kbd> to
+see the whole pool. <b>Camera</b> in the Pool tab can follow:</p>
+<ul><li>the <b>busiest group</b> of creatures (autotracking),</li><li>the <b>selected</b> creature,</li>
+<li>a pair that is <b>courting each other</b> (mutual love),</li><li>the most prolific parent,</li>
+<li>the creature that makes the most of its energy (<b>most efficient</b>),</li><li>the oldest creature that has no children (<b>oldest virgin</b>),</li>
+<li>the biggest eater (<b>glutton</b>), the fastest swimmer, or the oldest.</li></ul>
+<p>Panning or zooming by hand returns the camera to free mode. The followed creature is selected so that you can read its genes.</p>`,
+        },
+        {
+            id: 'tools', title: 'Mouse tools',
+            html: `<p>The tool buttons at the bottom of the picture decide what a click or drag does:</p>
+<dl><dt>Select</dt><dd>click a creature to select it, click empty water to deselect; double-click adds a random creature.</dd>
+<dt>Creature</dt><dd>click to add a random creature.</dd>
+<dt>Food</dt><dd>click or drag to scatter food (it counts as grown energy).</dd>
+<dt>Wall</dt><dd>drag to draw a wall (hold <kbd>Shift</kbd> to snap to 15 degrees).</dd>
+<dt>Erase</dt><dd>click a wall to remove it.</dd></dl>
+<p>Keys <kbd>1</kbd> to <kbd>5</kbd> choose the tool. Dragging with the middle mouse button, or with two fingers, always pans.</p>`,
+        },
+        {
+            id: 'editor', title: 'The creature panel and genome editor',
+            html: `<p>The Swimbot tab shows the selected creature: a large picture, its family, age, energy, body, stroke, speed, taste,
+current goal and genome. The buttons act on it: <b>Mutate</b> (10 % of its genes), <b>Randomize</b> (a new random genome),
+<b>Clone</b>, <b>Kill</b>, <b>Save genome</b>.</p>
+<p>Under <b>Genes</b> every one of the 92 genes has a slider, its decoded meaning and its help text. Moving a slider changes the living creature
+at once, so you can see how a single gene changes the body. You can also paste a genome as 184 hexadecimal digits.
+Genes of unused blocks are dimmed; they take effect once the segment count grows.</p>`,
+        },
+        {
+            id: 'family', title: 'Family trees',
+            html: `<p>The Pool tab draws the <b>family tree</b> of the selected creature: its parents above, their parents above them, up to five
+generations, and its descendants below. Each node is coloured with the creature's hue; a ring marks creatures that are alive, a
+cross those that died. Click a living node to select that creature.</p>
+<p>The records are kept for every creature that has lived, up to a limit; in a very long run the oldest ancestors are forgotten and the tree ends
+there. A saved pool keeps eight generations of ancestors of the living creatures.</p>`,
+        },
+        {
+            id: 'tweak', title: 'Tweaking the ecosystem',
+            html: `<p>The Tweak tab changes the rules while the pool runs: how fast food grows and how much energy it holds, the life span, the
+birth and start energy, sight and mouth reach, the costs of living and swimming, the drag coefficients, the number of food kinds, and
+collisions with their bounciness and friction. Changes apply at once and carry over to the next new pool; <b>Defaults</b> restores them.</p>
+<p>Some experiments: lower the food rate to make life hard; raise the mutation rate to see variety explode; make the water thick (high
+drag) to see which bodies still move; switch collisions off and see the Big bang preset turn into a cloud.</p>`,
+        },
+        {
+            id: 'stats', title: 'Statistics',
+            html: `<p>Every 50 steps (less often in a very long run) the pool records the number of creatures and food bits, the mean energy, speed,
+generation, number of segments, age, the genetic diversity and the share of each mate preference. The Graph tab plots one at a time; hover or touch the graph for
+exact values; <b>Download CSV</b> saves the data for a spreadsheet.</p>
+<p>Under the graph: births, deaths, refused courtships, collisions and the deepest generation so far.</p>`,
+        },
+        {
+            id: 'files', title: 'Saving and loading',
+            html: `<p><b>Save pool</b> downloads the whole state as a JSON file: the seed, the random generator, all parameters, walls, food, creatures
+with their bodies, the energy ledger and the statistics. <b>Load pool</b> restores it exactly: the run continues as if it had never stopped.</p>
+<p><b>Save genome</b> writes one creature's genes; <b>Load genome</b> adds such a creature in the middle of the view.</p>
+<p>Files are checked before use: the program accepts only files of its own format and size and rejects values that are out of range, so
+a damaged or hand-edited file produces an error message instead of a broken pool.</p>`,
+        },
+        {
+            id: 'repeat', title: 'Reproducible runs and scripting',
+            html: `<p>All randomness comes from one seeded generator. The same seed, preset, ecosystem settings and interventions repeat the same
+run step for step, whatever the camera, speed or frame rate. The address of the page can carry <code>?seed=text</code>,
+<code>&amp;preset=name</code> and <code>&amp;paused=1</code>.</p>
+<p>In the browser console the object <code>genepool</code> offers the running world (<code>genepool.world</code>), <code>advance(n)</code> to run
+steps now, <code>newPool(preset, seed)</code> and <code>select(id)</code>. The simulation files also run in Node.js, which the tests use.</p>`,
+        },
+    ];
 
-//----------------------------
-function getInfoText( page )
-{
-    let text = "";
-    
-    //--------------------------------
-    if ( page === 1 )
-    {
-        text
-        = "<big><b>1. This is Gene Pool</b></big>"
-        + "<br>"          
-        + "<br>"          
-        
-        /*
-        + "(c) 2021, Jeffrey Ventrella<br>"
-        + "<a href = 'http://www.ventrella.com/' target = '_blank' style = 'text-decoration:none'>www.ventrella.com</a>"
-        + "<br>"          
-        + "<br>"          
-        */
-        
-        + "Witness the effects of Darwinian evolution as hundreds of simulated organisms compete for mates and food. Explore this virtual aquarium of proto-swimming robots ('swimbots'), and see how mate preference can affect the course of evolution." 
-        + "<br>"          
-        + "<br>"          
-        
-        + "Watch the emergence of a dominant race of swimmers in about 30 minutes. Keep it running for longer and swimming skills will improve, where swimming 'skill' is determined entirely by natural selection."
-        + "<br>"          
-        + "<br>"          
-        + "Every time you start a new pool, the outcome will be different."   
-    }
-    
-    //--------------------------------
-    else if ( page === 2 )
-    {
-        text
-        = "<big><b>2. How to use Gene Pool</b></big>"
-        + "<br>"
-        + "<br>"
-        
-        + "1  Go to the 'pool' menu and start up a random pool."
-        + "<br>"
-        + "<br>"
-        
-        + "2  Explore the variety of swimbots using the view controls."
-        + "<br>"
-        + "<br>"
-        
-        + "3  If you want, you can help the swimbots by moving them around along with food bits (but don't help too much!)"
-        + "<br>"
-        + "<br>"
-        
-        + "4  Let Mother Nature do Her thing. Then come back after a while and choose the 'graph' menu to see how many swimbots there are. By around 50,000 time steps, a dominant race may have evolved. Sometimes everyone dies. That's not a software bug - that's nature!"    
-        + "<br>"
-        + "<br>"
-        
-        + "5  To save a swimbot or the state of the whole pool, you have to create a user account. Then you will be able to save and load swimbots ('swimbot' menu), and pools ('pool' menu)."   
-    }
-    
-    //--------------------------------
-    else if ( page === 3 )
-    {
-        text
-        = "<big><b>3. Background</b></big>"
-        + "<br>"
-        + "<br>"
-        + "This simulation is derived from an artificial life game called Darwin Pond (www.darwinpond.com). It was created by Jeffrey Ventrella at around 1996 for Rocket Science Games. Brian Dodd implemented it in Windows and also helped create some features. He has since helped develop several other games for <a href = 'http://www.wiggleplanet.com/' target = '_blank' style = 'text-decoration:none'>Wiggle Planet</a>."
-        + "<br>"
-        + "<br>"
-        + "More detail can be found in a paper called 'Attractiveness vs. Efficiency, (How Mate Preference Affects Locomotion in the Evolution of Artificial Swimming Organisms)', MIT Press (Artificial Life VI Proceedings)."
-        + "<br>"
-        + "<br> "                   
-        + "More background on this simulation can be found at www.Ventrella.com, as well as other biologically-inspired computer animations."   
-    }
-    
-    //--------------------------------
-    else if ( page === 4 )
-    {
-        text
-        = "<big><b>4. Attractiveness vs. Efficiency</b></big>" 
-        + "<br>" 
-        + "<br>" 
-        + "How important is it to be beautiful? Even though the male peacock has to work to carry around that costly tail it comes in handy when it is time to attract mates thus it is important for reproduction." 
-        + "<br>" 
-        + "<br>"                   
-        + "The swimbots in Gene Pool normally choose to mate with others that exhibit similar colors. But if you switch this to one of the other available preferences, you can cause evolution to go in some interesting directions." 
-        + "<br>" 
-        + "<br>"                   
-        + "Such explorations help to demonstrate the subtle interactions between two evolutionary forces recognized by Darwin: natural selection, and sexual selection."   
-    }
-    //--------------------------------
-    else if ( page === 5 )
-    {
-        text
-        = "<big><b>5. Swimbots</b></big>"            
-        + "<br>"
-        + "<br>"                   
-        + "In Gene Pool, a population of proto-swimming machines called 'swimbots' evolves improved morphology and motor control for locomotion in a virtual fluid. Swimbots have two goals in life:"
-        + "<br>"
-        + "<br>"                    
-        + "1.  to eat" 
-        + "<br>"
-        + "2.  to mate" 
-        + "<br>"
-        + "<br>"                             
-        + "(not necessarily in that order). Their entire lives are spent pursuing these two goals."
-        + "<br>"
-        + "<br>"                              
-        + "By clicking on a swimbot, and then choosing the 'swimbot' menu, you can monitor its vital signs."   
-    }
-    
-    //--------------------------------
-    else if ( page === 6 )
-    {
-        text
-        = "<big><b>6. Darwinian Fitness</b></big>"
-        + "<br>"
-        + "<br>"
-        + "If a swimbot is able to swim to another swimbot with which it wants to mate, then it has an offspring. Swimbots who are better at swimming, and swimbots who are more 'attractive' (i.e., chosen often as potential mates) have more offspring."
-        + "<br>"
-        + "<br>"
-        + "In Gene Pool, the definition of 'fitness' is how good a swimbot is at reproducing, which means either being good at swimming, or just being attractive to other swimbots."   
-    }
-    
-    //--------------------------------
-    else if ( page === 7 )
-    {
-        text
-        = "<big><b>7. Energy</b></big>"             
-        + "<br>"
-        + "<br>"
-        + "Ambient energy in the pool is continually converted into food bits, which periodically send off spores and spread throughout the pool. Food bits are then eaten by swimbots. When swimbots move, they burn energy, which is then absorbed back into the pool."
-        + "<br>"
-        + "<br>"
-        + "When a swimbot's energy is low, it becomes hungry, and must find a food bit to eat. Swimbots who are more energy-efficient don't need to eat as much, and can spend more of their lives mating."
-    }
-    
-    //--------------------------------
-    else if ( page === 8 )
-    {
-        text
-        = "<big><b>8. Bodies</b></big>"
-        + "<br>"
-        + "<br>"
-        + "Swimbots are made of parts. Parts are rigidly connected from end-to-end, and rotate at their joints in pendulum fashion. Parts come in a large variety of colors, lengths, and widths. Many genes are involved in determining the ways these parts are put together, and the amplitudes and phases of their angular motions."
-        + "<br>"
-        + "<br>"               
-        + "None of these parts are associated with any explicit functions, as in the case of a 'limb', 'torso', 'fin', 'pseudopod', etc. However, there is one part (the base part) which has a 'genital' at one end and a 'mouth' at the other end. The purposes of these should be obvious.";
-    }
-    
-    //--------------------------------
-    else if ( page === 9 )
-    {
-        text
-        = "<big><b>9. Embryology</b></big>"
-        + "<br>"
-        + "<br>"
-        + "When a swimbot is born, a number of genes jump into action and begin a process whereby the various aspects of the body and motor control are determined. This is done via a recursive algorithm. "
-        + "<br>"
-        + "<br>"
-        + "As a body is being made, part-by-part, the widths, lengths, colors, angles, and other attributes, are created, giving rise to cumulative effects. Some genes determine whether there is limb-branching and the nature of that branching. Other genes determine how motor control attributes are set as parts grow."
-    }
-    
-    //--------------------------------
-    else if ( page === 10 )
-    {
-        text
-        = "<big><b>10. Genetic Engineering</b></big>"
-        + "<br>"
-        + "<br>"
-        + "The swimbot dialog has a button for tweaking the genes of the selected swimbot. Many of these genes have effects that are difficult to predict, and some of them inhibit other genes, causing them to have no effect when you tweak them. Not even the designer of the embryology scheme can explain all of the effects caused by the combination of these genes. That's the nature of Designing Emergence: the outcome is unpredictable." 
-        + "<br>"
-        + "<br>"
-        + "It helps to know that there is a kind of 'embryogenesis' that has cumulative effects on attributes. Also, a swimbot can have as many as three 'categories' of parts, and you can tweak the associated genes by selecting one of the sets. "
-    }
-    
-    //--------------------------------
-    else if ( page === 11 )
-    {
-        text
-        = "<big><b>11. How to Recognize Genitals and Mouths</b></big>"
-        + "<br>"
-        + "<br>"
-        + "When a swimbot is interested in mating, you can see a white line sticking out of its body. That is its genital. If it has fallen in love, an arrow appears at the end of the line, and it aims in the direction of its chosen mate."
-        + "<br>"
-        + "<br>"
-        + "When it is hungry, you can see a green line sticking out of another region on the body. This is its mouth. If the swimbot has found a food bit, it opens up to become two lines, and aims in the direction of its chosen food bit."
-    }
-    
-    //--------------------------------
-    else if ( page === 12 )
-    {
-        text
-        = "<big><b>12. Brain and Sensors</b></big>"
-        + "<br>"
-        + "<br>"
-        + "Swimbots have four mental states: "
-        + "<br>"
-        + "<br>"
-        + "(1) Looking for a mate "
-        + "<br>"
-        + "(2) Pursuing a mate it has chosen "
-        + "<br>"
-        + "(3) Looking for a food bit "
-        + "<br>"
-        + "(4) Pursuing a food bit it has chosen "
-        + "<br>"
-        + "<br>"
-        + "A swimbot relies on only two sensors: "
-        + "<br>"
-        + "<br>"
-        + "(1) its own energy, which determines its hunger and whether it will pursue food or mates" 
-        + "<br>"
-        + "<br>"
-        + "(2) the direction of a chosen mate or food bit - which affects its turning behaviors."
-    }
-    
-    //--------------------------------
-    else if ( page === 13 )
-    {
-        text
-        = "<big><b>13. Motion</b></big>"
-        + "<br>"
-        + "<br>"
-        + "Every part's characteristic motion is determined by the amplitudes and phases of the sine waves. And this is determined at birth in the embryological phase. The amplitudes and phases are modulated by the direction of a chosen food bit or mate, at any given time. From birth until death, the swimbot will always be rotating its parts. Only in starvation, old age, and the moments after mating will there be any slowing of this clock-work motion. "
-        + "<br>"
-        + "<br>"
-        + "Since there are many parts, and a large number of gene combinations, there are consequently many possible motion styles: the motion phenotype space is very large indeed."
-    }
-    
-    //--------------------------------
-    else if ( page === 14 )
-    {
-        text
-        = "<big><b>14. The Physics of Swimming</b></big>"
-        + "<br>"
-        + "<br>"
-        + "A forward dynamics algorithm is used to generate linear and angular momentum in a swimbot's body. This is the result of parts moving within the fluid. "
-        + "<br>"
-        + "<br>"
-        + "Broad strokes that are perpendicular to the axis of the stroking part have the largest effect (they exert the greatest force). "
-        + "<br>"
-        + "<br>"
-        + "Forces from part motions can sometimes cancel each other out. Therefore, coordinated motions of parts is required for efficient swimming. "
-    }
-    
-    //--------------------------------
-    else if ( page === 15 )
-    {
-        text
-        = "<big><b>15. Perception</b></big> "
-        + "<br> "
-        + "<br> "
-        + "Swimbots can see a full 360 degrees, but within a limited view distance. Swimbots can detect the direction of a food bit or a potential mate relative to its own orientation. This perception is used to determine how the swimbot turns. "
-        + "<br> "
-        + "<br> "
-        + "Swimbots also can detect certain qualities in other swimbots such as sizes and colors of parts, motions of parts, and the spatial distributions of parts relative to each other. This is so that they can choose mates based on certain sexual preferences, such as 'long', 'hyper', 'big', etc. "
-    }
-    
-    //--------------------------------
-    else if ( page === 16 )
-    {
-        text
-        = "<big><b>16. Turning</b></big>"
-        + "<br>"
-        + "<br>"
-        + "If a swimbot has chosen a mate or a food bit as its goal the direction of that goal relative to its own orientation determines how it turns its body. This is an angular value. "
-        + "<br>"
-        + "<br>"
-        + "But the exact manner in which a swimbot turns is completely up to genetic evolution. The only thing a swimbot knows is the direction of the goal, which triggers modulators in each part to alter the amplitudes and phases of its sine wave rotations. The kinds of modulations in each part are genetically determined. And you may notice that in the early stages of evolution, many swimbots are not able to turn correctly, and sometimes even swim away from their goal!"
-    }
-    
-    //--------------------------------
-    else if ( page === 17 )
-    {
-        text
-        = "<big><b>17. Mate Choice</b></big>"
-        + "<br>"
-        + "<br>"
-        + "When a swimbot is looking for a mate, it takes a 'snapshot' of every swimbot within its view, and then ranks these snapshots according to its criterion for beauty. It then chooses the most attractive one and begins to pursue it."
-        + "<br>"
-        + "<br>"
-        + "Unlike pursuing food bits, in which the closest food bit is always the first choice, pursuing a chosen mate is a permanent decision, even if a more attractive swimbot wiggles by as it's pursuing its choice. You might be tempted to call this 'monogamy' - however, after mating, a swimbot could just as easily choose another mate which it finds more attractive. "
-    }
-    
-    //--------------------------------
-    else if ( page === 18 )
-    {
-        text
-        = "<big><b>18. Attraction</b></big>"
-        + "<br>"
-        + "<br>"
-        + "In sizing up a potential mate, a swimbot will normally look for body part colors that most match its own body part colors. For instance, a swimbot with mostly purple parts will be more attracted to a red swimbot with some purple in its body than a red swimbot with some green in its body. And a mostly-yellow swimbot would be considered quite ugly. "
-        + "<br>"
-        + "<br>"
-        + "Alternate attraction criteria can be set by you, for experimental purposes. The complete list of attraction criteria are as follows: "
-        + "<br>"
-        + "<br>"
-        + "similar color,    &nbsp&nbsp" 
-        + "big,              &nbsp&nbsp" 
-        + "hyper,            &nbsp&nbsp" 
-        + "long,             &nbsp&nbsp" 
-        + "straight,         &nbsp&nbsp" 
-        + "opposite color,   &nbsp&nbsp" 
-        + "small,            &nbsp&nbsp" 
-        + "still,            &nbsp&nbsp" 
-        + "short,            &nbsp&nbsp" 
-        + "crooked,          &nbsp&nbsp" 
-        + "closest,          &nbsp&nbsp" 
-        + "random"
-    }
-    
-    //--------------------------------
-    else if ( page === 19 )
-    {
-        text
-        = "<big><b>19. Reproduction</b></big>"
-        + "<br>"
-        + "<br>"
-        + "When swimbots mate, they produce exactly one offspring, which appears in-between the parents. The offspring appears as a small white egg, and immediately begins to grow. When fully grown, it changes from white to fully-colored. "
-        + "<br>"
-        + "<br>"
-        + "Genetic crossover occurs when an offspring is born, giving it alternating genetic building blocks from both parents. Random mutation can occur in some genes during mating. "
-    }
-    
-    //--------------------------------
-    else if ( page === 20 )
-    {
-        text
-        = "<big><b>20. The Microscope</b></big>"
-        + "<br>"
-        + "<br>"
-        + "The microscope controls can be found below. It has buttons for shifting the view up, down, left, or right. You can also zoom the view in or out. You may also use the keyboard (arrow keys shift the view, 'plus' and 'minus' keys zoom). "
-        + "<br>"
-        + "<br>"
-        + "The View button provides some options such as viewing the whole pool, autotracking groups of swimbots, and watching certain 'mini-dramas' among swimbots. These mini-dramas may not make sense at first, but after the swimbots have evolved some, they become more meaningful, and are sometimes sad, sometimes amusing. "
-    }
-    
-    //--------------------------------
-    else if ( page === 21 )
-    {
-        text
-        = "<big><b>21. Breeding</b></big>"
-        + "<br>"
-        + "<br>"
-        + "You can encourage some isolated gene pools of similar swimbots) to survive by moving swimbots and food around, and helping them to mate. However, you cannot determine with whom a swimbot will fall in love - you cannot force two swimbots to mate if they don't already have the hots for each other. "
-        + "<br>"
-        + "<br>"
-        + "If you interfere with nature too much, you may not be successful in breeding a good population. Reward the swimbots who show potential. For instance, go to the view menu and find the most prolific swimbot. If it is an obviously good swimmer, clone it and encourage it to mate with its twin. This might help it to propogate its genes without getting diluted by unrelated swimbots."
-    }
-    
-    //--------------------------------
-    else if ( page === 22 )
-    {
-        text
-        = "<big><b>22. Cloning and Killing</b></big>"
-        + "<br>"
-        + "<br>"
-        + "To clone or kill a swimbot, select it and then choose the 'Swimbot' button. There you will see the two options, along with information about that swimbot." 
-        + "<br>"
-        + "<br>"
-        + "<br>"
-        + "Remember: if you clone a swimbot, you will halve its energy - the other half of the energy will go to its new identical twin. Repeated cloning makes the swimbots hungry, so make sure there is some food nearby." 
-        + "<br>"
-        + "<br>"
-        + "<br>"
-        + "For quick cloning and killing, select the swimbot and hit the 'C' or 'K' key. "
-    }
-    
-    //--------------------------------
-    else if ( page === 23 )
-    {
-        text
-        = "<big><b>23. Saving and Loading Pool Files</b></big>"
-        + "<br>"
-        + "<br>"
-        + "This part of the interface is not fully-implemented yet."
-    }
-    
-    //--------------------------------
-    else if ( page === 24 )
-    {
-        text
-        = "<big><b>24. Loading Swimbots into an Empty Pool</b></big>"
-        + "<br>"
-        + "<br>"
-        + "If you have previously saved a swimbot, you can load it back into an empty pool to start a population from scratch, based on your saved swimbot."
-        + "<br>"
-        + "<br>"
-        + "To start up an Empty Pool, go to the 'Pool' menu, and then choose 'Empty'. Then, you can go to the 'Swimbot' menu and load up a swimbot you had previously saved. If you clone that swimbot, there will now be two. (And you know it takes two to Tango)."
-    }
-    
-    //--------------------------------
-    else if ( page === 25 )
-    {
-        text
-        = "<big><b>25. Tweaking Energy Settings</b></big>"
-        + "<br>"
-        + "<br>"
-        + "To change food and energy parameters, go to the 'Tweak'menu. There are five parameters you can change."
-        + "<br>"
-        + "<br>"
-        + "1. Food Growth Delay - how slow food is re-generated. "
-        + "<br>"
-        + "<br>"
-        + "2. Food Growth Spread - how far the food spreads. "
-        + "<br>"
-        + "<br>"
-        + "3. Food Bit Energy - the amount of energy in a food bit. "
-        + "<br>"
-        + "<br>"
-        + "4. Swimbot Hunger Threshold - the energy level below which a swimbot becomes hungry."
-        + "<br>"
-        + "<br>"
-        + "5. Swimbot Energy Offspring Ratio - the percentage of energy a parent gives to its offspring. "
-    }
-    
-    //--------------------------------
-    else if ( page === 26 )
-    {
-        text
-        = "<big><b>26. Keyboard Controls</b></big>"
-        + "<br>"
-        + "<br>"
-        + "minus: - &nbsp&nbsp&nbsp (zoom microscope out)"
-        + "<br>"
-        + "plus: + &nbsp&nbsp&nbsp (zoom microscope in) "
-        + "<br>"
-        + "arrow keys: &nbsp&nbsp&nbsp (move microscope) "
-        + "<br>"
-        
-        /*
-        <!--
-        P: &nbsp&nbsp&nbsp (open Pool dialog) 
-        <br>
-        T: &nbsp&nbsp&nbsp (open Tweak dialog) 
-        <br>
-        S: &nbsp&nbsp&nbsp (open Swimbot dialog) 
-        <br>
-        I: &nbsp&nbsp&nbsp (open Info dialog) 
-        <br>
-        -->
-        K: &nbsp&nbsp&nbsp (kill selected swimbot) 
-        <br>
-        C: &nbsp&nbsp&nbsp (clone selected swimbot) 
-        <br>
-        <!--esc key: &nbsp&nbsp&nbsp (close dialogs - normal view) -->
-        */
-    }
-    
-    //--------------------------------
-    else if ( page === 27 )
-    {
-        text
-        = "<big><b>27. Who made this thing?</b></big>"
-        + "<br>"
-        + "<br>"
-        + "Gene Pool was created by <a href = 'http://www.ventrella.com/' target = '_blank' style = 'text-decoration:none'>Jeffrey Ventrella</a>."
-        + "<br>"
-        + "<br>"
-        + "The following people have contributed ideas and technical help in the evolution of Gene Pool:"
-        + "<br>"
-        + "<br>"
-        + "In alphabetical order:       "
-        + "<br>"
-        + "<br>"
-        + "Brian Dodd, Bryan Galdrikian, Will Harvey, Jeremy Hussell, Mike Kaplan, Art Medlar, Luka Negoita, Ken Pearce, Scott Schafer, Julia Smith, Qarl Stiefvater, Barry Stump, TechnoZeus, Philip Ventrella, Frey Waid, Gary Walker"
-
-
-        /*
-        + "Brian Dodd,<br>"
-        + "Bryan Galdrikian,<br>"
-        + "Will Harvey,<br>"
-        + "Jeremy Hussell,<br>"
-        + "Mike Kaplan,<br>"
-        + "Art Medlar,<br>"
-        + "Ken Pearce,<br>"
-        + "Scott Schafer,<br>"
-        + "Julia Smith,<br>"
-        + "Qarl Stiefvater,<br>"
-        + "Barry Stump,<br>"
-        + "TechnoZeus,<br>"
-        + "Philip Ventrella,<br>"
-        + "Frey Waid,<br>"
-        + "Gary Walker"
-        */
-    }
-    
-    //--------------------------------
-    else if ( page === 28 )
-    {
-        text = "(c) copyright 2021 Jeffrey Ventrella";
-    }            
-    
-    return text;
-}
-
+    return { PAGES };
+});

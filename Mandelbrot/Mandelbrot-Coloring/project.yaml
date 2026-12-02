@@ -1,0 +1,24 @@
+# Project manifest: read by CI, the docs site and the knowledge graph.
+# Schema: schemas/project.schema.json  ·  Concepts: knowledge/concepts.yaml
+schema: 1
+id: mandelbrot-coloring
+name: Mandelbrot Coloring
+summary: An SFML 3 viewer that renders the Mandelbrot set tile by tile on all CPU threads, with six colour schemes,
+  smooth colouring, supersampling, drag and wheel navigation, a system-font overlay, CMake presets and clang-tidy
+  and clang-format targets.
+domain: fractals
+languages: [C++]
+build:
+  system: cmake
+  commands: [cmake -B build -DCMAKE_BUILD_TYPE=Release, cmake --build build]
+  requires:
+    apt: [libx11-dev, libxrandr-dev, libxcursor-dev, libxi-dev, libudev-dev, libgl1-mesa-dev, libfreetype-dev,
+      libharfbuzz-dev, libfontconfig-dev, fonts-dejavu-core]
+run: {command: ./build/mandelbrot, gui: true, headless: timeout 10 xvfb-run -a ./build/mandelbrot}
+test: {command: ctest --test-dir build --output-on-failure}
+license: MIT
+upstream: null
+concepts: [mandelbrot-set, escape-time-algorithm, colour-mapping, colour-spaces]
+related: [fractal-gh, mandelbrot-explorer, buddhabrot]
+docs: mandelbrot/coloring
+status: working

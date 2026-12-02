@@ -1,0 +1,10 @@
+---
+import Callout from '../academic/Callout.astro';
+
+interface Props {
+  type?: 'note' | 'tip' | 'caution' | 'danger';
+  title?: string;
+}
+---
+
+<Callout {...Astro.props}><slot /></Callout>

@@ -1,0 +1,6 @@
+# The solver itself needs only the standard library (Python 3.10+).
+# Tests
+pytest==9.2.0
+# SymPy's SOPform is used as an independent reference in the tests
+sympy==1.14.0
+mpmath==1.3.0

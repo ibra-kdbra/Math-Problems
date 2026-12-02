@@ -1,0 +1,149 @@
+---
+title: Mandelbrot Coloring
+description: A C++17 SFML 3 viewer that draws the Mandelbrot set on all CPU threads, with six colour schemes, smooth colouring and supersampling.
+---
+
+import { ControlsTable, GroupName, Album, TextBlock, Tabs, TabItem } from '../../../components/components'
+import { ColoringMandelbrotSamples } from '../../../data/albumImages.ts'
+
+<div class="space-y-0">
+<GroupName>Mandelbrot</GroupName>
+# Mandelbrot Coloring
+</div>
+
+<TextBlock size="lg" maxWidth="3xl" weight="medium" isProse invertInDark>
+A desktop viewer for the Mandelbrot set that draws progressively on every CPU thread, with six colour schemes and PNG export.
+</TextBlock>
+
+<Album title="Colored Samples" images={ColoringMandelbrotSamples} columns={1} />
+
+## The mathematics
+
+<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
+Each pixel is a point $c$ of the complex plane. Iterate
+
+$$
+z_{n+1} = z_n^2 + c, \qquad z_0 = 0
+$$
+
+and count the steps until $|z_n|^2 > 4$, after which the orbit must escape. A point that survives the iteration limit $N$ (250 at the start) is drawn black. The first view has side 2.5, centred on $-0.5$.
+
+**Shortcuts.** The main cardioid and the period-2 disc never escape. With $q = (x - \tfrac14)^2 + y^2$ they are
+
+$$
+q\,\bigl(q + x - \tfrac14\bigr) \le \tfrac14 y^2
+\qquad\text{or}\qquad
+(x + 1)^2 + y^2 \le \tfrac1{16},
+$$
+
+Brent's cycle test catches other interior points: once the orbit returns to within $10^{-17}$ of its position at the last power-of-two step, it is on an attracting cycle.
+</TextBlock>
+
+## Colouring
+
+<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
+The `bands` scheme gives a point that escapes after $n$ steps the hue $H = n \bmod 360$ degrees, with saturation $S = 0.8$ and value $V = 1$.
+
+**Smooth colouring.** An escaping point is iterated to $|z_n| > 256$ and gets
+
+$$
+\nu = n - \log_2 \ln |z_n| .
+$$
+
+- `smooth` (default): hue $H = \nu \bmod 360$, a continuous `bands`.
+- `rainbow`: the hue turns 8 degrees per step.
+- `fire`, `ice`, `grey`: cyclic gradients with a period of 64, 64 and 32 steps.
+
+**Supersampling.** With `A` or `--samples N` the last pass averages $N \times N$ samples per pixel, at $N^2$ times the cost.
+</TextBlock>
+
+## How a picture is drawn
+
+<TextBlock size="base" maxWidth="3xl" isProse invertInDark>
+1. Up to three passes: one sample per 8 × 8 block, then every pixel, then the supersampled pixels.
+2. Each pass is cut into 32 × 32 tiles, from the centre outwards, that worker threads take one at a time.
+3. A drag, zoom or key drops waiting tiles; the old picture is moved and scaled at once.
+</TextBlock>
+
+## Build and run
+
+You need a C++17 compiler (GCC, Clang or MSVC) and CMake 3.25 or newer. CMake downloads and builds SFML 3.1.0.
+
+<Tabs>
+  <TabItem label="Linux">
+    ```shell
+    sudo apt install cmake g++ libx11-dev libxrandr-dev libxcursor-dev libxi-dev libudev-dev libgl1-mesa-dev libfreetype-dev libharfbuzz-dev libfontconfig-dev fonts-dejavu-core
+    cmake -B build -DCMAKE_BUILD_TYPE=Release
+    cmake --build build                    # the program and the tests
+    cmake --build build --target run       # opens the window
+    ctest --test-dir build --output-on-failure
+    ```
+  </TabItem>
+  <TabItem label="macOS">
+    ```shell
+    xcode-select --install ; brew install cmake
+    cmake --preset default && cmake --build --preset default
+    ./build/default/mandelbrot
+    ```
+  </TabItem>
+  <TabItem label="Windows">
+    With Visual Studio 2022 ("Desktop development with C++"):
+
+    ```bat
+    cmake --preset msvc
+    cmake --build --preset msvc
+    ctest --preset msvc
+    build\msvc\Release\mandelbrot.exe
+    ```
+
+    With MinGW-w64 use `cmake -B build -G "MinGW Makefiles"`. SFML is linked statically, so `mandelbrot.exe` needs no DLLs.
+  </TabItem>
+</Tabs>
+
+- Switches: `-DMANDELBROT_BUILD_APP=OFF` builds only the tested core (no SFML), `-DMANDELBROT_BUILD_TESTS=OFF` skips the tests, `-DFETCHCONTENT_SOURCE_DIR_SFML=<checkout>` builds offline.
+- Presets in `CMakePresets.json`: `default`, `debug`, `sanitize`, `core`, `core-sanitize` and `msvc`.
+- On MSVC and Apple Silicon `long double` is a plain 64-bit `double`, so the deepest zoom is about $2 \cdot 10^{-12}$ instead of $10^{-15}$.
+
+## Options and keys
+
+```shell
+./build/mandelbrot --view -0.7436,0.1318,0.002 --iterations 1000 --colours fire
+./build/mandelbrot --render seahorse.png --size 1600x1600 --samples 3 --view -0.7436,0.1318,0.002
+./build/mandelbrot --bench
+```
+
+| Option | Meaning |
+| --- | --- |
+| `--size WxH` | window size, 100 to 8192 each (default 600x600) |
+| `--view RE,IM,SPAN` | start view: centre and length of the shorter side |
+| `--iterations N` | iteration limit, 25 to 100000 (default 250) |
+| `--colours NAME` | `bands`, `smooth` (default), `rainbow`, `fire`, `ice` or `grey` |
+| `--samples N` | supersampling, 1 to 3 samples per pixel side |
+| `--threads N` | worker threads (default: one per hardware thread) |
+| `--fullscreen`, `--no-system-font` | start fullscreen; use the built-in pixel font |
+| `--render FILE.png` | draw one picture and exit, without a window |
+| `--bench` | time the renderer and exit |
+
+<ControlsTable
+  controls={[
+    { key: "Click", description: "Go to point (it becomes the centre)"},
+    { key: "Drag", description: "Move the view; the picture follows the pointer" },
+    { key: "Scroll", description: "Zoom in or out by 1.2x per notch about the cursor" },
+    { key: "W / S", description: "Zoom in by 1.5x / out by 1.2x" },
+    { key: "Arrow Keys", description: "Pan by 1/25 of the view" },
+    { key: "[ ]", description: "25 fewer / more iterations (at least 25)" },
+    { key: "C", description: "Next colour scheme (Shift: previous)" },
+    { key: "A", description: "Supersampling 1x1, 2x2, 3x3" },
+    { key: "P", description: "Save the picture as PNG" },
+    { key: "F", description: "Fullscreen" },
+    { key: "O / H", description: "Hide the overlay / show the list of keys" },
+    { key: "R", description: "Reset view and iterations" },
+    { key: "Esc", description: "Quit" },
+  ]}
+/>
+
+Zooming out stops at four times the first view. The overlay font is the file named by `MANDELBROT_FONT`, else a system monospace font, else a built-in pixel font.
+
+## Tests
+
+The tests need no display: they compare the renderer with a plain loop (9,000 points, 1 to 8 threads).

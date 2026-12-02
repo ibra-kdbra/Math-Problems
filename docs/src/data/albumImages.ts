@@ -1,5 +1,5 @@
-export const ColoringMandlebrotSamples = Array.from({ length: 2 }, (_, i) => ({
-  src: `/imgs/mandlebrot_coloring/sample_${i}.png`,
+export const ColoringMandelbrotSamples = Array.from({ length: 2 }, (_, i) => ({
+  src: `/imgs/mandelbrot_coloring/sample_${i}.png`,
   alt: `Sample ${i}`
 }))
 
@@ -27,10 +27,6 @@ export const quineMcCluskeyImages = Array.from({ length: 3 }, (_, i) => ({
   src: `/imgs/quine_mccluskey/Sample${i + 1}.jpg`,
   alt: `Sample Run ${i + 1}`
 }));
-
-export const mandelbrotExplorerImages = [
-  { src: '/imgs/mandlebrot_explorer/image.png', alt: 'Mandelbrot Set Explorer Sample' }
-];
 
 export const lorenzImages = Array.from({ length: 3 }, (_, i) => ({
   src: `/imgs/lorenz_attractor/screenshot${i + 1}.png`,

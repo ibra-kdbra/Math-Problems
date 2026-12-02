@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://docs-math.vercel.app/graph.schema.json",
+  "title": "Math-Problems knowledge graph",
+  "description": "Nodes are domains, concepts and projects from knowledge/concepts.yaml and the project.yaml manifests; edges are uses (project -> concept), related (project -> project), in-domain (concept -> domain) and broader (concept -> broader concept). Same model as scripts/validate_manifests.py --graph, plus page URLs.",
+  "type": "object",
+  "required": ["version", "nodes", "edges"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "version": { "const": 1 },
+    "nodes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "type", "label", "url"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^(domain|concept|project):[a-z0-9]+(-[a-z0-9]+)*$" },
+          "type": { "enum": ["domain", "concept", "project"] },
+          "label": { "type": "string" },
+          "url": { "type": "string" },
+          "domain": { "type": "string" },
+          "summary": { "type": "string" },
+          "path": { "type": "string" },
+          "languages": { "type": "array", "items": { "type": "string" } },
+          "status": { "enum": ["working", "broken"] },
+          "docs": { "type": ["string", "null"] }
+        }
+      }
+    },
+    "edges": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["source", "target", "type"],
+        "properties": {
+          "source": { "type": "string" },
+          "target": { "type": "string" },
+          "type": { "enum": ["uses", "related", "in-domain", "broader"] }
+        }
+      }
+    }
+  }
+}
