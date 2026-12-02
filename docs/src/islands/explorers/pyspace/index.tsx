@@ -7,17 +7,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import {
   Button,
-  ControlGroup,
   ExplorerFrame,
   Formula,
-  Readout,
-  Readouts,
+  PanelSection,
+  Presets,
   Select,
   Slider,
   Stage,
   Toggle,
+  Transport,
   useAnimationLoop,
-  useReducedMotion,
+  usePlayback,
   useSampler,
   useThemeColors,
   type ExplorerMeta,
@@ -31,8 +31,7 @@ import styles from './pyspace.module.css';
 
 export const meta: ExplorerMeta = {
   title: 'PySpace ray marcher',
-  summary:
-    'Fractals as lists of folds. Pick the Menger sponge, the Mandelbox, the Sierpinski tetrahedron or a folding tree, change how many times the folds repeat, and fly around a distance-estimated surface with soft shadows and ambient occlusion.',
+  summary: 'Fractals as lists of folds: pick a scene, change how often the folds repeat, and orbit a ray-marched surface with soft shadows.',
   aspect: '4 / 3',
 };
 
@@ -49,6 +48,13 @@ const TONES = [
   { value: 2, label: 'ACES' },
 ];
 
+const SCENE_HINTS: Record<string, string> = {
+  menger: 'Fold, sort and scale: eight passes make stage 8.',
+  mandelbox: 'Box fold, sphere fold, then scale by s.',
+  sierpinski: 'Three mirrors towards one vertex, scaled by 2 each pass.',
+  tree: 'Mirrored branches: four children per level.',
+};
+
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 const fmt = (v: number, d = 2) => (Number.isFinite(v) ? v.toFixed(d) : '–');
 
@@ -63,9 +69,15 @@ export default function PySpaceExplorer(_props: ExplorerProps) {
   const [sharpness, setSharpness] = useState(scene.options.shadows > 0 ? scene.options.shadows : 16);
   const [contact, setContact] = useState(0.6);
   const [tone, setTone] = useState(0);
-  const [autoRotate, setAutoRotate] = useState(true);
+  const [hinted, setHinted] = useState(false);
+  // The hint goes at the first gesture, or after a few seconds.
+  useEffect(() => {
+    const id = window.setTimeout(() => setHinted(true), 8000);
+    return () => window.clearTimeout(id);
+  }, []);
+  const playback = usePlayback({ autoplay: true });
+  const autoRotate = playback.playing;
   const [failure, setFailure] = useState<string | null>(null);
-  const reduced = useReducedMotion();
   const theme = useThemeColors({ ink: '--stage-ink' });
 
   const stageRef = useRef<HTMLDivElement | null>(null);
@@ -172,6 +184,11 @@ export default function PySpaceExplorer(_props: ExplorerProps) {
       canvas.height = dims.height;
     }
     const q = QUALITY[cur.quality - 1]!;
+    // The floating transport covers the bottom 4.5 rem of the stage: centre the object in what is left above it
+    // and, on a stage wider than tall, widen the view so that the object fits that height.
+    const strip = Math.min(72, size.current.h * 0.25);
+    const shift = strip / 2 / Math.max(1, size.current.h);
+    const fov = size.current.w >= size.current.h ? (2 * Math.atan(Math.tan(Math.PI / 6) * (size.current.h / Math.max(1, size.current.h - strip))) * 180) / Math.PI : 60;
     const t0 = performance.now();
     gl.draw({
       pose: poseOf(orbit.current),
@@ -189,7 +206,8 @@ export default function PySpaceExplorer(_props: ExplorerProps) {
       tone: cur.tone,
       stepScale: cur.scene.options.stepScale,
       maxDistance: cur.scene.options.maxDistance,
-      fovDegrees: 60,
+      fovDegrees: fov,
+      shift,
     });
     void t0;
     drawnScale.current = renderScale.current;
@@ -205,11 +223,11 @@ export default function PySpaceExplorer(_props: ExplorerProps) {
       if (finished !== null && finished !== undefined) {
         lastMs.current = finished;
       }
-      if (cur.autoRotate && !reduced && !dragging.current) {
+      if (cur.autoRotate && !dragging.current) {
         orbit.current.yaw += 0.35 * dt;
         dirty.current = true;
       }
-      const moving = dragging.current || (cur.autoRotate && !reduced) || now - lastInteract.current < 160;
+      const moving = dragging.current || cur.autoRotate || now - lastInteract.current < 160;
       if (!cur.adaptive) {
         if (renderScale.current !== 1) {
           renderScale.current = 1;
@@ -260,6 +278,7 @@ export default function PySpaceExplorer(_props: ExplorerProps) {
   }, [touch]);
 
   const onPointerDown = (e: ReactPointerEvent<HTMLCanvasElement>) => {
+    setHinted(true);
     e.currentTarget.setPointerCapture(e.pointerId);
     pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     dragging.current = true;
@@ -294,6 +313,7 @@ export default function PySpaceExplorer(_props: ExplorerProps) {
     if (!el) return;
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
+      setHinted(true);
       dolly(Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)));
     };
     el.addEventListener('wheel', onWheel, { passive: false });
@@ -309,7 +329,7 @@ export default function PySpaceExplorer(_props: ExplorerProps) {
       '=': () => dolly(1.15),
       '-': () => dolly(1 / 1.15),
       '0': resetCamera,
-      ' ': () => setAutoRotate((v) => !v),
+      ' ': playback.toggle,
     };
     const run = map[e.key];
     if (run) {
@@ -358,6 +378,7 @@ export default function PySpaceExplorer(_props: ExplorerProps) {
   const preList = listOps(tex.pre);
   const loopList = listOps(tex.loop);
   const postList = tex.post.map((s) => ({ name: s.k === 'box' ? 'Box' : s.k === 'sphere' ? 'Sphere' : 'Tetrahedron', tex: String.raw`d = \mathrm{sd}(p_{xyz}) / p_w` }));
+  const quality3 = QUALITY[quality - 1]!.label;
 
   return (
     <ExplorerFrame
@@ -365,25 +386,27 @@ export default function PySpaceExplorer(_props: ExplorerProps) {
       summary={meta.summary}
       formulas={
         <>
-          <div className={styles.formulaStack}>
-            <p className={styles.formulaCaption}>Sphere tracing</p>
-            <Formula tex={String.raw`t_{k+1} = t_k + \mathrm{DE}(o + t_k d)`} display />
-            <Formula tex={String.raw`\text{hit when } \mathrm{DE} < \varepsilon(t)`} />
-            <Formula tex={String.raw`\varepsilon(t) = \max(\varepsilon_0,\ \mathrm{detail}\cdot w_{\mathrm{px}}(t))`} />
-          </div>
-          <div className={styles.formulaStack}>
-            <p className={styles.formulaCaption}>Folds keep a scale</p>
-            <Formula tex={String.raw`p = (x, y, z, w),\quad w_0 = 1`} display />
-            <Formula tex={String.raw`\mathrm{DE} = \dfrac{\mathrm{sd}(p_{xyz})}{p_w}`} display />
-          </div>
-          <div className={styles.formulaStack}>
-            <p className={styles.formulaCaption}>{scene.name}</p>
-            <Formula tex={scene.tex} display />
-          </div>
+          <Formula tex={String.raw`t_{k+1} = t_k + \mathrm{DE}(o + t_k d)`} />
+          <Formula tex={String.raw`\mathrm{DE} = \dfrac{\mathrm{sd}(p_{xyz})}{p_w}`} />
         </>
       }
       stage={
-        <Stage label={`${scene.name}, ray marched`} aspect="4 / 3" narrowAspect="1 / 1" containerRef={stageRef} snapshotName={`pyspace-${scene.id}`}>
+        <Stage
+          label={`${scene.name}, ray marched`}
+          aspect="4 / 3"
+          narrowAspect="1 / 1"
+          containerRef={stageRef}
+          snapshotName={`pyspace-${scene.id}`}
+          touch="capture"
+          overlay={
+            hinted ? undefined : (
+              <>
+                <span className={styles.hintMouse}>Drag to orbit · scroll to zoom</span>
+                <span className={styles.hintTouch}>Drag to orbit, pinch to zoom. Full screen gives more room.</span>
+              </>
+            )
+          }
+        >
           <canvas
             ref={canvasRef}
             className={styles.canvas}
@@ -405,65 +428,28 @@ export default function PySpaceExplorer(_props: ExplorerProps) {
           )}
         </Stage>
       }
-      legend={
-        <div className={styles.foldList} data-testid="fold-list" role="region" aria-label="Fold sequence of the scene" tabIndex={0}>
-          <p className={styles.foldTitle}>Fold sequence of the scene</p>
-          <ol className={styles.folds}>
-            {preList.map((o, i) => (
-              <li key={`pre${i}`}>
-                <span className={styles.foldName}>{o.name}</span> <Formula tex={o.tex} />
-              </li>
-            ))}
-            <li className={styles.repeat}>
-              Repeat <strong>{passes}</strong> {passes === 1 ? 'time' : 'times'}:
-              <ol>
-                {loopList.map((o, i) => (
-                  <li key={`loop${i}`}>
-                    <span className={styles.foldName}>{o.name}</span> <Formula tex={o.tex} />
-                  </li>
-                ))}
-              </ol>
-            </li>
-            {postList.map((o, i) => (
-              <li key={`post${i}`}>
-                <span className={styles.foldName}>{o.name}</span> <Formula tex={o.tex} />
-              </li>
-            ))}
-          </ol>
-        </div>
-      }
-      readouts={
-        <Readouts label="Live values">
-          <Readout label="Resolution scale" value={info.scale >= 0.995 ? '100 %' : `${Math.round(info.scale * 100)} %`} note={adaptive ? 'drops while the picture moves' : 'adaptive resolution is off'} />
-          <Readout label="Frame time" value={`${info.ms.toFixed(0)} ms`} note={info.full ? `about ${info.full.toFixed(0)} ms at full resolution` : undefined} />
-          <Readout label="Distance estimate at the camera" tex="\mathrm{DE}" value={fmt(info.distance, 3)} note="how far the camera may fly without touching the surface" />
-          <Readout label="Orbit radius" value={fmt(info.orbitDistance, 2)} />
-        </Readouts>
-      }
+      transport={<Transport playing={playback.playing} onPlayPause={playback.toggle} onReset={resetCamera} subject="camera" />}
+      hud={[
+        { label: 'Frame time', value: `${info.ms.toFixed(0)} ms` },
+        { label: 'Resolution scale', value: info.scale >= 0.995 ? '100 %' : `${Math.round(info.scale * 100)} %` },
+        { label: 'Orbit radius', value: fmt(info.orbitDistance, 2) },
+        { label: 'Distance estimate', value: fmt(info.distance, 3) },
+      ]}
       controls={
         <>
-          <ControlGroup title="Scene">
-            <div className={styles.scenes} role="group" aria-label="Scene">
-              {SCENES.map((s) => (
-                <button key={s.id} type="button" className={styles.sceneButton} aria-pressed={sceneId === s.id} onClick={() => setSceneId(s.id)}>
-                  <span className={styles.sceneName}>{s.name}</span>
-                  <span className={styles.sceneNote}>{s.summary}</span>
-                </button>
-              ))}
-            </div>
-            <Slider label={scene.passes.label} tex="n" value={passes} onChange={(v) => setPasses(Math.round(v))} min={1} max={scene.passes.max} step={1} decimals={0} hint="How many times the fold sequence repeats." />
-            {scene.live && <Slider label={scene.live.label} tex={scene.live.tex} value={live} onChange={setLive} min={scene.live.min} max={scene.live.max} step={scene.live.step} decimals={2} hint="Live parameter 0 of the project's scene." />}
-          </ControlGroup>
-          <ControlGroup title="Light and quality">
-            <Select label="Quality" value={quality} options={QUALITY.map((q) => ({ value: q.value, label: q.label }))} onChange={(v) => setQuality(Number(v))} hint="Marching steps, detail threshold and anti-aliasing." />
-            <Toggle label="Adaptive resolution" checked={adaptive} onChange={setAdaptive} hint="Renders fewer pixels while the picture moves, then sharpens." />
+          <Presets label="Scene" items={SCENES.map((s) => ({ id: s.id, label: s.name, hint: SCENE_HINTS[s.id] }))} value={sceneId} onChange={setSceneId} />
+          <PanelSection title="Parameters">
+            <Slider label={scene.passes.label.replace(/ \(.*\)/, '')} tex="n" value={passes} onChange={(v) => setPasses(Math.round(v))} min={1} max={scene.passes.max} step={1} decimals={0} hint="How many times the folds repeat." />
+            {scene.live && <Slider label={scene.live.label} tex={scene.live.tex} value={live} onChange={setLive} min={scene.live.min} max={scene.live.max} step={scene.live.step} decimals={2} hint="Live parameter 0 of the project’s scene." />}
+            <Select label="Quality" value={quality} options={QUALITY.map((q) => ({ value: q.value, label: q.label }))} onChange={(v) => setQuality(Number(v))} hint="Marching steps, detail and anti-aliasing." />
+          </PanelSection>
+          <PanelSection title="Light" defaultOpen={false} summary={`${shadows ? 'Shadows' : 'No shadows'}, AO ${fmt(contact, 2)}`}>
             <Toggle label="Soft shadows" checked={shadows} onChange={setShadows} />
-            <Slider label="Shadow sharpness" value={sharpness} onChange={setSharpness} min={4} max={64} step={1} decimals={0} hint="Penumbra sharpness: larger is crisper (used when soft shadows are on)." />
-            <Slider label="Contact shadows" tex="\mathrm{AO}" value={contact} onChange={setContact} min={0} max={1} step={0.05} decimals={2} hint="Ambient occlusion from five distance samples along the normal; 0 is off." />
+            <Slider label="Shadow sharpness" value={sharpness} onChange={setSharpness} min={4} max={64} step={1} decimals={0} hint="Larger is crisper; used when shadows are on." />
+            <Slider label="Contact shadows" tex="\mathrm{AO}" value={contact} onChange={setContact} min={0} max={1} step={0.05} decimals={2} hint="Ambient occlusion along the normal; 0 is off." />
             <Select label="Tone mapping" value={tone} options={TONES} onChange={(v) => setTone(Number(v))} />
-          </ControlGroup>
-          <ControlGroup title="Camera">
-            <Toggle label="Rotate slowly" checked={autoRotate} onChange={setAutoRotate} />
+          </PanelSection>
+          <PanelSection title="Camera" defaultOpen={false} summary={playback.playing ? 'Rotating' : 'Still'}>
             <div className={styles.viewPad} role="group" aria-label="Orbit and zoom">
               <Button icon="arrow-left" label="Orbit left" onClick={() => rotate(-0.15, 0)} />
               <Button icon="arrow-right" label="Orbit right" onClick={() => rotate(0.15, 0)} />
@@ -473,21 +459,55 @@ export default function PySpaceExplorer(_props: ExplorerProps) {
               <Button icon="zoom-out" label="Move away" onClick={() => dolly(1 / 1.25)} />
               <Button icon="reset" label="Reset the camera" onClick={resetCamera} />
             </div>
-          </ControlGroup>
+          </PanelSection>
+          <PanelSection title="Performance" defaultOpen={false} summary={`${quality3}, ${adaptive ? 'adaptive' : 'full'}`}>
+            <Toggle label="Adaptive resolution" checked={adaptive} onChange={setAdaptive} hint="Fewer pixels while the picture moves." />
+          </PanelSection>
         </>
       }
-      footer={
+      model={
         <>
-          <p>
-            The scene is a list of folds, orbit traps and shapes, evaluated and compiled to GLSL in this page the way PySpace compiles its Python objects. The shader marches each ray by the distance estimate, takes the normal from four samples at the corners of a tetrahedron, finds
-            soft shadows from the narrowest angular gap on the ray to the light, and darkens by <Formula tex={String.raw`e^{-\mathrm{occlusion}\cdot\text{steps}}`} /> and by contact occlusion. The adaptive scale is{' '}
-            <Formula tex={String.raw`\sqrt{t_{\text{target}} / t_{\text{full}}}`} /> in steps of 0.05, never below 0.25.
-          </p>
-          <p>
-            Drag to orbit, scroll or pinch to move closer, double-click to reset. With the picture focused: arrow keys orbit, <kbd>+</kbd> <kbd>-</kbd> zoom, <kbd>0</kbd> reset, <kbd>Space</kbd> rotation on or off, <kbd>F</kbd> fullscreen. The project flies freely with WASD; here the camera orbits the object.
-          </p>
+          <Formula tex={String.raw`\text{hit when } \mathrm{DE} < \varepsilon(t),\quad \varepsilon(t) = \max(\varepsilon_0,\ \mathrm{detail}\cdot w_{\mathrm{px}}(t))`} />
+          <Formula tex={String.raw`p = (x, y, z, w),\quad w_0 = 1`} />
+          <Formula tex={scene.tex} display />
+          <div className={styles.foldList} data-testid="fold-list" role="region" aria-label="Fold sequence of the scene" tabIndex={0}>
+            <p className={styles.foldTitle}>Fold sequence</p>
+            <ol className={styles.folds}>
+              {preList.map((o, i) => (
+                <li key={`pre${i}`}>
+                  <span className={styles.foldName}>{o.name}</span> <Formula tex={o.tex} />
+                </li>
+              ))}
+              <li className={styles.repeat}>
+                Repeat <strong>{passes}</strong> {passes === 1 ? 'time' : 'times'}:
+                <ol>
+                  {loopList.map((o, i) => (
+                    <li key={`loop${i}`}>
+                      <span className={styles.foldName}>{o.name}</span> <Formula tex={o.tex} />
+                    </li>
+                  ))}
+                </ol>
+              </li>
+              {postList.map((o, i) => (
+                <li key={`post${i}`}>
+                  <span className={styles.foldName}>{o.name}</span> <Formula tex={o.tex} />
+                </li>
+              ))}
+            </ol>
+          </div>
         </>
       }
+      about={<p>The scene is a list of folds, orbit traps and shapes, compiled to GLSL in this page as PySpace compiles its Python objects. The shader marches each ray by the distance estimate, with soft shadows and ambient occlusion; the adaptive scale is √(t_target / t_full) in steps of 0.05, never below 0.25. The project flies freely with WASD; here the camera orbits the object.</p>}
+      keys={[
+        { keys: 'Drag', action: 'Orbit' },
+        { keys: ['Scroll', 'Pinch'], action: 'Move closer or away' },
+        { keys: 'Double-click', action: 'Reset the camera' },
+        { keys: ['←', '→', '↑', '↓'], action: 'Orbit (picture focused)' },
+        { keys: ['+', '-'], action: 'Zoom' },
+        { keys: '0', action: 'Reset the camera' },
+        { keys: 'Space', action: 'Rotation on or off' },
+        { keys: 'F', action: 'Full screen' },
+      ]}
     />
   );
 }

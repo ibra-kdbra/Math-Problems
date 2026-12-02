@@ -25,7 +25,8 @@ precision highp int;
 uniform vec2 uRes;
 uniform vec3 uEye;
 uniform mat3 uCam;          // columns: right, up, back
-uniform float uTanHalf;     // tan(fov / 2)
+uniform float uTanHalf;     // tan(fov / 2), across the shorter side of the picture
+uniform float uShift;       // moves the picture up by this fraction of the height (room for the floating transport)
 uniform int uMaxSteps;
 uniform float uDetail;      // hit threshold far away, in pixel footprints
 uniform float uMinDist;
@@ -139,7 +140,7 @@ vec3 tone_map(vec3 c) {
 }
 
 void main() {
-  g_slope = 2.0 * uTanHalf / uRes.y;
+  g_slope = 2.0 * uTanHalf / min(uRes.x, uRes.y);
   vec3 total = vec3(0.0);
   float n = float(uSamples);
   for (int sy = 0; sy < 3; ++sy) {
@@ -147,7 +148,7 @@ void main() {
     for (int sx = 0; sx < 3; ++sx) {
       if (sx >= uSamples) break;
       vec2 frag = gl_FragCoord.xy - 0.5 + (vec2(float(sx), float(sy)) + 0.5) / n;
-      vec2 uv = (frag - 0.5 * uRes) / (0.5 * uRes.y);
+      vec2 uv = (frag - 0.5 * uRes - vec2(0.0, uShift * uRes.y)) / (0.5 * min(uRes.x, uRes.y));
       vec3 rd = normalize(uCam * vec3(uv * uTanHalf, -1.0));
       total += trace(uEye, rd);
     }
@@ -212,9 +213,11 @@ export interface RenderParams {
   stepScale: number;
   maxDistance: number;
   fovDegrees: number;
+  /** Fraction of the height by which the picture moves up (default 0). */
+  shift?: number;
 }
 
-const NAMES = ['uRes', 'uEye', 'uCam', 'uTanHalf', 'uMaxSteps', 'uDetail', 'uMinDist', 'uMaxDist', 'uStepScale', 'uSamples', 'uShadows', 'uContact', 'uContactRadius', 'uOcclusion', 'uFog', 'uTone', 'uLight', 'uIter', 'uLive'] as const;
+const NAMES = ['uRes', 'uEye', 'uCam', 'uTanHalf', 'uMaxSteps', 'uDetail', 'uMinDist', 'uMaxDist', 'uStepScale', 'uSamples', 'uShadows', 'uContact', 'uContactRadius', 'uOcclusion', 'uFog', 'uTone', 'uLight', 'uIter', 'uLive', 'uShift'] as const;
 
 export class PySpaceGL {
   readonly gl: WebGL2RenderingContext;
@@ -270,6 +273,7 @@ export class PySpaceGL {
     gl.uniform3f(u.uLight!, 0.5, 0.8, 0.35);
     gl.uniform1i(u.uIter!, p.iterations);
     gl.uniform1f(u.uLive!, p.live);
+    gl.uniform1f(u.uShift!, p.shift ?? 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     this.fence.begin();
   }

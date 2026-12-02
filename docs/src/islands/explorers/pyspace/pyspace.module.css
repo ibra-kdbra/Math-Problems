@@ -11,10 +11,26 @@
   cursor: grabbing;
 }
 
+/* The hint over the stage: mouse wording on a pointer that hovers, touch wording on a finger. */
+.hintTouch {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  .hintMouse {
+    display: none;
+  }
+
+  .hintTouch {
+    display: inline;
+  }
+}
+
+/* A compile error sits above the floating transport. */
 .error {
   position: absolute;
   inset-inline: var(--space-3);
-  inset-block-end: var(--space-3);
+  inset-block-end: 4.75rem;
   padding: var(--space-2) var(--space-3);
   border: 1px solid var(--domain-8);
   border-radius: var(--radius-md);
@@ -23,55 +39,10 @@
   font-size: var(--text-xs);
 }
 
-.scenes {
-  display: grid;
-  gap: var(--space-2);
-}
-
-.sceneButton {
-  display: grid;
-  justify-items: start;
-  gap: 2px;
-  inline-size: 100%;
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-  color: var(--color-fg);
-  font-family: var(--font-sans);
-  text-align: start;
-  cursor: pointer;
-  transition: border-color var(--duration-fast) var(--ease-out), background-color var(--duration-fast) var(--ease-out);
-}
-
-.sceneButton:hover {
-  border-color: var(--color-accent-border);
-  background: var(--color-accent-soft);
-}
-
-.sceneButton[aria-pressed='true'] {
-  border-color: var(--color-accent);
-  background: var(--color-accent-soft);
-}
-
-.sceneName {
-  font-size: var(--text-sm);
-  font-weight: 650;
-}
-
-.sceneNote {
-  color: var(--color-fg-muted);
-  font-size: var(--text-2xs);
-  line-height: 1.35;
-}
-
+/* The fold sequence in the Model section. */
 .foldList {
   display: grid;
   gap: var(--space-2);
-  padding: var(--space-3);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
   font-size: var(--text-xs);
   overflow-x: auto;
 }
@@ -90,7 +61,6 @@
   padding-inline-start: var(--space-5);
 }
 
-
 .repeat {
   color: var(--color-fg);
 }
@@ -98,7 +68,7 @@
 .foldName {
   font-family: var(--font-mono);
   font-weight: 600;
-  font-size: var(--text-2xs);
+  font-size: var(--text-xs);
 }
 
 .viewPad {
@@ -109,20 +79,6 @@
 
 .viewPad > * {
   inline-size: 100%;
-}
-
-.formulaStack {
-  display: grid;
-  gap: var(--space-2);
-  color: var(--color-fg);
-  font-size: var(--text-sm);
-}
-
-.formulaCaption {
-  margin: 0;
-  color: var(--color-fg-muted);
-  font-size: var(--text-xs);
-  font-weight: 650;
 }
 
 .fallbackSvg {

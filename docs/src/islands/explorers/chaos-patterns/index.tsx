@@ -4,14 +4,15 @@
  * Tinkerbell map), one tab each. Points stream in frame by frame into a pixel buffer; the Burning Ship
  * is refined from coarse blocks to single pixels.
  */
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import {
   Button,
   ButtonRow,
-  ControlGroup,
   ExplorerFrame,
   Formula,
   Legend,
+  PanelSection,
+  Presets,
   Readout,
   Readouts,
   SERIES,
@@ -27,6 +28,7 @@ import {
   useThemeColors,
   type ExplorerMeta,
   type ExplorerProps,
+  type HudItem,
 } from '../../kit';
 import {
   FERN_MAPS,
@@ -45,24 +47,42 @@ import styles from './chaos.module.css';
 
 export const meta: ExplorerMeta = {
   title: 'Chaos patterns',
-  summary:
-    'Four fractals from simple iterated maps, drawn live: the Barnsley fern from four random affine maps, the chaos game for the Sierpinski gasket and its relatives, the Burning Ship and the Tinkerbell strange attractor.',
+  summary: 'Four fractals from simple iterated maps, drawn live: the Barnsley fern, the chaos game, the Burning Ship and the Tinkerbell attractor.',
   aspect: '4 / 3',
 };
 
 type TabId = 'fern' | 'gasket' | 'ship' | 'tinker';
-const TABS: { id: TabId; label: string }[] = [
-  { id: 'fern', label: 'Barnsley fern' },
-  { id: 'gasket', label: 'Sierpinski chaos game' },
-  { id: 'ship', label: 'Burning Ship' },
-  { id: 'tinker', label: 'Tinkerbell map' },
+const PATTERNS: { id: TabId; label: string; name: string; hint: string }[] = [
+  { id: 'fern', label: 'Fern', name: 'Barnsley fern', hint: 'Four random affine maps; no leaf is drawn on purpose.' },
+  { id: 'gasket', label: 'Sierpinski', name: 'Sierpinski chaos game', hint: 'Jump part of the way to a random vertex, again and again.' },
+  { id: 'ship', label: 'Burning Ship', name: 'Burning Ship', hint: 'The Mandelbrot iteration with absolute values.' },
+  { id: 'tinker', label: 'Tinkerbell', name: 'Tinkerbell map', hint: 'A strange attractor: the orbit never repeats.' },
 ];
 
-const PROBABILITY_OPTIONS: { value: ProbabilityRule; label: string }[] = [
-  { value: 'project', label: 'The project’s: 1 %, 85 %, 7 %, 7 %' },
-  { value: 'equal', label: 'Equal: 25 % each' },
-  { value: 'area', label: 'Proportional to the area scaling |det|' },
+const RULES: { id: ProbabilityRule; label: string; hint: string }[] = [
+  { id: 'project', label: 'Project', hint: '1 %, 85 %, 7 %, 7 %: the stem is rare.' },
+  { id: 'equal', label: 'Equal', hint: '25 % each: the small maps are over-drawn.' },
+  { id: 'area', label: 'By area', hint: 'Proportional to the area scaling |det|.' },
 ];
+
+const SHAPES = [
+  { id: 'triangle', label: 'Triangle', n: 3 },
+  { id: 'square', label: 'Square', n: 4 },
+  { id: 'pentagon', label: 'Pentagon', n: 5 },
+  { id: 'hexagon', label: 'Hexagon', n: 6 },
+] as const;
+
+const ABOUT: Record<TabId, ReactNode> = {
+  fern: <p>The fern is the attractor of four affine maps. Each step applies one, chosen at random with the listed probabilities, and marks the point. The tip is the fixed point of f₂ and the base of the stem that of f₁.</p>,
+  gasket: (
+    <p>
+      For three vertices and r = 1/2 every point lies on the Sierpinski triangle after a few steps. For n vertices the copies just touch at r<sub>n</sub> (pentagon 0.618, hexagon 2/3); a smaller r leaves gaps, a larger one overlaps. The
+      program rounds to integer pixels; this page keeps real coordinates.
+    </p>
+  ),
+  ship: <p>The absolute values break the Mandelbrot set’s symmetry about the real axis. The image is drawn upright with the imaginary axis pointing down, as in the program, on the square from −2 to 2. Its 16-colour palette is interpolated by the smooth escape time.</p>,
+  tinker: <p>With the project’s parameters the orbit of (−0.72, −0.64) never repeats and fills a strange attractor. Some parameters send it to infinity, and the values list says so. Colour runs from the first points to the last.</p>,
+};
 
 const THEME = {
   bg: '--stage-bg',
@@ -85,10 +105,10 @@ const fmt = (v: number, d = 3) => (Number.isFinite(v) ? v.toFixed(d) : '–');
 const int = (n: number) => Math.round(n).toLocaleString('en-GB');
 const rgbOf = (c: { r: number; g: number; b: number }): RGB => [c.r, c.g, c.b];
 const lerp = (a: RGB, b: RGB, t: number): RGB => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
-const SHIP_PLACES: { id: string; name: string; view: ShipView }[] = [
-  { id: 'whole', name: 'Whole image', view: SHIP_HOME },
-  { id: 'ship', name: 'The ship, near −1.75 − 0.03i', view: { cx: -1.75, cy: -0.03, half: 0.12 } },
-  { id: 'hull', name: 'Mast and hull', view: { cx: -1.762, cy: -0.028, half: 0.012 } },
+const SHIP_PLACES: { id: string; name: string; hint: string; view: ShipView }[] = [
+  { id: 'whole', name: 'Whole image', hint: 'The square from −2 to 2.', view: SHIP_HOME },
+  { id: 'ship', name: 'The ship', hint: 'Near −1.75 − 0.03i.', view: { cx: -1.75, cy: -0.03, half: 0.12 } },
+  { id: 'hull', name: 'Mast and hull', hint: 'Half-width 0.012, near −1.762 − 0.028i.', view: { cx: -1.762, cy: -0.028, half: 0.012 } },
 ];
 
 export default function ChaosPatternsExplorer(_props: ExplorerProps) {
@@ -109,6 +129,13 @@ export default function ChaosPatternsExplorer(_props: ExplorerProps) {
   // common
   const [rate, setRate] = useState(4000);
   const [nonce, setNonce] = useState(0);
+  const [hinted, setHinted] = useState(false);
+  // The hint is for the first seconds with a pan and zoom pattern; it also goes at the first gesture.
+  useEffect(() => {
+    setHinted(false);
+    const id = window.setTimeout(() => setHinted(true), 7000);
+    return () => window.clearTimeout(id);
+  }, [tab]);
   const playback = usePlayback({ autoplay: true });
   const reduced = useReducedMotion();
   const theme = useThemeColors(THEME);
@@ -278,7 +305,7 @@ export default function ChaosPatternsExplorer(_props: ExplorerProps) {
 
   const ticking = useAnimationLoop(
     () => {
-      if (playback.playing || tab === 'ship') step();
+      if (playback.playing || tab === 'ship') step(playback.speedRef.current);
       if (dirty.current) {
         dirty.current = false;
         paint();
@@ -356,6 +383,7 @@ export default function ChaosPatternsExplorer(_props: ExplorerProps) {
 
   const onPointerDown = (e: ReactPointerEvent<HTMLCanvasElement>) => {
     if (!interactive) return;
+    setHinted(true);
     e.currentTarget.setPointerCapture(e.pointerId);
     pinch.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pinch.current.size === 1) drag.current = { x: e.clientX, y: e.clientY, id: e.pointerId };
@@ -392,6 +420,7 @@ export default function ChaosPatternsExplorer(_props: ExplorerProps) {
     const onWheel = (e: WheelEvent) => {
       if (!interactive) return;
       e.preventDefault();
+      setHinted(true);
       const rect = el.getBoundingClientRect();
       zoomBy(Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0018)), (e.clientX - rect.left) / rect.width, (e.clientY - rect.top) / rect.height);
     };
@@ -457,130 +486,84 @@ export default function ChaosPatternsExplorer(_props: ExplorerProps) {
   const firstIterate = tinkerStep(TINKER_START.x, TINKER_START.y, tinker);
 
   const run = playback.playing;
-  const tabKey = (e: ReactKeyboardEvent<HTMLButtonElement>, index: number) => {
-    const last = TABS.length - 1;
-    const to = e.key === 'ArrowRight' ? (index === last ? 0 : index + 1) : e.key === 'ArrowLeft' ? (index === 0 ? last : index - 1) : e.key === 'Home' ? 0 : e.key === 'End' ? last : -1;
-    if (to < 0) return;
-    e.preventDefault();
-    setTab(TABS[to]!.id);
-    requestAnimationFrame(() => document.getElementById(`chaos-tab-${TABS[to]!.id}`)?.focus());
-  };
+  const shape = SHAPES.find((s) => s.n === n && Math.abs(jump - touchingRatio(s.n)) < 1e-9)?.id ?? null;
+  const shipPlace = SHIP_PLACES.find((p) => Math.abs(p.view.cx - shipView.cx) < p.view.half * 1e-3 && Math.abs(p.view.cy - shipView.cy) < p.view.half * 1e-3 && Math.abs(p.view.half / shipView.half - 1) < 1e-3)?.id ?? null;
+  const isProject = tinker.a === TINKER_DEFAULT.a && tinker.b === TINKER_DEFAULT.b && tinker.c === TINKER_DEFAULT.c && tinker.d === TINKER_DEFAULT.d;
+  const pattern = PATTERNS.find((p) => p.id === tab)!;
 
-  const formulas = (
-    <>
-      {tab === 'fern' && (
-        <>
-          <div className={styles.formulaStack}>
-            <p className={styles.formulaCaption}>Four affine maps</p>
-            <Formula tex={String.raw`\begin{pmatrix}x'\\y'\end{pmatrix} = \begin{pmatrix}a&b\\c&d\end{pmatrix}\begin{pmatrix}x\\y\end{pmatrix} + \begin{pmatrix}e\\f\end{pmatrix}`} display />
-          </div>
-          <div className={styles.formulaStack}>
-            <p className={styles.formulaCaption}>The chaos game</p>
-            <Formula tex={String.raw`p_{k+1} = f_i(p_k),\quad \Pr(i) = p_i,\quad \sum_i p_i = ${fmt(probabilities.reduce((s, v) => s + v, 0), 2)}`} display />
-          </div>
-        </>
-      )}
-      {tab === 'gasket' && (
-        <>
-          <div className={styles.formulaStack}>
-            <p className={styles.formulaCaption}>One step</p>
-            <Formula tex={String.raw`p_{k+1} = p_k + r\,(v_i - p_k),\qquad i \text{ uniform in } \{1,\dots,${n}\}`} display />
-            <Formula tex={String.raw`r = ${fmt(jump)}`} />
-          </div>
-          <div className={styles.formulaStack}>
-            <p className={styles.formulaCaption}>Rule for a gap-free fractal</p>
-            <Formula tex={String.raw`r_n = 1 - \dfrac{1}{2\left(1 + \sum_{k=1}^{\lfloor n/4\rfloor}\cos\frac{2\pi k}{n}\right)} = ${fmt(touching)}\ \ (n = ${n})`} display />
-          </div>
-        </>
-      )}
-      {tab === 'ship' && (
-        <>
-          <div className={styles.formulaStack}>
-            <p className={styles.formulaCaption}>Iteration</p>
-            <Formula tex={String.raw`z_{n+1} = \bigl(|\operatorname{Re} z_n| + i\,|\operatorname{Im} z_n|\bigr)^2 + c,\quad z_0 = 0`} display />
-          </div>
-          <div className={styles.formulaStack}>
-            <p className={styles.formulaCaption}>In real coordinates, and the colour</p>
-            <Formula tex={String.raw`x' = x^2 - y^2 + \operatorname{Re}c,\quad y' = 2|x||y| + \operatorname{Im}c`} display />
-            <Formula tex={String.raw`\nu = n + 1 - \log_2\log_2|z_n|`} />
-          </div>
-        </>
-      )}
-      {tab === 'tinker' && (
-        <>
-          <div className={styles.formulaStack}>
-            <p className={styles.formulaCaption}>The map</p>
-            <Formula tex={String.raw`\begin{aligned}x' &= x^2 - y^2 + a x + b y\\ y' &= 2xy + c x + d y\end{aligned}`} display />
-          </div>
-          <div className={styles.formulaStack}>
-            <p className={styles.formulaCaption}>First step from (−0.72, −0.64)</p>
-            <Formula tex={String.raw`(x_1, y_1) = (${fmt(firstIterate[0], 6)},\ ${fmt(firstIterate[1], 4)})`} display />
-          </div>
-        </>
-      )}
-    </>
-  );
+  const equation = {
+    fern: String.raw`p_{k+1} = f_i(p_k),\quad \Pr(i) = p_i,\quad f_i(x, y) = (ax + by + e,\ cx + dy + f)`,
+    gasket: String.raw`p_{k+1} = p_k + r\,(v_i - p_k),\quad i \text{ uniform in } \{1,\dots,${n}\},\quad r = ${fmt(jump)}`,
+    ship: String.raw`z_{n+1} = \bigl(|\operatorname{Re} z_n| + i\,|\operatorname{Im} z_n|\bigr)^2 + c,\quad z_0 = 0`,
+    tinker: String.raw`x' = x^2 - y^2 + a x + b y,\quad y' = 2xy + c x + d y`,
+  }[tab];
 
-  const speedSlider = (
-    <Slider label="Points per frame" value={rate} onChange={(v) => setRate(Math.round(v))} min={100} max={100000} step={100} log decimals={0} hint="How many points are added every frame." />
-  );
+  const hud: HudItem[] =
+    live?.kind === 'fern' || live?.kind === 'gasket'
+      ? [
+          { label: 'Points plotted', value: int(live.steps) },
+          { label: 'Pixels touched', value: int(live.covered) },
+        ]
+      : live?.kind === 'ship'
+        ? [
+            { label: 'Progress', value: `${Math.round(live.progress * 100)} %` },
+            { label: 'Half-width', value: shipView.half < 1e-3 ? shipView.half.toExponential(2) : fmt(shipView.half, 4) },
+          ]
+        : live?.kind === 'tinker'
+          ? [
+              { label: 'Orbit points', value: int(live.count) },
+              { label: 'Zoom', value: `${fmt(live.zoom, 2)}×` },
+            ]
+          : [];
+
+  const hint =
+    !run && tab !== 'ship'
+      ? 'Paused. Press Play to add points.'
+      : interactive && !hinted
+        ? (
+            <>
+              <span className={styles.hintMouse}>Drag to move · scroll to zoom</span>
+              <span className={styles.hintTouch}>Drag to move, pinch to zoom. Full screen gives more room.</span>
+            </>
+          )
+        : undefined;
 
   return (
     <ExplorerFrame
       title={meta.title}
       summary={meta.summary}
-      formulas={formulas}
+      formulas={<Formula tex={equation} />}
       stage={
-        <div>
-          <div className={styles.tabs} role="tablist" aria-label="Pattern">
-            {TABS.map((t, i) => (
-              <button
-                key={t.id}
-                id={`chaos-tab-${t.id}`}
-                type="button"
-                role="tab"
-                aria-selected={tab === t.id}
-                aria-controls="chaos-panel"
-                tabIndex={tab === t.id ? 0 : -1}
-                className={styles.tab}
-                onClick={() => setTab(t.id)}
-                onKeyDown={(e) => tabKey(e, i)}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
-          <div id="chaos-panel" role="tabpanel" aria-labelledby={`chaos-tab-${tab}`}>
-            <Stage
-              label={`${TABS.find((t) => t.id === tab)!.label}, drawn live`}
-              aspect="4 / 3"
-              narrowAspect="1 / 1"
-              containerRef={stageRef}
-              snapshotName={`chaos-${tab}`}
-              overlay={!run && !ticking && tab !== 'ship' ? 'Paused: press Play to add points.' : undefined}
-            >
-              <canvas
-                ref={canvasRef}
-                className={styles.canvas}
-                data-interactive={interactive || undefined}
-                data-tab={tab}
-                role="img"
-                tabIndex={0}
-                aria-label={
-                  interactive
-                    ? `${TABS.find((t) => t.id === tab)!.label}. Drag to move, scroll or pinch to zoom, arrow keys move, plus and minus zoom, 0 resets.`
-                    : `${TABS.find((t) => t.id === tab)!.label}, points added one by one`
-                }
-                onPointerDown={onPointerDown}
-                onPointerMove={onPointerMove}
-                onPointerUp={onPointerUp}
-                onPointerCancel={onPointerUp}
-                onDoubleClick={resetView}
-                onKeyDown={onKeyDown}
-              />
-            </Stage>
-          </div>
-        </div>
+        <Stage
+          label={`${pattern.name}, drawn live`}
+          aspect="4 / 3"
+          narrowAspect="1 / 1"
+          containerRef={stageRef}
+          snapshotName={`chaos-${tab}`}
+          touch={interactive ? 'capture' : 'scroll'}
+          overlay={hint}
+        >
+          <canvas
+            ref={canvasRef}
+            className={styles.canvas}
+            data-interactive={interactive || undefined}
+            data-inset={tab !== 'ship' ? tab : undefined}
+            data-tab={tab}
+            role="img"
+            tabIndex={0}
+            aria-label={
+              interactive
+                ? `${pattern.name}. Drag to move, scroll or pinch to zoom, arrow keys move, plus and minus zoom, 0 resets.`
+                : `${pattern.name}, points added one by one`
+            }
+            onPointerDown={onPointerDown}
+            onPointerMove={onPointerMove}
+            onPointerUp={onPointerUp}
+            onPointerCancel={onPointerUp}
+            onDoubleClick={resetView}
+            onKeyDown={onKeyDown}
+          />
+        </Stage>
       }
       transport={
         <Transport
@@ -596,6 +579,7 @@ export default function ChaosPatternsExplorer(_props: ExplorerProps) {
           subject="drawing"
         />
       }
+      hud={hud}
       legend={
         tab === 'fern' ? (
           <Legend
@@ -617,153 +601,79 @@ export default function ChaosPatternsExplorer(_props: ExplorerProps) {
           <Legend
             label="Marks"
             items={[
-              { color: 'var(--stage-ink)', shape: 'dot', label: `Vertices v₁ … v${n}; the ringed one is the last target` },
-              { color: 'var(--color-fg-muted)', shape: 'square', label: gasketColour === 'position' ? 'Colour by position, as in the program' : 'Colour by the vertex jumped towards' },
+              { color: 'var(--stage-ink)', shape: 'dot', label: `Vertices v₁ … v${n}; ringed: the last target` },
+              { color: 'var(--color-fg-muted)', shape: 'square', label: gasketColour === 'position' ? 'Colour by position' : 'Colour by last vertex' },
             ]}
           />
         ) : undefined
       }
-      readouts={
-        <Readouts label="Live values">
-          {live?.kind === 'fern' && (
-            <>
-              <Readout label="Points plotted" value={int(live.steps)} />
-              <Readout label="Pixels touched" value={int(live.covered)} />
-              <Readout label="Current point" wide value={`(${fmt(live.x, 4)}, ${fmt(live.y, 4)})`} note={`tip of the fern: fixed point of f₂ = (${fmt(fixedPoint(FERN_MAPS[1]!)[0], 4)}, ${fmt(fixedPoint(FERN_MAPS[1]!)[1], 4)})`} />
-            </>
-          )}
-          {live?.kind === 'gasket' && (
-            <>
-              <Readout label="Points plotted" value={int(live.steps)} />
-              <Readout label="Pixels touched" value={int(live.covered)} />
-              <Readout label="Jump ratio" tex="r" value={fmt(jump)} note={`touching ratio for n = ${n}: ${fmt(touching)}`} />
-              <Readout
-                label="Similarity dimension"
-                value={fmt(dimension, 3)}
-                note={Math.abs(jump - touching) < 0.006 ? 'copies just touch: this is the dimension of the fractal' : jump < touching ? 'copies are separated by gaps: dust-like, the formula applies' : 'copies overlap: the formula overestimates'}
-              />
-            </>
-          )}
-          {live?.kind === 'ship' && (
-            <>
-              <Readout label="Progress" value={`${Math.round(live.progress * 100)} %`} note={live.progress >= 1 ? 'finished' : 'refining from coarse blocks'} />
-              <Readout label="Centre" wide value={`${fmt(shipView.cx, 6)} ${shipView.cy < 0 ? '−' : '+'} ${fmt(Math.abs(shipView.cy), 6)}i`} />
-              <Readout label="Half-width" value={shipView.half < 1e-3 ? shipView.half.toExponential(2) : fmt(shipView.half, 4)} />
-              <Readout label="Iteration limit" value={String(iterations)} />
-            </>
-          )}
-          {live?.kind === 'tinker' && (
-            <>
-              <Readout label="Orbit points" value={int(live.count)} note={live.diverged ? 'the orbit escaped to infinity for these parameters' : `of ${int(capacity)}`} />
-              <Readout label="Bounding box" wide value={`x ∈ [${fmt(live.box.minX, 2)}, ${fmt(live.box.maxX, 2)}], y ∈ [${fmt(live.box.minY, 2)}, ${fmt(live.box.maxY, 2)}]`} />
-              <Readout label="Zoom" value={`${fmt(live.zoom, 2)}×`} />
-            </>
-          )}
-        </Readouts>
-      }
       controls={
         <>
-          {tab === 'fern' && (
-            <>
-              <ControlGroup title="Maps and probabilities">
-                <div className={styles.tableWrap}>
-                  <table className={styles.table}>
-                    <caption className="sr-only">Affine maps of the fern, their probabilities and how often each was used</caption>
-                    <thead>
-                      <tr>
-                        <th scope="col">Map</th>
-                        <th scope="col">a b c d e f</th>
-                        <th scope="col">p</th>
-                        <th scope="col">Used</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {FERN_MAPS.map((m, i) => (
-                        <tr key={m.name}>
-                          <th scope="row" title={m.role}>
-                            {m.name}
-                          </th>
-                          <td className={styles.mono}>
-                            {[m.a, m.b, m.c, m.d, m.e, m.f].map((v) => (v === 0 ? '0' : String(v))).join(' ')}
-                          </td>
-                          <td className={styles.mono}>{(probabilities[i]! * 100).toFixed(1)} %</td>
-                          <td className={styles.mono}>{live?.kind === 'fern' && live.steps > 0 ? `${((live.usage[i]! / live.steps) * 100).toFixed(1)} %` : '–'}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                    <tfoot>
-                      <tr>
-                        <th scope="row">Σ</th>
-                        <td />
-                        <td className={styles.mono} data-testid="probability-sum">
-                          {(probabilities.reduce((s, v) => s + v, 0) * 100).toFixed(1)} %
-                        </td>
-                        <td />
-                      </tr>
-                    </tfoot>
-                  </table>
-                </div>
-                <Select label="Probabilities" value={rule} options={PROBABILITY_OPTIONS} onChange={setRule} hint="The project’s weights draw the stem rarely and the big leaflet most. Equal weights over-draw the small maps." />
-                <Toggle label="Colour by map" checked={byMap} onChange={setByMap} hint="Shows which map produced each point last." />
-              </ControlGroup>
-              <ControlGroup title="Speed">{speedSlider}</ControlGroup>
-            </>
-          )}
-          {tab === 'gasket' && (
-            <>
-              <ControlGroup title="Polygon and jump">
-                <Slider label="Number of vertices" tex="n" value={n} onChange={(v) => { setN(Math.round(v)); setJump(touchingRatio(Math.round(v))); }} min={3} max={8} step={1} decimals={0} hint="Moving it sets the jump ratio to the gap-free value for that n." />
-                <Slider label="Jump ratio" tex="r" value={jump} onChange={setJump} min={0.05} max={0.95} step={0.005} decimals={3} hint="Fraction of the way towards the chosen vertex." />
+          <Presets label="Pattern" items={PATTERNS.map((p) => ({ id: p.id, label: p.label, hint: p.hint }))} value={tab} onChange={setTab} />
+          <PanelSection title="Parameters">
+            {tab === 'fern' && (
+              <>
+                <Presets label="Probabilities" items={RULES} value={rule} onChange={setRule} />
+                <Toggle label="Colour by map" checked={byMap} onChange={setByMap} hint="Shows which map made each point." />
+              </>
+            )}
+            {tab === 'gasket' && (
+              <>
+                <Presets
+                  label="Shape"
+                  items={SHAPES.map((s) => ({ id: s.id, label: s.label, hint: `${s.n} vertices at the gap-free ratio ${fmt(touchingRatio(s.n))}.` }))}
+                  value={shape}
+                  onChange={(id) => {
+                    const s = SHAPES.find((x) => x.id === id)!;
+                    setN(s.n);
+                    setJump(touchingRatio(s.n));
+                  }}
+                />
+                <Slider label="Number of vertices" tex="n" value={n} onChange={(v) => { setN(Math.round(v)); setJump(touchingRatio(Math.round(v))); }} min={3} max={8} step={1} decimals={0} hint="Moving it sets the gap-free ratio." />
+                <Slider label="Jump ratio" tex="r" value={jump} onChange={setJump} min={0.05} max={0.95} step={0.005} decimals={3} hint="Fraction of the way to the vertex." />
                 <ButtonRow>
                   <Button size="sm" onClick={() => setJump(touching)}>
-                    Use the gap-free ratio ({fmt(touching)})
-                  </Button>
-                  <Button size="sm" onClick={() => { setN(3); setJump(0.5); }}>
-                    Sierpinski triangle
+                    Gap-free ratio {fmt(touching)}
                   </Button>
                 </ButtonRow>
-                <Select label="Colour" value={gasketColour} options={[{ value: 'position', label: 'By position (the program’s gradient)' }, { value: 'vertex', label: 'By the last vertex' }]} onChange={setGasketColour} />
-              </ControlGroup>
-              <ControlGroup title="Speed">{speedSlider}</ControlGroup>
-            </>
-          )}
-          {tab === 'ship' && (
-            <>
-              <ControlGroup title="Places">
-                <div className={styles.places} role="group" aria-label="Places">
-                  {SHIP_PLACES.map((p) => (
-                    <button key={p.id} type="button" className={styles.placeButton} onClick={() => { pendingShip.current = p.view; }}>
-                      {p.name}
-                    </button>
-                  ))}
-                </div>
-              </ControlGroup>
-              <ControlGroup title="Iterations">
-                <Slider label="Iteration limit" value={iterations} onChange={(v) => setIterations(Math.round(v))} min={20} max={5000} step={1} log decimals={0} hint="Points that stay inside this many steps are drawn black." />
-              </ControlGroup>
-            </>
-          )}
-          {tab === 'tinker' && (
-            <>
-              <ControlGroup title="Parameters">
+                <Select label="Colour" value={gasketColour} options={[{ value: 'position', label: 'By position (the program)' }, { value: 'vertex', label: 'By the last vertex' }]} onChange={setGasketColour} />
+              </>
+            )}
+            {tab === 'ship' && (
+              <>
+                <Presets
+                  label="Places"
+                  items={SHIP_PLACES.map((p) => ({ id: p.id, label: p.name, hint: p.hint }))}
+                  value={shipPlace}
+                  onChange={(id) => {
+                    pendingShip.current = SHIP_PLACES.find((p) => p.id === id)!.view;
+                  }}
+                />
+                <Slider label="Iteration limit" value={iterations} onChange={(v) => setIterations(Math.round(v))} min={20} max={5000} step={1} log decimals={0} hint="Points that stay inside are black." />
+              </>
+            )}
+            {tab === 'tinker' && (
+              <>
+                <Presets label="Parameter sets" items={[{ id: 'project', label: 'Project values', hint: 'a = 0.9, b = −0.6013, c = 2, d = 0.5.' }]} value={isProject ? 'project' : null} onChange={() => setTinker(TINKER_DEFAULT)} />
                 <Slider label="Parameter a" tex="a" value={tinker.a} onChange={(v) => setTinker((p) => ({ ...p, a: v }))} min={0.5} max={1.2} step={0.001} decimals={3} />
                 <Slider label="Parameter b" tex="b" value={tinker.b} onChange={(v) => setTinker((p) => ({ ...p, b: v }))} min={-1} max={0} step={0.0001} decimals={4} />
                 <Slider label="Parameter c" tex="c" value={tinker.c} onChange={(v) => setTinker((p) => ({ ...p, c: v }))} min={1.2} max={2.6} step={0.001} decimals={3} />
                 <Slider label="Parameter d" tex="d" value={tinker.d} onChange={(v) => setTinker((p) => ({ ...p, d: v }))} min={0.1} max={0.9} step={0.001} decimals={3} />
-                <ButtonRow>
-                  <Button size="sm" onClick={() => setTinker(TINKER_DEFAULT)}>
-                    Project parameters
-                  </Button>
-                </ButtonRow>
-              </ControlGroup>
-              <ControlGroup title="Orbit">
-                <Select label="Number of points" value={capacity} options={[{ value: 20_000, label: '20 000' }, { value: 100_000, label: '100 000 (the project’s)' }, { value: 500_000, label: '500 000' }]} onChange={(v) => setCapacity(Number(v))} />
-                {speedSlider}
-              </ControlGroup>
-            </>
+              </>
+            )}
+          </PanelSection>
+          {tab === 'tinker' && (
+            <PanelSection title="Orbit" defaultOpen={false} summary={`${int(capacity)} points`}>
+              <Select label="Number of points" value={capacity} options={[{ value: 20_000, label: '20 000' }, { value: 100_000, label: '100 000 (the project’s)' }, { value: 500_000, label: '500 000' }]} onChange={(v) => setCapacity(Number(v))} />
+            </PanelSection>
+          )}
+          {tab !== 'ship' && (
+            <PanelSection title="Speed" defaultOpen={false} summary={`${int(rate)} per frame`}>
+              <Slider label="Points per frame" value={rate} onChange={(v) => setRate(Math.round(v))} min={100} max={100000} step={100} log decimals={0} hint="Times the speed in the transport bar." />
+            </PanelSection>
           )}
           {interactive && (
-            <ControlGroup title="View">
+            <PanelSection title="View" defaultOpen={false} summary="Move, zoom">
               <div className={styles.viewPad} role="group" aria-label="Move and zoom">
                 <Button icon="arrow-left" label="Move left" onClick={() => panBy(size.current.w * 0.2, 0)} />
                 <Button icon="arrow-right" label="Move right" onClick={() => panBy(-size.current.w * 0.2, 0)} />
@@ -773,39 +683,132 @@ export default function ChaosPatternsExplorer(_props: ExplorerProps) {
                 <Button icon="zoom-out" label="Zoom out" onClick={() => zoomBy(0.5)} />
                 <Button icon="reset" label="Reset the view" onClick={resetView} />
               </div>
-            </ControlGroup>
+            </PanelSection>
           )}
         </>
       }
-      footer={
+      readouts={
         <>
-          <p>
-            {tab === 'fern' && 'The fern is the attractor of four affine maps. Each step applies one of them, chosen at random with the probabilities in the table, and marks the point: no leaf is ever drawn on purpose. The tip is the fixed point of f₂, the base of the stem is the fixed point of f₁.'}
-            {tab === 'gasket' && (
-              <>
-                For three vertices and r = 1/2 every visited point lies on the Sierpinski triangle after a few steps. For n vertices the copies of the polygon just touch at r<sub>n</sub> given above (pentagon 0.618, hexagon 2/3); with a smaller r there are gaps, with a larger r the copies overlap and the picture fills in.
-                The program rounds to integer pixels; this page keeps real coordinates.
-              </>
-            )}
-            {tab === 'ship' && 'The absolute values break the Mandelbrot set’s symmetry about the real axis. The image is drawn upright with the imaginary axis pointing down, as in the program, on the square from −2 to 2 at first; the program’s 16-colour palette is interpolated by the smooth escape time.'}
-            {tab === 'tinker' && 'With the project’s parameters the orbit of (−0.72, −0.64) never repeats and fills a strange attractor. Some parameter choices send it to infinity; the readout says so. Colour runs from the first points to the last.'}
-          </p>
-          <p>
-            {interactive ? (
-              <>
-                Drag to move, scroll or pinch to zoom, double-click to reset. With the picture focused: arrow keys move, <kbd>+</kbd> <kbd>-</kbd> zoom, <kbd>0</kbd> resets, <kbd>Space</kbd> play or pause, <kbd>F</kbd> fullscreen.
-              </>
-            ) : (
-              <>
-                With the picture focused: <kbd>Space</kbd> plays or pauses, <kbd>F</kbd> fullscreen. Arrow keys move between the tabs when a tab has focus.
-              </>
-            )}
-          </p>
+          {live?.kind === 'fern' && (
+            <>
+              <Readouts label="More values">
+                <Readout label="Current point" value={`(${fmt(live.x, 4)}, ${fmt(live.y, 4)})`} note={`tip of the fern: fixed point of f₂ = (${fmt(fixedPoint(FERN_MAPS[1]!)[0], 4)}, ${fmt(fixedPoint(FERN_MAPS[1]!)[1], 4)})`} />
+              </Readouts>
+              <table className={styles.table} data-testid="fern-usage">
+                <caption className="sr-only">Probability of each map and how often it was used</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Map</th>
+                    <th scope="col">Probability</th>
+                    <th scope="col">Used</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {FERN_MAPS.map((m, i) => (
+                    <tr key={m.name}>
+                      <th scope="row" title={m.role}>
+                        {m.name}
+                      </th>
+                      <td className={styles.mono}>{(probabilities[i]! * 100).toFixed(1)} %</td>
+                      <td className={styles.mono}>{live.steps > 0 ? `${((live.usage[i]! / live.steps) * 100).toFixed(1)} %` : '–'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+                <tfoot>
+                  <tr>
+                    <th scope="row">Σ</th>
+                    <td className={styles.mono} data-testid="probability-sum">
+                      {(probabilities.reduce((s, v) => s + v, 0) * 100).toFixed(1)} %
+                    </td>
+                    <td />
+                  </tr>
+                </tfoot>
+              </table>
+            </>
+          )}
+          {live?.kind === 'gasket' && (
+            <Readouts label="More values">
+              <Readout label="Jump ratio" tex="r" value={fmt(jump)} note={`gap-free for n = ${n}: ${fmt(touching)}`} />
+              <Readout
+                label="Similarity dimension"
+                value={fmt(dimension, 3)}
+                note={Math.abs(jump - touching) < 0.006 ? 'copies just touch: the fractal’s dimension' : jump < touching ? 'copies are separated by gaps: dust-like' : 'copies overlap: the formula overestimates'}
+              />
+            </Readouts>
+          )}
+          {live?.kind === 'ship' && (
+            <Readouts label="More values">
+              <Readout label="Centre" value={`${fmt(shipView.cx, 6)} ${shipView.cy < 0 ? '−' : '+'} ${fmt(Math.abs(shipView.cy), 6)}i`} />
+              <Readout label="Iteration limit" value={String(iterations)} />
+            </Readouts>
+          )}
+          {live?.kind === 'tinker' && (
+            <Readouts label="More values">
+              <Readout label="Orbit" value={live.diverged ? 'escaped to infinity' : 'bounded'} note={live.diverged ? 'for these parameters' : `${int(live.count)} of ${int(capacity)} points`} />
+              <Readout label="Bounding box" value={`x ∈ [${fmt(live.box.minX, 2)}, ${fmt(live.box.maxX, 2)}]`} note={`y ∈ [${fmt(live.box.minY, 2)}, ${fmt(live.box.maxY, 2)}]`} />
+            </Readouts>
+          )}
         </>
+      }
+      model={
+        <>
+          {tab === 'fern' && (
+            <>
+              <Formula tex={String.raw`\begin{pmatrix}x'\\y'\end{pmatrix} = \begin{pmatrix}a&b\\c&d\end{pmatrix}\begin{pmatrix}x\\y\end{pmatrix} + \begin{pmatrix}e\\f\end{pmatrix}`} display />
+              <Formula tex={String.raw`\textstyle\sum_i p_i = ${fmt(probabilities.reduce((s, v) => s + v, 0), 2)}`} />
+              <table className={styles.table}>
+                <caption className="sr-only">Coefficients of the four affine maps</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Map</th>
+                    <th scope="col">a b c d e f</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {FERN_MAPS.map((m) => (
+                    <tr key={m.name}>
+                      <th scope="row" title={m.role}>
+                        {m.name}
+                      </th>
+                      <td className={styles.mono}>{[m.a, m.b, m.c, m.d, m.e, m.f].map((v) => (v === 0 ? '0' : String(v))).join(' ')}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </>
+          )}
+          {tab === 'gasket' && <Formula tex={String.raw`r_n = 1 - \dfrac{1}{2\left(1 + \sum_{k=1}^{\lfloor n/4\rfloor}\cos\frac{2\pi k}{n}\right)} = ${fmt(touching)}\ \ (n = ${n})`} display />}
+          {tab === 'ship' && (
+            <>
+              <Formula tex={String.raw`x' = x^2 - y^2 + \operatorname{Re}c,\quad y' = 2|x||y| + \operatorname{Im}c`} />
+              <Formula tex={String.raw`\nu = n + 1 - \log_2\log_2|z_n|`} />
+            </>
+          )}
+          {tab === 'tinker' && <Formula tex={String.raw`(x_1, y_1) = (${fmt(firstIterate[0], 6)},\ ${fmt(firstIterate[1], 4)})\ \text{ from } (-0.72, -0.64)`} />}
+        </>
+      }
+      about={ABOUT[tab]}
+      keys={
+        interactive
+          ? [
+              { keys: 'Drag', action: 'Move' },
+              { keys: ['Scroll', 'Pinch'], action: 'Zoom' },
+              { keys: 'Double-click', action: 'Reset the view' },
+              { keys: ['←', '→', '↑', '↓'], action: 'Move (picture focused)' },
+              { keys: ['+', '-'], action: 'Zoom' },
+              { keys: '0', action: 'Reset the view' },
+              { keys: 'Space', action: 'Play or pause' },
+              { keys: 'F', action: 'Full screen' },
+            ]
+          : [
+              { keys: 'Space', action: 'Play or pause (picture focused)' },
+              { keys: 'F', action: 'Full screen' },
+            ]
       }
     />
   );
 }
+
 
 /** Static picture shown before the explorer loads: the fern from a fixed run of the chaos game. */
 export function Fallback() {

@@ -9,10 +9,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Button,
   ButtonRow,
-  ControlGroup,
   ExplorerFrame,
   Formula,
   Legend,
+  PanelSection,
+  Presets,
   Readout,
   Readouts,
   Select,
@@ -31,8 +32,7 @@ import styles from './buddhabrot.module.css';
 
 export const meta: ExplorerMeta = {
   title: 'Buddhabrot explorer',
-  summary:
-    'Draw the orbits, not the escape times: every starting point that escapes inside an iteration band adds a hit to each pixel its orbit crosses. Watch the figure emerge as samples accumulate, and choose the bands that become red, green and blue.',
+  summary: 'Draw the orbits, not the escape times: the figure emerges as samples accumulate, with bands that become red, green and blue.',
   aspect: '1 / 1',
 };
 
@@ -50,10 +50,10 @@ interface Preset {
 }
 
 const PRESETS: Preset[] = [
-  { id: 'nebula', name: 'Nebula (three bands)', note: 'z² + c with orbits that escape after 4 to 2000, 200 and 20 iterations in red, green and blue.', formula: 'mandelbrot', mode: 'rgb', min: 4, red: 2000, green: 200, blue: 20, samples: 3_000_000 },
-  { id: 'grey', name: 'Greyscale, as the project', note: 'One band, equalised: white where no orbit passes, black where most do. Orbits that escape after 20 to 2000 iterations.', formula: 'mandelbrot', mode: 'grey', min: 20, red: 2000, green: 200, blue: 20, samples: 3_000_000 },
-  { id: 'chesnut', name: 'Chesnut map', note: 'The project’s default map z² + z + c, a softer figure with a dark heart.', formula: 'chesnut', mode: 'grey', min: 20, red: 1000, green: 200, blue: 20, samples: 3_000_000 },
-  { id: 'rabbit', name: 'Rabbit map', note: 'z³ + 2z² + c, three-lobed and denser.', formula: 'rabbit', mode: 'grey', min: 20, red: 1000, green: 200, blue: 20, samples: 3_000_000 },
+  { id: 'nebula', name: 'Nebula', note: 'Three bands: orbits escaping within 2000, 200 and 20 steps.', formula: 'mandelbrot', mode: 'rgb', min: 4, red: 2000, green: 200, blue: 20, samples: 3_000_000 },
+  { id: 'grey', name: 'Greyscale', note: 'One band, as the project: orbits escaping in 20 to 2000 steps.', formula: 'mandelbrot', mode: 'grey', min: 20, red: 2000, green: 200, blue: 20, samples: 3_000_000 },
+  { id: 'chesnut', name: 'Chesnut map', note: 'The project’s default map z² + z + c: softer, dark heart.', formula: 'chesnut', mode: 'grey', min: 20, red: 1000, green: 200, blue: 20, samples: 3_000_000 },
+  { id: 'rabbit', name: 'Rabbit map', note: 'z³ + 2z² + c: three-lobed and denser.', formula: 'rabbit', mode: 'grey', min: 20, red: 1000, green: 200, blue: 20, samples: 3_000_000 },
 ];
 
 const DIMS = [
@@ -62,16 +62,16 @@ const DIMS = [
   { value: 512, label: '512 × 512' },
 ];
 const MODES = [
-  { value: 'rgb', label: 'Three bands as RGB (nebula)' },
-  { value: 'grey', label: 'One band, greyscale (project)' },
+  { value: 'rgb', label: 'Three bands as RGB' },
+  { value: 'grey', label: 'One band, greyscale' },
 ] as const;
 const SAMPLINGS = [
   { value: 'hints', label: 'Near hints (project)' },
   { value: 'uniform', label: 'Uniform over the view' },
 ] as const;
 const TONES = [
-  { value: 'equalise', label: 'Histogram equalisation (project)' },
-  { value: 'sqrt', label: 'Square root of the hit count' },
+  { value: 'equalise', label: 'Histogram equalisation' },
+  { value: 'sqrt', label: 'Square root of hits' },
 ] as const;
 
 const HINT_DIM = 192;
@@ -213,109 +213,84 @@ export default function BuddhabrotExplorer(_props: ExplorerProps) {
 
   const percent = progress.target > 0 ? Math.min(100, (progress.tried / progress.target) * 100) : 0;
   const accept = progress.tried > 0 ? progress.accepted / progress.tried : 0;
-  const phase = progress.stage === 'hints' ? `Finding hints (${fmtInt(progress.hints)} so far)` : progress.stage === 'sampling' ? (playback.playing ? 'Sampling' : 'Paused') : progress.stage === 'done' ? 'Finished' : 'Starting';
+  const phase = progress.stage === 'hints' ? 'Finding hints' : progress.stage === 'sampling' ? (playback.playing ? 'Sampling' : 'Paused') : progress.stage === 'done' ? 'Finished' : 'Starting';
   const remaining = progress.rate > 0 && progress.stage === 'sampling' ? Math.max(0, (progress.target - progress.tried) / progress.rate) : 0;
 
-  const bandText = mode === 'rgb' ? String.raw`\text{R: } ${min} < n < ${red},\ \ \text{G: } ${min} < n < ${green},\ \ \text{B: } ${min} < n < ${blue}` : String.raw`${min} < n < ${red}`;
 
   return (
     <ExplorerFrame
       title={meta.title}
       summary={meta.summary}
-      formulas={
-        <>
-          <div className={styles.formulaStack}>
-            <p className={styles.formulaCaption}>Orbits</p>
-            <Formula tex={String.raw`z_0 = 0,\qquad z_{k+1} = ${FORMULA_TEX[formula]}\ \ (z_k \to f(z_k) + c)`} display />
-            <Formula tex={String.raw`\text{escape: } |z_k| > ${VIEW.threshold},\qquad n = \text{index of the first escaping step}`} />
-          </div>
-          <div className={styles.formulaStack}>
-            <p className={styles.formulaCaption}>What is drawn</p>
-            <Formula tex={String.raw`\text{an orbit is drawn when } ${bandText}`} />
-            <Formula tex={String.raw`\text{grey} = 255 - \#\{\text{breakpoints} < \text{hits}\}`} />
-          </div>
-        </>
-      }
       stage={
         <Stage label="Buddhabrot orbit density, accumulating as samples arrive" aspect="1 / 1" narrowAspect="1 / 1" containerRef={stageRef} snapshotName="buddhabrot" overlay={progress.stage === 'hints' ? 'Finding hints…' : undefined}>
-          <canvas ref={canvasRef} className={styles.canvas} width={dim} height={dim} role="img" aria-label="Buddhabrot: the density of orbits of points that escape, equalised by hits" data-stage={progress.stage} />
+          <div className={styles.frame}>
+            <canvas
+              ref={canvasRef}
+              className={styles.canvas}
+              width={dim}
+              height={dim}
+              role="img"
+              tabIndex={0}
+              aria-label="Buddhabrot: the density of orbits of points that escape, equalised by hits"
+              data-stage={progress.stage}
+              onKeyDown={(e) => {
+                if (e.key === ' ') {
+                  e.preventDefault();
+                  play();
+                }
+              }}
+            />
+          </div>
         </Stage>
       }
-      transport={
-        <Transport
-          playing={playback.playing}
-          onPlayPause={play}
-          onReset={() => setSeed((s) => s + 1)}
-          subject="sampling"
-        />
-      }
+      transport={<Transport playing={playback.playing} onPlayPause={play} onReset={() => setSeed((s) => s + 1)} subject="sampling" />}
+      hud={[
+        { label: 'State', value: phase },
+        { label: 'Samples tried', value: fmtInt(progress.tried) },
+        { label: 'Orbits drawn', value: fmtInt(progress.accepted) },
+      ]}
+      formulas={<Formula tex={String.raw`z_0 = 0,\qquad z_{k+1} = ${FORMULA_TEX[formula]}\quad(c = \text{starting point})`} />}
       legend={
         mode === 'rgb' ? (
           <Legend
             label="Colour bands"
             items={[
-              { color: 'var(--domain-8)', shape: 'square', label: `Red: escape after ${min} to ${red} iterations` },
-              { color: 'var(--domain-6)', shape: 'square', label: `Green: ${min} to ${green}` },
-              { color: 'var(--domain-1)', shape: 'square', label: `Blue: ${min} to ${blue}` },
+              { color: 'var(--domain-8)', shape: 'square', label: `Red: n up to ${red}` },
+              { color: 'var(--domain-6)', shape: 'square', label: `Green: up to ${green}` },
+              { color: 'var(--domain-1)', shape: 'square', label: `Blue: up to ${blue}` },
             ]}
           />
         ) : (
           <Legend label="Grey levels" items={[{ color: 'var(--stage-ink)', shape: 'square', label: 'Black: most orbit hits' }, { color: 'var(--color-border-strong)', shape: 'square', label: 'White: no orbit passes' }]} />
         )
       }
-      readouts={
-        <>
-          <div className={styles.progress}>
-            <div className={styles.progressHead}>
-              <span>{phase}</span>
-              <span>
-                {fmtShort(progress.tried)} of {fmtShort(progress.target)} samples
-              </span>
-            </div>
-            <div className={styles.progressTrack} role="progressbar" aria-label="Samples taken" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(percent)} aria-valuetext={`${fmtInt(progress.tried)} of ${fmtInt(progress.target)} samples`}>
-              <div className={styles.progressFill} style={{ inlineSize: `${percent.toFixed(1)}%` }} />
-            </div>
-          </div>
-          <Readouts label="Live values">
-            <Readout label="Samples tried" tex="N" value={fmtInt(progress.tried)} note={`of ${fmtInt(progress.target)}`} />
-            <Readout label="Orbits drawn" value={fmtInt(progress.accepted)} note={`${(accept * 100).toFixed(1)} % of the samples escaped inside a band`} />
-            <Readout label="Orbit points recorded" value={fmtShort(progress.hits)} note="pixel hits added to the image" />
-            <Readout label="Most visited pixel" value={fmtInt(progress.maxHit)} note="hits in the busiest channel" />
-            <Readout label="Hints" value={sampling === 'hints' ? fmtInt(progress.hints) : 'not used'} note={sampling === 'hints' ? `found on a ${HINT_DIM} × ${HINT_DIM} grid` : 'starting points are uniform'} />
-            <Readout label="Speed" value={progress.rate > 0 ? `${fmtShort(progress.rate)} / s` : '–'} note={remaining > 1 ? `about ${Math.round(remaining)} s to go` : `${(progress.elapsedMs / 1000).toFixed(1)} s so far`} />
-          </Readouts>
-        </>
-      }
       controls={
         <>
-          <ControlGroup title="Presets">
-            <div className={styles.presets} role="group" aria-label="Presets">
-              {PRESETS.map((p) => (
-                <button key={p.id} type="button" className={styles.presetButton} aria-pressed={preset === p.id} onClick={() => applyPreset(p)}>
-                  <span className={styles.presetName}>{p.name}</span>
-                  <span className={styles.presetNote}>{p.note}</span>
-                </button>
-              ))}
-            </div>
-          </ControlGroup>
-          <ControlGroup title="Samples">
-            <Slider label="Samples" tex="N" value={samples} onChange={(v) => setSamples(Math.round(v))} min={20_000} max={50_000_000} step={1000} log decimals={0} hint="Starting points to try. Raising it while running keeps what is already drawn." />
-            <Select label="Sampling" value={sampling} options={SAMPLINGS} onChange={(v) => { touched(); setSampling(v); }} hint="Hints are starting points that escape slowly; sampling near them wastes few samples." />
-            <Slider label="Fuzz around a hint" value={fuzz} onChange={(v) => { touched(); setFuzz(v); }} min={0.01} max={2} step={0.01} unit="cells" decimals={2} disabled={sampling !== 'hints'} hint="Random offset added to a hint, in cells of the hint grid." />
-          </ControlGroup>
-          <ControlGroup title="Map and bands">
-            <Select label="Map" value={formula} options={FORMULAS.map((f) => ({ value: f, label: f === 'chesnut' ? 'chesnut: z² + z + c' : f === 'mandelbrot' ? 'mandelbrot: z² + c' : 'rabbit: z³ + 2z² + c' }))} onChange={(v) => { touched(); setFormula(v); }} />
+          <Presets
+            items={PRESETS.map((p) => ({ id: p.id, label: p.name, hint: p.note }))}
+            value={preset}
+            onChange={(id) => applyPreset(PRESETS.find((p) => p.id === id)!)}
+          />
+          <PanelSection title="Parameters">
+            <Slider label="Samples" tex="N" value={samples} onChange={(v) => setSamples(Math.round(v))} min={20_000} max={50_000_000} step={1000} log decimals={0} hint="Raising it while running keeps what is drawn." />
             <Select label="Colouring" value={mode} options={MODES} onChange={(v) => { touched(); setMode(v); }} />
-            <Slider label="Minimum iterations" tex="n_{\min}" value={min} onChange={(v) => { touched(); setMin(Math.round(v)); }} min={1} max={500} step={1} log decimals={0} hint="Orbits that escape sooner than this are not drawn (the project uses 10 000)." />
-            <Slider label={mode === 'rgb' ? 'Red band: maximum iterations' : 'Maximum iterations'} tex="n_R" value={red} onChange={(v) => { touched(); setRed(Math.round(v)); }} min={10} max={5000} step={1} log decimals={0} />
+            <Slider label={mode === 'rgb' ? 'Red band max' : 'Max iterations'} tex="n_R" value={red} onChange={(v) => { touched(); setRed(Math.round(v)); }} min={10} max={5000} step={1} log decimals={0} />
             {mode === 'rgb' && (
               <>
-                <Slider label="Green band: maximum iterations" tex="n_G" value={green} onChange={(v) => { touched(); setGreen(Math.round(v)); }} min={10} max={5000} step={1} log decimals={0} />
-                <Slider label="Blue band: maximum iterations" tex="n_B" value={blue} onChange={(v) => { touched(); setBlue(Math.round(v)); }} min={10} max={5000} step={1} log decimals={0} />
+                <Slider label="Green band max" tex="n_G" value={green} onChange={(v) => { touched(); setGreen(Math.round(v)); }} min={10} max={5000} step={1} log decimals={0} />
+                <Slider label="Blue band max" tex="n_B" value={blue} onChange={(v) => { touched(); setBlue(Math.round(v)); }} min={10} max={5000} step={1} log decimals={0} />
               </>
             )}
-          </ControlGroup>
-          <ControlGroup title="Image">
+          </PanelSection>
+          <PanelSection title="Orbits" defaultOpen={false} summary={`${formula}, n > ${min}`}>
+            <Select label="Map" value={formula} options={FORMULAS.map((f) => ({ value: f, label: f === 'chesnut' ? 'chesnut: z² + z + c' : f === 'mandelbrot' ? 'mandelbrot: z² + c' : 'rabbit: z³ + 2z² + c' }))} onChange={(v) => { touched(); setFormula(v); }} />
+            <Slider label="Minimum iterations" tex="n_{\min}" value={min} onChange={(v) => { touched(); setMin(Math.round(v)); }} min={1} max={500} step={1} log decimals={0} hint="Orbits that escape sooner are not drawn." />
+          </PanelSection>
+          <PanelSection title="Sampling" defaultOpen={false} summary={sampling === 'hints' ? `Hints, fuzz ${fuzz.toFixed(2)}` : 'Uniform'}>
+            <Select label="Sampling" value={sampling} options={SAMPLINGS} onChange={(v) => { touched(); setSampling(v); }} hint="Hints start near slowly escaping points." />
+            <Slider label="Fuzz around a hint" value={fuzz} onChange={(v) => { touched(); setFuzz(v); }} min={0.01} max={2} step={0.01} unit="cells" decimals={2} disabled={sampling !== 'hints'} />
+          </PanelSection>
+          <PanelSection title="Image" defaultOpen={false} summary={`${dim}², ${tone === 'equalise' ? 'equalised' : 'square root'}`}>
             <Select label="Resolution" value={dim} options={DIMS} onChange={(v) => setDim(Number(v))} hint="Changing it restarts the render." />
             <Select label="Tone" value={tone} options={TONES} onChange={setTone} />
             <ButtonRow>
@@ -323,16 +298,45 @@ export default function BuddhabrotExplorer(_props: ExplorerProps) {
                 Restart with a new seed
               </Button>
             </ButtonRow>
-          </ControlGroup>
+          </PanelSection>
         </>
       }
-      footer={
-        <p>
-          The same algorithm as the C++ program: pick a hint, add a random fuzz, iterate; if the point escapes after more than the minimum and fewer than the maximum iterations, iterate it again and add one hit to every
-          pixel the orbit visits. The picture has the imaginary axis along x and the real axis down the page, as in the program. The hint pass runs on a coarser grid than the program&rsquo;s 1024 × 1024 and the iteration
-          limits are scaled down so that a picture appears in seconds; the program&rsquo;s defaults (10 000 to 100 000 iterations) take minutes on many cores. Each colour channel is equalised separately.
-        </p>
+      readouts={
+        <>
+          <div className={styles.progress}>
+            <p className={styles.progressHead}>
+              <span>Samples</span>
+              <span>
+                {fmtShort(progress.tried)} of {fmtShort(progress.target)}
+              </span>
+            </p>
+            <div className={styles.progressTrack} role="progressbar" aria-label="Samples taken" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(percent)} aria-valuetext={`${fmtInt(progress.tried)} of ${fmtInt(progress.target)} samples`}>
+              <div className={styles.progressFill} style={{ inlineSize: `${percent.toFixed(1)}%` }} />
+            </div>
+          </div>
+          <Readouts label="More values">
+            <Readout label="Accepted" value={`${(accept * 100).toFixed(1)} %`} note="of samples escaped inside a band" />
+            <Readout label="Orbit points" value={fmtShort(progress.hits)} note="pixel hits added to the image" />
+            <Readout label="Most visited pixel" value={fmtInt(progress.maxHit)} note="hits in the busiest channel" />
+            <Readout label="Hints" value={sampling === 'hints' ? fmtInt(progress.hints) : 'not used'} note={sampling === 'hints' ? `found on a ${HINT_DIM} × ${HINT_DIM} grid` : undefined} />
+            <Readout label="Speed" value={progress.rate > 0 ? `${fmtShort(progress.rate)} / s` : '–'} note={remaining > 1 ? `about ${Math.round(remaining)} s to go` : `${(progress.elapsedMs / 1000).toFixed(1)} s so far`} />
+          </Readouts>
+        </>
       }
+      model={
+        <div className={styles.model}>
+          <Formula tex={String.raw`n = \min\{k : |z_k| > ${VIEW.threshold}\}`} display />
+          {bands.map((b, i) => (
+            <Formula key={i} tex={`${mode === 'rgb' ? ['\\text{R}', '\\text{G}', '\\text{B}'][i] + ':\\ ' : ''}${b.min} < n < ${b.max}`} display />
+          ))}
+          <Formula tex={String.raw`\text{grey} = 255 - \#\{\text{breakpoints} < \text{hits}\}`} display />
+        </div>
+      }
+      about={<p>The C++ program’s algorithm: pick a hint, add random fuzz, iterate; if the point escapes inside the band, add one hit to every pixel its orbit visits. The hint grid and iteration limits are scaled down so a picture appears in seconds, and each colour channel is equalised on its own. The imaginary axis runs along x and the real axis down the page, as in the program.</p>}
+      keys={[
+        { keys: 'Space', action: 'Play or pause (picture focused)' },
+        { keys: 'F', action: 'Full screen' },
+      ]}
     />
   );
 }

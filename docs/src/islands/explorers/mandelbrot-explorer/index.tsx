@@ -3,19 +3,18 @@
  * (escape counts, smooth counts, the random and preset palettes of palette.py) on the GPU, with the
  * orbit of a clicked point and the Julia set of the point under the pointer.
  */
-import { useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { Button, ButtonRow, ControlGroup, ExplorerFrame, Formula, Select, Slider, Toggle, useSampler, type ExplorerMeta, type ExplorerProps } from '../../kit';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { Button, ButtonRow, ExplorerFrame, Formula, PanelSection, Presets, Select, Slider, Toggle, useSampler, type ExplorerMeta, type ExplorerProps } from '../../kit';
 import { MODE } from '../_mandelbrot/MandelGL';
 import { MandelFallback } from '../_mandelbrot/MandelFallback';
 import { MandelViewer, type DragMode, type HistoryState, type MandelController } from '../_mandelbrot/MandelViewer';
-import { DepthGauge, NavPad, PLACES, Places, ViewReadouts, type Place } from '../_mandelbrot/parts';
+import { DepthGauge, NavPad, PLACES, PLACE_ITEMS, ViewReadouts, atPlace, viewHud, type Place } from '../_mandelbrot/parts';
 import { HOME, PRESET_NAMES, paletteColour, presetPalette, randomPalette } from '../_mandelbrot/mandelbrot';
 import styles from '../_mandelbrot/mandel.module.css';
 
 export const meta: ExplorerMeta = {
   title: 'Mandelbrot set explorer',
-  summary:
-    'Zoom into the Mandelbrot set with smooth escape-time colouring and the explorer’s random and preset palettes. Click a point to draw its orbit; the Julia set of the point under the pointer appears in the corner.',
+  summary: 'Zoom into the Mandelbrot set with smooth escape-time colours. Click a point to draw its orbit; the corner shows its Julia set.',
   aspect: '4 / 3',
 };
 
@@ -25,6 +24,7 @@ const DRAG_OPTIONS: { value: DragMode; label: string }[] = [
   { value: 'pan', label: 'Move the view' },
   { value: 'box', label: 'Zoom to a box' },
 ];
+const cap = (s: string) => s[0]!.toUpperCase() + s.slice(1);
 
 function gradientCss(palette: Uint8Array): string {
   const stops: string[] = [];
@@ -46,6 +46,7 @@ export default function MandelbrotExplorer(_props: ExplorerProps) {
   const [julia, setJulia] = useState(true);
   const [history, setHistory] = useState<HistoryState>({ canBack: false, canForward: false, index: 0, length: 1 });
   const [place, setPlace] = useState<string | null>('seahorse');
+  const pickedAt = useRef(0);
 
   const palette = useMemo(() => (paletteName === 'random' ? randomPalette(seed) : presetPalette(paletteName)), [paletteName, seed]);
   const info = useSampler(() => handle.current?.info() ?? null, { hz: 8 });
@@ -53,9 +54,16 @@ export default function MandelbrotExplorer(_props: ExplorerProps) {
 
   const pick = (p: Place) => {
     setPlace(p.id);
+    pickedAt.current = performance.now();
     setLimit(p.iterations);
     handle.current?.goTo(p.view, true);
   };
+
+  // The chip of a place stays pressed until the visitor moves away from it.
+  const placeView = PLACES.find((p) => p.id === place)?.view;
+  useEffect(() => {
+    if (placeView && info && !info.animating && performance.now() - pickedAt.current > 1500 && !atPlace(info, placeView)) setPlace(null);
+  }, [info, placeView]);
 
   const onKey = (e: KeyboardEvent<HTMLCanvasElement>): boolean => {
     if (e.ctrlKey || e.metaKey || e.altKey) return false;
@@ -81,8 +89,9 @@ export default function MandelbrotExplorer(_props: ExplorerProps) {
     }
   };
 
-  const equations = String.raw`\begin{aligned} z_0 &= 0, \qquad z_{n+1} = z_n^{2} + c \\ x' &= x^2 - y^2 + \operatorname{Re}c \\ y' &= 2xy + \operatorname{Im}c \end{aligned}`;
+  const equation = String.raw`z_0 = 0,\qquad z_{n+1} = z_n^{2} + c`;
   const derived = [
+    String.raw`x' = x^2 - y^2 + \operatorname{Re}c,\qquad y' = 2xy + \operatorname{Im}c`,
     String.raw`n(c) = \min\{\,n : |z_n| > 2\,\}`,
     String.raw`\nu = n - \log_2 \ln |z_n|\quad(\text{kept going to } |z_n| > 256)`,
     String.raw`\text{cardioid: } q\,(q + x - \tfrac14) \le \tfrac14 y^2,\ \ q=(x-\tfrac14)^2+y^2`,
@@ -90,29 +99,15 @@ export default function MandelbrotExplorer(_props: ExplorerProps) {
   const o = info?.orbitSample;
   const live = o
     ? o.inside
-      ? String.raw`\text{clicked } c:\ |z_n| \le 2\ \text{for all } n \le ${limit}\ \Rightarrow\ c \in M`
-      : String.raw`\text{clicked } c:\ n = ${o.count},\ \ \nu = ${o.nu.toFixed(3)}`
-    : String.raw`\text{click a point to see its escape count}`;
+      ? String.raw`|z_n| \le 2\ \text{for all } n \le ${limit}\ \Rightarrow\ c \in M`
+      : String.raw`n = ${o.count},\ \ \nu = ${o.nu.toFixed(3)}`
+    : null;
+  const paletteLabel = paletteName === 'random' ? `random, seed ${seed}` : paletteName;
 
   return (
     <ExplorerFrame
       title={meta.title}
       summary={meta.summary}
-      formulas={
-        <>
-          <div className={styles.formulaStack}>
-            <p className={styles.formulaCaption}>Iteration and colouring</p>
-            <Formula tex={equations} display />
-            {derived.map((t) => (
-              <Formula key={t} tex={t} />
-            ))}
-          </div>
-          <div className={styles.formulaStack}>
-            <p className={styles.formulaCaption}>At the clicked point</p>
-            <Formula tex={live} display />
-          </div>
-        </>
-      }
       stage={
         <MandelViewer
           handle={handle}
@@ -130,38 +125,29 @@ export default function MandelbrotExplorer(_props: ExplorerProps) {
           onHistory={setHistory}
         />
       }
+      hud={viewHud(info, HOME)}
+      formulas={<Formula tex={equation} />}
       legend={
-        <div className={styles.gauge} role="group" aria-label="Palette">
-          <p className={styles.gaugeTitle}>
-            <span>Palette: {paletteName === 'random' ? `random (seed ${seed})` : paletteName}</span>
-            <span>one cycle = 256 steps</span>
-          </p>
+        <div className={styles.legendStrip} role="group" aria-label="Palette">
+          <span>Palette: {paletteLabel}</span>
           <div className={styles.strip} style={{ backgroundImage: gradientCss(palette) }} role="img" aria-label={`Colours of one cycle of the ${paletteName} palette, from step 1 to step 256`} />
+          <span>one cycle = 256 steps</span>
         </div>
-      }
-      readouts={
-        <>
-          <DepthGauge info={info} />
-          <ViewReadouts info={info} limit={limit} />
-        </>
       }
       controls={
         <>
-          <ControlGroup title="Places">
-            <Places onPick={pick} active={place} />
-          </ControlGroup>
-          <ControlGroup title="Navigation">
-            <NavPad handle={handle} history={history} />
-            <Select label="Drag action" value={dragMode} options={DRAG_OPTIONS} onChange={setDragMode} hint="Hold Shift while dragging for the other action." />
-          </ControlGroup>
-          <ControlGroup title="Iterations">
-            <Slider label="Iteration limit" tex="N" value={limit} onChange={(v) => setLimit(Math.round(v))} min={10} max={20000} step={1} log decimals={0} hint="Deeper views need more steps. Keys [ and ] halve and double it." />
-          </ControlGroup>
-          <ControlGroup title="Colours">
+          <Presets
+            label="Places"
+            items={PLACE_ITEMS}
+            value={place}
+            onChange={(id) => pick(PLACES.find((p) => p.id === id)!)}
+          />
+          <PanelSection title="Parameters">
+            <Slider label="Iteration limit" tex="N" value={limit} onChange={(v) => setLimit(Math.round(v))} min={10} max={20000} step={1} log decimals={0} hint="Deeper views need more steps." />
             <Select
               label="Palette"
               value={paletteName}
-              options={PALETTE_ORDER.map((n) => ({ value: n, label: n === 'random' ? 'Random (cosine waves)' : n[0]!.toUpperCase() + n.slice(1) }))}
+              options={PALETTE_ORDER.map((n) => ({ value: n, label: n === 'random' ? 'Random (cosine waves)' : cap(n) }))}
               onChange={(v) => setPaletteName(v)}
             />
             <ButtonRow>
@@ -175,28 +161,48 @@ export default function MandelbrotExplorer(_props: ExplorerProps) {
                 New random palette
               </Button>
             </ButtonRow>
-            <Toggle label="Smooth colours" checked={smooth} onChange={setSmooth} hint="Off shows the bands of whole escape counts." />
-          </ControlGroup>
-          <ControlGroup title="Overlays">
+            <Toggle label="Smooth colours" checked={smooth} onChange={setSmooth} hint="Off shows the bands of whole counts." />
+          </PanelSection>
+          <PanelSection title="Navigation" defaultOpen={false} summary={dragMode === 'pan' ? 'Drag moves' : 'Drag zooms to a box'}>
+            <NavPad handle={handle} history={history} />
+            <Select label="Drag action" value={dragMode} options={DRAG_OPTIONS} onChange={setDragMode} hint="Shift while dragging does the other." />
+          </PanelSection>
+          <PanelSection title="Overlays" defaultOpen={false} summary={orbit && julia ? 'Orbit, Julia' : orbit ? 'Orbit' : julia ? 'Julia' : 'None'}>
             <Toggle label="Orbit of the clicked point" checked={orbit} onChange={setOrbit} />
             <Toggle label="Julia set mini view" checked={julia} onChange={setJulia} />
-          </ControlGroup>
+          </PanelSection>
         </>
       }
-      footer={
+      readouts={
         <>
-          <p>
-            The picture is computed on the graphics card. At shallow zoom each pixel iterates <Formula tex={String.raw`z \mapsto z^2 + c`} /> directly in float32. Below a radius of about 2×10⁻⁴ that no longer
-            resolves neighbouring pixels, so one orbit <Formula tex={String.raw`Z_n`} /> is computed in double precision for the centre of the view and every pixel iterates only its offset{' '}
-            <Formula tex={String.raw`\delta_{n+1} = 2 Z_n \delta_n + \delta_n^2 + \delta c`} />, restarting from <Formula tex={String.raw`z`} /> when the offset overtakes the reference. The explorer stops at radius 10⁻¹³, the same limit as the Python program.
-          </p>
-          <p>
-            Drag to move, scroll or pinch to zoom, double-click to zoom in (Shift to zoom out), click for an orbit. With the picture focused: <kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd> move, <kbd>+</kbd> <kbd>-</kbd> zoom,{' '}
-            <kbd>Backspace</kbd> or <kbd>Alt</kbd>+<kbd>←</kbd> previous view, <kbd>Alt</kbd>+<kbd>→</kbd> next view, <kbd>Home</kbd> first view, <kbd>[</kbd> <kbd>]</kbd> iterations, <kbd>C</kbd> next palette, <kbd>P</kbd> new random palette, <kbd>M</kbd>{' '}
-            smooth or bands, <kbd>F</kbd> fullscreen.
-          </p>
+          <DepthGauge info={info} />
+          <ViewReadouts info={info} limit={limit} />
         </>
       }
+      model={
+        <div className={styles.formulaStack}>
+          {derived.map((t) => (
+            <Formula key={t} tex={t} />
+          ))}
+          {live && (
+            <>
+              <p className={styles.formulaCaption}>At the clicked point</p>
+              <Formula tex={live} />
+            </>
+          )}
+        </div>
+      }
+      about={<p>The picture is computed on the graphics card. Past radius 2×10⁻⁴ each pixel iterates only its offset from one double-precision reference orbit, down to radius 10⁻¹³ as in the Python program. Click a point to draw its orbit; the corner shows the Julia set of the point under the pointer.</p>}
+      keys={[
+        { keys: 'Drag', action: 'Move the view' },
+        { keys: ['Scroll', 'Pinch'], action: 'Zoom' },
+        { keys: 'Double-click', action: 'Zoom in (Shift: out)' },
+        { keys: ['←', '→', '↑', '↓'], action: 'Move' },
+        { keys: ['+', '-'], action: 'Zoom' },
+        { keys: ['Backspace', 'Home'], action: 'Previous view, first view' },
+        { keys: ['[', ']'], action: 'Halve or double the limit' },
+        { keys: ['C', 'P', 'M'], action: 'Palette, random, smooth' },
+      ]}
     />
   );
 }
@@ -204,4 +210,3 @@ export default function MandelbrotExplorer(_props: ExplorerProps) {
 export function Fallback() {
   return <MandelFallback label="The Mandelbrot set: a cardioid with a disc to its left and a chain of smaller bulbs, coloured by escape time" />;
 }
-

@@ -10,14 +10,12 @@ import { AdaptiveScale, backingSize } from '../_gl/gl';
 import { NoWebGL } from '../_gl/NoWebGL';
 import { MandelGL, MAX_ITERATIONS } from './MandelGL';
 import {
-  RADIUS_MIN,
   boxView,
   clampRadius,
   complexToScreen,
   depthFraction,
   escapeSample,
   formatCoordinate,
-  formatMagnification,
   orbit,
   precisionLevel,
   renderJulia,
@@ -90,6 +88,8 @@ export interface MandelViewerProps {
   /** Keys the viewer does not use itself (iteration limit, colours ...); return true when handled. */
   onKey?: (e: ReactKeyboardEvent<HTMLCanvasElement>) => boolean;
   onHistory?: (state: HistoryState) => void;
+  /** The point whose Julia set and counts show before the pointer has moved (default: a point of the seahorse valley); null for none. */
+  initialHover?: [number, number] | null;
   aspect?: string;
 }
 
@@ -109,6 +109,12 @@ export function MandelViewer(props: MandelViewerProps) {
   const engine = useRef<MandelGL | null>(null);
   const miniImage = useRef<ImageData | null>(null);
   const [failed, setFailed] = useState(false);
+  const [hinted, setHinted] = useState(false);
+  // The hint goes at the first gesture, or after a few seconds.
+  useEffect(() => {
+    const id = window.setTimeout(() => setHinted(true), 8000);
+    return () => window.clearTimeout(id);
+  }, []);
   const reduced = useReducedMotion();
   const theme = useThemeColors(THEME);
   const themeRef = useRef(theme);
@@ -121,7 +127,7 @@ export function MandelViewer(props: MandelViewerProps) {
   const view = useRef<View>({ ...start });
   const goal = useRef<View>({ ...start });
   const anchor = useRef<{ re: number; im: number; px: number; py: number } | null>(null);
-  const hover = useRef<[number, number] | null>([-0.1226, 0.7449]);
+  const hover = useRef<[number, number] | null>(props.initialHover === undefined ? [-0.1226, 0.7449] : props.initialHover);
   const orbitPoint = useRef<[number, number] | null>(null);
   const box = useRef<{ x0: number; y0: number; x1: number; y1: number } | null>(null);
   const dirty = useRef(true);
@@ -518,6 +524,7 @@ export function MandelViewer(props: MandelViewerProps) {
 
   const onPointerDown = (e: ReactPointerEvent<HTMLCanvasElement>) => {
     if (e.button !== 0 && e.pointerType === 'mouse') return;
+    setHinted(true);
     e.currentTarget.setPointerCapture(e.pointerId);
     const p = localPoint(e);
     pointers.current.set(e.pointerId, p);
@@ -621,6 +628,7 @@ export function MandelViewer(props: MandelViewerProps) {
     if (!el) return;
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
+      setHinted(true);
       const rect = el.getBoundingClientRect();
       const delta = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY;
       zoomGoal(Math.exp(-delta * (e.ctrlKey ? 0.01 : 0.0018)), e.clientX - rect.left, e.clientY - rect.top);
@@ -664,21 +672,7 @@ export function MandelViewer(props: MandelViewerProps) {
   };
 
   // ---- readouts on the stage -------------------------------------------------------------------------
-  const chip = useSampler(
-    () => {
-      const v = view.current;
-      return { r: v.r, level: precisionLevel(v.r), mag: formatMagnification(v.r, home.r), scale: adaptive.current.scale };
-    },
-    { hz: 6, active: !failed },
-  );
-  const hoverText = useSampler(() => (hover.current ? `c = ${formatCoordinate(hover.current[0], view.current.r)} ${hover.current[1] < 0 ? '−' : '+'} ${formatCoordinate(Math.abs(hover.current[1]), view.current.r)}i` : 'Hover or tap a point'), { hz: 6, active: !failed });
-
-  const levelText =
-    chip.level === 'limit'
-      ? `Limit reached: radius ${RADIUS_MIN.toExponential(0)}, the end of double precision`
-      : chip.level === 'perturbation'
-        ? 'Deep zoom: reference orbit in double precision, float32 offsets'
-        : 'Float32 is enough at this zoom';
+  const hoverText = useSampler(() => (hover.current ? `${formatCoordinate(hover.current[0], view.current.r)} ${hover.current[1] < 0 ? '−' : '+'} ${formatCoordinate(Math.abs(hover.current[1]), view.current.r)}i` : 'Hover or tap a point'), { hz: 6, active: !failed });
 
   if (failed) {
     return (
@@ -695,13 +689,14 @@ export function MandelViewer(props: MandelViewerProps) {
       narrowAspect="1 / 1"
       containerRef={stageRef}
       snapshotName={snapshotName}
+      touch="capture"
       overlay={
-        <span className={styles.chip} data-level={chip.level} data-testid="zoom-chip">
-          <span>
-            <strong>{chip.mag}</strong> · radius {chip.r < 1e-3 ? chip.r.toExponential(2) : chip.r.toPrecision(3)}
-          </span>
-          <span className={styles.chipLevel}>{levelText}</span>
-        </span>
+        hinted ? undefined : (
+          <>
+            <span className={styles.hintMouse}>Drag to move · scroll to zoom</span>
+            <span className={styles.hintTouch}>Drag to move, pinch to zoom. Full screen gives more room.</span>
+          </>
+        )
       }
     >
       <div ref={stackRef} className={styles.stack}>
@@ -727,7 +722,7 @@ export function MandelViewer(props: MandelViewerProps) {
           <figure className={styles.mini} data-testid="julia-mini">
             <canvas ref={miniCanvas} className={styles.miniCanvas} width={MINI_SIZE} height={MINI_SIZE} role="img" aria-label="Julia set for the point under the pointer" />
             <figcaption className={styles.miniCaption}>
-              <span>Julia set</span>
+              <span>Julia set for c</span>
               <span className={styles.miniC}>{hoverText}</span>
             </figcaption>
           </figure>

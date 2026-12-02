@@ -649,7 +649,7 @@ const ALL = [MANDEL, COLOUR, BUDDHA, CHAOS, PYSPACE];
 async function openExplorer(page: Page, t: Target) {
   await page.goto(t.url, { waitUntil: 'networkidle' });
   await page.locator('#explorer').scrollIntoViewIfNeeded();
-  await expect(page.locator(`[data-explorer="${t.id}"]`)).toHaveAttribute('data-state', 'ready');
+  await expect(page.locator(`[data-explorer="${t.id}"]`)).toHaveAttribute('data-state', 'ready', { timeout: 30_000 });
   await expect(page.locator(t.focus)).toBeVisible();
 }
 
@@ -673,6 +673,8 @@ async function pictureInk(page: Page, selector: string): Promise<number> {
 /** The number of samples tried so far (the readout's value, not its note). */
 const tried = async (page: Page) => Number((await page.locator('dl dt', { hasText: 'Samples tried' }).first().locator('xpath=following-sibling::dd[1]//*[@data-testid="readout-value"]').innerText()).replace(/\D/g, ''));
 const readout = (page: Page, label: string) => page.locator('dl dt', { hasText: label }).first().locator('xpath=following-sibling::dd[1]');
+/** The whole row of a value (label, value and its note). */
+const row = (page: Page, label: string) => page.locator('dl > div', { has: page.locator('dt', { hasText: label }) }).first();
 const fingerprint = (page: Page, sel: string) => canvasFingerprint(page, sel);
 
 /** Waits until a canvas stops changing (two equal reads 900 ms apart) and returns its fingerprint. A software GL renderer needs seconds per frame. */
@@ -696,8 +698,22 @@ async function changeFrom(page: Page, sel: string, previous: string, timeout = 9
   return stable(page, sel, timeout);
 }
 
-/** A place or preset button inside the "Places" group (not the page's image album). */
+/** A place or preset chip inside the "Places" group (not the page's image album). */
 const place = (page: Page, name: RegExp) => page.getByRole('group', { name: 'Places' }).getByRole('button', { name });
+
+/** Opens a panel section (they start closed unless essential) and returns its button. */
+async function openSection(page: Page, name: string) {
+  const button = page.getByRole('button', { name: new RegExp(`^${name}`) }).first();
+  if ((await button.getAttribute('aria-expanded')) === 'false') await button.click();
+  await expect(button).toHaveAttribute('aria-expanded', 'true');
+  return button;
+}
+
+/** A colour scheme chip of the colouring explorer. */
+const pickScheme = (page: Page, name: string) => page.getByRole('group', { name: 'Scheme' }).getByRole('button', { name, exact: true }).click();
+
+/** The value of a slider's number field. */
+const field = (page: Page, label: string) => page.getByRole('textbox', { name: `${label}, value` });
 
 test.describe('registry and fallbacks', () => {
   test('each explorer is its own lazily loaded chunk, found nowhere else', () => {
@@ -736,7 +752,7 @@ test.describe('registry and fallbacks', () => {
       const errors = watchErrors(page);
       await page.goto(t.url, { waitUntil: 'networkidle' });
       await page.locator('#explorer').scrollIntoViewIfNeeded();
-      await expect(page.locator(`[data-explorer="${t.id}"]`)).toHaveAttribute('data-state', 'ready');
+      await expect(page.locator(`[data-explorer="${t.id}"]`)).toHaveAttribute('data-state', 'ready', { timeout: 30_000 });
       await expect(page.locator(`[data-explorer="${t.id}"]`)).toContainText('needs WebGL 2');
       expect(errors).toEqual([]);
     });
@@ -757,13 +773,15 @@ test.describe('Mandelbrot explorer', () => {
     await expect(page.locator('[data-explorer-frame] .katex').first()).toBeVisible();
     await expect.poll(() => pictureInk(page, MANDEL.picture)).toBeGreaterThan(20_000);
     await expect(page.getByTestId('julia-mini')).toBeVisible();
-    await expect(page.getByTestId('zoom-chip')).toContainText('×');
+    await expect(readout(page, 'Zoom')).toContainText('×');
+    await expect(readout(page, 'Precision')).toContainText('Float32');
     expect(errors).toEqual([]);
   });
 
   test('the picture agrees with the explorer’s own escape counts: pixels read back from the GPU match the CPU colours', async ({ page }) => {
     await openExplorer(page, COLOUR);
-    await page.getByRole('combobox', { name: 'Scheme' }).selectOption('smooth');
+    await pickScheme(page, 'Smooth');
+    await openSection(page, 'Navigation');
     await page.getByRole('button', { name: 'First view' }).click();
     await stable(page, COLOUR.picture);
     const probe = await page.evaluate((sel) => {
@@ -777,7 +795,7 @@ test.describe('Mandelbrot explorer', () => {
       return { w: source.width, h: source.height, pick: [0.31, 0.43, 0.52, 0.66, 0.73].map((f) => ({ x: Math.floor(source.width * f), y: Math.floor(source.height * (1 - f * 0.8)), rgb: pick(Math.floor(source.width * f), Math.floor(source.height * (1 - f * 0.8))) })) };
     }, COLOUR.picture);
     // view: centre -0.5, radius 1.25 (the first view of the colouring explorer), 250 iterations (the page default after "First view" keeps its limit)
-    const limit = Number(await page.getByRole('textbox', { name: 'Iteration limit, value' }).inputValue());
+    const limit = Number(await field(page, 'Iteration limit').inputValue());
     const pix = 1.25 / (Math.min(probe.w, probe.h) / 2);
     let compared = 0;
     for (const p of probe.pick) {
@@ -794,8 +812,9 @@ test.describe('Mandelbrot explorer', () => {
 
   test('the wheel and the buttons zoom, the picture and the zoom chip change', async ({ page }) => {
     await openExplorer(page, MANDEL);
+    await openSection(page, 'Navigation');
     await page.getByRole('button', { name: 'First view' }).click();
-    await expect(page.getByTestId('zoom-chip')).toContainText('1.00×', { timeout: 20_000 });
+    await expect(readout(page, 'Zoom')).toContainText('1.00×', { timeout: 20_000 });
     const before = await fingerprint(page, MANDEL.picture);
     const box = (await page.locator(MANDEL.focus).boundingBox())!;
     await page.mouse.move(box.x + box.width * 0.35, box.y + box.height * 0.5);
@@ -803,18 +822,21 @@ test.describe('Mandelbrot explorer', () => {
     await page.mouse.wheel(0, -700);
     await expect.poll(() => fingerprint(page, MANDEL.picture), { timeout: 30_000 }).not.toBe(before);
     expect(await page.evaluate(() => window.scrollY)).toBe(scrollY);
-    await expect(page.getByTestId('zoom-chip')).not.toContainText('1.00×');
+    await expect(readout(page, 'Zoom')).not.toContainText('1.00×');
     await page.getByRole('button', { name: 'Zoom out' }).click();
     await page.getByRole('button', { name: 'First view' }).click();
-    await expect(page.getByTestId('zoom-chip')).toContainText('1.00×', { timeout: 20_000 });
+    await expect(readout(page, 'Zoom')).toContainText('1.00×', { timeout: 20_000 });
   });
 
   test('a place changes the view, history goes back and forward', async ({ page }) => {
     await openExplorer(page, MANDEL);
     await expect(readout(page, 'Radius')).toContainText('0.003000');
+    await expect(place(page, /Seahorse/)).toHaveAttribute('aria-pressed', 'true');
     await place(page, /Spirals/).click();
     await expect(readout(page, 'Radius')).toContainText('0.001000', { timeout: 20_000 });
-    await expect(readout(page, 'Iteration limit')).toContainText('1500');
+    await expect(field(page, 'Iteration limit')).toHaveValue('1500');
+    await expect(place(page, /Spirals/)).toHaveAttribute('aria-pressed', 'true');
+    await openSection(page, 'Navigation');
     await expect(page.getByRole('button', { name: 'Previous view' })).toBeEnabled({ timeout: 10_000 });
     await page.getByRole('button', { name: 'Previous view' }).click();
     await expect(readout(page, 'Radius')).toContainText('0.003000', { timeout: 20_000 });
@@ -838,12 +860,15 @@ test.describe('Mandelbrot explorer', () => {
     // click: the orbit appears on the overlay
     await page.mouse.click(box.x + box.width * 0.62, box.y + box.height * 0.32);
     await expect.poll(() => fingerprint(page, MANDEL.focus)).not.toBe(overlayBefore);
-    await expect(readout(page, 'Clicked point')).toContainText(/Escapes at n = \d+|Not escaped/);
+    await expect(row(page, 'Clicked point')).toContainText(/Escapes at n = \d+|Not escaped/);
     // the same point as the readout says, computed here
     const text = (await readout(page, 'Clicked point').innerText()).replace(/\s+/g, ' ');
     const m = text.match(/(-?\d+\.\d+) [+−-] (\d+\.\d+)i/);
     expect(m).not.toBeNull();
+    await openSection(page, 'Navigation');
     await page.getByRole('button', { name: 'Clear the orbit' }).click();
+    await expect(readout(page, 'Clicked point')).toBeVisible();
+    await openSection(page, 'Overlays');
     await expect(page.getByRole('switch', { name: 'Orbit of the clicked point' })).toHaveAttribute('aria-checked', 'true');
   });
 
@@ -858,7 +883,7 @@ test.describe('Mandelbrot explorer', () => {
     const random2 = await changeFrom(page, MANDEL.picture, random1);
     await page.getByRole('switch', { name: 'Smooth colours' }).click();
     const bands = await changeFrom(page, MANDEL.picture, random2);
-    const limit = page.getByRole('textbox', { name: 'Iteration limit, value' });
+    const limit = field(page, 'Iteration limit');
     await limit.fill('30');
     await limit.press('Enter');
     await expect(page.getByRole('slider', { name: 'Iteration limit' })).toHaveValue(/./);
@@ -872,14 +897,14 @@ test.describe('Mandelbrot explorer', () => {
     await openExplorer(page, MANDEL);
     await place(page, /The point i/).click();
     await expect(readout(page, 'Radius')).toContainText('2.000e-9', { timeout: 30_000 });
-    await expect(readout(page, 'Iteration limit')).toContainText('400');
-    await expect(page.getByTestId('zoom-chip')).toContainText('Deep zoom');
+    await expect(field(page, 'Iteration limit')).toHaveValue('400');
+    await expect(readout(page, 'Precision')).toContainText('Deep zoom');
     await expect(page.getByTestId('depth-gauge')).toContainText('reference orbit');
     // far below what float32 can place around c = i (its spacing is 1e-7), yet the spirals are there
     await expect.poll(() => pictureInk(page, MANDEL.picture), { timeout: 200_000 }).toBeGreaterThan(5_000);
     await page.locator(MANDEL.focus).focus();
     for (let i = 0; i < 16; i++) await page.keyboard.press('+');
-    await expect(page.getByTestId('zoom-chip')).toContainText('Limit reached', { timeout: 60_000 });
+    await expect(readout(page, 'Precision')).toContainText('Limit reached', { timeout: 60_000 });
     await expect(page.getByTestId('depth-gauge')).toContainText('Limit reached');
     await expect(readout(page, 'Radius')).toContainText('1.000e-13');
   });
@@ -891,9 +916,10 @@ test.describe('Mandelbrot explorer', () => {
     const before = await readout(page, 'Centre').innerText();
     await page.keyboard.press('ArrowLeft');
     await expect.poll(async () => readout(page, 'Centre').innerText()).not.toBe(before);
-    const limit = await readout(page, 'Iteration limit').innerText();
+    const limit = await field(page, 'Iteration limit').inputValue();
     await page.keyboard.press(']');
-    await expect.poll(async () => readout(page, 'Iteration limit').innerText()).not.toBe(limit);
+    await expect.poll(async () => field(page, 'Iteration limit').inputValue()).not.toBe(limit);
+    expect(Number(await field(page, 'Iteration limit').inputValue())).toBe(Number(limit) * 2);
     await page.keyboard.press('Home');
     await expect(readout(page, 'Radius')).toContainText('1.500', { timeout: 20_000 });
   });
@@ -919,6 +945,7 @@ test.describe('Mandelbrot explorer', () => {
     await openExplorer(page, MANDEL);
     await place(page, /The whole set/).click();
     await expect(readout(page, 'Radius')).toContainText('1.500', { timeout: 20_000 });
+    await openSection(page, 'Navigation');
     await page.getByRole('combobox', { name: 'Drag action' }).selectOption('box');
     const box = (await page.locator(MANDEL.focus).boundingBox())!;
     await page.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.3);
@@ -976,12 +1003,12 @@ test.describe('Mandelbrot colouring explorer', () => {
     const seen = new Set<string>();
     const strips = new Set<string>();
     let previous = await stable(page, COLOUR.picture);
-    for (const scheme of ['bands', 'smooth', 'rainbow', 'fire', 'ice', 'grey']) {
-      await page.getByRole('combobox', { name: 'Scheme' }).selectOption(scheme);
+    for (const name of ['bands', 'smooth', 'rainbow', 'fire', 'ice', 'grey']) {
+      await pickScheme(page, name[0]!.toUpperCase() + name.slice(1));
       previous = await changeFrom(page, COLOUR.picture, previous);
       seen.add(previous);
       strips.add((await page.getByTestId('scheme-strip').getAttribute('style')) ?? '');
-      await expect(page.getByTestId('scheme-strip')).toHaveAttribute('aria-label', new RegExp(scheme));
+      await expect(page.getByTestId('scheme-strip')).toHaveAttribute('aria-label', new RegExp(name));
     }
     expect(seen.size).toBe(6);
     expect(strips.size).toBe(6);
@@ -990,16 +1017,19 @@ test.describe('Mandelbrot colouring explorer', () => {
 
   test('the readout colour of a clicked point is the scheme’s colour for its counts', async ({ page }) => {
     await openExplorer(page, COLOUR);
+    await openSection(page, 'Overlays');
     await page.getByRole('switch', { name: 'Orbit of the clicked point' }).click();
-    await page.getByRole('combobox', { name: 'Scheme' }).selectOption('rainbow');
+    await pickScheme(page, 'Rainbow');
     const box = (await page.locator(COLOUR.focus).boundingBox())!;
-    await page.locator(COLOUR.focus).click({ position: { x: box.width * 0.78, y: box.height * 0.35 } });
+    await page.locator(COLOUR.focus).click({ position: { x: box.width * 0.85, y: box.height * 0.3 } }); // outside the set, whatever the stage's shape
     const text = await page.getByTestId('colour-swatch').evaluate((el) => (el as HTMLElement).style.background);
     const value = await page.locator('dl dt', { hasText: 'Colour of the clicked point' }).locator('xpath=following-sibling::dd[1]').innerText();
-    const counts = await readout(page, 'Escape count and continuous count').innerText();
-    const m = counts.match(/n = (\d+), ν = ([\d.]+)/);
-    expect(m, counts).not.toBeNull();
-    const expected = shade('rainbow', Number(m![1]), Number(m![2]), 250);
+    // the HUD is sampled a few times a second: wait for the clicked point's counts
+    await expect(readout(page, 'Count n')).toHaveText(/^\d+$/);
+    await expect(readout(page, 'Smooth ν')).toHaveText(/^[\d.]+$/);
+    const count = await readout(page, 'Count n').innerText();
+    const nu = await readout(page, 'Smooth ν').innerText();
+    const expected = shade('rainbow', Number(count), Number(nu), 250);
     expect(value).toContain(`rgb(${expected[0]}, ${expected[1]}, ${expected[2]})`);
     expect(text).toContain('rgb(');
   });
@@ -1010,23 +1040,25 @@ test.describe('Mandelbrot colouring explorer', () => {
     await page.getByRole('combobox', { name: 'Supersampling' }).selectOption('2');
     await expect.poll(() => fingerprint(page, COLOUR.picture), { timeout: 90_000 }).not.toBe(one);
     await page.locator(COLOUR.focus).focus();
+    const pressed = (name: string) => page.getByRole('group', { name: 'Scheme' }).getByRole('button', { name, exact: true });
     await page.keyboard.press('c');
-    await expect(page.getByRole('combobox', { name: 'Scheme' })).toHaveValue('rainbow');
+    await expect(pressed('Rainbow')).toHaveAttribute('aria-pressed', 'true');
     await page.keyboard.press('Shift+C');
-    await expect(page.getByRole('combobox', { name: 'Scheme' })).toHaveValue('smooth');
+    await expect(pressed('Smooth')).toHaveAttribute('aria-pressed', 'true');
     await page.keyboard.press('a');
     await expect(page.getByRole('combobox', { name: 'Supersampling' })).toHaveValue('3');
     await page.keyboard.press(']');
-    await expect(page.getByRole('textbox', { name: 'Iteration limit, value' })).toHaveValue('275');
+    await expect(field(page, 'Iteration limit')).toHaveValue('275');
   });
 
   test('deep zoom (perturbation): pixels read back from the GPU match double-precision escape counts', async ({ page }) => {
     test.setTimeout(300_000);
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await openExplorer(page, COLOUR);
+    await openSection(page, 'Places');
     await place(page, /The point i/).click();
     await expect(readout(page, 'Radius')).toContainText('2.000e-9', { timeout: 30_000 });
-    await expect(page.getByRole('textbox', { name: 'Iteration limit, value' })).toHaveValue('400');
+    await expect(field(page, 'Iteration limit')).toHaveValue('400');
     await stable(page, COLOUR.picture, 200_000);
     const probe = await page.evaluate((sel) => {
       const source = document.querySelector<HTMLCanvasElement>(sel)!;
@@ -1078,6 +1110,7 @@ test.describe('Mandelbrot colouring explorer', () => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await openExplorer(page, COLOUR);
     await expect.poll(() => pictureInk(page, COLOUR.picture), { timeout: 60_000 }).toBeGreaterThan(8_000);
+    await openSection(page, 'Places');
     await place(page, /Seahorse/).click();
     await expect(readout(page, 'Radius')).toContainText('0.003000', { timeout: 5000 });
   });
@@ -1095,7 +1128,7 @@ test.describe('Buddhabrot explorer', () => {
     await field.fill(value);
     await field.press('Enter');
   };
-  const finished = (page: Page, timeout = 60_000) => expect(page.getByRole('progressbar', { name: 'Samples taken' })).toHaveAttribute('aria-valuenow', '100', { timeout });
+  const finished = (page: Page, timeout = 90_000) => expect(page.getByRole('progressbar', { name: 'Samples taken' })).toHaveAttribute('aria-valuenow', '100', { timeout });
 
   test('renders a picture that builds up, with a live progress readout and no errors', async ({ page }) => {
     const errors = watchErrors(page);
@@ -1107,7 +1140,7 @@ test.describe('Buddhabrot explorer', () => {
     await finished(page);
     await expect(page.getByText('Finished', { exact: true })).toBeVisible();
     expect(await tried(page)).toBeGreaterThanOrEqual(600000);
-    await expect(readout(page, 'Orbits drawn')).toContainText('%');
+    await expect(readout(page, 'Accepted')).toContainText('%');
     expect(errors).toEqual([]);
   });
 
@@ -1116,20 +1149,22 @@ test.describe('Buddhabrot explorer', () => {
     await setSamples(page, '300000');
     await finished(page);
     const base = await fingerprint(page, BUDDHA.picture);
-    const blue = page.getByRole('textbox', { name: 'Blue band: maximum iterations, value' });
+    const blue = field(page, 'Blue band max');
     await blue.fill('400');
     await blue.press('Enter');
     await expect.poll(() => fingerprint(page, BUDDHA.picture), { timeout: 30_000 }).not.toBe(base);
     await finished(page);
     const bands = await fingerprint(page, BUDDHA.picture);
+    await openSection(page, 'Image');
     await page.getByRole('combobox', { name: 'Tone' }).selectOption('sqrt');
     await expect.poll(() => fingerprint(page, BUDDHA.picture)).not.toBe(bands);
     const tone = await fingerprint(page, BUDDHA.picture);
     await page.getByRole('combobox', { name: 'Colouring' }).selectOption('grey');
     await expect.poll(() => fingerprint(page, BUDDHA.picture), { timeout: 30_000 }).not.toBe(tone);
     await finished(page);
-    await expect(page.getByRole('slider', { name: 'Green band: maximum iterations' })).toHaveCount(0);
+    await expect(page.getByRole('slider', { name: 'Green band max' })).toHaveCount(0);
     const grey = await fingerprint(page, BUDDHA.picture);
+    await openSection(page, 'Orbits');
     await page.getByRole('combobox', { name: 'Map' }).selectOption('chesnut');
     await expect.poll(() => fingerprint(page, BUDDHA.picture), { timeout: 30_000 }).not.toBe(grey);
   });
@@ -1138,13 +1173,15 @@ test.describe('Buddhabrot explorer', () => {
     await openExplorer(page, BUDDHA);
     await setSamples(page, '200000');
     await finished(page);
-    const acceptance = async () => parseFloat(((await readout(page, 'Orbits drawn').innerText()).match(/([\d.]+) %/) ?? [])[1] ?? '0');
+    const acceptance = async () => parseFloat(((await readout(page, 'Accepted').innerText()).match(/([\d.]+) %/) ?? [])[1] ?? '0');
     const withHints = await acceptance();
+    await openSection(page, 'Sampling');
     await page.getByRole('combobox', { name: 'Sampling' }).selectOption('uniform');
     await expect(page.getByText('Finished', { exact: true })).toBeVisible({ timeout: 5000 }).catch(() => undefined);
     await finished(page);
     await expect.poll(acceptance, { timeout: 30_000 }).not.toBe(withHints);
     await page.getByRole('button', { name: /Chesnut map/ }).click();
+    await openSection(page, 'Orbits');
     await expect(page.getByRole('combobox', { name: 'Map' })).toHaveValue('chesnut');
     await expect(page.getByRole('combobox', { name: 'Colouring' })).toHaveValue('grey');
     await expect(page.getByRole('button', { name: /Chesnut map/ })).toHaveAttribute('aria-pressed', 'true');
@@ -1197,9 +1234,12 @@ test.describe('Buddhabrot explorer', () => {
 // ------------------------------------------------------------------------------------------------------
 test.describe('Chaos patterns explorer', () => {
   test.use({ viewport: { width: 1280, height: 2000 } });
-  test.setTimeout(90_000);
+  test.setTimeout(150_000);
   const canvas = CHAOS.picture;
-  const tab = (page: Page, name: string) => page.getByRole('tab', { name });
+  /** A pattern chip (the explorer's tabs live in the panel). */
+  const tab = (page: Page, name: string) => page.getByRole('group', { name: 'Pattern', exact: true }).getByRole('button', { name, exact: true });
+  const PATTERNS = ['Fern', 'Sierpinski', 'Burning Ship', 'Tinkerbell'];
+  const usage = (page: Page) => page.getByTestId('fern-usage').locator('tbody tr');
 
   test('the fern streams in: the point count and the picture grow, the table sums to 100 %', async ({ page }) => {
     const errors = watchErrors(page);
@@ -1211,7 +1251,7 @@ test.describe('Chaos patterns explorer', () => {
     await expect(page.getByTestId('probability-sum')).toHaveText('100.0 %');
     await page.getByRole('button', { name: 'Pause' }).click();
     await page.waitForTimeout(400);
-    const used = await page.locator('table tbody tr').nth(1).locator('td').nth(2).innerText();
+    const used = await usage(page).nth(1).locator('td').nth(1).innerText();
     expect(parseFloat(used)).toBeGreaterThan(80);
     expect(parseFloat(used)).toBeLessThan(90);
     expect(errors).toEqual([]);
@@ -1222,41 +1262,44 @@ test.describe('Chaos patterns explorer', () => {
     await page.getByRole('button', { name: 'Pause' }).click();
     for (let i = 0; i < 15; i++) await page.getByRole('button', { name: 'Step the drawing forward' }).click();
     const base = await fingerprint(page, canvas);
-    await page.getByRole('combobox', { name: 'Probabilities' }).selectOption('equal');
+    const rules = page.getByRole('group', { name: 'Probabilities' });
+    await rules.getByRole('button', { name: 'Equal' }).click();
+    await expect(rules.getByRole('button', { name: 'Equal' })).toHaveAttribute('aria-pressed', 'true');
     await page.getByRole('button', { name: 'Step the drawing forward' }).click();
-    await expect(page.locator('table tbody tr').nth(0).locator('td').nth(1)).toHaveText('25.0 %');
+    await expect(usage(page).nth(0).locator('td').nth(0)).toHaveText('25.0 %');
     await expect(page.getByTestId('probability-sum')).toHaveText('100.0 %');
     await expect.poll(() => fingerprint(page, canvas)).not.toBe(base);
     const equal = await fingerprint(page, canvas);
     await page.getByRole('switch', { name: 'Colour by map' }).click();
     await page.getByRole('button', { name: 'Step the drawing forward' }).click();
     await expect.poll(() => fingerprint(page, canvas)).not.toBe(equal);
-    await page.getByRole('combobox', { name: 'Probabilities' }).selectOption('area');
+    await rules.getByRole('button', { name: 'By area' }).click();
     await expect(page.getByTestId('probability-sum')).toHaveText('100.0 %');
   });
 
-  test('tabs: keyboard navigation and a picture in every tab', async ({ page }) => {
+  test('patterns: the chips in the panel switch the drawing, with the keyboard too', async ({ page }) => {
     await openExplorer(page, CHAOS);
-    await tab(page, 'Barnsley fern').focus();
-    await page.keyboard.press('ArrowRight');
-    await expect(tab(page, 'Sierpinski chaos game')).toHaveAttribute('aria-selected', 'true');
-    await expect(tab(page, 'Sierpinski chaos game')).toBeFocused();
+    await expect(tab(page, 'Fern')).toHaveAttribute('aria-pressed', 'true');
+    await tab(page, 'Sierpinski').focus();
+    await page.keyboard.press('Enter');
+    await expect(tab(page, 'Sierpinski')).toHaveAttribute('aria-pressed', 'true');
+    await expect(tab(page, 'Fern')).toHaveAttribute('aria-pressed', 'false');
     await expect.poll(() => canvasHasInk(page, canvas, 500)).toBe(true);
-    await page.keyboard.press('ArrowRight');
-    await expect(tab(page, 'Burning Ship')).toHaveAttribute('aria-selected', 'true');
+    await tab(page, 'Burning Ship').click();
     await expect(readout(page, 'Progress')).toContainText('100 %', { timeout: 30_000 });
-    await page.keyboard.press('ArrowRight');
-    await expect(tab(page, 'Tinkerbell map')).toHaveAttribute('aria-selected', 'true');
+    await tab(page, 'Tinkerbell').click();
     await expect.poll(() => canvasHasInk(page, canvas, 300)).toBe(true);
-    await page.keyboard.press('End');
-    await page.keyboard.press('Home');
-    await expect(tab(page, 'Barnsley fern')).toHaveAttribute('aria-selected', 'true');
-    await expect(page.getByRole('tabpanel')).toBeVisible();
+    await tab(page, 'Fern').click();
+    await expect(tab(page, 'Fern')).toHaveAttribute('aria-pressed', 'true');
+    // the tabs are not a separate block above the stage: the stage is the first thing under the header
+    const chips = (await page.getByRole('group', { name: 'Pattern', exact: true }).boundingBox())!;
+    const stage = (await page.locator(canvas).boundingBox())!;
+    expect(chips.x).toBeGreaterThan(stage.x + stage.width - 2);
   });
 
   test('Sierpinski: the vertex count sets the gap-free ratio; the rule is shown; the picture changes', async ({ page }) => {
     await openExplorer(page, CHAOS);
-    await tab(page, 'Sierpinski chaos game').click();
+    await tab(page, 'Sierpinski').click();
     await page.getByRole('button', { name: 'Pause' }).click();
     for (let i = 0; i < 12; i++) await page.getByRole('button', { name: 'Step the drawing forward' }).click();
     await expect(readout(page, 'Jump ratio')).toContainText('0.500');
@@ -1272,12 +1315,13 @@ test.describe('Chaos patterns explorer', () => {
     await n.fill('6');
     await n.press('Enter');
     await expect(readout(page, 'Jump ratio')).toContainText('0.667');
+    await expect(page.getByRole('group', { name: 'Shape' }).getByRole('button', { name: 'Hexagon' })).toHaveAttribute('aria-pressed', 'true');
     const r = page.getByRole('textbox', { name: 'Jump ratio, value' });
     await r.fill('0.4');
     await r.press('Enter');
     await expect(readout(page, 'Jump ratio')).toContainText('0.400');
-    await expect(readout(page, 'Similarity dimension')).toContainText('copies are separated');
-    await page.getByRole('button', { name: 'Sierpinski triangle' }).click();
+    await expect(row(page, 'Similarity dimension')).toContainText('copies are separated');
+    await page.getByRole('group', { name: 'Shape' }).getByRole('button', { name: 'Triangle' }).click();
     await expect(readout(page, 'Jump ratio')).toContainText('0.500');
   });
 
@@ -1293,8 +1337,10 @@ test.describe('Chaos patterns explorer', () => {
     await page.mouse.up();
     await expect.poll(() => fingerprint(page, canvas), { timeout: 30_000 }).not.toBe(base);
     await expect(readout(page, 'Centre')).not.toContainText('0.000000 + 0.000000i');
-    await place(page, /The ship, near/).click();
+    await place(page, /^The ship$/).click();
     await expect(readout(page, 'Half-width')).toContainText('0.1200', { timeout: 10_000 });
+    await expect(place(page, /^The ship$/)).toHaveAttribute('aria-pressed', 'true');
+    await openSection(page, 'View');
     await page.getByRole('button', { name: 'Zoom in' }).click();
     await expect(readout(page, 'Half-width')).toContainText('0.0600', { timeout: 10_000 });
     await page.getByRole('button', { name: 'Reset the view' }).click();
@@ -1307,18 +1353,23 @@ test.describe('Chaos patterns explorer', () => {
 
   test('Tinkerbell: 100 000 points stream in, the parameters change the first iterate and the picture', async ({ page }) => {
     await openExplorer(page, CHAOS);
-    await tab(page, 'Tinkerbell map').click();
+    await tab(page, 'Tinkerbell').click();
     await expect(readout(page, 'Orbit points')).toContainText('100,000', { timeout: 60_000 });
-    await expect(page.locator('[data-explorer-frame] [class*="formulas"]')).toContainText('−0.154368');
+    await openSection(page, 'Model');
+    const model = page.getByRole('region', { name: 'Model', exact: true });
+    await expect(model).toContainText('−0.154368');
     const base = await fingerprint(page, canvas);
     const a = page.getByRole('textbox', { name: 'Parameter a, value' });
     await a.fill('0.8');
     await a.press('Enter');
-    await expect(page.locator('[data-explorer-frame] [class*="formulas"]')).not.toContainText('−0.154368');
+    await expect(model).not.toContainText('−0.154368');
     await expect(readout(page, 'Orbit points')).toContainText('100,000', { timeout: 60_000 });
     expect(await fingerprint(page, canvas)).not.toBe(base);
-    await page.getByRole('button', { name: 'Project parameters' }).click();
-    await expect(page.locator('[data-explorer-frame] [class*="formulas"]')).toContainText('−0.154368');
+    const project = page.getByRole('group', { name: 'Parameter sets' }).getByRole('button', { name: 'Project values' });
+    await expect(project).toHaveAttribute('aria-pressed', 'false');
+    await project.click();
+    await expect(project).toHaveAttribute('aria-pressed', 'true');
+    await expect(model).toContainText('−0.154368');
     // the wheel zooms the attractor
     await expect(readout(page, 'Orbit points')).toContainText('100,000', { timeout: 60_000 });
     const box = (await page.locator(canvas).boundingBox())!;
@@ -1340,7 +1391,7 @@ test.describe('Chaos patterns explorer', () => {
     await page.getByRole('button', { name: 'Play', exact: true }).click();
     await expect.poll(n).toBeGreaterThan(a);
     await page.getByRole('button', { name: 'Pause' }).click();
-    await tab(page, 'Tinkerbell map').click();
+    await tab(page, 'Tinkerbell').click();
     await expect.poll(() => canvasHasInk(page, canvas, 300)).toBe(true);
     await expect(readout(page, 'Orbit points')).toContainText('100,000');
   });
@@ -1359,7 +1410,7 @@ test.describe('Chaos patterns explorer', () => {
     test(`axe is clean in every tab (${scheme})`, async ({ page }) => {
       await setTheme(page, scheme);
       await openExplorer(page, CHAOS);
-      for (const name of ['Barnsley fern', 'Sierpinski chaos game', 'Burning Ship', 'Tinkerbell map']) {
+      for (const name of PATTERNS) {
         await tab(page, name).click();
         expect(await axeViolations(page), name).toEqual([]);
       }
@@ -1369,7 +1420,9 @@ test.describe('Chaos patterns explorer', () => {
   test('works at 375 px without horizontal overflow in every tab', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await openExplorer(page, CHAOS);
-    for (const name of ['Barnsley fern', 'Sierpinski chaos game', 'Burning Ship', 'Tinkerbell map']) {
+    // on a phone the panel is a sheet: the pattern chips are inside it
+    await page.getByRole('button', { name: 'Controls', exact: true }).click();
+    for (const name of PATTERNS) {
       await tab(page, name).click();
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), name).toBeLessThanOrEqual(0);
     }
@@ -1393,37 +1446,42 @@ test.describe('Chaos patterns explorer', () => {
 // PySpace
 // ------------------------------------------------------------------------------------------------------
 test.describe('PySpace explorer', () => {
-  test.use({ viewport: { width: 1000, height: 2300 } });
+  test.use({ viewport: { width: 1280, height: 1500 } });
   test.setTimeout(180_000);
   const picture = PYSPACE.picture;
   const settled = (page: Page) => expect(readout(page, 'Frame time')).toContainText('ms', { timeout: 60_000 });
+  /** Stops the slow rotation (the transport's Pause) so that the picture can be compared. */
+  const stopRotation = (page: Page) => page.getByRole('button', { name: 'Pause' }).click();
 
   test('renders a ray-marched Menger sponge and logs no errors', async ({ page }) => {
     const errors = watchErrors(page);
     await openExplorer(page, PYSPACE);
-    await page.getByRole('switch', { name: 'Rotate slowly' }).click();
+    await stopRotation(page);
     await expect(page.getByRole('heading', { level: 3, name: PYSPACE.title })).toBeVisible();
     await expect.poll(() => pictureInk(page, picture), { timeout: 90_000 }).toBeGreaterThan(5000);
+    await openSection(page, 'Model');
+    await expect(page.getByTestId('fold-list')).toBeVisible();
     await expect(page.getByTestId('fold-list')).toContainText('FoldMenger');
     await expect(page.getByTestId('fold-list')).toContainText('Repeat 5 times');
     await expect(page.locator('[data-explorer-frame] [role="alert"]')).toHaveCount(0);
-    await expect(readout(page, 'Distance estimate at the camera')).toContainText(/\d/);
+    await expect(readout(page, 'Distance estimate')).toContainText(/\d/);
     expect(errors).toEqual([]);
   });
 
   test('the fold passes, the scene and the shading controls change the picture', async ({ page }) => {
     await openExplorer(page, PYSPACE);
-    await page.getByRole('switch', { name: 'Rotate slowly' }).click();
+    await stopRotation(page);
     await expect.poll(() => pictureInk(page, picture), { timeout: 90_000 }).toBeGreaterThan(5000);
     await page.waitForTimeout(1500);
     const base = await fingerprint(page, picture);
-    const passes = page.getByRole('textbox', { name: 'Fold passes (stage of the sponge), value' });
+    const passes = field(page, 'Fold passes');
     await passes.fill('2');
     await passes.press('Enter');
     await expect(page.getByTestId('fold-list')).toContainText('Repeat 2 times');
     await expect.poll(() => fingerprint(page, picture), { timeout: 60_000 }).not.toBe(base);
     await page.waitForTimeout(1200);
     const stage2 = await fingerprint(page, picture);
+    await openSection(page, 'Light');
     await page.getByRole('switch', { name: 'Soft shadows' }).click();
     await expect.poll(() => fingerprint(page, picture), { timeout: 60_000 }).not.toBe(stage2);
     await page.waitForTimeout(1200);
@@ -1431,6 +1489,7 @@ test.describe('PySpace explorer', () => {
     await page.getByRole('combobox', { name: 'Tone mapping' }).selectOption('2');
     await expect.poll(() => fingerprint(page, picture), { timeout: 60_000 }).not.toBe(shadows);
     await page.getByRole('button', { name: /Sierpinski tetrahedron/ }).click();
+    await expect(page.getByRole('button', { name: /Sierpinski tetrahedron/ })).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByTestId('fold-list')).toContainText('FoldSierpinski');
     await expect(page.locator('[data-explorer-frame] [role="alert"]')).toHaveCount(0);
     await expect(page.locator(picture)).toHaveAttribute('data-scene', 'sierpinski');
@@ -1439,8 +1498,9 @@ test.describe('PySpace explorer', () => {
 
   test('the Mandelbox and the tree compile and show their folds and live parameter', async ({ page }) => {
     await openExplorer(page, PYSPACE);
-    await page.getByRole('switch', { name: 'Rotate slowly' }).click();
+    await stopRotation(page);
     await page.getByRole('button', { name: /Mandelbox/ }).click();
+    await openSection(page, 'Model');
     await expect(page.getByTestId('fold-list')).toContainText('FoldBox(1)');
     await expect(page.getByTestId('fold-list')).toContainText('FoldSphere(0.5, 1)');
     await expect(page.getByRole('slider', { name: 'Mandelbox scale' })).toBeVisible();
@@ -1454,7 +1514,7 @@ test.describe('PySpace explorer', () => {
 
   test('drag orbits, the wheel moves closer, the keyboard works; the slow rotation can be stopped', async ({ page }) => {
     await openExplorer(page, PYSPACE);
-    await page.getByRole('switch', { name: 'Rotate slowly' }).click();
+    await stopRotation(page);
     await expect.poll(() => pictureInk(page, picture), { timeout: 90_000 }).toBeGreaterThan(5000);
     await page.waitForTimeout(1500);
     const base = await fingerprint(page, picture);
@@ -1475,6 +1535,7 @@ test.describe('PySpace explorer', () => {
     const keyed = await fingerprint(page, picture);
     await page.keyboard.press('ArrowLeft');
     await expect.poll(() => fingerprint(page, picture), { timeout: 60_000 }).not.toBe(keyed);
+    await openSection(page, 'Camera');
     await page.getByRole('button', { name: 'Reset the camera' }).click();
   });
 
@@ -1486,7 +1547,8 @@ test.describe('PySpace explorer', () => {
     const moving = parseFloat(await readout(page, 'Resolution scale').innerText());
     expect(moving).toBeGreaterThanOrEqual(25);
     expect(moving).toBeLessThanOrEqual(100);
-    await page.getByRole('switch', { name: 'Rotate slowly' }).click();
+    await stopRotation(page);
+    await openSection(page, 'Performance');
     await page.getByRole('switch', { name: 'Adaptive resolution' }).click();
     await expect.poll(async () => parseFloat(await readout(page, 'Resolution scale').innerText()), { timeout: 60_000 }).toBe(100);
     const widthFull = await page.locator(picture).evaluate((c: HTMLCanvasElement) => c.width);
@@ -1497,6 +1559,7 @@ test.describe('PySpace explorer', () => {
   test('reduced motion: no slow rotation, the picture stays still', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await openExplorer(page, PYSPACE);
+    await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
     await expect.poll(() => pictureInk(page, picture), { timeout: 90_000 }).toBeGreaterThan(5000);
     await page.waitForTimeout(2500);
     const a = await fingerprint(page, picture);
@@ -1519,5 +1582,102 @@ test.describe('PySpace explorer', () => {
     const frame = (await page.locator('[data-explorer-frame]').boundingBox())!;
     expect(frame.x + frame.width).toBeLessThanOrEqual(375);
     expect(await axeViolations(page)).toEqual([]);
+  });
+});
+
+// ------------------------------------------------------------------------------------------------------
+// The workbench: what every explorer of this file shares (panel, HUD, full screen, sheet, text size)
+// ------------------------------------------------------------------------------------------------------
+test.describe('workbench (the five fractal explorers)', () => {
+  test.setTimeout(120_000);
+
+  for (const t of ALL) {
+    test(`${t.id}: panel docked beside the stage, two to four values in the HUD, full screen and back`, async ({ page }) => {
+      await page.setViewportSize({ width: 1280, height: 900 });
+      await openExplorer(page, t);
+      const stage = (await page.locator('[data-explorer-frame] [data-framed]').boundingBox())!;
+      const panel = (await page.getByRole('group', { name: 'Controls' }).boundingBox())!;
+      expect(panel.x).toBeGreaterThan(stage.x + stage.width - 2);
+      expect(Math.abs(panel.height - stage.height)).toBeLessThan(4);
+      // presets come first in the panel, as chips
+      const chips = page.getByRole('group', { name: 'Controls' }).locator('button[aria-pressed]');
+      expect(await chips.count()).toBeGreaterThan(1);
+      const hud = await page.getByRole('group', { name: 'Live values' }).locator('dt').count();
+      expect(hud).toBeGreaterThanOrEqual(2);
+      expect(hud).toBeLessThanOrEqual(4);
+      // title and one sentence of at most 25 words
+      const words = (await page.locator('[data-explorer-frame] header p').first().innerText()).trim().split(/\s+/).length;
+      expect(words).toBeLessThanOrEqual(25);
+
+      const opener = page.getByRole('button', { name: 'Full screen' });
+      await opener.focus();
+      await opener.click();
+      await expect(page.locator('[data-explorer-frame]')).toHaveAttribute('data-workbench', 'true');
+      await expect(page.getByRole('button', { name: 'Exit full screen' })).toBeVisible();
+      expect(await page.evaluate(() => getComputedStyle(document.documentElement).overflow)).toBe('hidden');
+      await page.keyboard.press('Escape');
+      await expect(page.locator('[data-explorer-frame]')).not.toHaveAttribute('data-workbench', 'true');
+      await expect(page.getByRole('button', { name: 'Full screen' })).toBeFocused();
+    });
+
+    test(`${t.id}: on a phone the Controls button opens a bottom sheet over the stage; no horizontal overflow`, async ({ browser }) => {
+      const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
+      const page = await context.newPage();
+      await openExplorer(page, t);
+      const button = page.getByRole('button', { name: 'Controls', exact: true });
+      await expect(button).toHaveAttribute('aria-expanded', 'false');
+      await button.click();
+      await expect(button).toHaveAttribute('aria-expanded', 'true');
+      await page.waitForTimeout(500); // the sheet slides in
+      const stage = (await page.locator('[data-explorer-frame] [data-framed]').boundingBox())!;
+      const sheet = (await page.getByRole('group', { name: 'Controls' }).boundingBox())!;
+      expect(sheet.y).toBeGreaterThan(stage.y);
+      expect(sheet.y + sheet.height).toBeLessThanOrEqual(stage.y + stage.height + 1);
+      expect(sheet.width).toBeLessThanOrEqual(390);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+      await page.getByRole('button', { name: 'Close controls' }).click();
+      await expect(button).toBeFocused();
+      await page.getByRole('button', { name: 'Full screen' }).click();
+      const frame = (await page.locator('[data-explorer-frame]').boundingBox())!;
+      expect([frame.width, frame.height]).toEqual([390, 844]);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+      await context.close();
+    });
+
+    test(`${t.id}: no text under 12 px anywhere in the explorer, every section open`, async ({ page }) => {
+      await page.setViewportSize({ width: 1280, height: 900 });
+      await openExplorer(page, t);
+      const toggles = page.locator('[data-explorer-frame] button[aria-expanded="false"][aria-controls]');
+      for (let i = (await toggles.count()) - 1; i >= 0; i--) await toggles.nth(i).click().catch(() => undefined);
+      const small = await page.evaluate(() => {
+        const out: string[] = [];
+        const root = document.querySelector('[data-explorer-frame]')!;
+        for (const el of root.querySelectorAll<HTMLElement>('*')) {
+          if (el.closest('.katex, .sr-only, [hidden], [inert]')) continue;
+          const own = [...el.childNodes].some((n) => n.nodeType === 3 && (n.textContent ?? '').trim().length > 0);
+          if (!own || el.getClientRects().length === 0) continue;
+          const px = parseFloat(getComputedStyle(el).fontSize);
+          if (px < 12) out.push(`${el.tagName.toLowerCase()}.${el.className} ${px}px "${(el.textContent ?? '').trim().slice(0, 30)}"`);
+        }
+        const svgText = [...root.querySelectorAll<SVGTextElement>('svg text')].filter((el) => el.getBoundingClientRect().height > 0 && el.getBoundingClientRect().height < 9);
+        for (const el of svgText) out.push(`svg text "${el.textContent}" ${el.getBoundingClientRect().height}px high`);
+        return out;
+      });
+      expect(small).toEqual([]);
+    });
+  }
+
+  test('pan and zoom surfaces capture touch; the others keep the page scrollable', async ({ page }) => {
+    const touch = async (t: Target) => {
+      await openExplorer(page, t);
+      return page.locator('[data-explorer-frame] [data-touch]').first().getAttribute('data-touch');
+    };
+    expect(await touch(MANDEL)).toBe('capture');
+    expect(await touch(COLOUR)).toBe('capture');
+    expect(await touch(PYSPACE)).toBe('capture');
+    expect(await touch(BUDDHA)).toBe('scroll');
+    expect(await touch(CHAOS)).toBe('scroll'); // the fern has no gestures
+    await page.getByRole('group', { name: 'Pattern', exact: true }).getByRole('button', { name: 'Burning Ship', exact: true }).click();
+    await expect(page.locator('[data-explorer-frame] [data-touch]').first()).toHaveAttribute('data-touch', 'capture');
   });
 });
