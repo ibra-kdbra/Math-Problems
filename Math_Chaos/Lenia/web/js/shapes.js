@@ -36,13 +36,25 @@
         rectangle: (u, mu, sigma) => (Math.abs(u - mu) <= sigma ? 1 : -1),
     };
 
+    // Looks a kernel core or growth map up by name. Names come from files and links, so only the
+    // table's own functions are accepted (never an inherited property such as "constructor").
+    function lookup(table, name, what) {
+        if (Object.prototype.hasOwnProperty.call(table, name)) {
+            const fn = table[name];
+            if (typeof fn === 'function') return fn;
+        }
+        throw new Error(`unknown ${what} "${name}"`);
+    }
+    const kernelCore = (name) => lookup(KERNEL_CORES, name, 'kernel core');
+    const growthMap = (name) => lookup(GROWTH_MAPS, name, 'growth map');
+
     // Kernel value at normalised distance r: one scaled core per ring, rings of equal width.
     function shell(r, peaks, core = 'polynomial') {
         if (!(r >= 0 && r < 1)) return 0;
         const rings = peaks.length;
         const x = rings * r;
         const i = Math.min(Math.floor(x), rings - 1);
-        return peaks[i] * KERNEL_CORES[core](x - i);
+        return peaks[i] * kernelCore(core)(x - i);
     }
 
     const DEFAULT_RULE = { radius: 13, peaks: [1], mu: 0.15, sigma: 0.015, dt: 0.1, kernel: 'polynomial', growth: 'polynomial' };
@@ -106,6 +118,6 @@
     }
 
     return {
-        KERNEL_CORES, KERNEL_NAMES, GROWTH_MAPS, DEFAULT_RULE, LIFE, LIFE_RULE, LIMITS, shell, makeRule, kernelPatch,
+        KERNEL_CORES, KERNEL_NAMES, GROWTH_MAPS, kernelCore, growthMap, DEFAULT_RULE, LIFE, LIFE_RULE, LIMITS, shell, makeRule, kernelPatch,
     };
 });

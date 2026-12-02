@@ -427,7 +427,11 @@ test('information pages: unique ids, real text, no raw formula markup, balanced 
     assert.ok(PAGES.length >= 25);
     assert.equal(new Set(PAGES.map((p) => p.id)).size, PAGES.length);
     for (const p of PAGES) {
-        const text = p.html.replace(/<[^>]*>/g, '');
+        let text = p.html;
+        for (let previous = ''; previous !== text; ) {
+            previous = text;
+            text = text.replace(/<[^>]*>/g, '');
+        }
         assert.ok(text.length > 200, `${p.id} is short`);
         assert.ok(!p.html.includes('$') && !/\\\\/.test(p.html), `${p.id} has formula markup`);
         for (const tag of ['p', 'ul', 'ol', 'dl', 'b', 'i', 'li', 'dt', 'dd']) {

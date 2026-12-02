@@ -11,7 +11,7 @@
 })(typeof self !== 'undefined' ? self : this, function (FFT, Shapes) {
     'use strict';
 
-    const { GROWTH_MAPS, makeRule, kernelPatch } = Shapes;
+    const { growthMap, makeRule, kernelPatch } = Shapes;
 
     // Circular convolution by direct summation, the slow reference for tests.
     function convolveDirect(cells, rows, cols, patch) {
@@ -114,8 +114,8 @@
             this.spectrum = Float64Array.from(this.convolver.forward(torus).re);
             this.windows.clear();
             // Empty space stays empty only if the growth of a zero potential is not positive.
-            this.quiet = GROWTH_MAPS[r.growth](0, r.mu, r.sigma) <= 0;
-            this.rest = GROWTH_MAPS[r.growth](0, r.mu, r.sigma);
+            this.quiet = growthMap(r.growth)(0, r.mu, r.sigma) <= 0;
+            this.rest = growthMap(r.growth)(0, r.mu, r.sigma);
             this.fresh = false;
         }
 
@@ -144,7 +144,7 @@
                     growth[k] = 2 * Math.exp(-d * d * k2) - 1;
                 }
             } else {
-                const g = GROWTH_MAPS[name];
+                const g = growthMap(name);
                 for (let k = 0; k < n; k++) growth[k] = g(potential[k], mu, sigma);
             }
             this.fresh = true;
@@ -214,7 +214,7 @@
             potential.fill(0);
             growth.fill(this.rest);
             const { mu, sigma, growth: name, dt } = this.rule;
-            const g = GROWTH_MAPS[name];
+            const g = growthMap(name);
             for (let y = 0; y < pH; y++) {
                 const dst = ((oy + y) % rows) * cols;
                 for (let x = 0; x < pW; x++) {

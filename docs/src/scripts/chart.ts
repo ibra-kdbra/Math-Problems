@@ -1,4 +1,19 @@
 /** Crosshair tooltip, point markers and series toggles for <Chart> (progressive enhancement). */
+
+/** Builds an element from text and child nodes; text is never parsed as HTML. */
+function el(tag: string, className: string, ...children: (Node | string)[]): HTMLElement {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  node.append(...children);
+  return node;
+}
+
+/** The coloured dot of series i in the tooltip. */
+function seriesDot(i: number): HTMLElement {
+  const dot = el('span', 'tt-dot');
+  dot.style.setProperty('--c', `var(--series-${(i % 4) + 1})`);
+  return dot;
+}
 interface Payload {
   type: 'line' | 'scatter' | 'phase';
   x: [number, number];
@@ -45,7 +60,7 @@ export function initCharts() {
       const fy = (clientY - rect.top) / rect.height;
       if (fx < 0 || fx > 1 || fy < 0 || fy > 1) return hide();
       const xv = data.x[0] + fx * (data.x[1] - data.x[0]);
-      const rows: string[] = [];
+      const rows: Node[] = [];
       let anchorX = fx * 100;
       let anchorY = fy * 100;
       if (data.type === 'line') {
@@ -61,12 +76,12 @@ export function initCharts() {
           m.style.left = `${px(best[0])}%`;
           m.style.top = `${py(best[1])}%`;
           anchorX = px(best[0]);
-          rows.push(`<span class="tt-row"><span class="tt-dot" style="--c:var(--series-${(i % 4) + 1})"></span>${s.name}<b>${fmt(best[1])}</b></span>`);
+          rows.push(el('span', 'tt-row', seriesDot(i), s.name, el('b', '', fmt(best[1]))));
         });
         cursor.setAttribute('x1', String(anchorX * 10));
         cursor.setAttribute('x2', String(anchorX * 10));
         cursor.setAttribute('visibility', 'visible');
-        rows.unshift(`<span class="tt-x">x = ${fmt(xv)}</span>`);
+        rows.unshift(el('span', 'tt-x', `x = ${fmt(xv)}`));
       } else {
         // Nearest point in screen space.
         let best: { i: number; p: [number, number]; d: number } | null = null;
@@ -89,11 +104,11 @@ export function initCharts() {
         anchorX = px(found.p[0]);
         anchorY = py(found.p[1]);
         rows.push(
-          `<span class="tt-row"><span class="tt-dot" style="--c:var(--series-${(found.i % 4) + 1})"></span>${data.series[found.i]!.name}</span>`,
-          `<span class="tt-x">(${fmt(found.p[0])}, ${fmt(found.p[1])})</span>`,
+          el('span', 'tt-row', seriesDot(found.i), data.series[found.i]!.name),
+          el('span', 'tt-x', `(${fmt(found.p[0])}, ${fmt(found.p[1])})`),
         );
       }
-      tooltip.innerHTML = rows.join('');
+      tooltip.replaceChildren(...rows);
       tooltip.hidden = false;
       const left = anchorX > 60;
       tooltip.style.left = left ? '' : `calc(${anchorX}% + 12px)`;

@@ -103,8 +103,8 @@ def markdown(directory, data):
         out += ["| " + " | ".join(header) + " |", "|" + " --- |" * len(header)]
         for algorithm in algorithms:
             keygen = find(rows, algorithm, "keygen")
-            cells = [algorithm, keygen["public_key_bytes"], keygen["secret_key_bytes"],
-                     keygen["ciphertext_or_signature_bytes"]]
+            # sizes in bytes, in the column order of the result files: public key, secret key, output
+            cells = [algorithm] + [keygen[c] for c in keygen if c.endswith("key_bytes") or c.startswith("ciphertext")]
             for op in ["keygen"] + independent:
                 row = find(rows, algorithm, op, 0)
                 cells.append(f"{fmt_us(row['median_us'])} ({fmt_us(row['p95_us'])})" if row else "n/a")

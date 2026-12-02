@@ -84,10 +84,16 @@ function selectFiles(root, demo) {
 /** Drops <link>/<script> tags that point at another host; returns the new HTML and what was removed. */
 function stripThirdParty(html) {
   const removed = [];
-  const out = html.replace(/<(link|script)\b[^>]*?\b(?:href|src)=["'](https?:)?\/\/[^"']+["'][^>]*>(?:\s*<\/script>)?/gi, (tag) => {
-    removed.push(tag.match(/(?:href|src)=["']([^"']+)/i)?.[1] ?? tag);
-    return '';
-  });
+  const pattern = /<(link|script)\b[^>]*?\b(?:href|src)=["'](https?:)?\/\/[^"']+["'][^>]*>(?:\s*<\/script>)?/gi;
+  // Repeat until nothing changes, so that removing one tag cannot join the pieces of another.
+  let out = html;
+  for (let previous = ''; previous !== out; ) {
+    previous = out;
+    out = out.replace(pattern, (tag) => {
+      removed.push(tag.match(/(?:href|src)=["']([^"']+)/i)?.[1] ?? tag);
+      return '';
+    });
+  }
   return { html: out, removed };
 }
 

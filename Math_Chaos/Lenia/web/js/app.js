@@ -299,7 +299,7 @@
         const top = Math.min(1, Math.max(2 * r.mu, r.mu + 6 * r.sigma));
         const us = [];
         const gs = [];
-        const g = Shapes.GROWTH_MAPS[r.growth];
+        const g = Shapes.growthMap(r.growth);
         for (let i = 0; i <= 600; i++) {
             const u = (i / 600) * top;
             us.push(u);
