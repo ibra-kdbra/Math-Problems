@@ -3,23 +3,33 @@
  * parameters of Unique_Algorithms/FireflyAlgorithm (alpha, beta0, gamma, theta, population).
  */
 import { useState } from 'react';
-import { ControlGroup, Formula, Slider, type ExplorerMeta, type ExplorerProps } from '../../kit';
+import { Formula, Presets, Slider, type ExplorerMeta, type ExplorerProps } from '../../kit';
 import algo from '../_algo/algo.module.css';
+import { Scroller } from '../_algo/Scroller';
 import { SwarmExplorer } from '../_algo/SwarmExplorer';
 import { DEFAULT_PARAMS, FireflyEngine, type FireflyParams } from './firefly';
-import { Scroller } from '../_algo/Scroller';
 
 export const meta: ExplorerMeta = {
   title: 'Firefly algorithm swarm',
-  summary:
-    'Fireflies move towards every brighter firefly on a two-variable benchmark landscape, with a random step that decays each generation. Change the population, alpha, beta0, gamma and theta and watch the best value so far.',
+  summary: 'Fireflies move towards brighter ones on a two-variable benchmark landscape; watch the best value so far fall as the random step decays.',
   aspect: '4 / 3',
 };
+
+const PRESETS: readonly { id: string; label: string; hint: string; params: FireflyParams }[] = [
+  { id: 'default', label: 'Default', hint: 'The settings of FireflyAlgorithm.py.', params: DEFAULT_PARAMS },
+  { id: 'explore', label: 'Explore', hint: 'Large random steps that fade slowly: wide search.', params: { alpha0: 0.9, beta0: 1, gammaScale: 1, theta: 0.995 } },
+  { id: 'converge', label: 'Converge', hint: 'Small steps that fade fast: the swarm settles early.', params: { alpha0: 0.2, beta0: 1, gammaScale: 1, theta: 0.9 } },
+  { id: 'no-decay', label: 'No decay', hint: 'θ = 1: the random step never shrinks.', params: { ...DEFAULT_PARAMS, theta: 1 } },
+];
 
 export default function FireflyExplorer(_props: ExplorerProps) {
   const [n, setN] = useState(25);
   const [params, setParams] = useState<FireflyParams>(DEFAULT_PARAMS);
-  const set = (k: keyof FireflyParams) => (v: number) => setParams((p) => ({ ...p, [k]: v }));
+  const [preset, setPreset] = useState<string | null>('default');
+  const set = (k: keyof FireflyParams) => (v: number) => {
+    setPreset(null);
+    setParams((p) => ({ ...p, [k]: v }));
+  };
   return (
     <SwarmExplorer<FireflyEngine>
       title={meta.title}
@@ -31,35 +41,44 @@ export default function FireflyExplorer(_props: ExplorerProps) {
       rate={6}
       snapshotName="firefly-swarm"
       stageLabel="Fireflies on a benchmark landscape"
+      subject="swarm"
       kinds={[
-        { color: '--domain-1', label: 'last move of a firefly towards brighter ones' },
-        { color: '--domain-2', label: 'brightest firefly: random step kept' },
+        { color: '--domain-1', label: 'Move towards brighter' },
+        { color: '--domain-2', label: 'Brightest: random step' },
       ]}
-      formulas={
-        <Scroller className={algo.formulaStack} label="Formula, scrollable">
-          <p className={algo.formulaCaption}>Attractiveness and move</p>
-          <Formula tex={String.raw`\beta(r)=\beta_0\,e^{-\gamma r^2}`} display />
-          <Formula tex={String.raw`x_i\leftarrow x_i+\beta_0e^{-\gamma r_{ij}^2}(x_j-x_i)+\alpha_t\bigl(u-\tfrac12\bigr)\odot(ub-lb),\quad \alpha_t=\alpha_0\theta^{t}`} display />
-        </Scroller>
-      }
-      paramControls={
+      formula={<Formula tex={String.raw`x_i\leftarrow x_i+\beta_0e^{-\gamma r_{ij}^2}(x_j-x_i)+\alpha_t\bigl(u-\tfrac12\bigr)\odot(ub-lb),\quad \alpha_t=\alpha_0\theta^{t}`} />}
+      model={
         <>
-          <ControlGroup title="Swarm">
-            <Slider label="Fireflies" tex="n" value={n} onChange={(v) => setN(Math.round(v))} min={5} max={100} step={1} decimals={0} hint="Changing the population starts a new run. Each generation costs n evaluations and n² pulls." />
-          </ControlGroup>
-          <ControlGroup title="Parameters (live)">
-            <Slider label="Initial random step" tex="\alpha_0" value={params.alpha0} onChange={set('alpha0')} min={0} max={1} step={0.01} hint="Fraction of the box width." />
-            <Slider label="Attractiveness at distance 0" tex="\beta_0" value={params.beta0} onChange={set('beta0')} min={0} max={2} step={0.01} />
-            <Slider label="Light absorption (relative)" tex="\gamma L^2" value={params.gammaScale} onChange={set('gammaScale')} min={0.01} max={100} step={0.01} log decimals={2} hint="gamma times the squared box width; 1 is the project's default." />
-            <Slider label="Decay of the random step" tex="\theta" value={params.theta} onChange={set('theta')} min={0.9} max={1} step={0.001} decimals={3} hint="theta = 1 keeps the swarm from settling." />
-          </ControlGroup>
+          <p className={algo.formulaCaption}>Attractiveness</p>
+          <Scroller className={algo.formulaRow} label="Formula, scrollable">
+            <Formula tex={String.raw`\beta(r)=\beta_0\,e^{-\gamma r^2}`} display />
+          </Scroller>
+          <p className={algo.formulaCaption}>Move of firefly i towards a brighter j</p>
+          <Scroller className={algo.formulaRow} label="Formula, scrollable">
+            <Formula tex={String.raw`x_i\leftarrow x_i+\beta_0e^{-\gamma r_{ij}^2}(x_j-x_i)+\alpha_t\bigl(u-\tfrac12\bigr)\odot(ub-lb)`} display />
+          </Scroller>
         </>
       }
-      footer={
-        <p>
-          Same moves as <code>FireflyAlgorithm.py</code>: comparisons use the values from the start of the generation, the pull of every brighter firefly is applied in turn from the dimmest to the brightest, and positions are clipped to the box after each generation.
-        </p>
+      presets={
+        <Presets
+          items={PRESETS.map(({ id, label, hint }) => ({ id, label, hint }))}
+          value={preset}
+          onChange={(id) => {
+            setPreset(id);
+            setParams(PRESETS.find((p) => p.id === id)!.params);
+          }}
+        />
       }
+      parameters={
+        <>
+          <Slider label="Fireflies" tex="n" value={n} onChange={(v) => setN(Math.round(v))} min={5} max={100} step={1} decimals={0} hint="A new population starts a new run." />
+          <Slider label="Random step" tex="\alpha_0" value={params.alpha0} onChange={set('alpha0')} min={0} max={1} step={0.01} hint="Fraction of the box width." />
+          <Slider label="Attractiveness" tex="\beta_0" value={params.beta0} onChange={set('beta0')} min={0} max={2} step={0.01} />
+          <Slider label="Light absorption" tex="\gamma L^2" value={params.gammaScale} onChange={set('gammaScale')} min={0.01} max={100} step={0.01} log decimals={2} hint="γ times the squared box width; 1 is the default." />
+          <Slider label="Step decay" tex="\theta" value={params.theta} onChange={set('theta')} min={0.9} max={1} step={0.001} decimals={3} />
+        </>
+      }
+      about="The moves follow FireflyAlgorithm.py: comparisons use the values from the start of the generation, and every brighter firefly pulls in turn, from the dimmest to the brightest. Positions are clipped to the box after each generation."
     />
   );
 }

@@ -4,12 +4,14 @@
  * drawn on the map. Same algorithm as Unique_Algorithms/Quine-McCluskey/kmap_solver.py.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Button, ButtonRow, ControlGroup, ExplorerFrame, Formula, Select, Transport, useAnimationLoop, usePlayback, type ExplorerMeta, type ExplorerProps } from '../../kit';
-import { Segmented } from '../_algo/Segmented';
+import { Button, ButtonRow, ExplorerFrame, Formula, PanelSection, Presets, Select, Stage, Transport, useAnimationLoop, usePlayback, type ExplorerMeta, type ExplorerProps } from '../../kit';
+import { HtmlStage } from '../_algo/HtmlStage';
+import { NumberField } from '../_algo/NumberField';
 import { Rng } from '../_algo/rng';
+import { Scroller } from '../_algo/Scroller';
+import { Segmented } from '../_algo/Segmented';
 import algo from '../_algo/algo.module.css';
 import styles from './qm.module.css';
-import { Scroller } from '../_algo/Scroller';
 import {
   MAX_VARIABLES,
   colVarNames,
@@ -28,13 +30,13 @@ import {
 
 export const meta: ExplorerMeta = {
   title: 'Quine-McCluskey minimiser',
-  summary:
-    'Enter the minterms and don’t-cares of a Boolean function or click its Karnaugh map. The grouping table, the prime implicants, the prime implicant chart and every minimum sum of products appear step by step.',
+  summary: 'Click the Karnaugh map or type minterms, then step through the grouping table, the prime implicants and every minimum sum of products.',
   aspect: '4 / 3',
 };
 
 /** Colours of the chosen terms on the map (the site's categorical palette). */
 const TERM_COLOURS = ['--domain-1', '--domain-2', '--domain-3', '--domain-5', '--domain-7', '--domain-4', '--domain-9', '--domain-8'] as const;
+const HUD_ROWS = 3;
 
 interface Preset {
   id: string;
@@ -46,10 +48,10 @@ interface Preset {
 }
 
 const PRESETS: Preset[] = [
-  { id: 'two-covers', name: 'Two minimum covers', note: '4 variables, minterms 0-3, 6-9, 11, 13-15: three essential primes and two ways to finish.', n: 4, minterms: [0, 1, 2, 3, 6, 7, 8, 9, 11, 13, 14, 15], dontCares: [] },
-  { id: 'dont-cares', name: 'Don’t-cares help', note: '4 variables, minterms 0-4 with don’t-cares 8-11: B′ swallows the whole left column.', n: 4, minterms: [0, 1, 2, 3, 4], dontCares: [8, 9, 10, 11] },
-  { id: 'three', name: 'Three variables', note: 'Minterms 0, 2, 4, 6, 7: C′ + AB.', n: 3, minterms: [0, 2, 4, 6, 7], dontCares: [] },
-  { id: 'five', name: 'Five variables', note: 'Two Karnaugh boards (A = 0 and A = 1) share their terms across the boards.', n: 5, minterms: [0, 1, 2, 5, 6, 7, 8, 9, 10, 14, 15, 16, 17, 21, 25, 29, 31], dontCares: [3, 11, 19, 27] },
+  { id: 'two-covers', name: 'Two covers', note: 'Four variables: three essential primes and two ways to finish.', n: 4, minterms: [0, 1, 2, 3, 6, 7, 8, 9, 11, 13, 14, 15], dontCares: [] },
+  { id: 'dont-cares', name: 'Don’t-cares', note: 'B′ swallows the whole left column once 8-11 are free.', n: 4, minterms: [0, 1, 2, 3, 4], dontCares: [8, 9, 10, 11] },
+  { id: 'three', name: 'Three variables', note: 'Minterms 0, 2, 4, 6, 7 give C′ + AB.', n: 3, minterms: [0, 2, 4, 6, 7], dontCares: [] },
+  { id: 'five', name: 'Five variables', note: 'Two boards, A = 0 and A = 1, share terms across them.', n: 5, minterms: [0, 1, 2, 5, 6, 7, 8, 9, 10, 14, 15, 16, 17, 21, 25, 29, 31], dontCares: [3, 11, 19, 27] },
 ];
 
 const valsFrom = (n: number, minterms: readonly number[], dontCares: readonly number[]) => {
@@ -157,26 +159,33 @@ export default function QuineMcCluskeyExplorer(_props: ExplorerProps) {
   const colourOf = (primeIndex: number) => `var(${TERM_COLOURS[cover.indexOf(primeIndex) % TERM_COLOURS.length]})`;
   const phaseName = shown <= K ? `Merging, column ${Math.max(1, shown)} of ${K}` : shown === K + 1 ? 'Prime implicants found' : shown === K + 2 ? 'Prime implicant chart' : shown === K + 3 ? 'Essential primes marked' : 'Minimum cover chosen';
   const vars = Array.from({ length: n }, (_, i) => String.fromCharCode(65 + i)).join(',');
+  const coverCount = `${result.coverCount}${result.coverCount > result.covers.length || result.coverTruncated ? '+' : ''}`;
 
   const mapBoards = (
-    <div className={styles.boards} style={{ ['--cols' as string]: layout.cols }}>
+    <div className={styles.boards}>
       {Array.from({ length: layout.boards }, (_, b) => (
         <table key={b} className={styles.board} aria-label={layout.boards > 1 ? `Karnaugh map, ${layout.boardLabels[b]}` : 'Karnaugh map'}>
           <thead>
             <tr>
               <th className={styles.corner} scope="col">
                 <span className={styles.axisNote}>{layout.boards > 1 ? layout.boardLabels[b] : ''}</span>
-                <span className={styles.axisNote}>{rowVarNames(n)}\{colVarNames(n)}</span>
+                <span className={styles.axisNote}>
+                  {rowVarNames(n)}\{colVarNames(n)}
+                </span>
               </th>
               {layout.colLabels.map((l, c) => (
-                <th key={c} scope="col" className={styles.axis}>{l || '·'}</th>
+                <th key={c} scope="col" className={styles.axis}>
+                  {l || '·'}
+                </th>
               ))}
             </tr>
           </thead>
           <tbody>
             {Array.from({ length: layout.rows }, (_, r) => (
               <tr key={r}>
-                <th scope="row" className={styles.axis}>{layout.rowLabels[r] || '·'}</th>
+                <th scope="row" className={styles.axis}>
+                  {layout.rowLabels[r] || '·'}
+                </th>
                 {Array.from({ length: layout.cols }, (_, c) => {
                   const t = layout.term(b, r, c);
                   const v = vals[t]!;
@@ -187,8 +196,12 @@ export default function QuineMcCluskeyExplorer(_props: ExplorerProps) {
                     <td key={c}>
                       <button type="button" className={styles.cell} data-value={v} data-pinned={pinHit || undefined} data-term={t} onClick={() => cycle(t)}>
                         <span className={algo.srOnly}>{label}. Activate to change.</span>
-                        <span className={styles.cellValue} aria-hidden="true">{v === 1 ? '1' : v === 2 ? 'X' : '0'}</span>
-                        <span className={styles.cellIndex} aria-hidden="true">{t}</span>
+                        <span className={styles.cellValue} aria-hidden="true">
+                          {v === 1 ? '1' : v === 2 ? 'X' : '0'}
+                        </span>
+                        <span className={styles.cellIndex} aria-hidden="true">
+                          {t}
+                        </span>
                         {covering.length > 0 && (
                           <span className={styles.stripes} aria-hidden="true">
                             {covering.map((pi) => (
@@ -214,168 +227,181 @@ export default function QuineMcCluskeyExplorer(_props: ExplorerProps) {
       summary={meta.summary}
       formulas={
         <>
-          <Scroller className={algo.formulaStack} label="Formula, scrollable">
-            <p className={algo.formulaCaption}>The function</p>
-            <Formula tex={`f(${vars}) = \\sum m\\bigl(${minterms.join(',') || '\\;'}\\bigr)${dontCares.length ? ` + d\\bigl(${dontCares.join(',')}\\bigr)` : ''}`} display />
-          </Scroller>
-          <Scroller className={algo.formulaStack} label="Formula, scrollable">
-            <p className={algo.formulaCaption}>{coverVisible ? 'Minimum sum of products' : 'Result (shown at the last step)'}</p>
-            {coverVisible ? <Formula tex={`f = ${sopTex(result, cover)}`} display /> : <p className={algo.note}>Step to the end, or press Show all.</p>}
-            <p className={algo.srOnly} data-testid="qm-sop">{coverVisible ? `f = ${sopText(result, cover)}` : ''}</p>
-          </Scroller>
+          {coverVisible ? <Formula tex={`f = ${sopTex(result, cover)}`} /> : <span className={algo.note}>f = … (step to the end, or choose Show all)</span>}
+          <span className={algo.srOnly} data-testid="qm-sop">
+            {coverVisible ? `f = ${sopText(result, cover)}` : ''}
+          </span>
         </>
       }
       stage={
-        <div className={styles.stage} data-testid="kmap">
-          <p className={styles.stageHint}>Click a cell to cycle 0, 1 (minterm) and X (don&rsquo;t-care).{coverVisible ? ' Coloured bars show which chosen terms cover each cell.' : ''}</p>
-          {mapBoards}
-        </div>
+        <Stage
+          label="Karnaugh map and the derivation, step by step"
+          containerRef={tableRef}
+          aspect="4 / 3"
+          narrowAspect="4 / 5"
+          snapshot={false}
+        >
+          <HtmlStage beside hudRows={HUD_ROWS} testId="kmap" label="Karnaugh map and derivation, scrollable">
+            <div className={styles.layout}>
+              <div className={styles.mapZone}>
+                {mapBoards}
+                <p className={styles.hint}>Click a cell to cycle 0, 1 (minterm) and X (don’t-care).{coverVisible ? ' Coloured bars show which chosen terms cover it.' : ''}</p>
+              </div>
+              <div className={styles.derivation}>
+                <p className={styles.phase} role="status" data-testid="qm-phase">
+                  Step {shown} of {last}: {shown === 0 ? 'the terms' : phaseName}
+                </p>
+                <h4 className={styles.h4}>Grouping table</h4>
+                <div className={styles.columns}>
+                  {result.columns.slice(0, Math.max(shown, 0)).map((col, ci) => (
+                    <table key={ci} className={styles.group} data-column={ci}>
+                      <caption>
+                        Column {ci + 1}: {ci === 0 ? 'terms' : `cubes of ${1 << ci}`}
+                      </caption>
+                      <tbody>
+                        {col.map((g) => (
+                          <GroupRows key={g.ones} ones={g.ones} cubes={g.cubes} n={n} primesVisible={primesVisible} />
+                        ))}
+                      </tbody>
+                    </table>
+                  ))}
+                  {shown === 0 && <p className={algo.note}>Step forward to merge terms that differ in one bit.</p>}
+                </div>
+              </div>
+              {chartVisible && (
+                <div className={styles.chartWrap}>
+                  <h4 className={styles.h4}>Prime implicant chart</h4>
+                  <Scroller className={algo.tableWrap} label="Prime implicant chart, scrollable">
+                    <table className={`${algo.table} ${styles.chart}`} data-testid="qm-chart">
+                      <caption>
+                        A cross marks a minterm a prime implicant covers. {essentialVisible ? 'A ringed cross is alone in its column: that prime is essential. ' : ''}
+                        {coverVisible ? 'Shaded rows form the chosen cover.' : ''}
+                      </caption>
+                      <thead>
+                        <tr>
+                          <th scope="col">Prime implicant</th>
+                          {result.minterms.map((m) => (
+                            <th key={m} scope="col">
+                              {m}
+                            </th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {result.primes.map((p, i) => {
+                          const inCover = coverVisible && cover.includes(i);
+                          return (
+                            <tr key={i} data-in-cover={inCover || undefined} data-essential={essentialVisible && p.essential ? 'true' : undefined}>
+                              <th scope="row">
+                                <button type="button" className={styles.primeButton} aria-pressed={pinned === i} onClick={() => setPinned(pinned === i ? null : i)} title="Highlight this prime on the map">
+                                  <span className={styles.mono}>{cubeString(p, n)}</span> <span>{cubeText(p, n)}</span>
+                                  {essentialVisible && p.essential ? (
+                                    <span className={styles.star} aria-label="essential">
+                                      {' '}
+                                      ★
+                                    </span>
+                                  ) : null}
+                                </button>
+                              </th>
+                              {result.minterms.map((m, j) => {
+                                const only = essentialVisible && result.coverage[i]![j] && result.coverage.filter((row) => row[j]).length === 1;
+                                return (
+                                  <td key={m} data-only={only || undefined}>
+                                    {result.coverage[i]![j] ? <span className={only ? styles.ring : undefined}>×</span> : ''}
+                                  </td>
+                                );
+                              })}
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </Scroller>
+                </div>
+              )}
+            </div>
+          </HtmlStage>
+        </Stage>
       }
       transport={
-        <>
-          <Transport
-            playing={playback.playing}
-            onPlayPause={() => {
-              if (!playback.playing && shown >= last) setRevealed(0);
-              playback.toggle();
-            }}
-            onStep={() => setRevealed(Math.min(last, shown + 1))}
-            onReset={() => setRevealed(0)}
-            speed={playback.speed}
-            onSpeedChange={playback.setSpeed}
-            subject="derivation"
-          />
-          <p className={styles.phase} role="status" data-testid="qm-phase">
-            Step {shown} of {last}: {shown === 0 ? 'the terms' : phaseName}
-          </p>
-        </>
+        <Transport
+          playing={playback.playing}
+          onPlayPause={() => {
+            if (!playback.playing && shown >= last) setRevealed(0);
+            playback.toggle();
+          }}
+          onStep={() => setRevealed(Math.min(last, shown + 1))}
+          onReset={() => setRevealed(0)}
+          speed={playback.speed}
+          onSpeedChange={playback.setSpeed}
+          subject="derivation"
+        />
       }
-      readouts={
-        <>
-          <dl className={styles.stats}>
-            <div><dt>Prime implicants</dt><dd data-testid="qm-primes">{primesVisible ? result.primes.length : '–'}</dd></div>
-            <div><dt>Essential</dt><dd data-testid="qm-essential">{essentialVisible ? result.essential.length : '–'}</dd></div>
-            <div><dt>Minimum covers</dt><dd data-testid="qm-covers">{coverVisible ? `${result.coverCount}${result.coverCount > result.covers.length || result.coverTruncated ? '+' : ''}` : '–'}</dd></div>
-            <div><dt>Terms, literals</dt><dd>{coverVisible ? `${result.cost.terms}, ${result.cost.literals}` : '–'}</dd></div>
-          </dl>
-          {error && (
-            <p className={`${algo.status} ${algo.statusBad}`} role="alert">
-              {error}
-            </p>
-          )}
-          <div ref={tableRef} className={styles.derivation}>
-            <h4 className={styles.h4}>Grouping table</h4>
-            <Scroller className={styles.columns} label="Grouping table, scrollable">
-              {result.columns.slice(0, Math.max(shown, 0)).map((col, ci) => (
-                <table key={ci} className={styles.group} data-column={ci}>
-                  <caption>Column {ci + 1}: {ci === 0 ? 'terms' : `cubes of ${1 << ci}`}</caption>
-                  <tbody>
-                    {col.map((g) => (
-                      <GroupRows key={g.ones} ones={g.ones} cubes={g.cubes} n={n} primesVisible={primesVisible} />
-                    ))}
-                  </tbody>
-                </table>
-              ))}
-              {shown === 0 && <p className={algo.note}>Press Step to merge terms that differ in exactly one bit.</p>}
-            </Scroller>
-            {chartVisible && (
-              <>
-                <h4 className={styles.h4}>Prime implicant chart</h4>
-                <Scroller className={algo.tableWrap} label="Table, scrollable">
-                  <table className={`${algo.table} ${styles.chart}`} data-testid="qm-chart">
-                    <caption>
-                      A cross marks a minterm a prime implicant covers. {essentialVisible ? 'A ringed cross is the only one in its column, so that prime is essential. ' : ''}
-                      {coverVisible ? 'Highlighted rows form the chosen cover.' : ''}
-                    </caption>
-                    <thead>
-                      <tr>
-                        <th scope="col">Prime implicant</th>
-                        {result.minterms.map((m) => (
-                          <th key={m} scope="col">{m}</th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {result.primes.map((p, i) => {
-                        const inCover = coverVisible && cover.includes(i);
-                        return (
-                          <tr key={i} data-in-cover={inCover || undefined} data-essential={essentialVisible && p.essential ? 'true' : undefined}>
-                            <th scope="row">
-                              <button type="button" className={styles.primeButton} aria-pressed={pinned === i} onClick={() => setPinned(pinned === i ? null : i)} title="Highlight this prime on the map">
-                                <span className={styles.mono}>{cubeString(p, n)}</span> <span>{cubeText(p, n)}</span>
-                                {essentialVisible && p.essential ? <span className={styles.star} aria-label="essential"> ★</span> : null}
-                              </button>
-                            </th>
-                            {result.minterms.map((m, j) => {
-                              const only = essentialVisible && result.coverage[i]![j] && result.coverage.filter((row) => row[j]).length === 1;
-                              return (
-                                <td key={m} data-only={only || undefined}>
-                                  {result.coverage[i]![j] ? <span className={only ? styles.ring : undefined}>×</span> : ''}
-                                </td>
-                              );
-                            })}
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </Scroller>
-              </>
-            )}
-          </div>
-          {coverVisible && result.coverCount > 1 && (
-            <div className={styles.covers}>
-              <p className={algo.formulaCaption}>{result.coverCount}{result.coverTruncated ? '+' : ''} minimum sums of products (each {result.cost.terms} terms, {result.cost.literals} literals)</p>
-              <Segmented label="Minimum cover shown on the map" value={Math.min(coverIndex, result.covers.length - 1)} options={result.covers.slice(0, 8).map((_, i) => ({ value: i, label: `Cover ${i + 1}` }))} onChange={setCoverIndex} />
-            </div>
-          )}
-          {coverVisible && (
-            <ul className={styles.legend} aria-label="Terms of the chosen cover">
-              {cover.map((pi) => (
-                <li key={pi}>
-                  <span className={styles.swatch} style={{ background: colourOf(pi) }} aria-hidden="true" /> <Formula tex={cubeTex(result.primes[pi]!, n)} />
-                </li>
-              ))}
-            </ul>
-          )}
-        </>
-      }
+      hud={[
+        { label: 'Prime implicants', value: <span data-testid="qm-primes">{primesVisible ? result.primes.length : '–'}</span> },
+        { label: 'Essential', value: <span data-testid="qm-essential">{essentialVisible ? result.essential.length : '–'}</span> },
+        { label: 'Minimum covers', value: <span data-testid="qm-covers">{coverVisible ? coverCount : '–'}</span> },
+      ]}
       controls={
         <>
-          <ControlGroup title="Examples">
-            <div className={algo.presets} role="group" aria-label="Examples">
-              {PRESETS.map((p) => (
-                <button key={p.id} type="button" className={algo.presetButton} aria-pressed={preset === p.id} onClick={() => applyPreset(p)}>
-                  <span className={algo.presetName}>{p.name}</span>
-                  <span className={algo.presetNote}>{p.note}</span>
-                </button>
-              ))}
-            </div>
-          </ControlGroup>
-          <ControlGroup title="Function">
+          <Presets
+            label="Examples"
+            items={PRESETS.map((p) => ({ id: p.id, label: p.name, hint: p.note }))}
+            value={preset}
+            onChange={(id) => applyPreset(PRESETS.find((p) => p.id === id)!)}
+          />
+          <PanelSection title="Function">
             <Select label="Variables" value={n} options={Array.from({ length: MAX_VARIABLES - 1 }, (_, i) => ({ value: i + 2, label: `${i + 2} (${Array.from({ length: i + 2 }, (_, k) => String.fromCharCode(65 + k)).join('')})` }))} onChange={changeN} />
-            <div className={algo.field}>
-              <label className={algo.fieldLabel} htmlFor="qm-minterms">Minterms</label>
-              <input id="qm-minterms" className={algo.input} value={mText} onChange={(e) => onText('m', e.target.value)} aria-invalid={!!error} spellCheck={false} autoComplete="off" placeholder="0, 1, 4-7" />
-            </div>
-            <div className={algo.field}>
-              <label className={algo.fieldLabel} htmlFor="qm-dontcares">Don&rsquo;t-cares</label>
-              <input id="qm-dontcares" className={algo.input} value={dText} onChange={(e) => onText('d', e.target.value)} aria-invalid={!!error} spellCheck={false} autoComplete="off" placeholder="optional" />
-            </div>
+            <NumberField id="qm-minterms" label="Minterms" value={mText} onChange={(v) => onText('m', v)} placeholder="0, 1, 4-7" error={error} inputMode="text" hint="Ranges such as 4-7 work; A is the top bit." />
+            <NumberField id="qm-dontcares" label="Don’t-cares" value={dText} onChange={(v) => onText('d', v)} placeholder="optional" inputMode="text" />
             <ButtonRow>
-              <Button size="sm" onClick={() => applyVals(new Uint8Array(1 << n))}>Clear</Button>
-              <Button size="sm" onClick={randomise}>Random function</Button>
-              <Button size="sm" onClick={() => setRevealed(last)}>Show all</Button>
+              <Button size="sm" onClick={() => applyVals(new Uint8Array(1 << n))}>
+                Clear
+              </Button>
+              <Button size="sm" onClick={randomise}>
+                Random function
+              </Button>
+              <Button size="sm" onClick={() => setRevealed(last)}>
+                Show all
+              </Button>
             </ButtonRow>
-            <p className={algo.note}>Numbers, commas and ranges such as 4-7. Terms are read with A as the most significant bit.</p>
-          </ControlGroup>
+          </PanelSection>
+          <PanelSection title="Result" summary={coverVisible ? `${result.cost.terms} terms, ${result.cost.literals} literals` : undefined}>
+            {coverVisible ? (
+              <>
+                <p className={algo.note}>
+                  {coverCount} minimum {result.coverCount === 1 ? 'sum' : 'sums'} of products, each of {result.cost.terms} terms and {result.cost.literals} literals.
+                </p>
+                {result.coverCount > 1 && (
+                  <Segmented label="Minimum cover shown on the map" value={Math.min(coverIndex, result.covers.length - 1)} options={result.covers.slice(0, 8).map((_, i) => ({ value: i, label: `Cover ${i + 1}` }))} onChange={setCoverIndex} />
+                )}
+                <ul className={styles.legend} aria-label="Terms of the chosen cover">
+                  {cover.map((pi) => (
+                    <li key={pi}>
+                      <span className={styles.swatch} style={{ background: colourOf(pi) }} aria-hidden="true" /> <Formula tex={cubeTex(result.primes[pi]!, n)} />
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : (
+              <p className={algo.note}>Appears at the last step.</p>
+            )}
+          </PanelSection>
         </>
       }
-      footer={
-        <p>
-          Two cubes merge when they have the same dashes and differ in exactly one bit; a cube that never merges is prime. A prime that is the only cover of some minterm is essential. The remaining minterms are covered by branch and bound, listing every cover with the fewest terms and then the fewest literals, exactly as <code>kmap_solver.py</code> does.
-        </p>
+      model={
+        <>
+          <p className={algo.formulaCaption}>The function</p>
+          <Scroller className={algo.formulaRow} label="Formula, scrollable">
+            <Formula tex={`f(${vars}) = \\sum m\\bigl(${minterms.join(',') || '\\;'}\\bigr)${dontCares.length ? ` + d\\bigl(${dontCares.join(',')}\\bigr)` : ''}`} display />
+          </Scroller>
+        </>
       }
+      about="Two cubes merge when they have the same dashes and differ in exactly one bit; a cube that never merges is prime, and a prime that alone covers some minterm is essential. The rest is covered by branch and bound, listing every cover with the fewest terms and then the fewest literals, as kmap_solver.py does."
+      keys={[
+        { keys: ['Enter', 'Space'], action: 'Cycle the focused cell: 0, 1, X' },
+        { keys: 'F', action: 'Full screen' },
+      ]}
     />
   );
 }
@@ -384,7 +410,9 @@ function GroupRows({ ones, cubes, n, primesVisible }: { ones: number; cubes: { v
   return (
     <>
       <tr className={styles.groupHead}>
-        <th colSpan={3} scope="colgroup">{ones} {ones === 1 ? 'one' : 'ones'}</th>
+        <th colSpan={3} scope="colgroup">
+          {ones} {ones === 1 ? 'one' : 'ones'}
+        </th>
       </tr>
       {cubes.map((c) => (
         <tr key={`${c.value}-${c.mask}`} data-merged={c.merged} data-prime={primesVisible && !c.merged ? 'true' : undefined}>

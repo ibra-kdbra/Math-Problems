@@ -7,9 +7,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Button,
   ButtonRow,
-  ControlGroup,
   ExplorerFrame,
   Formula,
+  PanelSection,
+  Presets,
+  Readout,
+  Readouts,
   Select,
   Slider,
   Stage,
@@ -22,14 +25,18 @@ import {
   useThemeColors,
   type ExplorerMeta,
   type ExplorerProps,
+  type HudItem,
 } from '../../kit';
 import { LineChart, type ChartSeries } from '../_algo/LineChart';
-import { ChartBlock, Segmented } from '../_algo/Segmented';
+import { Segmented } from '../_algo/Segmented';
+import { StageKey, type KeyItem } from '../_algo/StageKey';
+import { HtmlStage } from '../_algo/HtmlStage';
+import { Scroller } from '../_algo/Scroller';
+import { fitPlot, hudZone, TOOLBAR } from '../_algo/layout';
 import { ramp } from '../_algo/ramp';
 import { Rng } from '../_algo/rng';
 import algo from '../_algo/algo.module.css';
 import styles from './sorting.module.css';
-import { Scroller } from '../_algo/Scroller';
 import {
   ALGORITHMS,
   CHART_SIZES,
@@ -47,8 +54,7 @@ import {
 
 export const meta: ExplorerMeta = {
   title: 'Sorting race',
-  summary:
-    'Ten sorting algorithms on the same input, side by side. Pick the initial order, step through the comparisons and swaps, and watch the counters grow against n log n and n squared.',
+  summary: 'Ten sorting algorithms on the same input, side by side: compare their comparisons and swaps as they work.',
   aspect: '4 / 3',
 };
 
@@ -77,6 +83,21 @@ const METRICS: readonly { value: Metric; label: string }[] = [
   { value: 'accesses', label: 'Array accesses' },
 ];
 
+type View = 'race' | 'counters' | 'growth';
+const VIEWS: readonly { value: View; label: string }[] = [
+  { value: 'race', label: 'Race' },
+  { value: 'counters', label: 'Counters' },
+  { value: 'growth', label: 'Growth' },
+];
+
+const ORDER_HINTS: Record<OrderId, { label: string; hint: string }> = {
+  random: { label: 'Random', hint: 'A uniform shuffle: the average case.' },
+  reversed: { label: 'Reversed', hint: 'The worst case for the neighbour-swapping sorts.' },
+  'nearly-sorted': { label: 'Nearly sorted', hint: 'A few swaps from sorted: adaptive sorts shine.' },
+  'few-unique': { label: 'Few unique', hint: 'Only five distinct heights: many equal keys.' },
+  sorted: { label: 'Sorted', hint: 'Already in order: the best case.' },
+};
+
 interface Setup {
   input: number[];
   replays: Replay[];
@@ -94,17 +115,18 @@ interface DrawArgs {
   w: number;
   h: number;
   replays: readonly Replay[];
-  view: 'race' | AlgorithmId;
+  focus: 'race' | AlgorithmId;
   colors: { ink: string; muted: string; edge: string; compare: string; swap: string; done: string };
   dt: number;
   caption: string;
+  hudRows: number;
 }
 
 function drawTile(a: DrawArgs, replay: Replay, title: string, x: number, y: number, w: number, h: number, big: boolean) {
   const { ctx, colors } = a;
-  const titleH = big ? 24 : 18;
+  const titleH = big ? 28 : 24;
   ctx.fillStyle = colors.ink;
-  ctx.font = `${big ? 600 : 600} ${big ? 13 : 11}px Inter Variable, system-ui, sans-serif`;
+  ctx.font = `600 ${big ? 14 : 12}px Inter Variable, system-ui, sans-serif`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
   ctx.fillText(title, x + 4, y + titleH / 2);
@@ -139,7 +161,7 @@ function drawTile(a: DrawArgs, replay: Replay, title: string, x: number, y: numb
 }
 
 function drawAll(a: DrawArgs) {
-  const { ctx, w, h, replays, view, dt } = a;
+  const { ctx, w, h, replays, focus, dt } = a;
   ctx.clearRect(0, 0, w, h);
   for (const r of replays) {
     for (let i = 0; i < r.n; i++) {
@@ -148,26 +170,32 @@ function drawAll(a: DrawArgs) {
     }
     if (r.done && r.sweep < 1) r.sweep = Math.min(1, r.sweep + dt / 0.9);
   }
-  const pad = 6;
-  const head = 40;
-  ctx.fillStyle = a.colors.muted;
-  ctx.font = '11px Inter Variable, system-ui, sans-serif';
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(a.caption, pad + 4, head / 2);
-  if (view !== 'race') {
-    const idx = ALGORITHMS.findIndex((x) => x.id === view);
-    drawTile(a, replays[idx]!, ALGORITHMS[idx]!.title, pad, head, w - 2 * pad, h - head - pad, true);
+  const pad = 8;
+  // The tiles use the whole stage except where the values box, the toolbar and the transport float.
+  const area = fitPlot(w, h, null, { left: pad, right: pad, hud: a.hudRows });
+  const zone = hudZone(a.hudRows);
+  if (area.y > 0) {
+    // The tiles start below the values box: the caption sits beside it, if there is room.
+    ctx.fillStyle = a.colors.muted;
+    ctx.font = '12px Inter Variable, system-ui, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    const x = zone.w + pad;
+    if (w - x - TOOLBAR.w > ctx.measureText(a.caption).width) ctx.fillText(a.caption, x, 28);
+  }
+  if (focus !== 'race') {
+    const idx = ALGORITHMS.findIndex((x) => x.id === focus);
+    drawTile(a, replays[idx]!, ALGORITHMS[idx]!.title, area.x, area.y, area.w, area.h - pad, true);
     return;
   }
-  const cols = w < 560 ? 2 : 5;
+  const cols = area.w < 560 ? 2 : 5;
   const rows = Math.ceil(ALGORITHMS.length / cols);
-  const tw = (w - pad * (cols + 1)) / cols;
-  const th = (h - head - pad * rows) / rows;
+  const tw = (area.w - pad * (cols - 1)) / cols;
+  const th = (area.h - pad * rows) / rows;
   replays.forEach((r, k) => {
     const c = k % cols;
     const row = Math.floor(k / cols);
-    drawTile(a, r, ALGORITHMS[k]!.title, pad + c * (tw + pad), head + row * (th + pad), tw, th, false);
+    drawTile(a, r, ALGORITHMS[k]!.title, area.x + c * (tw + pad), area.y + row * (th + pad), tw, th, false);
   });
 }
 
@@ -176,7 +204,8 @@ export default function SortingExplorer(_props: ExplorerProps) {
   const [order, setOrder] = useState<OrderId>('random');
   const [n, setN] = useState(64);
   const [seed, setSeed] = useState(2026);
-  const [view, setView] = useState<'race' | AlgorithmId>('race');
+  const [focus, setFocus] = useState<'race' | AlgorithmId>('race');
+  const [view, setView] = useState<View>('race');
   const [metric, setMetric] = useState<Metric>('comparisons');
   const [nonce, setNonce] = useState(0);
   const playback = usePlayback({ autoplay: true });
@@ -191,10 +220,13 @@ export default function SortingExplorer(_props: ExplorerProps) {
   const theme = useThemeColors(SPEC);
   const themeRef = useRef(theme);
   themeRef.current = theme;
-  const viewRef = useRef(view);
-  viewRef.current = view;
+  const focusRef = useRef(focus);
+  focusRef.current = focus;
   const acc = useRef(0);
   const captionRef = useRef('');
+  const hudRows = focus === 'race' ? 2 : 3;
+  const hudRowsRef = useRef(hudRows);
+  hudRowsRef.current = hudRows;
 
   const draw = useCallback(
     (dt: number) => {
@@ -208,10 +240,11 @@ export default function SortingExplorer(_props: ExplorerProps) {
         w: width,
         h: height,
         replays: setupRef.current.replays,
-        view: viewRef.current,
+        focus: focusRef.current,
         colors: { ink: c.ink.css, muted: c.muted.css, edge: c.edge.css, compare: c.compare.css, swap: c.swap.css, done: c.done.css },
         dt,
         caption: captionRef.current,
+        hudRows: hudRowsRef.current,
       });
     },
     [get2d, metricsRef],
@@ -224,19 +257,21 @@ export default function SortingExplorer(_props: ExplorerProps) {
       acc.current -= steps;
       const { replays } = setupRef.current;
       if (steps > 0) for (const r of replays) r.advance(steps);
-      draw(dt);
+      if (view === 'race') draw(dt);
       if (replays.every((r) => r.done && r.sweep >= 1)) playback.setPlaying(false);
+      // Off the race view nothing is drawn, so the finishing sweep is skipped.
+      if (view !== 'race') for (const r of replays) if (r.done) r.sweep = 1;
     },
     { running: playback.playing, target: stageRef, maxDt: 0.05 },
   );
 
   // Redraw after anything that changes the picture while nothing animates (a static frame: no fading).
   useEffect(() => {
-    if (ticking) return;
+    if (ticking || view !== 'race') return;
     for (const r of setup.replays) if (r.done) r.sweep = 1;
     const id = requestAnimationFrame(() => draw(0));
     return () => cancelAnimationFrame(id);
-  }, [ticking, draw, setup, view, theme.colors, metrics, nonce]);
+  }, [ticking, draw, setup, focus, view, theme.colors, metrics, nonce]);
 
   const restart = useCallback(() => {
     for (const r of setupRef.current.replays) r.reset();
@@ -277,62 +312,125 @@ export default function SortingExplorer(_props: ExplorerProps) {
       color: COLOURS[k]!,
       xs: sizes,
       ys: scaling.counts[a.id].map((c) => c[metric]),
-      width: view === a.id ? 3.4 : 1.6,
+      width: focus === a.id ? 3.4 : 1.6,
     }));
     ALGORITHMS.forEach((a, k) => {
       const row = rows[k];
       out.push({ id: `${a.id}-now`, label: `${a.title} now`, color: COLOURS[k]!, xs: [n], ys: [row ? row[metric === 'comparisons' ? 'c' : metric === 'swaps' ? 's' : 'a'] : 0], dots: true, noLine: true });
     });
-    const scale = metric === 'comparisons' ? 1 : metric === 'swaps' ? 1 : 2;
+    const scale = metric === 'accesses' ? 2 : 1;
     out.push({ id: 'nlogn', label: 'n log₂ n', color: '--stage-ink-muted', xs: sizes, ys: sizes.map((s) => scale * nLogN(s)), dashed: true, width: 1.4 });
     out.push({ id: 'n2', label: 'n²', color: '--stage-ink', xs: sizes, ys: sizes.map((s) => scale * nSquared(s)), dashed: true, width: 1.4 });
     return out;
-  }, [scaling, metric, view, rows, n]);
+  }, [scaling, metric, focus, rows, n]);
 
-  const info = view === 'race' ? null : ALGORITHMS.find((a) => a.id === view)!;
-  const orderSummary = ORDERS.find((o) => o.id === order)!.title;
-  captionRef.current = `${orderSummary} order, n = ${n}, seed ${seed}`;
+  const info = focus === 'race' ? null : ALGORITHMS.find((a) => a.id === focus)!;
+  const focusRow = focus === 'race' ? null : rows[ALGORITHMS.findIndex((a) => a.id === focus)];
+  const orderTitle = ORDERS.find((o) => o.id === order)!.title;
+  captionRef.current = `${orderTitle} order, n = ${n}, seed ${seed}`;
+
+  const hud: HudItem[] = focusRow
+    ? [
+        { label: 'Comparisons', value: String(focusRow.c) },
+        { label: 'Swaps', value: String(focusRow.s) },
+        { label: 'Accesses', value: String(focusRow.a) },
+      ]
+    : [
+        { label: 'Comparisons', value: String(Math.max(...rows.map((r) => r.c))) },
+        { label: 'Sorted', value: `${rows.filter((r) => r.done).length} of ${rows.length}` },
+      ];
+
+  const keyItems: KeyItem[] = [
+    { color: 'var(--domain-4)', mark: 'square', label: 'Compared' },
+    { color: 'var(--domain-8)', mark: 'square', label: 'Swapped' },
+    { color: 'var(--color-success)', mark: 'square', label: 'Sorted' },
+    { color: 'currentColor', mark: 'ramp', label: 'Column height' },
+  ];
+  const growthKey: KeyItem[] = [
+    ...ALGORITHMS.map((a, k) => ({ color: `var(${COLOURS[k]})`, mark: 'line' as const, label: a.title.replace(' Sort', '') })),
+    { color: 'var(--stage-ink-muted)', mark: 'dashed', label: 'n log₂ n' },
+    { color: 'var(--stage-ink)', mark: 'dashed', label: 'n²' },
+  ];
+
+  // The race canvas stays mounted (its size is measured once); the other views are opaque layers over it.
+  const stage = (
+    <Stage
+      label="Sorting race: the ten algorithms sorting the same columns"
+      containerRef={stageRef}
+      aspect="4 / 3"
+      narrowAspect="3 / 5"
+      snapshotName="sorting-race"
+      snapshot={view === 'race'}
+    >
+      <canvas ref={canvasRef} className={algo.canvas} role="img" aria-hidden={view !== 'race' || undefined} aria-label="Columns being sorted by the ten algorithms. Amber marks a comparison, red a swap, green a finished sort." />
+      {view === 'counters' && (
+        <HtmlStage label="Counters, scrollable" hudRows={hudRows}>
+          <table className={`${algo.table} ${styles.counters}`} data-testid="counters">
+            <caption>Array accesses = 2 per comparison + 4 per swap.</caption>
+            <thead>
+              <tr>
+                <th scope="col">Algorithm</th>
+                <th scope="col">Comparisons</th>
+                <th scope="col">Swaps</th>
+                <th scope="col">Accesses</th>
+                <th scope="col" className={styles.progress}>
+                  Progress
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r, k) => (
+                <tr key={r.id} data-algorithm={r.id} data-done={r.done} data-sorted={r.sorted}>
+                  <th scope="row">
+                    <span className={styles.dot} style={{ background: `var(${COLOURS[k]})` }} aria-hidden="true" /> {ALGORITHMS[k]!.title}
+                  </th>
+                  <td data-col="comparisons">{r.c}</td>
+                  <td data-col="swaps">{r.s}</td>
+                  <td data-col="accesses">{r.a}</td>
+                  <td className={styles.progress}>{r.done ? 'sorted' : `${Math.round(r.progress * 100)}%`}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </HtmlStage>
+      )}
+      {view === 'growth' && (
+        <div className={styles.growth} style={{ ['--hud-rows' as string]: hudRows }}>
+          <div className={styles.growthBar}>
+            <Segmented label="Operation counted" value={metric} options={METRICS} onChange={setMetric} />
+          </div>
+          <div className={styles.growthChart}>
+            <LineChart
+              series={series}
+              xLabel="number of columns n"
+              yLabel={METRICS.find((m) => m.value === metric)!.label.toLowerCase()}
+              xScale="log"
+              yScale="log"
+              xDomain={[CHART_SIZES[0], CHART_SIZES[CHART_SIZES.length - 1]!]}
+              xTicks={CHART_SIZES}
+              ariaLabel="Chart of the operations of each sorting algorithm against n on logarithmic axes, with the n log n and n squared curves. Dots mark the current run."
+              height="100%"
+              formatX={(v) => String(Math.round(v))}
+            />
+          </div>
+        </div>
+      )}
+    </Stage>
+  );
 
   return (
     <ExplorerFrame
       title={meta.title}
       summary={meta.summary}
+      actions={<Segmented label="View" value={view} options={VIEWS} onChange={setView} tight />}
       formulas={
-        <>
-          <Scroller className={algo.formulaStack} label="Formula, scrollable">
-            <p className={algo.formulaCaption}>Inversions and neighbour swaps</p>
-            <Formula tex={String.raw`\mathbb{E}[\operatorname{inv}(\pi)]=\frac{n(n-1)}{4}`} display />
-            <p className={algo.note}>
-              This input has <strong>{inv}</strong> inversions (n = {n}, {orderSummary.toLowerCase()}). Bubble, recursive bubble, cocktail, gnome and insertion sort exchange only neighbours, so each makes exactly this many swaps.
-            </p>
-          </Scroller>
-          <Scroller className={algo.formulaStack} label="Formula, scrollable">
-            <p className={algo.formulaCaption}>{info ? `${info.title}: comparisons` : 'Comparisons of each algorithm'}</p>
-            {info ? (
-              <>
-                <Formula tex={`C_{\\text{${info.title}}} = ${info.comparisons}`} display />
-                <p className={algo.note}>{info.summary}</p>
-              </>
-            ) : (
-              <p className={algo.note}>
-                Quick sort needs <Formula tex={String.raw`2(n+1)H_n-4n\approx 1.39\,n\log_2 n`} /> comparisons on average and <Formula tex={String.raw`\tfrac{n(n-1)}{2}`} /> on sorted input; selection sort always <Formula tex={String.raw`\tfrac{n(n-1)}{2}`} /> but at most n - 1 swaps. Choose one algorithm in the controls for its bound.
-              </p>
-            )}
-          </Scroller>
-        </>
+        info ? (
+          <Formula tex={`C_{\\text{${info.title}}} = ${info.comparisons}`} />
+        ) : (
+          <Formula tex={String.raw`\mathbb{E}[\operatorname{inv}(\pi)]=\frac{n(n-1)}{4}=${((n * (n - 1)) / 4).toFixed(n * (n - 1) % 4 === 0 ? 0 : 2)}`} />
+        )
       }
-      stage={
-        <Stage
-          label="Sorting race: columns of the ten algorithms being sorted side by side"
-          containerRef={stageRef}
-          aspect="16 / 9"
-          narrowAspect="3 / 5"
-          snapshotName="sorting-race"
-          overlay={!playback.playing && !ticking ? 'Paused: press Play to continue.' : undefined}
-        >
-          <canvas ref={canvasRef} className={algo.canvas} role="img" aria-label="Columns being sorted by the ten algorithms. Amber marks a comparison, red a swap, green a finished sort." />
-        </Stage>
-      }
+      stage={stage}
       transport={
         <Transport
           playing={playback.playing}
@@ -345,95 +443,68 @@ export default function SortingExplorer(_props: ExplorerProps) {
           subject="race"
         />
       }
-      legend={
-        <ul className={styles.key} aria-label="Colour key">
-          <li><span className={styles.dot} style={{ background: 'var(--domain-4)' }} aria-hidden="true" /> compared</li>
-          <li><span className={styles.dot} style={{ background: 'var(--domain-8)' }} aria-hidden="true" /> swapped</li>
-          <li><span className={styles.dot} style={{ background: 'var(--color-success)' }} aria-hidden="true" /> sorted</li>
-          <li>Column height: low to high on a purple to yellow ramp</li>
-        </ul>
-      }
-      readouts={
-        <>
-          <Scroller className={algo.tableWrap} label="Table, scrollable">
-            <table className={algo.table} data-testid="counters">
-              <caption>Counters (comparisons, swaps, array accesses = 2 per comparison + 4 per swap)</caption>
-              <thead>
-                <tr>
-                  <th scope="col">Algorithm</th>
-                  <th scope="col">Comparisons</th>
-                  <th scope="col">Swaps</th>
-                  <th scope="col">Accesses</th>
-                  <th scope="col" className={styles.progress}>Progress</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((r, k) => (
-                  <tr key={r.id} data-algorithm={r.id} data-done={r.done} data-sorted={r.sorted}>
-                    <th scope="row">
-                      <span className={styles.dot} style={{ background: `var(${COLOURS[k]})` }} aria-hidden="true" /> {ALGORITHMS[k]!.title}
-                    </th>
-                    <td data-col="comparisons">{r.c}</td>
-                    <td data-col="swaps">{r.s}</td>
-                    <td data-col="accesses">{r.a}</td>
-                    <td className={styles.progress}>{r.done ? 'sorted' : `${Math.round(r.progress * 100)}%`}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </Scroller>
-          <ChartBlock title={`Operations against n at the chosen input order, log-log: dots show this run (n = ${n}); dashed lines are n log₂ n and n²`}>
-            <div className={styles.metric}>
-              <Segmented label="Operation counted" value={metric} options={METRICS} onChange={setMetric} />
-            </div>
-            <LineChart
-              series={series}
-              xLabel="number of columns n"
-              yLabel={METRICS.find((m) => m.value === metric)!.label.toLowerCase()}
-              xScale="log"
-              yScale="log"
-              xDomain={[CHART_SIZES[0], CHART_SIZES[CHART_SIZES.length - 1]!]}
-              xTicks={CHART_SIZES}
-              ariaLabel="Chart of the operations of each sorting algorithm against n on logarithmic axes, with the n log n and n squared curves"
-              height="17rem"
-              formatX={(v) => String(Math.round(v))}
-            />
-            <ul className={styles.key} aria-label="Chart legend">
-              {ALGORITHMS.map((a, k) => (
-                <li key={a.id}><span className={styles.line} style={{ background: `var(${COLOURS[k]})` }} aria-hidden="true" /> {a.title}</li>
-              ))}
-              <li><span className={`${styles.line} ${styles.dashed}`} style={{ color: 'var(--stage-ink-muted)' }} aria-hidden="true" /> n log₂ n</li>
-              <li><span className={`${styles.line} ${styles.dashed}`} style={{ color: 'var(--stage-ink)' }} aria-hidden="true" /> n²</li>
-            </ul>
-          </ChartBlock>
-        </>
-      }
+      hud={hud}
+      legend={view === 'growth' ? <StageKey items={growthKey} label="Chart legend" /> : view === 'race' ? <StageKey items={keyItems} label="Colour key" /> : undefined}
       controls={
         <>
-          <ControlGroup title="Input">
-            <Select label="Initial order" value={order} options={ORDERS.map((o) => ({ value: o.id, label: o.title }))} onChange={(v) => setOrder(v)} />
-            <Slider label="Columns" tex="n" value={n} onChange={(v) => setN(Math.round(v))} min={8} max={256} step={1} decimals={0} hint="Bubble sort makes n(n-1) comparisons: large n takes a while at speed 1." />
-            <ButtonRow>
-              <Button size="sm" onClick={reshuffle}>New input (seed {seed})</Button>
-              <Button size="sm" onClick={finishAll}>Finish all</Button>
-            </ButtonRow>
-          </ControlGroup>
-          <ControlGroup title="View">
+          <Presets
+            label="Initial order"
+            items={ORDERS.map((o) => ({ id: o.id, ...ORDER_HINTS[o.id] }))}
+            value={order}
+            onChange={(id) => setOrder(id)}
+          />
+          <PanelSection title="Race">
+            <Slider label="Columns" tex="n" value={n} onChange={(v) => setN(Math.round(v))} min={8} max={256} step={1} decimals={0} hint="Bubble sort makes n(n−1) comparisons." />
             <Select
               label="Show"
-              value={view}
+              value={focus}
               options={[{ value: 'race' as const, label: 'All ten (race)' }, ...ALGORITHMS.map((a) => ({ value: a.id as 'race' | AlgorithmId, label: `${a.title} (large)` }))]}
-              onChange={(v) => setView(v)}
+              onChange={(v) => {
+                setFocus(v);
+                setView('race');
+              }}
             />
-            <p className={algo.note}>Every algorithm advances by the same number of comparisons per second, so the race is fair; the counters keep running whichever view is shown.</p>
-          </ControlGroup>
+            <ButtonRow>
+              <Button size="sm" onClick={reshuffle}>
+                New input
+              </Button>
+              <Button size="sm" onClick={finishAll}>
+                Finish all
+              </Button>
+            </ButtonRow>
+          </PanelSection>
         </>
       }
-      footer={
-        <p>
-          The algorithms are the project&rsquo;s own (<code>sort_algorithms.hpp</code>) run through the same observer: each comparison and each exchange of two positions is recorded and replayed. Heights are the staircase <Formula tex={String.raw`h_k=k/n`} /> in the chosen order; &ldquo;Few unique heights&rdquo; uses five levels.
-        </p>
+      readouts={
+        <Readouts label="Input">
+          <Readout label="Inversions" value={String(inv)} note="Neighbour-swapping sorts make exactly this many swaps." />
+          <Readout label="Random average" value={((n * (n - 1)) / 4).toFixed(1)} />
+          <Readout label="Seed" value={String(seed)} />
+        </Readouts>
       }
+      model={
+        <>
+          <p className={algo.formulaCaption}>Inversions of a shuffle</p>
+          <Scroller className={algo.formulaRow} label="Formula, scrollable">
+            <Formula tex={String.raw`\mathbb{E}[\operatorname{inv}(\pi)]=\frac{n(n-1)}{4}`} display />
+          </Scroller>
+          <p className={algo.formulaCaption}>{info ? `${info.title}: comparisons` : 'Comparisons, on average'}</p>
+          {info ? (
+            <>
+              <Scroller className={algo.formulaRow} label="Formula, scrollable">
+                <Formula tex={`C_{\\text{${info.title}}} = ${info.comparisons}`} display />
+              </Scroller>
+              <p className={algo.note}>{info.summary}</p>
+            </>
+          ) : (
+            <Scroller className={algo.formulaRow} label="Formula, scrollable">
+              <Formula tex={String.raw`\text{quick: }2(n+1)H_n-4n\approx1.39\,n\log_2n`} display />
+            </Scroller>
+          )}
+        </>
+      }
+      about="The algorithms are the project's own (sort_algorithms.hpp) run through one observer: each comparison and each exchange is recorded and replayed. Every algorithm advances by the same number of comparisons per second, so the race is fair. Heights are the staircase k/n in the chosen order; Few unique uses five levels."
+      keys={[{ keys: 'F', action: 'Full screen' }]}
     />
   );
 }

@@ -7,10 +7,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Button,
   ButtonRow,
-  ControlGroup,
   ExplorerFrame,
   Formula,
-  Legend,
+  PanelSection,
+  Presets,
   Readout,
   Readouts,
   SERIES,
@@ -26,18 +26,19 @@ import {
   type ExplorerProps,
 } from '../../kit';
 import algo from '../_algo/algo.module.css';
+import { fitPlot } from '../_algo/layout';
 import { LineChart, type ChartSeries } from '../_algo/LineChart';
-import { ChartBlock } from '../_algo/Segmented';
+import { Scroller } from '../_algo/Scroller';
+import { Segmented } from '../_algo/Segmented';
+import { StageKey, type KeyItem } from '../_algo/StageKey';
 import { useDrawn } from '../_algo/useDrawn';
 import styles from './bat.module.css';
 import { BatSearch, DEFAULT_BAT_PARAMS, type BatParams } from './mobat';
 import { PROBLEMS, problemById, type Problem2, type ProblemId } from './problems';
-import { Scroller } from '../_algo/Scroller';
 
 export const meta: ExplorerMeta = {
   title: 'Cooperative bat search',
-  summary:
-    'Swarms of bats share an archive of non-dominated solutions. The decision space with the swarms is on the left, the archive on the Pareto front of a two-objective problem on the right, with the true front overlaid and the IGD, GD and hypervolume measured live.',
+  summary: 'Swarms of bats share an archive of non-dominated solutions; watch it converge onto the true Pareto front of a two-objective problem.',
   aspect: '4 / 3',
 };
 
@@ -60,10 +61,26 @@ const SWARM_KEYS = ['s0', 's1', 's2', 's3', 's4', 's5', 's6', 's7'] as const;
 const ITER_INDEX = Float64Array.from({ length: 2002 }, (_, i) => i);
 /** Iterations per second at speed 1. */
 const RATE = 8;
+const HUD_ROWS = 3;
 
-function frame(w: number, h: number, left: number, right: number, top: number, bottom: number) {
-  return { x: left, y: top, w: w - left - right, h: h - top - bottom };
-}
+const PROBLEM_HINTS: Record<ProblemId, { label: string; hint: string }> = {
+  zdt1: { label: 'ZDT1', hint: 'Convex front, 30 variables.' },
+  zdt2: { label: 'ZDT2', hint: 'Concave front: harder for weighted sums.' },
+  zdt3: { label: 'ZDT3', hint: 'A front in five separate pieces.' },
+  dtlz2: { label: 'DTLZ2', hint: 'A quarter-circle front, 11 variables.' },
+  wfg4: { label: 'WFG4', hint: 'Concave front with a multimodal distance function.' },
+  power2: { label: 'Power2', hint: 'Two spheres on opposite corners: the front is a diagonal.' },
+};
+
+type View = 'spaces' | 'decision' | 'convergence';
+const VIEWS: readonly { value: View; label: string }[] = [
+  { value: 'spaces', label: 'Spaces' },
+  { value: 'decision', label: 'Decision' },
+  { value: 'convergence', label: 'Convergence' },
+];
+
+/** The plot area of one panel: titled above, tick labels left and below, clear of the values box. */
+const panel = (w: number, h: number) => fitPlot(w, h, null, { left: 46, right: 14, top: 34, bottom: 34, title: 24, hud: HUD_ROWS, dock: false });
 
 export default function BatExplorer(_props: ExplorerProps) {
   const reduced = useReducedMotion();
@@ -71,6 +88,7 @@ export default function BatExplorer(_props: ExplorerProps) {
   const [params, setParams] = useState<BatParams>(DEFAULT_BAT_PARAMS);
   const [iterations, setIterations] = useState(200);
   const [seed, setSeed] = useState(1);
+  const [view, setView] = useState<View>('spaces');
   const [nonce, setNonce] = useState(0);
   const playback = usePlayback({ autoplay: true });
   const stageRef = useRef<HTMLDivElement | null>(null);
@@ -93,14 +111,14 @@ export default function BatExplorer(_props: ExplorerProps) {
     (ctx, w, h, c) => {
       const e = engineRef.current;
       const pr = e.problem;
-      const f = frame(w, h, 40, 12, 30, 34);
+      const f = panel(w, h);
       const X = (v: number) => f.x + ((v - pr.viewLower[0]) / (pr.viewUpper[0] - pr.viewLower[0])) * f.w;
       const Y = (v: number) => f.y + (1 - (v - pr.viewLower[1]) / (pr.viewUpper[1] - pr.viewLower[1])) * f.h;
       ctx.fillStyle = c.grid.css;
       ctx.fillRect(f.x, f.y, f.w, f.h);
       ctx.strokeStyle = c.edge.css;
       ctx.strokeRect(f.x + 0.5, f.y + 0.5, f.w, f.h);
-      title(ctx, c.ink.css, 'Decision space', f.x, f.y - 14);
+      title(ctx, c.ink.css, 'Decision space', f.x, f.y - 16);
       axes(ctx, c.muted.css, pr.viewLower[0], pr.viewUpper[0], pr.viewLower[1], pr.viewUpper[1], pr.viewLabels[0], pr.viewLabels[1], f);
       ctx.save();
       ctx.beginPath();
@@ -127,7 +145,7 @@ export default function BatExplorer(_props: ExplorerProps) {
       }
       ctx.restore();
     },
-    [engine, nonce],
+    [engine, nonce, view],
   );
 
   const objective = useDrawn(
@@ -135,14 +153,14 @@ export default function BatExplorer(_props: ExplorerProps) {
     (ctx, w, h, c) => {
       const e = engineRef.current;
       const pr = e.problem;
-      const f = frame(w, h, 40, 12, 30, 34);
+      const f = panel(w, h);
       const X = (v: number) => f.x + ((v - pr.objLower[0]) / (pr.objUpper[0] - pr.objLower[0])) * f.w;
       const Y = (v: number) => f.y + (1 - (v - pr.objLower[1]) / (pr.objUpper[1] - pr.objLower[1])) * f.h;
       ctx.fillStyle = c.grid.css;
       ctx.fillRect(f.x, f.y, f.w, f.h);
       ctx.strokeStyle = c.edge.css;
       ctx.strokeRect(f.x + 0.5, f.y + 0.5, f.w, f.h);
-      title(ctx, c.ink.css, 'Objective space', f.x, f.y - 14);
+      title(ctx, c.ink.css, 'Objective space', f.x, f.y - 16);
       axes(ctx, c.muted.css, pr.objLower[0], pr.objUpper[0], pr.objLower[1], pr.objUpper[1], 'f₁', 'f₂', f);
       ctx.save();
       ctx.beginPath();
@@ -182,7 +200,7 @@ export default function BatExplorer(_props: ExplorerProps) {
       }
       ctx.restore();
     },
-    [engine, nonce],
+    [engine, nonce, view],
   );
 
   const redraw = useCallback(() => {
@@ -240,32 +258,48 @@ export default function BatExplorer(_props: ExplorerProps) {
   );
   const reachedEnd = live.it >= iterations;
 
+  const key: KeyItem[] = [
+    ...Array.from({ length: params.nSwarms }, (_, s) => ({ color: `var(${SERIES[s % 8]})`, mark: 'dot' as const, label: `Swarm ${s + 1}` })),
+    { color: 'var(--color-accent)', mark: 'dot', label: 'Archive' },
+    { color: 'var(--stage-ink)', mark: 'dashed', label: 'True front, set' },
+  ];
+  const selectionLabel = params.selection === 'bfe' ? 'BFE' : 'crowding';
+
   return (
     <ExplorerFrame
       title={meta.title}
       summary={meta.summary}
-      formulas={
-        <>
-          <Scroller className={algo.formulaStack} label="Formula, scrollable">
-            <p className={algo.formulaCaption}>Bat update</p>
-            <Formula tex={String.raw`v_i\leftarrow w v_i+f_i(x^\ast_i-x_i)+c\,b'\Bigl(\tfrac{x_{i-1}+x_{i+1}}{2}-x_i\Bigr)`} display />
-            <Formula tex={String.raw`f_i=f_{\min}+(f_{\max}-f_{\min})\,b,\qquad y_i=x_i+v_i`} display />
-            <Formula tex={String.raw`A_i\leftarrow\alpha A_i,\qquad r_i=r_0\bigl(1-e^{-\gamma t}\bigr)`} display />
-          </Scroller>
-          <Scroller className={algo.formulaStack} label="Formula, scrollable">
-            <p className={algo.formulaCaption}>Problem: {problem.name}</p>
-            <Formula tex={problem.tex} display />
-            <p className={algo.note}>{problem.note}</p>
-            <Formula tex={String.raw`\mathrm{IGD}=\frac1{|P^\ast|}\sum_{p\in P^\ast}\min_{a\in A}\lVert a-p\rVert,\quad \mathrm{GD}=\frac1{|A|}\sum_{a\in A}\min_{p\in P^\ast}\lVert a-p\rVert`} />
-          </Scroller>
-        </>
-      }
+      actions={<Segmented label="View" value={view} options={VIEWS} onChange={setView} tight />}
+      formulas={<Formula tex={String.raw`v_i\leftarrow w v_i+f_i(x^\ast_i-x_i)+c\,b'\Bigl(\tfrac{x_{i-1}+x_{i+1}}{2}-x_i\Bigr),\qquad y_i=x_i+v_i`} />}
       stage={
-        <Stage label="Decision space and objective space of the bat search" containerRef={stageRef} aspect="16 / 9" narrowAspect="4 / 5" snapshotName="bat-search" getSnapshot={() => objective.ref.current} overlay={!playback.playing && !ticking ? (reachedEnd ? 'Finished: press Restart.' : 'Paused: press Play.') : undefined}>
-          <div className={styles.split}>
+        <Stage
+          label="Decision space and objective space of the bat search, or the convergence of the archive"
+          containerRef={stageRef}
+          aspect="4 / 3"
+          narrowAspect="4 / 5"
+          snapshotName="bat-search"
+          getSnapshot={() => (view === 'decision' ? decision.ref.current : objective.ref.current)}
+          snapshot={view !== 'convergence'}
+          overlay={reachedEnd && !playback.playing ? 'Finished: press Restart.' : undefined}
+        >
+          <div className={styles.split} data-view={view} aria-hidden={view === 'convergence' || undefined}>
             <canvas ref={decision.ref} className={algo.canvas} role="img" aria-label="Decision space: the bats coloured by swarm, the archive members and the Pareto set" />
             <canvas ref={objective.ref} className={algo.canvas} role="img" aria-label="Objective space: the archive on the Pareto front with the true front overlaid" />
           </div>
+          {view === 'convergence' && (
+            <div className={styles.chartLayer}>
+              <div className={styles.charts}>
+                <figure className={styles.chart}>
+                  <figcaption className={styles.chartTitle}>IGD against iteration, log scale (lower is better)</figcaption>
+                  <LineChart series={igdSeries} version={live.len + nonce} xLabel="iteration" yLabel="IGD" yScale="log" xDomain={[0, Math.max(20, iterations)]} ariaLabel="Chart of the inverted generational distance of the archive against the iteration, on a logarithmic scale" height="100%" />
+                </figure>
+                <figure className={styles.chart}>
+                  <figcaption className={styles.chartTitle}>Hypervolume relative to the true front (higher is better)</figcaption>
+                  <LineChart series={hvSeries} version={live.len + nonce} xLabel="iteration" yLabel="relative hypervolume" xDomain={[0, Math.max(20, iterations)]} yDomain={[0, 1.05]} ariaLabel="Chart of the hypervolume of the archive relative to the true front against the iteration" height="100%" />
+                </figure>
+              </div>
+            </div>
+          )}
         </Stage>
       }
       transport={
@@ -283,78 +317,81 @@ export default function BatExplorer(_props: ExplorerProps) {
           subject="bat search"
         />
       }
-      legend={
-        <Legend
-          label="Stage key"
-          items={[
-            ...Array.from({ length: params.nSwarms }, (_, s) => ({ color: `var(${SERIES[s % 8]})`, shape: 'dot' as const, label: `swarm ${s + 1}` })),
-            { color: 'var(--color-accent)', shape: 'dot', label: 'archive on the front' },
-            { color: 'var(--stage-ink)', shape: 'dashed', label: 'true front / Pareto set' },
-          ]}
-        />
-      }
-      readouts={
-        <>
-          <Readouts label="Run">
-            <Readout label="Iteration" value={`${live.it} of ${iterations}`} />
-            <Readout label="Archive size" value={String(live.size)} note={`capacity ${params.archiveSize}, mutually non-dominated`} />
-            <Readout label="IGD" value={live.igd.toPrecision(3)} note="inverted generational distance to 500 points of the true front" />
-            <Readout label="GD" value={live.gd.toPrecision(3)} />
-            <Readout label="Hypervolume" value={live.hv.toFixed(4)} note="relative to the true front, reference point 1.1 times the nadir" />
-            <Readout label="Evaluations" value={String(live.nfev)} />
-          </Readouts>
-          <div className={styles.charts}>
-            <ChartBlock title="IGD against iteration, log scale (lower is better)">
-              <LineChart series={igdSeries} version={live.len + nonce} xLabel="iteration" yLabel="IGD" yScale="log" xDomain={[0, Math.max(20, iterations)]} ariaLabel="Chart of the inverted generational distance of the archive against the iteration, on a logarithmic scale" height="12rem" />
-            </ChartBlock>
-            <ChartBlock title="Hypervolume of the archive relative to the true front (higher is better)">
-              <LineChart series={hvSeries} version={live.len + nonce} xLabel="iteration" yLabel="relative hypervolume" xDomain={[0, Math.max(20, iterations)]} yDomain={[0, 1.05]} ariaLabel="Chart of the hypervolume of the archive relative to the true front against the iteration" height="12rem" />
-            </ChartBlock>
-          </div>
-        </>
-      }
+      hud={[
+        { label: 'Iteration', value: `${live.it} of ${iterations}` },
+        { label: 'Archive', value: String(live.size) },
+        { label: 'IGD', value: live.igd.toPrecision(3) },
+      ]}
+      legend={<StageKey items={key} />}
       controls={
         <>
-          <ControlGroup title="Problem">
-            <Select label="Test problem" value={problemId} options={PROBLEMS.map((p) => ({ value: p.id, label: p.name }))} onChange={setProblemId} />
-            <Slider label="Iterations" value={iterations} onChange={(v) => setIterations(Math.round(v))} min={50} max={500} step={10} decimals={0} hint="The horizon of the run; the BFE balance moves from its first to its last value over it." />
-          </ControlGroup>
-          <ControlGroup title="Swarms (new run)">
-            <Slider label="Bats" value={params.nBats} onChange={(v) => set('nBats')(Math.round(v))} min={8} max={100} step={1} decimals={0} />
-            <Slider label="Cooperating swarms" value={params.nSwarms} onChange={(v) => set('nSwarms')(Math.round(v))} min={1} max={8} step={1} decimals={0} hint="Each swarm follows leaders from its own region of the front; one swarm follows the whole archive." />
-          </ControlGroup>
-          <ControlGroup title="Archive (live)">
-            <Slider label="Archive capacity" value={params.archiveSize} onChange={(v) => set('archiveSize')(Math.round(v))} min={10} max={200} step={1} decimals={0} />
-            <Select label="Truncation and leader selection" value={params.selection} options={[{ value: 'crowding' as const, label: 'Crowding distance' }, { value: 'bfe' as const, label: 'Balanceable fitness estimation' }]} onChange={set('selection')} />
-            <Slider label="BFE balance, first iteration" tex="\beta_0" value={params.balanceStart} onChange={set('balanceStart')} min={0} max={1} step={0.01} disabled={params.selection !== 'bfe'} />
-            <Slider label="BFE balance, last iteration" tex="\beta_1" value={params.balanceEnd} onChange={set('balanceEnd')} min={0} max={1} step={0.01} disabled={params.selection !== 'bfe'} />
-            <Slider label="Offspring per iteration" value={params.offspring} onChange={(v) => set('offspring')(Math.round(v))} min={0} max={100} step={1} decimals={0} hint="Children from SBX crossover and polynomial mutation of archive members." />
-          </ControlGroup>
-          <ControlGroup title="Bat dynamics (live)">
+          <Presets label="Test problem" items={PROBLEMS.map((p) => ({ id: p.id, ...PROBLEM_HINTS[p.id] }))} value={problemId} onChange={(id) => setProblemId(id)} />
+          <PanelSection title="Run">
+            <Slider label="Iterations" value={iterations} onChange={(v) => setIterations(Math.round(v))} min={50} max={500} step={10} decimals={0} hint="Also the horizon of the BFE balance." />
+            <Slider label="Bats" value={params.nBats} onChange={(v) => set('nBats')(Math.round(v))} min={8} max={100} step={1} decimals={0} hint="A new population starts a new run." />
+            <Slider label="Swarms" value={params.nSwarms} onChange={(v) => set('nSwarms')(Math.round(v))} min={1} max={8} step={1} decimals={0} hint="Each follows leaders from its own region of the front." />
+          </PanelSection>
+          <PanelSection title="Archive" defaultOpen={false} summary={`${params.archiveSize}, ${selectionLabel}`}>
+            <Slider label="Capacity" value={params.archiveSize} onChange={(v) => set('archiveSize')(Math.round(v))} min={10} max={200} step={1} decimals={0} />
+            <Select label="Leader selection" value={params.selection} options={[{ value: 'crowding' as const, label: 'Crowding distance' }, { value: 'bfe' as const, label: 'Balanceable fitness estimation' }]} onChange={set('selection')} />
+            <Slider label="BFE balance start" tex="\beta_0" value={params.balanceStart} onChange={set('balanceStart')} min={0} max={1} step={0.01} disabled={params.selection !== 'bfe'} />
+            <Slider label="BFE balance end" tex="\beta_1" value={params.balanceEnd} onChange={set('balanceEnd')} min={0} max={1} step={0.01} disabled={params.selection !== 'bfe'} />
+            <Slider label="Offspring per iteration" value={params.offspring} onChange={(v) => set('offspring')(Math.round(v))} min={0} max={100} step={1} decimals={0} hint="SBX crossover and mutation of archive members." />
+          </PanelSection>
+          <PanelSection title="Bat dynamics" defaultOpen={false} summary={`w ${params.inertia.toFixed(2)}, c ${params.cooperation.toFixed(2)}`}>
             <Slider label="Inertia" tex="w" value={params.inertia} onChange={set('inertia')} min={0} max={1} step={0.01} />
             <Slider label="Cooperation" tex="c" value={params.cooperation} onChange={set('cooperation')} min={0} max={1.5} step={0.01} hint="Pull towards the mean of the two ring neighbours." />
             <Slider label="Loudness decay" tex="\alpha" value={params.alpha} onChange={set('alpha')} min={0.5} max={0.999} step={0.001} decimals={3} />
             <Slider label="Pulse-rate growth" tex="\gamma" value={params.gamma} onChange={set('gamma')} min={0.05} max={3} step={0.01} />
             <Slider label="Final pulse rate" tex="r_0" value={params.pulseRate} onChange={set('pulseRate')} min={0} max={1} step={0.01} />
             <ButtonRow>
-              <Button size="sm" onClick={() => setParams(DEFAULT_BAT_PARAMS)}>Reset parameters</Button>
-              <Button size="sm" onClick={restart}>New run (seed {seed + 1})</Button>
+              <Button size="sm" onClick={() => setParams(DEFAULT_BAT_PARAMS)}>
+                Reset parameters
+              </Button>
             </ButtonRow>
-          </ControlGroup>
+          </PanelSection>
         </>
       }
-      footer={
-        <p>
-          Port of <code>mobat.py</code> for two objectives: bats on a ring inside each swarm, leaders taken from the archive by binary tournament on the crowding distance or the BFE score, one shared archive, ring migration of the best bat every 10 iterations, and an evolutionary step on the archive. Dots in decision space show the first two variables (for WFG4 the first position variable and the first distance variable, normalised).
-        </p>
+      readouts={
+        <Readouts label="Run">
+          <Readout label="Hypervolume" value={live.hv.toFixed(4)} note="relative to the true front" />
+          <Readout label="GD" value={live.gd.toPrecision(3)} note="distance of the archive to the front" />
+          <Readout label="Evaluations" value={String(live.nfev)} />
+          <Readout label="Archive capacity" value={String(params.archiveSize)} />
+        </Readouts>
       }
+      model={
+        <>
+          <p className={algo.formulaCaption}>Frequency and loudness</p>
+          <Scroller className={algo.formulaRow} label="Formula, scrollable">
+            <Formula tex={String.raw`f_i=f_{\min}+(f_{\max}-f_{\min})\,b`} display />
+          </Scroller>
+          <Scroller className={algo.formulaRow} label="Formula, scrollable">
+            <Formula tex={String.raw`A_i\leftarrow\alpha A_i,\qquad r_i=r_0\bigl(1-e^{-\gamma t}\bigr)`} display />
+          </Scroller>
+          <p className={algo.formulaCaption}>Problem: {problem.name}</p>
+          <Scroller className={algo.formulaRow} label="Formula, scrollable">
+            <Formula tex={problem.tex} display />
+          </Scroller>
+          <p className={algo.note}>{problem.note}</p>
+          <p className={algo.formulaCaption}>Metrics</p>
+          <Scroller className={algo.formulaRow} label="Formula, scrollable">
+            <Formula tex={String.raw`\mathrm{IGD}=\frac1{|P^\ast|}\sum_{p\in P^\ast}\min_{a\in A}\lVert a-p\rVert`} display />
+          </Scroller>
+          <Scroller className={algo.formulaRow} label="Formula, scrollable">
+            <Formula tex={String.raw`\mathrm{GD}=\frac1{|A|}\sum_{a\in A}\min_{p\in P^\ast}\lVert a-p\rVert`} display />
+          </Scroller>
+        </>
+      }
+      about="A port of mobat.py for two objectives: bats on a ring inside each swarm, leaders taken from the archive by binary tournament, one shared archive, ring migration every 10 iterations and an evolutionary step on the archive. Dots in decision space show the first two variables (for WFG4 the first position and first distance variable)."
+      keys={[{ keys: 'F', action: 'Full screen' }]}
     />
   );
 }
 
 function title(ctx: CanvasRenderingContext2D, colour: string, text: string, x: number, y: number) {
   ctx.fillStyle = colour;
-  ctx.font = '600 12px Inter Variable, system-ui, sans-serif';
+  ctx.font = '600 13px Inter Variable, system-ui, sans-serif';
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
   ctx.fillText(text, x, y);
@@ -363,23 +400,23 @@ function title(ctx: CanvasRenderingContext2D, colour: string, text: string, x: n
 function axes(ctx: CanvasRenderingContext2D, colour: string, x0: number, x1: number, y0: number, y1: number, lx: string, ly: string, f: { x: number; y: number; w: number; h: number }) {
   const fmt = (v: number) => (Math.abs(v) >= 1000 ? v.toExponential(1).replace('e+', 'e') : String(+v.toPrecision(3)));
   ctx.fillStyle = colour;
-  ctx.font = '10px JetBrains Mono Variable, ui-monospace, monospace';
+  ctx.font = '12px JetBrains Mono Variable, ui-monospace, monospace';
   ctx.textBaseline = 'top';
   ctx.textAlign = 'left';
-  ctx.fillText(fmt(x0), f.x, f.y + f.h + 4);
+  ctx.fillText(fmt(x0), f.x, f.y + f.h + 6);
   ctx.textAlign = 'right';
-  ctx.fillText(fmt(x1), f.x + f.w, f.y + f.h + 4);
+  ctx.fillText(fmt(x1), f.x + f.w, f.y + f.h + 6);
   ctx.textAlign = 'right';
   ctx.textBaseline = 'bottom';
-  ctx.fillText(fmt(y0), f.x - 5, f.y + f.h);
+  ctx.fillText(fmt(y0), f.x - 6, f.y + f.h);
   ctx.textBaseline = 'top';
-  ctx.fillText(fmt(y1), f.x - 5, f.y);
-  ctx.font = 'italic 12px Source Serif 4 Variable, Georgia, serif';
+  ctx.fillText(fmt(y1), f.x - 6, f.y);
+  ctx.font = 'italic 13px "Source Serif 4 Variable", Georgia, serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'top';
-  ctx.fillText(lx, f.x + f.w / 2, f.y + f.h + 4);
+  ctx.fillText(lx, f.x + f.w / 2, f.y + f.h + 6);
   ctx.textBaseline = 'middle';
-  ctx.fillText(ly, f.x - 5, f.y + f.h / 2);
+  ctx.fillText(ly, f.x - 6, f.y + f.h / 2);
 }
 
 export function Fallback() {

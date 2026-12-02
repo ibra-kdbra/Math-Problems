@@ -2,34 +2,49 @@
  * Number theory explorer: Euclid and extended Euclid (Bezout), modular exponentiation by squaring,
  * the sieve of Eratosthenes, Euler's phi and the multiplication table on a circle. The algorithms are
  * those of Number_Theory/src/core/NumberTheoryEngine.
+ *
+ * One frame stays mounted while the mode changes (so full screen and the panel survive); each mode is a
+ * hook that returns what goes into the frame, and only the chosen mode's parts are shown.
  */
-import { useState } from 'react';
-import type { ExplorerMeta, ExplorerProps } from '../../kit';
+import { Fragment, useState } from 'react';
+import { ExplorerFrame, type ExplorerMeta, type ExplorerProps } from '../../kit';
 import algo from '../_algo/algo.module.css';
-import { SUMMARY, TITLE, type ModeId } from './common';
-import { CircleMode } from './circle';
-import { EuclidMode } from './euclid';
-import { PowerMode } from './modpow';
-import { SieveMode } from './sieve';
-import { TotientMode } from './totient';
+import { Segmented } from '../_algo/Segmented';
+import { MODES, SUMMARY, TITLE, type ModeId } from './common';
+import { useCircle } from './circle';
+import { useEuclid } from './euclid';
+import { usePower } from './modpow';
+import { useSieve } from './sieve';
+import { useTotient } from './totient';
 
 export const meta: ExplorerMeta = { title: TITLE, summary: SUMMARY, aspect: '4 / 3' };
 
 export default function NumberTheoryExplorer(_props: ExplorerProps) {
   const [mode, setMode] = useState<ModeId>('euclid');
-  const props = { mode, setMode };
-  switch (mode) {
-    case 'euclid':
-      return <EuclidMode {...props} />;
-    case 'power':
-      return <PowerMode {...props} />;
-    case 'sieve':
-      return <SieveMode {...props} />;
-    case 'totient':
-      return <TotientMode {...props} />;
-    case 'circle':
-      return <CircleMode {...props} />;
-  }
+  const parts = {
+    euclid: useEuclid(mode === 'euclid'),
+    power: usePower(mode === 'power'),
+    sieve: useSieve(mode === 'sieve'),
+    totient: useTotient(mode === 'totient'),
+    circle: useCircle(mode === 'circle'),
+  }[mode];
+  return (
+    <ExplorerFrame
+      title={TITLE}
+      summary={SUMMARY}
+      actions={<Segmented label="Algorithm" value={mode} options={MODES} onChange={setMode} tight />}
+      stage={parts.stage}
+      transport={parts.transport}
+      hud={parts.hud}
+      formulas={parts.formulas}
+      legend={parts.legend}
+      controls={<Fragment key={mode}>{parts.controls}</Fragment>}
+      readouts={parts.readouts}
+      model={parts.model}
+      about={parts.about}
+      keys={parts.keys}
+    />
+  );
 }
 
 export function Fallback() {

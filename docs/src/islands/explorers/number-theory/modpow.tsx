@@ -1,18 +1,20 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ControlGroup, ExplorerFrame, Formula, Transport, useAnimationLoop, usePlayback } from '../../kit';
+import { Formula, PanelSection, Presets, Readout, Readouts, Stage, Transport, useAnimationLoop, usePlayback } from '../../kit';
 import algo from '../_algo/algo.module.css';
-import { modPowSteps } from './nt';
-import { INT64_MAX, ModeTabs, SUMMARY, TITLE, parseBig, type ModeProps } from './common';
-import styles from './nt.module.css';
+import { HtmlStage } from '../_algo/HtmlStage';
+import { NumberField } from '../_algo/NumberField';
 import { Scroller } from '../_algo/Scroller';
+import { modPowSteps } from './nt';
+import { FULL_SCREEN, INT64_MAX, parseBig, type ModeParts } from './common';
+import styles from './nt.module.css';
 
 const EXAMPLES = [
-  { id: 'small', b: '7', e: '560', m: '561', note: '561 is the smallest Carmichael number: a^560 = 1 mod 561 for every a coprime to it, though 561 = 3 \u00b7 11 \u00b7 17 is not prime' },
-  { id: 'fermat', b: '2', e: '1000', m: '1000003', note: '2^1000 mod the prime 1000003' },
-  { id: 'big', b: '123456789', e: '987654321987654321', m: '1000000007', note: 'a 60-bit exponent needs only 60 squarings' },
+  { id: 'small', label: '7^560', b: '7', e: '560', m: '561', note: '561 = 3·11·17 is the smallest Carmichael number: 7⁵⁶⁰ ≡ 1.' },
+  { id: 'fermat', label: '2^1000', b: '2', e: '1000', m: '1000003', note: '2¹⁰⁰⁰ modulo the prime 1000003.' },
+  { id: 'big', label: 'Large', b: '123456789', e: '987654321987654321', m: '1000000007', note: 'A 60-bit exponent needs only 60 squarings.' },
 ];
 
-export function PowerMode({ mode, setMode }: ModeProps) {
+export function usePower(active: boolean): ModeParts {
   const [bText, setBText] = useState('7');
   const [eText, setEText] = useState('560');
   const [mText, setMText] = useState('561');
@@ -22,7 +24,6 @@ export function PowerMode({ mode, setMode }: ModeProps) {
   const pb = parseBig(bText, -INT64_MAX, INT64_MAX, 'The base');
   const pe = parseBig(eText, 0n, INT64_MAX, 'The exponent');
   const pm = parseBig(mText, 1n, INT64_MAX, 'The modulus');
-  const error = pb.error ?? pe.error ?? pm.error;
   const result = useMemo(() => (pb.value !== null && pe.value !== null && pm.value !== null ? modPowSteps(pb.value, pe.value, pm.value) : null), [pb.value, pe.value, pm.value]);
   const total = result?.steps.length ?? 0;
   const [shown, setShown] = useState(total);
@@ -42,7 +43,7 @@ export function PowerMode({ mode, setMode }: ModeProps) {
         return Math.min(total, s + 1);
       });
     },
-    { running: playback.playing, target: stageRef },
+    { running: playback.playing && active, target: stageRef },
   );
   const done = shown >= total;
   const naive = useMemo(() => {
@@ -55,39 +56,27 @@ export function PowerMode({ mode, setMode }: ModeProps) {
   const visible = result?.steps.slice(0, shown) ?? [];
   const bits = result?.bits ?? '';
   const current = shown - 1;
+  const edit = (set: (v: string) => void) => (v: string) => {
+    set(v);
+    setExampleId(null);
+  };
 
-  return (
-    <ExplorerFrame
-      title={TITLE}
-      summary={SUMMARY}
-      actions={<ModeTabs mode={mode} setMode={setMode} />}
-      formulas={
-        <>
-          <Scroller className={algo.formulaStack} label="Formula, scrollable">
-            <p className={algo.formulaCaption}>Square and multiply</p>
-            <Formula tex={String.raw`a^{e}=\prod_{i:\ e_i=1} a^{2^i},\qquad a^{2^{i+1}}=\bigl(a^{2^i}\bigr)^2`} display />
-          </Scroller>
-          <Scroller className={algo.formulaStack} label="Formula, scrollable">
-            <p className={algo.formulaCaption}>Cost</p>
-            <Formula tex={String.raw`\lfloor\log_2 e\rfloor+1\ \text{squarings, at most as many multiplications}`} display />
-            {result && done && <Formula tex={`${pb.value}^{${pe.value}} \\equiv ${result.value} \\pmod{${pm.value}}`} display />}
-          </Scroller>
-        </>
-      }
-      stage={
-        <div ref={stageRef} className={styles.stage} data-testid="power-stage">
-          <p className={styles.stageHint}>
-            Exponent in binary, lowest bit first. Each step squares the base; where the bit is 1 the base is also multiplied into the result.
-          </p>
+  return {
+    stage: (
+      <Stage key="power" label="Square-and-multiply: the bits of the exponent and each step" containerRef={stageRef} aspect="4 / 3" narrowAspect="4 / 5" snapshot={false}>
+        <HtmlStage hudRows={3} testId="power-stage" label="Square-and-multiply steps, scrollable">
+          <p className={styles.hint}>Exponent in binary, lowest bit first: each step squares the base, and a 1 multiplies it into the result.</p>
           <ol className={styles.bits} aria-label="Bits of the exponent, lowest first">
             {[...bits].reverse().map((bit, i) => (
               <li key={i} data-bit={bit} data-state={i === current ? 'current' : i < shown ? 'done' : 'todo'}>
-                <span className={styles.bitIndex}>2<sup>{i}</sup></span>
+                <span className={styles.bitIndex}>
+                  2<sup>{i}</sup>
+                </span>
                 <span className={styles.bitValue}>{bit}</span>
               </li>
             ))}
           </ol>
-          <div className={styles.ladder} data-testid="power-ladder">
+          <div data-testid="power-ladder">
             <table className={styles.steps}>
               <caption className={algo.srOnly}>Square-and-multiply steps</caption>
               <thead>
@@ -100,9 +89,14 @@ export function PowerMode({ mode, setMode }: ModeProps) {
               <tbody>
                 {visible.map((s) => (
                   <tr key={s.bit} data-multiplied={s.set} data-current={s.bit === current || undefined}>
-                    <th scope="row">{s.bit}: {s.set ? '1' : '0'}</th>
+                    <th scope="row">
+                      {s.bit}: {s.set ? '1' : '0'}
+                    </th>
                     <td>{String(s.base)}</td>
-                    <td>{String(s.result)}{s.set ? ' \u2190 multiplied' : ''}</td>
+                    <td>
+                      {String(s.result)}
+                      {s.set ? ' ← multiplied' : ''}
+                    </td>
                   </tr>
                 ))}
                 {total === 0 && (
@@ -113,72 +107,72 @@ export function PowerMode({ mode, setMode }: ModeProps) {
               </tbody>
             </table>
           </div>
-        </div>
-      }
-      transport={
-        <Transport
-          playing={playback.playing}
-          onPlayPause={() => {
-            if (!playback.playing && shown >= total) setShown(0);
-            playback.toggle();
+        </HtmlStage>
+      </Stage>
+    ),
+    transport: (
+      <Transport
+        playing={playback.playing}
+        onPlayPause={() => {
+          if (!playback.playing && shown >= total) setShown(0);
+          playback.toggle();
+        }}
+        onStep={() => setShown(Math.min(total, shown + 1))}
+        onReset={() => setShown(0)}
+        speed={playback.speed}
+        onSpeedChange={playback.setSpeed}
+        subject="exponentiation"
+      />
+    ),
+    hud: [
+      { label: 'Result', value: <span data-testid="power-result">{result && done ? String(result.value) : '…'}</span> },
+      { label: 'Squarings', value: result ? String(result.steps.length) : '–' },
+      { label: 'Multiplications', value: result ? String(result.steps.filter((s) => s.set).length) : '–' },
+    ],
+    formulas: (
+      <Formula
+        tex={
+          result && done && pb.value !== null && pe.value !== null && pm.value !== null
+            ? `a^{e}=\\prod_{i:\\ e_i=1} a^{2^i},\\qquad ${pb.value}^{${pe.value}} \\equiv ${result.value} \\pmod{${pm.value}}`
+            : String.raw`a^{e}=\prod_{i:\ e_i=1} a^{2^i},\qquad a^{2^{i+1}}=\bigl(a^{2^i}\bigr)^2`
+        }
+      />
+    ),
+    controls: (
+      <>
+        <Presets
+          label="Examples"
+          items={EXAMPLES.map((e) => ({ id: e.id, label: e.label, hint: e.note }))}
+          value={exampleId}
+          onChange={(id) => {
+            const e = EXAMPLES.find((x) => x.id === id)!;
+            setBText(e.b);
+            setEText(e.e);
+            setMText(e.m);
+            setExampleId(id);
           }}
-          onStep={() => setShown(Math.min(total, shown + 1))}
-          onReset={() => setShown(0)}
-          speed={playback.speed}
-          onSpeedChange={playback.setSpeed}
-          subject="exponentiation"
         />
-      }
-      readouts={
-        <>
-          {error && (
-            <p className={`${algo.status} ${algo.statusBad}`} role="alert">
-              {error}
-            </p>
-          )}
-          {result && (
-            <dl className={styles.facts}>
-              <div><dt>Result</dt><dd data-testid="power-result">{done ? String(result.value) : '…'}</dd></div>
-              <div><dt>Squarings</dt><dd>{result.steps.length}</dd></div>
-              <div><dt>Multiplications</dt><dd>{result.steps.filter((s) => s.set).length}</dd></div>
-              <div><dt>Check by repeated product</dt><dd>{naive === null ? 'exponent too large' : naive === result.value ? 'agrees' : 'differs'}</dd></div>
-            </dl>
-          )}
-        </>
-      }
-      controls={
-        <>
-          <ControlGroup title={'Compute a\u1d49 mod m'}>
-            <div className={algo.field}>
-              <label className={algo.fieldLabel} htmlFor="mp-b">Base a</label>
-              <input id="mp-b" className={algo.input} inputMode="numeric" value={bText} onChange={(e) => { setBText(e.target.value); setExampleId(null); }} aria-invalid={!!pb.error} autoComplete="off" spellCheck={false} />
-            </div>
-            <div className={algo.field}>
-              <label className={algo.fieldLabel} htmlFor="mp-e">Exponent e</label>
-              <input id="mp-e" className={algo.input} inputMode="numeric" value={eText} onChange={(e) => { setEText(e.target.value); setExampleId(null); }} aria-invalid={!!pe.error} autoComplete="off" spellCheck={false} />
-            </div>
-            <div className={algo.field}>
-              <label className={algo.fieldLabel} htmlFor="mp-m">Modulus m</label>
-              <input id="mp-m" className={algo.input} inputMode="numeric" value={mText} onChange={(e) => { setMText(e.target.value); setExampleId(null); }} aria-invalid={!!pm.error} autoComplete="off" spellCheck={false} />
-            </div>
-          </ControlGroup>
-          <ControlGroup title="Examples">
-            <div className={algo.presets} role="group" aria-label="Examples">
-              {EXAMPLES.map((e) => (
-                <button key={e.id} type="button" className={algo.presetButton} aria-pressed={exampleId === e.id} onClick={() => { setBText(e.b); setEText(e.e); setMText(e.m); setExampleId(e.id); }}>
-                  <span className={algo.presetName}>{e.b}^{e.e} mod {e.m}</span>
-                  <span className={algo.presetNote}>{e.note}</span>
-                </button>
-              ))}
-            </div>
-          </ControlGroup>
-        </>
-      }
-      footer={
-        <p>
-          Exact for any 64-bit modulus (BigInt): the application forms its products in 128 bits for the same reason. The base is reduced into <Formula tex={String.raw`[0,m)`} /> first, so negative bases work.
-        </p>
-      }
-    />
-  );
+        <PanelSection title="Numbers">
+          <NumberField id="mp-b" label="Base a" value={bText} onChange={edit(setBText)} error={pb.error} />
+          <NumberField id="mp-e" label="Exponent e" value={eText} onChange={edit(setEText)} error={pe.error} />
+          <NumberField id="mp-m" label="Modulus m" value={mText} onChange={edit(setMText)} error={pm.error} hint="Exact for any 64-bit modulus; negative bases work." />
+        </PanelSection>
+      </>
+    ),
+    readouts: result ? (
+      <Readouts label="Check">
+        <Readout label="Repeated product" value={naive === null ? 'exponent too large' : naive === result.value ? 'agrees' : 'differs'} />
+      </Readouts>
+    ) : undefined,
+    model: (
+      <>
+        <p className={algo.formulaCaption}>Cost</p>
+        <Scroller className={algo.formulaRow} label="Formula, scrollable">
+          <Formula tex={String.raw`\lfloor\log_2 e\rfloor+1\ \text{squarings, at most as many multiplications}`} display />
+        </Scroller>
+      </>
+    ),
+    about: 'Exact for any 64-bit modulus (BigInt); the application forms its products in 128 bits for the same reason. The base is reduced into [0, m) first, so negative bases work.',
+    keys: [FULL_SCREEN],
+  };
 }

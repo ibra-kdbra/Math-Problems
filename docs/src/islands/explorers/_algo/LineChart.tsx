@@ -97,10 +97,10 @@ export function LineChart({ series, version = 0, xLabel, yLabel, xScale = 'linea
     const L = latest.current;
     const c = theme.colors;
     ctx.clearRect(0, 0, w, h);
-    const left = 54;
+    const left = 62;
     const right = 12;
     const top = 10;
-    const bottom = 38;
+    const bottom = 42;
     const pw = w - left - right;
     const ph = h - top - bottom;
 
@@ -155,7 +155,7 @@ export function LineChart({ series, version = 0, xLabel, yLabel, xScale = 'linea
     const X = (v: number) => left + ((tx(v) - ax0) / (ax1 - ax0)) * pw;
     const Y = (v: number) => top + (1 - (ty(v) - ay0) / (ay1 - ay0)) * ph;
 
-    ctx.font = '10px JetBrains Mono Variable, ui-monospace, monospace';
+    ctx.font = '12px JetBrains Mono Variable, ui-monospace, monospace';
     ctx.lineWidth = 1;
     // Axes ticks and grid.
     const yTicks = L.yScale === 'log' ? Array.from({ length: Math.round(ay1 - ay0) + 1 }, (_, i) => ay0 + i) : niceTicks(ay0, ay1, Math.max(2, Math.floor(ph / 38)));
@@ -197,12 +197,12 @@ export function LineChart({ series, version = 0, xLabel, yLabel, xScale = 'linea
 
     // Axis titles.
     ctx.fillStyle = c.muted.css;
-    ctx.font = '11px Inter Variable, system-ui, sans-serif';
+    ctx.font = '12px Inter Variable, system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'bottom';
     ctx.fillText(L.xLabel, left + pw / 2, h - 2);
     ctx.save();
-    ctx.translate(11, top + ph / 2);
+    ctx.translate(12, top + ph / 2);
     ctx.rotate(-Math.PI / 2);
     ctx.textBaseline = 'middle';
     ctx.fillText(L.yLabel, 0, 0);
@@ -274,7 +274,7 @@ export function LineChart({ series, version = 0, xLabel, yLabel, xScale = 'linea
     for (const m of L.markers ?? []) {
       if (!m.label || (L.xScale === 'log' && m.x <= 0)) continue;
       ctx.fillStyle = c.ink.css;
-      ctx.font = '10px JetBrains Mono Variable, ui-monospace, monospace';
+      ctx.font = '12px JetBrains Mono Variable, ui-monospace, monospace';
       const x = X(m.x);
       ctx.textAlign = x > left + pw - 60 ? 'right' : 'left';
       ctx.textBaseline = 'top';

@@ -1,20 +1,3 @@
-.key {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-4);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  color: var(--color-fg-muted);
-  font-size: var(--text-xs);
-}
-
-.key li {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1-5);
-}
-
 .dot {
   display: inline-block;
   inline-size: 0.6rem;
@@ -22,19 +5,50 @@
   border-radius: var(--radius-full);
 }
 
-.line {
-  display: inline-block;
-  inline-size: 1.1rem;
-  block-size: 3px;
-  border-radius: 2px;
+/* The counters view: a table in the stage, larger than a table in the panel. */
+.counters {
+  font-size: var(--text-sm);
 }
 
-.dashed {
-  background: repeating-linear-gradient(90deg, currentColor 0 5px, transparent 5px 8px);
+.counters caption {
+  caption-side: bottom;
+  padding: var(--space-2) 0 0;
 }
 
-.metric {
-  margin-block: var(--space-1);
+.counters th,
+.counters td {
+  padding-block: var(--space-2);
+}
+
+/* The growth view: a segmented choice beside the values box, then the chart. */
+.growth {
+  --hud-rows: 2;
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4) 5.25rem;
+  background: var(--stage-bg);
+}
+
+.growthBar {
+  min-inline-size: 0;
+  margin-inline: 13.5rem 7rem;
+}
+
+.growthChart {
+  min-block-size: 0;
+}
+
+@container (max-width: 40rem) {
+  .growth {
+    padding-block-start: calc(3.25rem + var(--hud-rows) * 1.75rem);
+  }
+
+  .growthBar {
+    margin-inline: 0;
+  }
 }
 
 @container explorer (max-width: 34rem) {

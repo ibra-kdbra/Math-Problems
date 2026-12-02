@@ -1,29 +1,72 @@
+/* Decision and objective space: side by side on wide stages, one at a time on phones. */
 .split {
+  position: absolute;
+  inset: 0;
   display: grid;
   grid-template-columns: 1fr 1fr;
-  inline-size: 100%;
-  block-size: 100%;
-}
-
-@container (max-width: 30rem) {
-  .split {
-    grid-template-columns: 1fr;
-    grid-template-rows: 1fr 1fr;
-  }
+  padding-block-end: 4.75rem;
 }
 
 .split > canvas {
   min-inline-size: 0;
   min-block-size: 0;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.split[data-view='decision'] {
+  grid-template-columns: 1fr;
+}
+
+.split[data-view='decision'] > canvas:last-child {
+  display: none;
+}
+
+@container (max-width: 36rem) {
+  .split {
+    grid-template-columns: 1fr;
+  }
+
+  .split[data-view='spaces'] > canvas:first-child {
+    display: none;
+  }
+}
+
+/* The two convergence charts cover the canvases, clear of the values box, the toolbar and the transport. */
+.chartLayer {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  padding: calc(3.25rem + 3 * 1.625rem) var(--space-4) 5.25rem;
+  background: var(--stage-bg);
 }
 
 .charts {
   display: grid;
-  gap: var(--space-3);
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-4);
+  block-size: 100%;
+  min-block-size: 0;
 }
 
-@container explorer (min-width: 34rem) {
+.chart {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: var(--space-1);
+  min-inline-size: 0;
+  min-block-size: 0;
+  margin: 0;
+}
+
+.chartTitle {
+  color: var(--stage-ink-muted);
+  font-size: var(--text-xs);
+  line-height: var(--leading-snug);
+}
+
+@container (max-width: 36rem) {
   .charts {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: 1fr;
+    grid-auto-rows: minmax(9rem, 1fr);
   }
 }

@@ -15,6 +15,7 @@ import { FireflyEngine, runFirefly } from '../src/islands/explorers/firefly-algo
 import { gamma, levyStep, mantegnaSigma, runFlowers } from '../src/islands/explorers/flower-pollination/flower';
 import { coprimeResidues, extendedEuclid, factorise, gcd, modInverse, modPowSteps, multiplicativeOrder, primesUpTo, sieveEvents, totient, totientTable } from '../src/islands/explorers/number-theory/nt';
 import { BiRRT, PotentialField, SCENARIOS, descendContinuous, descendGrid, pathLength, segmentFree } from '../src/islands/explorers/path-planning/planning';
+import { worldBox } from '../src/islands/explorers/path-planning/view';
 import { coverIsValid, cubeText, formatTerms, minimise, parseTerms, sopText } from '../src/islands/explorers/quine-mccluskey/qm';
 import { ConjugateGradient, GaussSeidel, Jacobi, createSolver, csr, makeProblem, matvec, nonZeroCount, solve, spectrum } from '../src/islands/explorers/sparse-matrix/poisson';
 import { ALGORITHMS, ORDERS, Replay, countOps, inversions, makeColumns, recordTrace, shellGaps, sortWith } from '../src/islands/explorers/sorting-visualization/sortvis';
@@ -614,6 +615,7 @@ test.describe('path planning: collisions, Bi-RRT and the potential field', () =>
   });
 });
 
+
 // =============================================================================================
 // Explorers in the browser
 // =============================================================================================
@@ -624,7 +626,7 @@ interface Case {
   title: string;
   /** Whether the explorer animates by itself on load. */
   animated: boolean;
-  /** Whether the stage is a canvas. */
+  /** Whether the first stage is a canvas. */
   canvas: boolean;
 }
 
@@ -632,11 +634,11 @@ const CASES: Case[] = [
   { id: 'sorting-visualization', path: '/sorting-algorithms/sorting-visualization/', title: 'Sorting race', animated: true, canvas: true },
   { id: 'quine-mccluskey', path: '/unique-algorithms/quine-mccluskey/', title: 'Quine-McCluskey minimiser', animated: false, canvas: false },
   { id: 'number-theory', path: '/number-theory/number-theory/', title: 'Number theory explorer', animated: false, canvas: true },
-  { id: 'sparse-matrix', path: '/sparse-matrix/sparse-matrix-library/', title: 'Sparse linear solvers on the Poisson problem', animated: true, canvas: true },
+  { id: 'sparse-matrix', path: '/sparse-matrix/sparse-matrix-library/', title: 'Sparse solvers', animated: true, canvas: true },
   { id: 'firefly-algorithm', path: '/unique-algorithms/firefly-algorithm/', title: 'Firefly algorithm swarm', animated: true, canvas: true },
   { id: 'flower-pollination', path: '/unique-algorithms/flower-pollination/', title: 'Flower pollination swarm', animated: true, canvas: true },
   { id: 'bat-searching', path: '/unique-algorithms/bat-searching/', title: 'Cooperative bat search', animated: true, canvas: true },
-  { id: 'path-planning', path: '/unique-algorithms/path-planning/', title: 'Path planning: Bi-RRT and potential field', animated: true, canvas: true },
+  { id: 'path-planning', path: '/unique-algorithms/path-planning/', title: 'Path planning', animated: true, canvas: true },
 ];
 const byId = (id: string) => CASES.find((c) => c.id === id)!;
 
@@ -644,7 +646,7 @@ async function open(page: Page, c: Case) {
   await page.goto(c.path, { waitUntil: 'networkidle' });
   await page.locator('#explorer').scrollIntoViewIfNeeded();
   const host = page.locator(`[data-explorer="${c.id}"]`);
-  await expect(host).toHaveAttribute('data-state', 'ready');
+  await expect(host).toHaveAttribute('data-state', 'ready', { timeout: 20_000 });
   await expect(page.getByRole('heading', { level: 3, name: c.title })).toBeVisible();
   return host;
 }
@@ -653,6 +655,16 @@ const frame = (page: Page) => page.locator('[data-explorer-frame]');
 const readout = (page: Page, label: string) => page.locator('[data-explorer-frame] dl dt', { hasText: label }).first().locator('xpath=following-sibling::dd[1]//*[@data-testid="readout-value"]');
 const number = async (loc: ReturnType<Page['locator']>) => parseFloat(((await loc.textContent()) ?? '').replace(/[^\d.eE+-]/g, ''));
 const stageCanvas = (_page: Page) => '[data-explorer-frame] canvas[role="img"]';
+/** Opens a panel section that starts closed (they carry their summary in the button's name) and returns its button. */
+async function openSection(page: Page, name: string) {
+  const button = page.getByRole('button', { name: new RegExp(`^${name}`) }).first();
+  if ((await button.getAttribute('aria-expanded')) === 'false') await button.click();
+  await expect(button).toHaveAttribute('aria-expanded', 'true');
+  return button;
+}
+const chip = (page: Page, name: string | RegExp) =>
+  page.getByRole('group', { name: /Presets|Examples|Initial order|Test problem|Scenarios|Right-hand side|Limits|Named patterns/ }).getByRole('button', typeof name === 'string' ? { name, exact: true } : { name });
+const view = (page: Page, name: string) => page.getByRole('group', { name: /^(View|Algorithm|Planner)$/ }).getByRole('button', { name, exact: true });
 
 test.describe('every algorithm explorer', () => {
   test.use({ viewport: { width: 1280, height: 1800 } });
@@ -665,7 +677,7 @@ test.describe('every algorithm explorer', () => {
         if (r.url().endsWith('.js')) scripts.push(r.url());
       });
       await open(page, c);
-      await expect(frame(page).locator('.katex').first()).toBeVisible();
+      await expect(frame(page).locator('[aria-label="Governing formula"] .katex').first()).toBeVisible();
       if (c.canvas) await expect.poll(() => canvasHasInk(page, stageCanvas(page), 100)).toBe(true);
       const dist = join(process.cwd(), 'dist', '_astro');
       const holders = readdirSync(dist)
@@ -716,18 +728,149 @@ test.describe('every algorithm explorer', () => {
 
   test('screenshots (set DOCSHOTS_DIR to write them)', async ({ browser }) => {
     test.skip(!SHOTS, 'DOCSHOTS_DIR not set');
-    test.setTimeout(240_000);
+    test.setTimeout(900_000);
     mkdirSync(SHOTS!, { recursive: true });
     for (const c of CASES) {
       for (const [w, scheme] of [[1440, 'light'], [1440, 'dark'], [390, 'light'], [390, 'dark']] as const) {
         const context = await browser.newContext({ viewport: { width: w, height: w > 700 ? 1600 : 1400 }, colorScheme: scheme });
         const page = await context.newPage();
         await open(page, c);
+        // Panel open: docked on wide frames, the bottom sheet on phones.
+        if (w < 700) await page.getByRole('button', { name: 'Controls', exact: true }).click();
         await page.waitForTimeout(3500);
         await page.locator(`[data-explorer="${c.id}"]`).screenshot({ path: join(SHOTS!, `${c.id}-${w}-${scheme}.png`) });
         await context.close();
       }
     }
+  });
+});
+
+// ---- The workbench pattern on every explorer ---------------------------------------------------------
+
+test.describe('workbench pattern: wide frame', () => {
+  test.use({ viewport: { width: 1440, height: 1000 } });
+
+  for (const c of CASES) {
+    test(`${c.id}: the panel is docked beside the stage with the presets first, and no text is smaller than 12 px`, async ({ page }) => {
+      await open(page, c);
+      const panel = page.getByRole('group', { name: 'Controls' });
+      await expect(panel).toBeVisible();
+      const stage = (await frame(page).locator('[role="group"][aria-label]').filter({ has: page.locator('canvas, [data-testid="kmap"], [data-testid="power-stage"]') }).first().boundingBox())!;
+      const side = (await panel.boundingBox())!;
+      expect(side.x).toBeGreaterThanOrEqual(stage.x + stage.width - 2);
+      // Presets (chips) come first, then the parameter sections.
+      const first = await panel.locator('button').nth(1).getAttribute('aria-pressed');
+      expect(first, 'the first control in the panel is a preset chip').not.toBeNull();
+      // The values box holds two to four values.
+      const hud = page.getByRole('group', { name: 'Live values' });
+      expect(await hud.locator('dt').count()).toBeGreaterThanOrEqual(2);
+      expect(await hud.locator('dt').count()).toBeLessThanOrEqual(4);
+      const small = await page.evaluate(() => {
+        const out: string[] = [];
+        for (const el of document.querySelectorAll('[data-explorer-frame] *')) {
+          if (el.closest('.katex, svg, canvas, script, style')) continue;
+          if (![...el.childNodes].some((n) => n.nodeType === 3 && (n.textContent ?? '').trim())) continue;
+          const r = el.getBoundingClientRect();
+          if (r.width <= 1 || r.height <= 1) continue;
+          const cs = getComputedStyle(el);
+          if (cs.visibility === 'hidden') continue;
+          const fs = parseFloat(cs.fontSize);
+          if (fs < 11.99) out.push(`${el.tagName}.${el.className} ${fs}px "${(el.textContent ?? '').trim().slice(0, 30)}"`);
+        }
+        return out;
+      });
+      expect(small).toEqual([]);
+    });
+
+    test(`${c.id}: full screen fills the viewport, Esc and the close button leave it, focus returns`, async ({ page }) => {
+      await open(page, c);
+      const opener = page.getByRole('button', { name: 'Full screen' });
+      await opener.focus();
+      await opener.click();
+      await expect(frame(page)).toHaveAttribute('data-workbench', 'true');
+      await expect(page.getByRole('dialog', { name: c.title })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Exit full screen' })).toBeVisible();
+      const box = (await frame(page).boundingBox())!;
+      expect([box.width, box.height]).toEqual([1440, 1000]);
+      await expect(page.getByRole('group', { name: 'Controls' })).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(frame(page)).not.toHaveAttribute('data-workbench', 'true');
+      await expect(page.getByRole('button', { name: 'Full screen' })).toBeFocused();
+      await page.getByRole('button', { name: 'Full screen' }).click();
+      await page.getByRole('button', { name: 'Close', exact: true }).click();
+      await expect(frame(page)).not.toHaveAttribute('data-workbench', 'true');
+    });
+  }
+
+  test('nothing sits under the values box: the Karnaugh map, the power ladder and the counters table start clear of it', async ({ page }) => {
+    const hudBox = async () => (await page.getByRole('group', { name: 'Live values' }).boundingBox())!;
+    const clear = async (selector: string) => {
+      const hud = await hudBox();
+      const el = (await page.locator(selector).first().boundingBox())!;
+      const overlap = el.x < hud.x + hud.width && el.x + el.width > hud.x && el.y < hud.y + hud.height && el.y + el.height > hud.y;
+      expect(overlap, `${selector} under the values box`).toBe(false);
+    };
+    await open(page, byId('quine-mccluskey'));
+    await clear('table[aria-label^="Karnaugh map"]');
+    await open(page, byId('number-theory'));
+    await view(page, 'Modular power').click();
+    await clear('[data-testid="power-stage"] ol');
+    await open(page, byId('sorting-visualization'));
+    await view(page, 'Counters').click();
+    await clear('[data-testid="counters"] thead th');
+  });
+});
+
+test.describe('workbench pattern: phone (390 px)', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+  for (const c of CASES) {
+    test(`${c.id}: the controls open in a bottom sheet over the stage and close again; full screen works; no overflow`, async ({ page }) => {
+      await open(page, c);
+      const stageBox = () => frame(page).locator('[role="group"][aria-label]').filter({ has: page.locator('canvas, [data-testid="kmap"], [data-testid="power-stage"]') }).first().boundingBox();
+      const button = page.getByRole('button', { name: 'Controls', exact: true });
+      await expect(button).toBeVisible();
+      await expect(button).toHaveAttribute('aria-expanded', 'false');
+      await button.click();
+      await expect(button).toHaveAttribute('aria-expanded', 'true');
+      await page.waitForTimeout(400);
+      const stage = (await stageBox())!;
+      const sheet = (await page.getByRole('group', { name: 'Controls' }).boundingBox())!;
+      expect(sheet.y).toBeGreaterThan(stage.y);
+      expect(sheet.y + sheet.height).toBeLessThanOrEqual(stage.y + stage.height + 1);
+      expect(sheet.width).toBeLessThanOrEqual(390);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+      await page.getByRole('button', { name: 'Close controls' }).click();
+      await expect(button).toBeFocused();
+      await page.getByRole('button', { name: 'Full screen' }).click();
+      await expect(page.getByRole('dialog', { name: c.title })).toBeVisible();
+      const box = (await frame(page).boundingBox())!;
+      expect([box.width, box.height]).toEqual([390, 844]);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+      await page.getByRole('button', { name: 'Exit full screen' }).click();
+      await expect(frame(page)).not.toHaveAttribute('data-workbench', 'true');
+    });
+  }
+
+  test('path planning takes every touch on its stage (discs are dragged); the others let a vertical swipe scroll', async ({ page }) => {
+    await open(page, byId('path-planning'));
+    expect(await page.locator('[data-explorer-frame] canvas[tabindex="0"]').evaluate((c) => getComputedStyle(c.parentElement!).touchAction)).toBe('none');
+    await open(page, byId('sorting-visualization'));
+    expect(await page.locator('[data-explorer-frame] canvas').first().evaluate((c) => getComputedStyle(c.parentElement!).touchAction)).toBe('pan-y');
+  });
+
+  test('the Karnaugh map and the number-theory panels stay clear of the values box on a phone', async ({ page }) => {
+    const clear = async (selector: string) => {
+      const hud = (await page.getByRole('group', { name: 'Live values' }).boundingBox())!;
+      const el = (await page.locator(selector).first().boundingBox())!;
+      const overlap = el.x < hud.x + hud.width && el.x + el.width > hud.x && el.y < hud.y + hud.height && el.y + el.height > hud.y;
+      expect(overlap, `${selector} under the values box`).toBe(false);
+    };
+    await open(page, byId('quine-mccluskey'));
+    await clear('table[aria-label^="Karnaugh map"]');
+    await open(page, byId('number-theory'));
+    await view(page, 'Modular power').click();
+    await clear('[data-testid="power-stage"] ol');
   });
 });
 
@@ -743,19 +886,23 @@ test.describe('sorting explorer', () => {
     await page.getByRole('button', { name: 'Pause' }).click();
     await page.getByRole('button', { name: 'Restart the race' }).click();
     for (let i = 0; i < 12; i++) await page.getByRole('button', { name: 'Step the race forward' }).click();
-    await expect(cell(page, 'bubble', 'comparisons')).toHaveText('12');
-    await expect(cell(page, 'quick', 'comparisons')).toHaveText('12');
-    const swaps = await number(cell(page, 'bubble', 'swaps'));
-    expect(await number(cell(page, 'bubble', 'accesses'))).toBe(2 * 12 + 4 * swaps);
+    const hud = readout(page, 'Comparisons');
+    await expect(hud).toHaveText('12');
     const before = await canvasFingerprint(page, stageCanvas(page));
     await page.getByRole('button', { name: 'Step the race forward' }).click();
     await expect.poll(() => canvasFingerprint(page, stageCanvas(page))).not.toBe(before);
+    await view(page, 'Counters').click();
+    await expect(cell(page, 'bubble', 'comparisons')).toHaveText('13');
+    await expect(cell(page, 'quick', 'comparisons')).toHaveText('13');
+    const swaps = await number(cell(page, 'bubble', 'swaps'));
+    expect(await number(cell(page, 'bubble', 'accesses'))).toBe(2 * 13 + 4 * swaps);
   });
 
   test('finishing a reversed input: all ten are sorted with the exact counts', async ({ page }) => {
     await open(page, c);
-    await page.getByRole('combobox', { name: 'Initial order' }).selectOption('reversed');
+    await chip(page, 'Reversed').click();
     await page.getByRole('button', { name: 'Finish all' }).click();
+    await view(page, 'Counters').click();
     const n = 64;
     for (const a of ALGORITHMS) await expect(page.locator(`[data-testid="counters"] tr[data-algorithm="${a.id}"]`)).toHaveAttribute('data-sorted', 'true');
     await expect(cell(page, 'bubble', 'comparisons')).toHaveText(String(n * (n - 1)));
@@ -764,12 +911,12 @@ test.describe('sorting explorer', () => {
     await expect(cell(page, 'quick', 'comparisons')).toHaveText(String(countOps('quick', makeColumns('reversed', n, new Rng(1))).comparisons));
   });
 
-  test('changing the order, the number of columns and the view changes the picture and the formulas', async ({ page }) => {
+  test('changing the order, the number of columns and the view changes the picture, the values and the formula', async ({ page }) => {
     await open(page, c);
     await page.getByRole('button', { name: 'Pause' }).click();
     await page.getByRole('button', { name: 'Restart the race' }).click();
     const base = await canvasFingerprint(page, stageCanvas(page));
-    await page.getByRole('combobox', { name: 'Initial order' }).selectOption('few-unique');
+    await chip(page, 'Few unique').click();
     await expect.poll(() => canvasFingerprint(page, stageCanvas(page))).not.toBe(base);
     const text = await frame(page).locator('[class*="formulas"]').innerText();
     const n = page.getByRole('textbox', { name: 'Columns, value' });
@@ -779,12 +926,16 @@ test.describe('sorting explorer', () => {
     await expect(frame(page).locator('[class*="formulas"]')).not.toHaveText(text);
     await page.getByRole('combobox', { name: 'Show' }).selectOption('heap');
     await expect(frame(page).locator('[class*="formulas"]')).toContainText('Heap Sort');
+    // One algorithm: its own counters in the values box.
+    await expect(readout(page, 'Swaps')).toBeVisible();
+    await view(page, 'Growth').click();
     await page.getByRole('button', { name: 'Swaps', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Swaps', exact: true })).toHaveAttribute('aria-pressed', 'true');
   });
 
-  test('the operations chart has data for every algorithm and the reference curves', async ({ page }) => {
+  test('the growth view charts every algorithm against the n log n and n squared curves', async ({ page }) => {
     await open(page, c);
+    await view(page, 'Growth').click();
     await expect(page.locator('canvas[data-chart]').first()).toBeVisible();
     await expect.poll(() => canvasHasInk(page, 'canvas[data-chart]', 500)).toBe(true);
     await expect(page.getByRole('list', { name: 'Chart legend' })).toContainText('n log₂ n');
@@ -823,7 +974,7 @@ test.describe('Quine-McCluskey explorer', () => {
 
   test('clicking the Karnaugh map and typing terms change the minimum cover', async ({ page }) => {
     await open(page, c);
-    await page.getByRole('button', { name: /Don.t-cares help/ }).click();
+    await chip(page, /Don.t-cares/).click();
     await expect(page.getByTestId('qm-sop')).toHaveText("f = B' + A'C'D'");
     await expect(page.locator('#qm-minterms')).toHaveValue('0-4');
     await expect(page.locator('#qm-dontcares')).toHaveValue('8-11');
@@ -841,12 +992,24 @@ test.describe('Quine-McCluskey explorer', () => {
 
   test('five variables show two boards; the minimum cover is valid for the entered function', async ({ page }) => {
     await open(page, c);
-    await page.getByRole('button', { name: /Five variables/ }).click();
+    await chip(page, /Five variables/).click();
     await expect(page.getByRole('table', { name: /Karnaugh map, A=0/ })).toBeVisible();
     await expect(page.getByRole('table', { name: /Karnaugh map, A=1/ })).toBeVisible();
     const sop = (await page.getByTestId('qm-sop').textContent())!.replace('f = ', '');
     const r = minimise(5, [0, 1, 2, 5, 6, 7, 8, 9, 10, 14, 15, 16, 17, 21, 25, 29, 31], [3, 11, 19, 27]);
     expect(sop).toBe(sopText(r, r.covers[0]!));
+  });
+
+  test('the map and the derivation scroll inside the stage instead of growing it', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 1400 });
+    await open(page, c);
+    await chip(page, /Five variables/).click();
+    const stage = page.getByTestId('kmap');
+    const before = (await stage.boundingBox())!;
+    await page.getByRole('button', { name: 'Show all' }).click();
+    const after = (await stage.boundingBox())!;
+    expect(after.height).toBe(before.height);
+    expect(await stage.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
   });
 });
 
@@ -880,8 +1043,11 @@ test.describe('number theory explorer', () => {
     await expect(page.getByRole('alert')).toContainText('whole number');
   });
 
-  test('Euclid: stepping reveals the rows and draws squares', async ({ page }) => {
+  test('Euclid: the example chips set a and b; stepping reveals the rows and draws squares', async ({ page }) => {
     await open(page, c);
+    await chip(page, '1071, 462').click();
+    await expect(page.locator('#nt-a')).toHaveValue('1071');
+    await expect(page.getByTestId('euclid-gcd')).toHaveText('21');
     await page.getByRole('button', { name: 'Restart the algorithm' }).click();
     await expect(page.getByTestId('euclid-table').locator('tbody tr')).toHaveCount(0);
     const before = await canvasFingerprint(page, stageCanvas(page));
@@ -892,7 +1058,7 @@ test.describe('number theory explorer', () => {
 
   test('modular power: square-and-multiply results', async ({ page }) => {
     await open(page, c);
-    await page.getByRole('button', { name: 'Modular power', exact: true }).click();
+    await view(page, 'Modular power').click();
     await expect(page.getByTestId('power-result')).toHaveText('1');
     await page.locator('#mp-b').fill('2');
     await page.locator('#mp-e').fill('10');
@@ -908,7 +1074,7 @@ test.describe('number theory explorer', () => {
 
   test('sieve: finishing leaves exactly the 25 primes below 100; a new limit changes the count', async ({ page }) => {
     await open(page, c);
-    await page.getByRole('button', { name: 'Sieve', exact: true }).click();
+    await view(page, 'Sieve').click();
     await page.getByRole('button', { name: 'Finish the sieve' }).click();
     await expect(readout(page, 'Primes confirmed')).toContainText('25 = π(100)');
     const n = page.getByRole('textbox', { name: 'Limit, value' });
@@ -916,32 +1082,47 @@ test.describe('number theory explorer', () => {
     await n.press('Enter');
     await page.getByRole('button', { name: 'Finish the sieve' }).click();
     await expect(readout(page, 'Primes confirmed')).toContainText('46 = π(200)');
+    await chip(page, 'Up to 50').click();
+    await page.getByRole('button', { name: 'Finish the sieve' }).click();
+    await expect(readout(page, 'Primes confirmed')).toContainText('15 = π(50)');
   });
 
-  test('Euler phi: the slider sets n, phi(n) and the coprime residues', async ({ page }) => {
+  test('Euler phi: the slider and the chips set n, phi(n) and the coprime residues', async ({ page }) => {
     await open(page, c);
-    await page.getByRole('button', { name: /Euler.s phi/ }).click();
+    await view(page, 'Euler’s phi').click();
     await expect(readout(page, 'φ(n)').first()).toHaveText('12');
     const n = page.getByRole('textbox', { name: 'n, value' });
     await n.fill('97');
     await n.press('Enter');
     await expect(readout(page, 'φ(n)').first()).toHaveText('96');
-    await n.fill('360');
-    await n.press('Enter');
+    await chip(page, 'n = 360').click();
     await expect(readout(page, 'φ(n)').first()).toHaveText('96');
     await expect(page.getByTestId('phi-factors')).toHaveText('2^3 · 3^2 · 5');
+    await expect(page.locator('canvas[data-chart]')).toBeVisible();
   });
 
   test('times table circle: the multiplier changes the drawing; gcd and order are shown', async ({ page }) => {
     await open(page, c);
-    await page.getByRole('button', { name: 'Times table circle' }).click();
+    await view(page, 'Times table').click();
     const base = await canvasFingerprint(page, stageCanvas(page));
-    await page.getByRole('button', { name: 'k = 3', exact: true }).click();
+    await chip(page, 'k = 3').click();
     await expect.poll(() => canvasFingerprint(page, stageCanvas(page))).not.toBe(base);
-    await expect(readout(page, 'Order of k mod n')).toHaveText('20');
+    await expect(readout(page, 'Order')).toHaveText('20');
     await expect(readout(page, 'gcd(k, n)')).toHaveText('1');
-    await page.getByRole('button', { name: 'k = 4', exact: true }).click();
-    await expect(readout(page, 'Order of k mod n')).toContainText('undefined');
+    await chip(page, 'k = 4').click();
+    await expect(readout(page, 'Order')).toContainText('undefined');
+  });
+
+  test('changing the mode inside the full-screen workbench keeps the workbench open', async ({ page }) => {
+    await open(page, c);
+    await page.getByRole('button', { name: 'Full screen' }).click();
+    await expect(frame(page)).toHaveAttribute('data-workbench', 'true');
+    await view(page, 'Sieve').click();
+    await expect(frame(page)).toHaveAttribute('data-workbench', 'true');
+    await expect(page.getByRole('slider', { name: 'Limit' })).toBeVisible();
+    await view(page, 'Euclid').click();
+    await expect(page.locator('#nt-a')).toHaveValue('99');
+    await expect(frame(page)).toHaveAttribute('data-workbench', 'true');
   });
 });
 
@@ -963,7 +1144,10 @@ test.describe('sparse matrix explorer', () => {
     expect(g! / j!).toBeGreaterThan(0.45);
     expect(g! / j!).toBeLessThan(0.55);
     for (const id of ['jacobi', 'gauss-seidel', 'cg', 'pcg']) expect(await number(res(page, id))).toBeLessThanOrEqual(1e-8);
+    await expect(readout(page, 'Converged')).toHaveText('4 of 4');
+    await view(page, 'Convergence').click();
     await expect(page.locator('canvas[data-chart]')).toBeVisible();
+    await expect.poll(() => canvasHasInk(page, 'canvas[data-chart]', 500)).toBe(true);
   });
 
   test('the heat map, the problem, the grid and the preconditioner change the output', async ({ page }) => {
@@ -974,22 +1158,32 @@ test.describe('sparse matrix explorer', () => {
     await expect(iter(page, 'cg')).toHaveText('6');
     const heat = '[data-explorer-frame] canvas[aria-label^="Heat map"]';
     const base = await canvasFingerprint(page, heat);
-    await page.getByRole('combobox', { name: 'Right-hand side' }).selectOption('uniform');
+    await chip(page, 'Uniform load').click();
     await page.getByRole('button', { name: 'Step the solvers forward' }).click();
     await expect.poll(() => canvasFingerprint(page, heat)).not.toBe(base);
-    const m = page.getByRole('textbox', { name: 'Grid points per side, value' });
+    const m = page.getByRole('textbox', { name: 'Grid points, value' });
     await m.fill('16');
     await m.press('Enter');
     await expect(frame(page).locator('[class*="formulas"]')).toContainText('N=256');
-    await page.getByRole('combobox', { name: 'Preconditioner of PCG' }).selectOption('sgs');
+    await openSection(page, 'Advanced');
+    await page.getByRole('combobox', { name: 'PCG preconditioner' }).selectOption('sgs');
     await expect(page.locator('[data-testid="solver-table"] tr[data-solver="pcg"] th')).toContainText('Symmetric Gauss-Seidel');
+  });
+
+  test('the pattern view shows the five diagonals large', async ({ page }) => {
+    await open(page, c);
+    await view(page, 'Pattern').click();
+    const spy = '[data-explorer-frame] canvas[aria-label^="Sparsity pattern"]';
+    await expect(page.locator(spy)).toBeVisible();
+    await expect.poll(() => canvasHasInk(page, spy, 200)).toBe(true);
+    await expect(page.locator('[data-explorer-frame] canvas[aria-label^="Heat map"]')).toBeHidden();
   });
 
   test('the smooth problem reports the maximum error against the exact solution', async ({ page }) => {
     await open(page, c);
-    await page.getByRole('combobox', { name: 'Right-hand side' }).selectOption('smooth');
+    await chip(page, 'Smooth').click();
     await page.getByRole('button', { name: 'Run to convergence' }).click();
-    await expect(page.locator('[data-testid="solver-table"] thead')).toContainText('Max error vs exact');
+    await expect(page.locator('[data-testid="solver-table"] thead')).toContainText('Error');
     await expect.poll(async () => page.locator('[data-testid="solver-table"] tr[data-solver="cg"]').getAttribute('data-converged'), { timeout: 20_000 }).toBe('true');
     const err = await number(page.locator('[data-testid="solver-table"] tr[data-solver="cg"] td').last());
     expect(err).toBeLessThan(0.002);
@@ -1019,7 +1213,9 @@ for (const swarm of [
       await page.getByRole('button', { name: 'Pause' }).click();
       const before = await canvasFingerprint(page, stageCanvas(page));
       await page.getByRole('combobox', { name: 'Test function' }).selectOption('himmelblau');
-      await expect(frame(page).locator('[class*="formulas"]')).toContainText('Himmelblau');
+      await expect(page.locator(stageCanvas(page)).first()).toHaveAttribute('aria-label', /Himmelblau/);
+      await openSection(page, 'Model');
+      await expect(frame(page)).toContainText('Himmelblau');
       await expect.poll(() => canvasFingerprint(page, stageCanvas(page))).not.toBe(before);
       expect(errors).toEqual([]);
     });
@@ -1040,13 +1236,23 @@ for (const swarm of [
       }
     });
 
-    test('parameter sliders and the population are wired to the algorithm', async ({ page }) => {
+    test('presets, parameter sliders and the population are wired to the algorithm', async ({ page }) => {
       await open(page, c);
-      const sliders = swarm.id === 'firefly-algorithm' ? ['Fireflies', 'Initial random step', 'Attractiveness at distance 0', 'Light absorption (relative)', 'Decay of the random step'] : ['Flowers', 'Switch probability', 'Global step scale', 'Levy index'];
+      const sliders = swarm.id === 'firefly-algorithm' ? ['Fireflies', 'Random step', 'Attractiveness', 'Light absorption', 'Step decay'] : ['Flowers', 'Switch probability', 'Global step', 'Levy index'];
       for (const name of sliders) await expect(page.getByRole('slider', { name })).toBeVisible();
+      // A preset moves the sliders; touching a slider by hand clears the chip.
+      const second = swarm.id === 'firefly-algorithm' ? 'Converge' : 'Local';
+      const pressed = page.getByRole('button', { name: second, exact: true });
+      await pressed.click();
+      await expect(pressed).toHaveAttribute('aria-pressed', 'true');
+      const slider = page.getByRole('slider', { name: sliders[1]! });
+      const value = await slider.inputValue();
+      await page.getByRole('button', { name: 'Default', exact: true }).click();
+      await expect(slider).not.toHaveValue(value);
       const n = page.getByRole('textbox', { name: sliders[0]! + ', value' });
       await n.fill('40');
       await n.press('Enter');
+      await expect(page.getByRole('button', { name: 'Default', exact: true })).toHaveAttribute('aria-pressed', 'true');
       await expect(readout(page, 'Function evaluations')).toBeVisible();
       await page.getByRole('button', { name: 'Pause' }).click();
       await page.getByRole('button', { name: 'Step the swarm forward' }).click();
@@ -1057,14 +1263,21 @@ for (const swarm of [
         await lambda.fill('1.5');
         await lambda.press('Enter');
         await expect(frame(page)).toContainText('0.6966');
+        await expect(page.getByRole('button', { name: 'Default', exact: true })).toHaveAttribute('aria-pressed', 'false');
       }
     });
 
-    test('the stage and the chart are sharp, the legend names the moves', async ({ page }) => {
+    test('the stage and the chart are sharp, the key names the moves', async ({ page }) => {
       await open(page, c);
-      const box = (await page.locator(stageCanvas(page)).first().boundingBox())!;
-      expect(Math.abs(box.width / box.height - 4 / 3)).toBeLessThan(0.05);
-      await expect(page.getByRole('list', { name: 'Stage key' })).toContainText('best so far');
+      // The backing store follows the CSS size times the device pixel ratio: the picture is sharp, not stretched.
+      const sharp = await page.locator(stageCanvas(page)).first().evaluate((el) => {
+        const canvas = el as HTMLCanvasElement;
+        const rect = canvas.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        return [canvas.width / (rect.width * dpr), canvas.height / (rect.height * dpr)];
+      });
+      for (const ratio of sharp) expect(Math.abs(ratio - 1)).toBeLessThan(0.02);
+      await expect(page.getByRole('list', { name: 'Stage key' })).toContainText(/best so far/i);
       await expect(page.locator('canvas[data-chart]')).toBeVisible();
     });
   });
@@ -1089,7 +1302,7 @@ test.describe('bat search explorer', () => {
     await expect.poll(() => iteration(page)).toBe(it0 + 30);
     expect(await number(readout(page, 'IGD'))).toBeLessThan(igd0 / 5);
     expect(await number(readout(page, 'Hypervolume'))).toBeGreaterThan(0.5);
-    expect(await number(readout(page, 'Archive size'))).toBeLessThanOrEqual(100);
+    expect(await number(readout(page, 'Archive'))).toBeLessThanOrEqual(100);
     expect(errors).toEqual([]);
   });
 
@@ -1097,17 +1310,28 @@ test.describe('bat search explorer', () => {
     await open(page, c);
     await page.getByRole('button', { name: 'Pause' }).click();
     const before = await canvasFingerprint(page, stageCanvas(page));
-    await page.getByRole('combobox', { name: 'Test problem' }).selectOption('zdt3');
-    await expect(frame(page).locator('[class*="formulas"]')).toContainText('ZDT3');
+    await chip(page, 'ZDT3').click();
+    await openSection(page, 'Model');
+    await expect(frame(page)).toContainText('ZDT3');
     await expect.poll(() => canvasFingerprint(page, stageCanvas(page))).not.toBe(before);
-    const swarms = page.getByRole('textbox', { name: 'Cooperating swarms, value' });
+    const swarms = page.getByRole('textbox', { name: 'Swarms, value' });
     await swarms.fill('2');
     await swarms.press('Enter');
-    await expect(page.getByRole('list', { name: 'Stage key' })).toContainText('swarm 2');
-    await expect(page.getByRole('list', { name: 'Stage key' })).not.toContainText('swarm 3');
-    await page.getByRole('combobox', { name: 'Truncation and leader selection' }).selectOption('bfe');
-    await expect(page.getByRole('slider', { name: 'BFE balance, first iteration' })).toBeEnabled();
+    await expect(page.getByRole('list', { name: 'Stage key' })).toContainText('Swarm 2');
+    await expect(page.getByRole('list', { name: 'Stage key' })).not.toContainText('Swarm 3');
+    await openSection(page, 'Archive');
+    await page.getByRole('combobox', { name: 'Leader selection' }).selectOption('bfe');
+    await expect(page.getByRole('slider', { name: 'BFE balance start' })).toBeEnabled();
+  });
+
+  test('the convergence view charts the IGD and the hypervolume; the decision view shows one space', async ({ page }) => {
+    await open(page, c);
+    await view(page, 'Convergence').click();
     await expect(page.locator('canvas[data-chart]')).toHaveCount(2);
+    await expect.poll(() => canvasHasInk(page, 'canvas[data-chart]', 200)).toBe(true);
+    await view(page, 'Decision').click();
+    await expect(page.locator('canvas[aria-label^="Decision space"]')).toBeVisible();
+    await expect(page.locator('canvas[aria-label^="Objective space"]')).toBeHidden();
   });
 });
 
@@ -1118,11 +1342,12 @@ test.describe('path planning explorer', () => {
   const c = byId('path-planning');
   const status = (page: Page) => page.getByTestId('pp-status');
   const canvas = (page: Page) => page.locator('[data-explorer-frame] canvas[tabindex="0"]');
-  /** Screen position of a world point of the 30 x 20 worlds (the stage maps them with 14 px padding). */
+  /** Screen position of a world point of the 30 x 20 worlds, from the same layout function the stage uses. */
   const screenOf = async (page: Page, x: number, y: number, h = 20, w = 30) => {
     const box = (await canvas(page).boundingBox())!;
-    const s = Math.min((box.width - 28) / w, (box.height - 28) / h);
-    return { x: box.x + (box.width - s * w) / 2 + x * s, y: box.y + (box.height - s * h) / 2 + (h - y) * s };
+    const world = worldBox(Math.round(box.width), Math.round(box.height), w, h);
+    const s = world.w / w;
+    return { x: box.x + world.x + x * s, y: box.y + world.y + (h - y) * s };
   };
 
   test('Bi-RRT grows two trees and finds a collision-free path; the readouts report its length', async ({ page }) => {
@@ -1152,7 +1377,7 @@ test.describe('path planning explorer', () => {
 
   test('dragging the goal moves it: the straight-line distance changes', async ({ page }) => {
     await open(page, c);
-    await page.getByRole('combobox', { name: 'Scenario' }).selectOption('empty');
+    await chip(page, 'Empty').click();
     await expect(readout(page, 'Straight line')).toHaveText('24.00');
     const from = await screenOf(page, 27, 10);
     const to = await screenOf(page, 27, 16);
@@ -1162,32 +1387,34 @@ test.describe('path planning explorer', () => {
     await page.mouse.move(to.x, to.y, { steps: 4 });
     await page.mouse.up();
     await expect.poll(async () => number(readout(page, 'Straight line'))).toBeCloseTo(Math.hypot(24, 6), 0);
+    // The scenario chip lets go once the world has been edited.
+    await expect(chip(page, 'Empty')).toHaveAttribute('aria-pressed', 'false');
   });
 
   test('discs: add, select with the keyboard, move, resize and delete', async ({ page }) => {
     await open(page, c);
-    await page.getByRole('combobox', { name: 'Scenario' }).selectOption('empty');
+    await chip(page, 'Empty').click();
     await page.getByRole('button', { name: 'Add a disc' }).click();
-    await expect(page.getByRole('group', { name: /Selected disc 1 of 1/ })).toBeVisible();
+    await expect(page.getByText('Disc 1 of 1')).toBeVisible();
     const x = page.getByRole('textbox', { name: 'Centre x, value' });
     const before = await x.inputValue();
     await canvas(page).focus();
     await page.keyboard.press('ArrowRight');
     await page.keyboard.press('ArrowRight');
     await expect(x).not.toHaveValue(before);
-    const r = page.getByRole('textbox', { name: 'Radius, value' });
+    const r = page.getByRole('textbox', { name: 'Radius, value', exact: true });
     const radius = parseFloat(await r.inputValue());
     await page.keyboard.press('+');
     await expect.poll(async () => parseFloat(await r.inputValue())).toBeGreaterThan(radius);
     await page.keyboard.press('n');
-    await expect(page.getByRole('group', { name: /Selected disc 2 of 2/ })).toBeVisible();
+    await expect(page.getByText('Disc 2 of 2')).toBeVisible();
     await page.getByRole('button', { name: 'Delete' }).click();
-    await expect(page.getByRole('group', { name: /Selected disc/ })).toContainText('Click a disc');
+    await expect(page.getByText(/Click a disc on the stage/)).toBeVisible();
   });
 
   test('a blocked start is reported, and dragging a disc over the path replans around it', async ({ page }) => {
     await open(page, c);
-    await page.getByRole('combobox', { name: 'Scenario' }).selectOption('empty');
+    await chip(page, 'Empty').click();
     await page.getByRole('button', { name: 'Add a disc' }).click();
     await page.getByRole('textbox', { name: 'Centre x, value' }).fill('3');
     await page.getByRole('textbox', { name: 'Centre x, value' }).press('Enter');
@@ -1204,20 +1431,22 @@ test.describe('path planning explorer', () => {
 
   test('the potential field reaches the goal in the scattered world and is trapped by the cup', async ({ page }) => {
     await open(page, c);
-    await page.getByRole('button', { name: 'Potential field', exact: true }).click();
+    await view(page, 'Potential field').click();
     await page.getByRole('button', { name: 'Show the whole path' }).click();
     await expect(status(page)).toContainText('Goal reached');
     const reached = await number(readout(page, 'Path length'));
     expect(reached).toBeGreaterThan(36);
-    await page.getByRole('combobox', { name: 'Scenario' }).selectOption('cup');
+    await chip(page, 'Cup trap').click();
     await page.getByRole('button', { name: 'Show the whole path' }).click();
     await expect(status(page)).toContainText('local minimum');
     await expect(readout(page, 'Outcome')).toHaveText('local minimum');
     // The heat map and the arrows can be turned off, which changes the picture.
     const base = await canvasFingerprint(page, 'canvas[tabindex="0"]');
+    await openSection(page, 'Display');
     await page.getByRole('switch', { name: 'Potential heat map' }).click();
     await expect.poll(() => canvasFingerprint(page, 'canvas[tabindex="0"]')).not.toBe(base);
     // Continuous descent also stops in the cup.
+    await openSection(page, 'Descent');
     await page.getByRole('button', { name: 'Continuous steps' }).click();
     await page.getByRole('button', { name: 'Show the whole path' }).click();
     await expect(status(page)).toContainText('local minimum');
@@ -1225,7 +1454,7 @@ test.describe('path planning explorer', () => {
 
   test('the potential parameters change the path', async ({ page }) => {
     await open(page, c);
-    await page.getByRole('button', { name: 'Potential field', exact: true }).click();
+    await view(page, 'Potential field').click();
     await page.getByRole('button', { name: 'Show the whole path' }).click();
     const base = await number(readout(page, 'Path length'));
     const k = page.getByRole('textbox', { name: 'Repulsion, value' });

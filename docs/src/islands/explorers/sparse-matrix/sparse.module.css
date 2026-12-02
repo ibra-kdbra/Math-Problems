@@ -1,37 +1,43 @@
+/* The solution and the sparsity pattern: side by side on wide stages, one at a time on phones. */
 .split {
+  position: absolute;
+  inset: 0;
   display: grid;
   grid-template-columns: 1.2fr 1fr;
-  inline-size: 100%;
-  block-size: 100%;
-}
-
-@container (max-width: 30rem) {
-  .split {
-    grid-template-columns: 1fr;
-    grid-template-rows: 1.2fr 1fr;
-  }
+  padding-block-end: 4.75rem;
 }
 
 .split > canvas {
   min-inline-size: 0;
   min-block-size: 0;
+  inline-size: 100%;
+  block-size: 100%;
 }
 
-.key {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-4);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  color: var(--color-fg-muted);
-  font-size: var(--text-xs);
+.split[data-view='pattern'] {
+  grid-template-columns: 1fr;
 }
 
-.key li {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1-5);
+.split[data-view='pattern'] > canvas:first-child {
+  display: none;
+}
+
+@container (max-width: 36rem) {
+  .split {
+    grid-template-columns: 1fr;
+  }
+
+  .split[data-view='solution'] > canvas:last-child {
+    display: none;
+  }
+}
+
+/* The convergence chart covers the canvases, clear of the values box, the toolbar and the transport. */
+.chartLayer {
+  position: absolute;
+  inset: 0;
+  padding: calc(3.25rem + 3 * 1.625rem) var(--space-4) 5.25rem;
+  background: var(--stage-bg);
 }
 
 .dot {
@@ -39,15 +45,4 @@
   inline-size: 0.6rem;
   block-size: 0.6rem;
   border-radius: var(--radius-full);
-}
-
-.line {
-  display: inline-block;
-  inline-size: 1.1rem;
-  block-size: 3px;
-  border-radius: 2px;
-}
-
-.dashed {
-  background: repeating-linear-gradient(90deg, currentColor 0 5px, transparent 5px 8px);
 }

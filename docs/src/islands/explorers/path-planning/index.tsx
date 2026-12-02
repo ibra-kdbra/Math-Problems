@@ -7,10 +7,10 @@ import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent a
 import {
   Button,
   ButtonRow,
-  ControlGroup,
   ExplorerFrame,
   Formula,
-  Legend,
+  PanelSection,
+  Presets,
   Readout,
   Readouts,
   Select,
@@ -24,13 +24,14 @@ import {
   useSampler,
   type ExplorerMeta,
   type ExplorerProps,
-  type LegendItem,
+  type HudItem,
 } from '../../kit';
 import algo from '../_algo/algo.module.css';
+import { Scroller } from '../_algo/Scroller';
 import { Segmented } from '../_algo/Segmented';
+import { StageKey, type KeyItem } from '../_algo/StageKey';
 import { ramp } from '../_algo/ramp';
 import { useDrawn } from '../_algo/useDrawn';
-import { Scroller } from '../_algo/Scroller';
 import {
   BiRRT,
   PotentialField,
@@ -46,11 +47,11 @@ import {
   type FieldParams,
   type Pt,
 } from './planning';
+import { worldBox } from './view';
 
 export const meta: ExplorerMeta = {
-  title: 'Path planning: Bi-RRT and potential field',
-  summary:
-    'Drag circular obstacles, the start and the goal, then watch two RRT trees grow towards each other or the artificial potential field pull a robot to the goal, with the field drawn as a heat map and arrows and the path length measured.',
+  title: 'Path planning',
+  summary: 'Drag discs, the start and the goal, and watch two RRT trees grow towards each other or a potential field pull the robot home.',
   aspect: '4 / 3',
 };
 
@@ -68,12 +69,23 @@ const sceneOf = (id: string): Scene => {
   return { scenario: id, width: s.width, height: s.height, obstacles: s.obstacles.map((o) => ({ ...o })), start: [...s.start], goal: [...s.goal] };
 };
 
+const SCENARIO_CHIPS: Record<string, { label: string; hint: string }> = {
+  scattered: { label: 'Scattered', hint: 'Seven discs block the straight line between the corners.' },
+  gap: { label: 'Wall and gap', hint: 'A wall of discs with one narrow gap.' },
+  cup: { label: 'Cup trap', hint: 'A cup opening towards the start: the potential-field trap.' },
+  empty: { label: 'Empty', hint: 'No discs: add your own.' },
+};
+
 const SPEC = { ink: '--stage-ink', muted: '--stage-ink-muted', edge: '--stage-edge', bg: '--stage-bg', grid: '--stage-grid', start: '--domain-3', goal: '--domain-2', t0: '--domain-1', t1: '--domain-5', path: '--color-accent', sel: '--domain-4' } as const;
 type Planner = 'birrt' | 'apf';
+const PLANNERS: readonly { value: Planner; label: string }[] = [
+  { value: 'birrt', label: 'Bi-RRT' },
+  { value: 'apf', label: 'Potential field' },
+];
 const SHAPES: readonly { value: AttractiveShape; label: string }[] = [
   { value: 'conical', label: 'Conical: k ρ' },
   { value: 'paraboloid', label: 'Paraboloid: ½ k ρ²' },
-  { value: 'combined', label: 'Combined (quadratic then conical)' },
+  { value: 'combined', label: 'Combined' },
 ];
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
@@ -87,6 +99,7 @@ interface Drag {
 export default function PathPlanningExplorer(_props: ExplorerProps) {
   const reduced = useReducedMotion();
   const [scene, setScene] = useState<Scene>(() => sceneOf('scattered'));
+  const [edited, setEdited] = useState(false);
   const [planner, setPlanner] = useState<Planner>('birrt');
   const [selected, setSelected] = useState<number | null>(null);
   const [tool, setTool] = useState<'move' | 'add'>('move');
@@ -106,6 +119,12 @@ export default function PathPlanningExplorer(_props: ExplorerProps) {
   const stageRef = useRef<HTMLDivElement | null>(null);
   const canvasEl = useRef<HTMLCanvasElement | null>(null);
   const world = useMemo(() => ({ width: scene.width, height: scene.height, obstacles: scene.obstacles }), [scene]);
+
+  /** Every change made by hand marks the world as edited (so no scenario chip stays pressed). */
+  const edit = useCallback((fn: (sc: Scene) => Scene) => {
+    setEdited(true);
+    setScene(fn);
+  }, []);
 
   const rrt = useMemo(() => {
     const r = new BiRRT(world, scene.start, scene.goal, rrtParams, seed);
@@ -170,10 +189,10 @@ export default function PathPlanningExplorer(_props: ExplorerProps) {
   const { ref, redraw } = useDrawn(
     SPEC,
     (ctx, w, h, c, scheme) => {
-      const pad = 14;
-      const s = Math.min((w - 2 * pad) / scene.width, (h - 2 * pad) / scene.height);
-      const ox = (w - s * scene.width) / 2;
-      const oy = (h - s * scene.height) / 2;
+      const box = worldBox(w, h, scene.width, scene.height);
+      const s = box.w / scene.width;
+      const ox = box.x;
+      const oy = box.y;
       mapRef.current = { ox, oy, s };
       const X = (x: number) => ox + x * s;
       const Y = (y: number) => oy + (scene.height - y) * s;
@@ -293,14 +312,14 @@ export default function PathPlanningExplorer(_props: ExplorerProps) {
       // Start and goal.
       const marker = (p: Pt, colour: string, letter: string) => {
         ctx.beginPath();
-        ctx.arc(X(p[0]), Y(p[1]), 9, 0, Math.PI * 2);
+        ctx.arc(X(p[0]), Y(p[1]), 10, 0, Math.PI * 2);
         ctx.fillStyle = colour;
         ctx.fill();
         ctx.lineWidth = 2;
         ctx.strokeStyle = 'rgba(8,10,16,0.85)';
         ctx.stroke();
         ctx.fillStyle = '#06101a';
-        ctx.font = '700 11px Inter Variable, system-ui, sans-serif';
+        ctx.font = '700 12px Inter Variable, system-ui, sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(letter, X(p[0]), Y(p[1]) + 0.5);
@@ -363,22 +382,23 @@ export default function PathPlanningExplorer(_props: ExplorerProps) {
     const { ox, oy, s } = mapRef.current;
     return [(e.clientX - rect.left - ox) / s, scene.height - (e.clientY - rect.top - oy) / s];
   };
-  const hit = (p: Pt): Drag | null => {
+  const hit = (p: Pt, touch = false): Drag | null => {
     const { s } = mapRef.current;
     const px = (n: number) => n / s;
-    if (dist(p, scene.start) <= Math.max(0.8, px(14))) return { kind: 'start', index: -1, dx: 0, dy: 0 };
-    if (dist(p, scene.goal) <= Math.max(0.8, px(14))) return { kind: 'goal', index: -1, dx: 0, dy: 0 };
+    const reach = touch ? 22 : 14;
+    if (dist(p, scene.start) <= Math.max(0.8, px(reach))) return { kind: 'start', index: -1, dx: 0, dy: 0 };
+    if (dist(p, scene.goal) <= Math.max(0.8, px(reach))) return { kind: 'goal', index: -1, dx: 0, dy: 0 };
     for (let i = scene.obstacles.length - 1; i >= 0; i--) {
       const o = scene.obstacles[i]!;
       const d = Math.hypot(p[0] - o.x, p[1] - o.y);
-      if (Math.abs(d - o.r) <= px(8) && o.r * s > 18) return { kind: 'resize', index: i, dx: 0, dy: 0 };
+      if (Math.abs(d - o.r) <= px(touch ? 14 : 8) && o.r * s > 18) return { kind: 'resize', index: i, dx: 0, dy: 0 };
       if (d <= o.r) return { kind: 'move', index: i, dx: o.x - p[0], dy: o.y - p[1] };
     }
     return null;
   };
   const onPointerDown = (e: ReactPointerEvent<HTMLCanvasElement>) => {
     const p = toWorld(e);
-    const h = hit(p);
+    const h = hit(p, e.pointerType === 'touch');
     canvasEl.current?.focus({ preventScroll: true });
     if (h) {
       e.currentTarget.setPointerCapture(e.pointerId);
@@ -387,7 +407,7 @@ export default function PathPlanningExplorer(_props: ExplorerProps) {
       return;
     }
     if (tool === 'add' && pointInside(p)) {
-      setScene((sc) => ({ ...sc, obstacles: [...sc.obstacles, { x: p[0], y: p[1], r: newRadius }] }));
+      edit((sc) => ({ ...sc, obstacles: [...sc.obstacles, { x: p[0], y: p[1], r: newRadius }] }));
       setSelected(scene.obstacles.length);
     } else setSelected(null);
   };
@@ -402,7 +422,7 @@ export default function PathPlanningExplorer(_props: ExplorerProps) {
     }
     const cx = clamp(p[0], 0, scene.width);
     const cy = clamp(p[1], 0, scene.height);
-    setScene((sc) => {
+    edit((sc) => {
       if (d.kind === 'start') return { ...sc, start: [cx, cy] };
       if (d.kind === 'goal') return { ...sc, goal: [cx, cy] };
       const obstacles = sc.obstacles.map((o, i) => {
@@ -419,15 +439,15 @@ export default function PathPlanningExplorer(_props: ExplorerProps) {
   };
   const editSelected = (patch: Partial<Disc>) => {
     if (selected === null) return;
-    setScene((sc) => ({ ...sc, obstacles: sc.obstacles.map((o, i) => (i === selected ? { ...o, ...patch } : o)) }));
+    edit((sc) => ({ ...sc, obstacles: sc.obstacles.map((o, i) => (i === selected ? { ...o, ...patch } : o)) }));
   };
   const addObstacle = () => {
-    setScene((sc) => ({ ...sc, obstacles: [...sc.obstacles, { x: sc.width / 2, y: sc.height / 2, r: newRadius }] }));
+    edit((sc) => ({ ...sc, obstacles: [...sc.obstacles, { x: sc.width / 2, y: sc.height / 2, r: newRadius }] }));
     setSelected(scene.obstacles.length);
   };
   const removeSelected = () => {
     if (selected === null) return;
-    setScene((sc) => ({ ...sc, obstacles: sc.obstacles.filter((_, i) => i !== selected) }));
+    edit((sc) => ({ ...sc, obstacles: sc.obstacles.filter((_, i) => i !== selected) }));
     setSelected(null);
   };
   const onKeyDown = (e: ReactKeyboardEvent<HTMLCanvasElement>) => {
@@ -488,53 +508,63 @@ export default function PathPlanningExplorer(_props: ExplorerProps) {
         : `Descending: step ${sample.apfStep} of ${apf.path.length - 1}.`;
   const statusGood = planner === 'birrt' ? sample.found : sample.apfDone && apf.status === 'reached';
   const statusBad = planner === 'birrt' ? (sample.rrtDone && !sample.found) || startBlocked || goalBlocked : sample.apfDone && apf.status !== 'reached';
+  const outcome = apf.status === 'reached' ? 'reached' : apf.status === 'local_minimum' ? 'local minimum' : apf.status === 'invalid' ? 'invalid' : 'step limit';
+  const finished = planner === 'birrt' ? sample.rrtDone : sample.apfDone;
 
-  const legend: LegendItem[] =
+  const hud: HudItem[] =
     planner === 'birrt'
       ? [
-          { color: 'var(--domain-1)', shape: 'line', label: 'tree from the start' },
-          { color: 'var(--domain-5)', shape: 'line', label: 'tree from the goal' },
-          { color: 'var(--color-accent)', shape: 'line', label: 'smoothed path' },
-          { color: 'var(--stage-ink)', shape: 'dashed', label: 'raw tree path' },
+          { label: 'Iterations', value: `${sample.it} of ${rrtParams.maxIter}` },
+          { label: 'Tree nodes', value: String(sample.nodes) },
+          { label: 'Path length', value: rrtLen === null ? '–' : rrtLen.toFixed(2) },
         ]
       : [
-          { color: 'var(--color-accent)', shape: 'line', label: 'robot path' },
-          { color: '#ffffff', shape: 'line', label: 'direction of −∇U' },
-          { color: 'var(--domain-3)', shape: 'dot', label: 'low potential (bright) to high (dark)' },
+          { label: 'Steps', value: `${sample.apfStep} of ${apf.path.length - 1}` },
+          { label: 'Path length', value: apf.length.toFixed(2) },
+          { label: 'Outcome', value: outcome },
         ];
+
+  const key: KeyItem[] =
+    planner === 'birrt'
+      ? [
+          { color: 'var(--domain-1)', mark: 'line', label: 'Start tree' },
+          { color: 'var(--domain-5)', mark: 'line', label: 'Goal tree' },
+          { color: 'var(--color-accent)', mark: 'line', label: 'Smoothed path' },
+          { color: 'var(--stage-ink)', mark: 'dashed', label: 'Raw tree path' },
+        ]
+      : [
+          { color: 'var(--color-accent)', mark: 'line', label: 'Robot path' },
+          { color: '#ffffff', mark: 'line', outline: true, label: 'Direction of −∇U' },
+          { color: 'var(--domain-3)', mark: 'square', label: 'Low potential' },
+        ];
+
+  const overlay = statusBad && planner === 'birrt' && (startBlocked || goalBlocked) ? <span aria-hidden="true">{rrt.message}</span> : finished && !playback.playing ? <span aria-hidden="true">Drag the discs, S and G to plan again.</span> : undefined;
 
   return (
     <ExplorerFrame
       title={meta.title}
       summary={meta.summary}
-      actions={<Segmented label="Planner" value={planner} options={[{ value: 'birrt' as Planner, label: 'Bi-RRT' }, { value: 'apf' as Planner, label: 'Potential field' }]} onChange={(v) => { setPlanner(v); playback.setPlaying(!reduced); }} />}
+      actions={
+        <Segmented
+          label="Planner"
+          value={planner}
+          options={PLANNERS}
+          onChange={(v) => {
+            setPlanner(v);
+            playback.setPlaying(!reduced);
+          }}
+          tight
+        />
+      }
       formulas={
         planner === 'birrt' ? (
-          <>
-            <Scroller className={algo.formulaStack} label="Formula, scrollable">
-              <p className={algo.formulaCaption}>EXTEND</p>
-              <Formula tex={String.raw`q_{new}=q_{near}+\alpha\,\frac{q_{rand}-q_{near}}{\lVert q_{rand}-q_{near}\rVert}`} display />
-            </Scroller>
-            <Scroller className={algo.formulaStack} label="Formula, scrollable">
-              <p className={algo.formulaCaption}>Collision test (segment pq against disc c, r)</p>
-              <Formula tex={String.raw`t^\ast=\operatorname{clamp}\Bigl(\tfrac{(c-p)\cdot(q-p)}{\lVert q-p\rVert^2},0,1\Bigr),\quad \lVert c-s(t^\ast)\rVert\le r`} display />
-            </Scroller>
-          </>
+          <Formula tex={String.raw`q_{new}=q_{near}+\alpha\,\frac{q_{rand}-q_{near}}{\lVert q_{rand}-q_{near}\rVert}`} />
         ) : (
-          <>
-            <Scroller className={algo.formulaStack} label="Formula, scrollable">
-              <p className={algo.formulaCaption}>Potential</p>
-              <Formula tex={String.raw`U=U_{att}+\sum_iU_{rep,i},\quad U_{att}=k_{att}\,\rho\ \text{(conical)}`} display />
-            </Scroller>
-            <Scroller className={algo.formulaStack} label="Formula, scrollable">
-              <p className={algo.formulaCaption}>Repulsion (Khatib)</p>
-              <Formula tex={String.raw`U_{rep,i}=\tfrac12k_{rep}\Bigl(\tfrac1{s_i}-\tfrac1{\rho_0}\Bigr)^2\ (0<s_i\le\rho_0)`} display />
-            </Scroller>
-          </>
+          <Formula tex={String.raw`U=U_{att}+\sum_iU_{rep,i},\qquad q\leftarrow q-\eta\,\nabla U(q)`} />
         )
       }
       stage={
-        <Stage label="World with circular obstacles, start, goal and the planner's path" containerRef={stageRef} aspect="4 / 3" narrowAspect="1 / 1" snapshotName="path-planning" overlay={!playback.playing && !ticking ? ((planner === 'birrt' ? sample.rrtDone : sample.apfDone) ? 'Finished. Drag the discs, S and G to plan again.' : 'Paused: press Play. Drag the discs, S and G.') : undefined}>
+        <Stage label="World with circular obstacles, start, goal and the planner's path" containerRef={stageRef} aspect="4 / 3" narrowAspect="4 / 5" snapshotName="path-planning" touch="capture" overlay={overlay}>
           <canvas
             ref={(el) => {
               ref.current = el;
@@ -552,10 +582,119 @@ export default function PathPlanningExplorer(_props: ExplorerProps) {
           />
         </Stage>
       }
-      transport={
-        <Transport playing={playback.playing} onPlayPause={() => { if (!playback.playing && ((planner === 'birrt' && rrtRef.current.done) || (planner === 'apf' && sample.apfDone))) restart(); else playback.toggle(); }} onStep={stepOnce} onReset={restart} speed={playback.speed} onSpeedChange={playback.setSpeed} speeds={[0.25, 0.5, 1, 2, 4, 8, 16]} subject="planner" />
+      transport={<Transport playing={playback.playing} onPlayPause={() => { if (!playback.playing && ((planner === 'birrt' && rrtRef.current.done) || (planner === 'apf' && sample.apfDone))) restart(); else playback.toggle(); }} onStep={stepOnce} onReset={restart} speed={playback.speed} onSpeedChange={playback.setSpeed} speeds={[0.25, 0.5, 1, 2, 4, 8, 16]} subject="planner" />}
+      hud={hud}
+      legend={<StageKey items={key} />}
+      controls={
+        <>
+          <Presets
+            label="Scenarios"
+            items={SCENARIOS.map((s) => ({ id: s.id, ...(SCENARIO_CHIPS[s.id] ?? { label: s.name, hint: s.note }) }))}
+            value={edited ? null : scene.scenario}
+            onChange={(id) => {
+              setScene(sceneOf(id));
+              setEdited(false);
+              setSelected(null);
+            }}
+          />
+          {planner === 'birrt' ? (
+            <PanelSection title="Bi-RRT">
+              <Slider label="Step size" tex="\alpha" value={rrtParams.step} onChange={(v) => setRrtParams((p) => ({ ...p, step: v }))} min={0.2} max={4} step={0.05} decimals={2} hint="Longest edge added by one EXTEND." />
+              <Slider label="Goal bias" value={rrtParams.goalBias} onChange={(v) => setRrtParams((p) => ({ ...p, goalBias: v }))} min={0} max={0.5} step={0.01} hint="Chance of sampling the other tree's root." />
+              <Slider label="Iteration limit" value={rrtParams.maxIter} onChange={(v) => setRrtParams((p) => ({ ...p, maxIter: Math.round(v) }))} min={100} max={5000} step={50} decimals={0} />
+              <Toggle label="Shortcut smoothing" checked={rrtParams.smooth} onChange={(v) => setRrtParams((p) => ({ ...p, smooth: v }))} />
+              <ButtonRow>
+                <Button size="sm" onClick={finish}>
+                  Run to the end
+                </Button>
+              </ButtonRow>
+            </PanelSection>
+          ) : (
+            <PanelSection title="Potential">
+              <Select label="Attractive potential" value={field.shape} options={SHAPES} onChange={(v) => setField((f) => ({ ...f, shape: v }))} />
+              <Slider label="Attraction" tex="k_{att}" value={field.kAtt} onChange={(v) => setField((f) => ({ ...f, kAtt: v }))} min={0.1} max={5} step={0.05} decimals={2} />
+              <Slider label="Repulsion" tex="k_{rep}" value={field.kRep} onChange={(v) => setField((f) => ({ ...f, kRep: v }))} min={0} max={100} step={0.5} decimals={1} />
+              <Slider label="Influence radius" tex="\rho_0" value={field.influence} onChange={(v) => setField((f) => ({ ...f, influence: v }))} min={0.5} max={8} step={0.1} decimals={1} />
+              {field.shape === 'combined' && <Slider label="Switch distance" tex="d^\ast" value={field.switchDistance} onChange={(v) => setField((f) => ({ ...f, switchDistance: v }))} min={1} max={15} step={0.5} decimals={1} />}
+              <ButtonRow>
+                <Button size="sm" onClick={finish}>
+                  Show the whole path
+                </Button>
+              </ButtonRow>
+            </PanelSection>
+          )}
+          <PanelSection title="Obstacles">
+            <Segmented label="Pointer tool" value={tool} options={[{ value: 'move' as const, label: 'Move and resize' }, { value: 'add' as const, label: 'Click to add' }]} onChange={setTool} />
+            <Slider label="New disc radius" value={newRadius} onChange={setNewRadius} min={0.5} max={6} step={0.1} decimals={1} />
+            <ButtonRow>
+              <Button size="sm" onClick={addObstacle}>
+                Add a disc
+              </Button>
+              <Button
+                size="sm"
+                onClick={() => {
+                  edit((sc) => ({ ...sc, obstacles: [] }));
+                  setSelected(null);
+                }}
+              >
+                Clear
+              </Button>
+              <Button
+                size="sm"
+                onClick={() => {
+                  setScene(sceneOf(scene.scenario));
+                  setEdited(false);
+                  setSelected(null);
+                }}
+              >
+                Reset world
+              </Button>
+            </ButtonRow>
+          </PanelSection>
+          <PanelSection title="Selected disc" summary={sel ? `${selected! + 1} of ${scene.obstacles.length}` : 'none'}>
+            {sel ? (
+              <>
+                <p className={algo.note}>
+                  Disc {selected! + 1} of {scene.obstacles.length}
+                </p>
+                <Slider label="Centre x" value={sel.x} onChange={(v) => editSelected({ x: v })} min={0} max={scene.width} step={0.1} decimals={1} />
+                <Slider label="Centre y" value={sel.y} onChange={(v) => editSelected({ y: v })} min={0} max={scene.height} step={0.1} decimals={1} />
+                <Slider label="Radius" value={sel.r} onChange={(v) => editSelected({ r: v })} min={0.5} max={8} step={0.1} decimals={1} />
+                <ButtonRow>
+                  <Button size="sm" onClick={() => setSelected((selected! + scene.obstacles.length - 1) % scene.obstacles.length)}>
+                    Previous
+                  </Button>
+                  <Button size="sm" onClick={() => setSelected((selected! + 1) % scene.obstacles.length)}>
+                    Next
+                  </Button>
+                  <Button size="sm" onClick={removeSelected}>
+                    Delete
+                  </Button>
+                </ButtonRow>
+              </>
+            ) : (
+              <p className={algo.note}>Click a disc on the stage, or add one, to edit it here.</p>
+            )}
+          </PanelSection>
+          {planner === 'apf' && (
+            <PanelSection title="Descent" defaultOpen={false} summary={descent === 'grid' ? `grid ${grid.toFixed(2)}` : `step ${stepLen.toFixed(2)}`}>
+              <Segmented label="Descent scheme" value={descent} options={[{ value: 'grid' as const, label: 'Grid nodes' }, { value: 'continuous' as const, label: 'Continuous steps' }]} onChange={setDescent} />
+              {descent === 'grid' ? <Slider label="Grid spacing" tex="h" value={grid} onChange={setGrid} min={0.2} max={2} step={0.05} decimals={2} /> : <Slider label="Step length" value={stepLen} onChange={setStepLen} min={0.05} max={1} step={0.05} decimals={2} />}
+              <Slider label="Step limit" value={maxSteps} onChange={(v) => setMaxSteps(Math.round(v))} min={50} max={3000} step={50} decimals={0} />
+            </PanelSection>
+          )}
+          <PanelSection title="Display" defaultOpen={false} summary={planner === 'birrt' ? (showRaw ? 'raw path' : 'smoothed only') : `${showHeat ? 'heat map' : ''}${showHeat && showArrows ? ', ' : ''}${showArrows ? 'arrows' : ''}` || 'none'}>
+            {planner === 'birrt' ? (
+              <Toggle label="Raw tree path" checked={showRaw} onChange={setShowRaw} />
+            ) : (
+              <>
+                <Toggle label="Potential heat map" checked={showHeat} onChange={setShowHeat} />
+                <Toggle label="Descent arrows" checked={showArrows} onChange={setShowArrows} />
+              </>
+            )}
+          </PanelSection>
+        </>
       }
-      legend={<Legend items={legend} label="Stage key" />}
       readouts={
         <>
           <p className={`${algo.status} ${statusGood ? algo.statusGood : ''} ${statusBad ? algo.statusBad : ''}`} role="status" data-testid="pp-status">
@@ -563,89 +702,50 @@ export default function PathPlanningExplorer(_props: ExplorerProps) {
           </p>
           {planner === 'birrt' ? (
             <Readouts label="Bi-RRT">
-              <Readout label="Iterations" value={`${sample.it} of ${rrtParams.maxIter}`} />
-              <Readout label="Tree nodes" value={String(sample.nodes)} note={`start tree ${sample.n0}, goal tree ${sample.n1}`} />
-              <Readout label="Path length" value={rrtLen === null ? '–' : rrtLen.toFixed(2)} note={rawLen === null ? 'not found yet' : `raw tree path ${rawLen.toFixed(2)}`} />
               <Readout label="Straight line" value={straight.toFixed(2)} note={rrtLen === null ? undefined : `path is ${(rrtLen / straight).toFixed(2)} times longer`} />
+              <Readout label="Raw tree path" value={rawLen === null ? '–' : rawLen.toFixed(2)} />
+              <Readout label="Start tree" value={String(sample.n0)} note={`goal tree ${sample.n1}`} />
             </Readouts>
           ) : (
             <Readouts label="Potential field">
-              <Readout label="Outcome" value={apf.status === 'reached' ? 'reached' : apf.status === 'local_minimum' ? 'local minimum' : apf.status === 'invalid' ? 'invalid' : 'step limit'} />
-              <Readout label="Steps" value={`${sample.apfStep} of ${apf.path.length - 1}`} />
-              <Readout label="Path length" value={apf.length.toFixed(2)} note={`straight line ${straight.toFixed(2)}`} />
-              <Readout label="Distance to goal at the end" value={apf.remaining.toFixed(2)} />
+              <Readout label="Straight line" value={straight.toFixed(2)} />
+              <Readout label="Distance to goal" value={apf.remaining.toFixed(2)} note="at the end of the descent" />
             </Readouts>
           )}
         </>
       }
-      controls={
-        <>
-          <ControlGroup title="World">
-            <Select label="Scenario" value={scene.scenario} options={SCENARIOS.map((s) => ({ value: s.id, label: s.name }))} onChange={(id) => { setScene(sceneOf(id)); setSelected(null); }} hint={SCENARIOS.find((s) => s.id === scene.scenario)?.note} />
-            <Segmented label="Pointer tool" value={tool} options={[{ value: 'move' as const, label: 'Move and resize' }, { value: 'add' as const, label: 'Click to add discs' }]} onChange={setTool} />
-            <Slider label="Radius of new discs" value={newRadius} onChange={setNewRadius} min={0.5} max={6} step={0.1} decimals={1} />
-            <ButtonRow>
-              <Button size="sm" onClick={addObstacle}>Add a disc</Button>
-              <Button size="sm" onClick={() => { setScene((sc) => ({ ...sc, obstacles: [] })); setSelected(null); }}>Clear</Button>
-              <Button size="sm" onClick={() => { setScene(sceneOf(scene.scenario)); setSelected(null); }}>Reset world</Button>
-            </ButtonRow>
-          </ControlGroup>
-          <ControlGroup title={sel ? `Selected disc ${selected! + 1} of ${scene.obstacles.length}` : 'Selected disc'}>
-            {sel ? (
-              <>
-                <Slider label="Centre x" value={sel.x} onChange={(v) => editSelected({ x: v })} min={0} max={scene.width} step={0.1} decimals={1} />
-                <Slider label="Centre y" value={sel.y} onChange={(v) => editSelected({ y: v })} min={0} max={scene.height} step={0.1} decimals={1} />
-                <Slider label="Radius" value={sel.r} onChange={(v) => editSelected({ r: v })} min={0.5} max={8} step={0.1} decimals={1} />
-                <ButtonRow>
-                  <Button size="sm" onClick={() => setSelected((selected! + scene.obstacles.length - 1) % scene.obstacles.length)}>Previous</Button>
-                  <Button size="sm" onClick={() => setSelected((selected! + 1) % scene.obstacles.length)}>Next</Button>
-                  <Button size="sm" onClick={removeSelected}>Delete</Button>
-                </ButtonRow>
-              </>
-            ) : (
-              <p className={algo.note}>Click a disc on the stage to select it, or use the buttons to add one. With the stage focused, use [ and ] to cycle, the arrow keys to move and + and − to resize.</p>
-            )}
-          </ControlGroup>
-          {planner === 'birrt' ? (
-            <ControlGroup title="Bi-RRT">
-              <Slider label="Step size" tex="\alpha" value={rrtParams.step} onChange={(v) => setRrtParams((p) => ({ ...p, step: v }))} min={0.2} max={4} step={0.05} decimals={2} hint="Longest edge added by one EXTEND." />
-              <Slider label="Iteration limit" value={rrtParams.maxIter} onChange={(v) => setRrtParams((p) => ({ ...p, maxIter: Math.round(v) }))} min={100} max={5000} step={50} decimals={0} />
-              <Slider label="Goal bias" value={rrtParams.goalBias} onChange={(v) => setRrtParams((p) => ({ ...p, goalBias: v }))} min={0} max={0.5} step={0.01} hint="Probability of sampling the other tree's root." />
-              <Toggle label="Shortcut smoothing" checked={rrtParams.smooth} onChange={(v) => setRrtParams((p) => ({ ...p, smooth: v }))} />
-              <Toggle label="Show the raw tree path" checked={showRaw} onChange={setShowRaw} />
-              <ButtonRow>
-                <Button size="sm" onClick={restart}>New random run (seed {seed + 1})</Button>
-                <Button size="sm" onClick={finish}>Run to the end</Button>
-              </ButtonRow>
-            </ControlGroup>
-          ) : (
-            <>
-              <ControlGroup title="Potential">
-                <Select label="Attractive potential" value={field.shape} options={SHAPES} onChange={(v) => setField((f) => ({ ...f, shape: v }))} />
-                <Slider label="Attraction" tex="k_{att}" value={field.kAtt} onChange={(v) => setField((f) => ({ ...f, kAtt: v }))} min={0.1} max={5} step={0.05} decimals={2} />
-                <Slider label="Repulsion" tex="k_{rep}" value={field.kRep} onChange={(v) => setField((f) => ({ ...f, kRep: v }))} min={0} max={100} step={0.5} decimals={1} />
-                <Slider label="Influence radius" tex="\rho_0" value={field.influence} onChange={(v) => setField((f) => ({ ...f, influence: v }))} min={0.5} max={8} step={0.1} decimals={1} />
-                {field.shape === 'combined' && <Slider label="Switch distance" tex="d^\ast" value={field.switchDistance} onChange={(v) => setField((f) => ({ ...f, switchDistance: v }))} min={1} max={15} step={0.5} decimals={1} />}
-              </ControlGroup>
-              <ControlGroup title="Descent">
-                <Segmented label="Descent scheme" value={descent} options={[{ value: 'grid' as const, label: 'Grid nodes' }, { value: 'continuous' as const, label: 'Continuous steps' }]} onChange={setDescent} />
-                {descent === 'grid' ? <Slider label="Grid spacing" tex="h" value={grid} onChange={setGrid} min={0.2} max={2} step={0.05} decimals={2} /> : <Slider label="Step length" value={stepLen} onChange={setStepLen} min={0.05} max={1} step={0.05} decimals={2} />}
-                <Slider label="Step limit" value={maxSteps} onChange={(v) => setMaxSteps(Math.round(v))} min={50} max={3000} step={50} decimals={0} />
-                <Toggle label="Potential heat map" checked={showHeat} onChange={setShowHeat} />
-                <Toggle label="Descent arrows" checked={showArrows} onChange={setShowArrows} />
-                <ButtonRow>
-                  <Button size="sm" onClick={finish}>Show the whole path</Button>
-                </ButtonRow>
-              </ControlGroup>
-            </>
-          )}
-        </>
+      model={
+        planner === 'birrt' ? (
+          <>
+            <p className={algo.formulaCaption}>Collision test, segment pq against disc (c, r)</p>
+            <Scroller className={algo.formulaRow} label="Formula, scrollable">
+              <Formula tex={String.raw`t^\ast=\operatorname{clamp}\Bigl(\tfrac{(c-p)\cdot(q-p)}{\lVert q-p\rVert^2},0,1\Bigr),\quad \lVert c-s(t^\ast)\rVert\le r`} display />
+            </Scroller>
+          </>
+        ) : (
+          <>
+            <p className={algo.formulaCaption}>Repulsion (Khatib)</p>
+            <Scroller className={algo.formulaRow} label="Formula, scrollable">
+              <Formula tex={String.raw`U_{rep,i}=\tfrac12k_{rep}\Bigl(\tfrac1{s_i}-\tfrac1{\rho_0}\Bigr)^2\ (0<s_i\le\rho_0)`} display />
+            </Scroller>
+            <p className={algo.formulaCaption}>Conical attraction</p>
+            <Scroller className={algo.formulaRow} label="Formula, scrollable">
+              <Formula tex={String.raw`U_{att}=k_{att}\,\rho`} display />
+            </Scroller>
+          </>
+        )
       }
-      footer={
-        <p>
-          Same algorithms as <code>birrt.py</code> and <code>apf.py</code> in the plane. Bi-RRT is probabilistically complete but its path is not optimal; the potential field is deterministic and fast but can stall in a local minimum, which the cup scenario shows: every step must lower U, so a robot in front of the cup stops where attraction and repulsion cancel.
-        </p>
-      }
+      about="The planners follow birrt.py and apf.py in the plane. Bi-RRT is probabilistically complete but its path is not optimal; the potential field is deterministic and fast, but every step must lower U, so it stalls where attraction and repulsion cancel, as the cup shows."
+      keys={[
+        { keys: 'Drag', action: 'Move a disc, S or G' },
+        { keys: 'Drag a rim', action: 'Resize a disc' },
+        { keys: ['[', ']'], action: 'Select a disc' },
+        { keys: ['←', '→', '↑', '↓'], action: 'Move it' },
+        { keys: ['+', '-'], action: 'Resize it' },
+        { keys: ['N', 'Delete'], action: 'Add or remove a disc' },
+        { keys: 'Space', action: 'Play or pause' },
+        { keys: 'F', action: 'Full screen' },
+      ]}
     />
   );
 }

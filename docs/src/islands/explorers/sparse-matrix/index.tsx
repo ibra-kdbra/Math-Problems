@@ -4,13 +4,37 @@
  * and the residual convergence chart on a log scale. The solvers follow Sparse_Matrix/include/smm.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Button, ButtonRow, ControlGroup, ExplorerFrame, Formula, Select, Slider, Stage, Transport, useAnimationLoop, useHiDPICanvas, usePlayback, useReducedMotion, useSampler, useThemeColors, type ExplorerMeta, type ExplorerProps } from '../../kit';
+import {
+  Button,
+  ButtonRow,
+  ExplorerFrame,
+  Formula,
+  PanelSection,
+  Presets,
+  Readout,
+  Readouts,
+  Select,
+  Slider,
+  Stage,
+  Toggle,
+  Transport,
+  useAnimationLoop,
+  useHiDPICanvas,
+  usePlayback,
+  useReducedMotion,
+  useSampler,
+  useThemeColors,
+  type ExplorerMeta,
+  type ExplorerProps,
+} from '../../kit';
 import algo from '../_algo/algo.module.css';
+import { fitPlot } from '../_algo/layout';
 import { LineChart, type ChartSeries } from '../_algo/LineChart';
-import { ChartBlock } from '../_algo/Segmented';
+import { Scroller } from '../_algo/Scroller';
+import { Segmented } from '../_algo/Segmented';
+import { StageKey, type KeyItem } from '../_algo/StageKey';
 import { ramp } from '../_algo/ramp';
 import styles from './sparse.module.css';
-import { Scroller } from '../_algo/Scroller';
 import {
   PRECONDITIONERS,
   createSolver,
@@ -27,9 +51,8 @@ import {
 } from './poisson';
 
 export const meta: ExplorerMeta = {
-  title: 'Sparse linear solvers on the Poisson problem',
-  summary:
-    'The five-point Poisson matrix on a grid and its sparsity pattern, solved live by Jacobi, Gauss-Seidel, conjugate gradients and preconditioned conjugate gradients, with the heat map of the solution and the residual on a log scale.',
+  title: 'Sparse solvers',
+  summary: 'Jacobi, Gauss-Seidel and conjugate gradients solve the Poisson problem side by side: watch the solution form and the residual fall.',
   aspect: '4 / 3',
 };
 
@@ -40,11 +63,11 @@ const SOLVERS: readonly { id: SolverId; label: string; colour: string }[] = [
   { id: 'pcg', label: 'PCG', colour: '--domain-3' },
 ];
 
-const PROBLEMS: readonly { value: ProblemKind; label: string }[] = [
-  { value: 'point', label: 'Point source in the centre' },
-  { value: 'dipole', label: 'Source and sink' },
-  { value: 'uniform', label: 'Uniform load f = 1' },
-  { value: 'smooth', label: 'Smooth: u = sin(πx) sin(πy)' },
+const PROBLEMS: readonly { id: ProblemKind; label: string; hint: string }[] = [
+  { id: 'point', label: 'Point source', hint: 'A unit source in the centre of the square.' },
+  { id: 'dipole', label: 'Source and sink', hint: 'A source and a sink on the diagonal.' },
+  { id: 'uniform', label: 'Uniform load', hint: 'The same load f = 1 everywhere.' },
+  { id: 'smooth', label: 'Smooth', hint: 'u = sin(πx) sin(πy): the exact error is known.' },
 ];
 
 const TOLERANCES = [1e-4, 1e-6, 1e-8, 1e-10] as const;
@@ -53,6 +76,7 @@ const BASE_RATE = 40;
 const MAX_ITERATIONS = 40000;
 const ITER_INDEX = Float64Array.from({ length: MAX_ITERATIONS + 2 }, (_, i) => i);
 const SPEC = { ink: '--stage-ink', muted: '--stage-ink-muted', edge: '--stage-edge', accent: '--color-accent', grid: '--stage-grid' } as const;
+const SOLUTION_HUD = 3;
 
 interface Setup {
   problem: Problem;
@@ -92,6 +116,13 @@ function advance(solvers: readonly IterativeSolver[], k: number, budgetMs: numbe
   }
 }
 
+type View = 'solution' | 'pattern' | 'convergence';
+const VIEWS: readonly { value: View; label: string }[] = [
+  { value: 'solution', label: 'Solution' },
+  { value: 'pattern', label: 'Pattern' },
+  { value: 'convergence', label: 'Convergence' },
+];
+
 export default function SparseExplorer(_props: ExplorerProps) {
   const reduced = useReducedMotion();
   const [m, setM] = useState(32);
@@ -99,6 +130,7 @@ export default function SparseExplorer(_props: ExplorerProps) {
   const [pre, setPre] = useState<PreconditionerId>('ic0');
   const [tol, setTol] = useState<number>(1e-8);
   const [show, setShow] = useState<SolverId>('cg');
+  const [view, setView] = useState<View>('solution');
   const [logX, setLogX] = useState(true);
   const [nonce, setNonce] = useState(0);
   const [turbo, setTurbo] = useState(false);
@@ -136,11 +168,8 @@ export default function SparseExplorer(_props: ExplorerProps) {
     const { m: mm } = st.problem;
     ctx.clearRect(0, 0, w, h);
     const solver = st.solvers[SOLVERS.findIndex((s) => s.id === showRef.current)]!;
-    const top = 30;
-    const bottom = 30;
-    const side = Math.min(w - 16, h - top - bottom);
-    const ox = (w - side) / 2;
-    const oy = top;
+    const box = fitPlot(w, h, 1, { left: 8, right: 8, top: 34, bottom: 38, title: 24, hud: SOLUTION_HUD, dock: false });
+    const { x: ox, y: oy, w: side } = box;
     let off = offscreen.current;
     if (!off) off = offscreen.current = document.createElement('canvas');
     if (off.width !== mm) {
@@ -161,15 +190,15 @@ export default function SparseExplorer(_props: ExplorerProps) {
         img.data[p + 3] = 255;
       }
     octx.putImageData(img, 0, 0);
-    ctx.imageSmoothingEnabled = mm < 24 ? false : true;
+    ctx.imageSmoothingEnabled = mm >= 24;
     ctx.drawImage(off, ox, oy, side, side);
     ctx.strokeStyle = c.edge.css;
     ctx.strokeRect(ox + 0.5, oy + 0.5, side, side);
     ctx.fillStyle = c.ink.css;
-    ctx.font = '600 12px Inter Variable, system-ui, sans-serif';
+    ctx.font = '600 13px Inter Variable, system-ui, sans-serif';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.fillText(`${SOLVERS.find((s) => s.id === showRef.current)!.label}, iteration ${solver.iteration}`, ox, oy - 14);
+    ctx.fillText(`${SOLVERS.find((s) => s.id === showRef.current)!.label}, iteration ${solver.iteration}`, ox, oy - 16);
     // colour bar
     const barY = oy + side + 8;
     const barW = side;
@@ -179,12 +208,12 @@ export default function SparseExplorer(_props: ExplorerProps) {
       ctx.fillRect(ox + k, barY, 1, 8);
     }
     ctx.fillStyle = c.muted.css;
-    ctx.font = '10px JetBrains Mono Variable, ui-monospace, monospace';
+    ctx.font = '12px JetBrains Mono Variable, ui-monospace, monospace';
     ctx.textBaseline = 'top';
     ctx.textAlign = 'left';
-    ctx.fillText(st.lo.toPrecision(2), ox, barY + 10);
+    ctx.fillText(st.lo.toPrecision(2), ox, barY + 11);
     ctx.textAlign = 'right';
-    ctx.fillText(st.hi.toPrecision(2), ox + barW, barY + 10);
+    ctx.fillText(st.hi.toPrecision(2), ox + barW, barY + 11);
   }, [heat]);
 
   const drawSpy = useCallback(() => {
@@ -196,11 +225,8 @@ export default function SparseExplorer(_props: ExplorerProps) {
     const c = t.colors;
     ctx.clearRect(0, 0, w, h);
     const N = mm * mm;
-    const top = 30;
-    const bottom = 30;
-    const side = Math.min(w - 16, h - top - bottom);
-    const ox = (w - side) / 2;
-    const oy = top;
+    const box = fitPlot(w, h, 1, { left: 8, right: 8, top: 34, bottom: 38, title: 24, hud: SOLUTION_HUD, dock: false });
+    const { x: ox, y: oy, w: side } = box;
     ctx.fillStyle = c.grid.css;
     ctx.fillRect(ox, oy, side, side);
     const s = side / N;
@@ -210,21 +236,21 @@ export default function SparseExplorer(_props: ExplorerProps) {
     ctx.strokeStyle = c.edge.css;
     ctx.strokeRect(ox + 0.5, oy + 0.5, side, side);
     ctx.fillStyle = c.ink.css;
-    ctx.font = '600 12px Inter Variable, system-ui, sans-serif';
+    ctx.font = '600 13px Inter Variable, system-ui, sans-serif';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.fillText('Sparsity pattern of A', ox, oy - 14);
+    ctx.fillText('Sparsity pattern of A', ox, oy - 16);
     ctx.fillStyle = c.muted.css;
-    ctx.font = '10px JetBrains Mono Variable, ui-monospace, monospace';
+    ctx.font = '12px JetBrains Mono Variable, ui-monospace, monospace';
     ctx.textBaseline = 'top';
-    ctx.fillText(`N = ${N}, ${nonZeroCount(mm)} entries`, ox, oy + side + 8);
+    ctx.fillText(`N = ${N}, ${nonZeroCount(mm)} entries`, ox, oy + side + 10);
   }, [spy]);
 
   useEffect(() => {
     drawHeat();
     drawSpy();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [nonce, setup, show, heat.metrics, spy.metrics, theme.colors]);
+  }, [nonce, setup, show, view, heat.metrics, spy.metrics, theme.colors]);
 
   const clock = useRef(0);
   const ticking = useAnimationLoop(
@@ -275,10 +301,12 @@ export default function SparseExplorer(_props: ExplorerProps) {
 
   const spec = useMemo(() => spectrum(m), [m]);
   const maxIter = Math.max(10, ...live.map((l) => l.it));
+  const preLabel = PRECONDITIONERS.find((p) => p.id === pre)!.label;
+  const solverLabel = (id: SolverId) => (id === 'pcg' ? `PCG (${preLabel})` : SOLVERS.find((s) => s.id === id)!.label);
   const series: ChartSeries[] = useMemo(() => {
     const out: ChartSeries[] = setup.solvers.map((s, i) => ({
       id: SOLVERS[i]!.id,
-      label: SOLVERS[i]!.id === 'pcg' ? `PCG (${PRECONDITIONERS.find((p) => p.id === pre)!.label})` : SOLVERS[i]!.label,
+      label: solverLabel(SOLVERS[i]!.id),
       color: SOLVERS[i]!.colour,
       xs: ITER_INDEX,
       ys: s.history,
@@ -297,35 +325,53 @@ export default function SparseExplorer(_props: ExplorerProps) {
   }, [setup, pre, show, spec, tol, maxIter, live]);
 
   const predictedCg = Math.ceil(0.5 * Math.sqrt(spec.kappa) * Math.log(2 / tol));
+  const predictedJacobi = Math.ceil(Math.log(1 / tol) / -Math.log(spec.jacobiRadius));
+  const shownRow = live[SOLVERS.findIndex((s) => s.id === show)]!;
+  const converged = live.filter((l) => l.done).length;
+
+  const key: KeyItem[] = [
+    ...SOLVERS.map((s) => ({ color: `var(${s.colour})`, mark: 'line' as const, label: solverLabel(s.id) })),
+    { color: 'var(--stage-ink-muted)', mark: 'dashed', label: 'Jacobi rate ρᵏ' },
+    { color: 'var(--stage-ink)', mark: 'dashed', label: 'CG bound' },
+    { color: 'var(--domain-8)', mark: 'dashed', label: 'Tolerance' },
+  ];
 
   return (
     <ExplorerFrame
       title={meta.title}
       summary={meta.summary}
-      formulas={
-        <>
-          <Scroller className={algo.formulaStack} label="Formula, scrollable">
-            <p className={algo.formulaCaption}>Five-point Poisson matrix</p>
-            <Formula tex={String.raw`4u_{i,j}-\sum_{\text{4 neighbours}}u=h^2 f_{i,j}`} display />
-            <p className={algo.note}>
-              h = 1/{m + 1}, <Formula tex={`N=${m * m}`} /> unknowns, <Formula tex={String.raw`\mathrm{nnz}=5m^2-4m=${nonZeroCount(m)}`} /> stored entries, condition number <Formula tex={String.raw`\kappa=\cot^2\tfrac{\pi h}{2}\approx ${spec.kappa.toFixed(1)}`} />.
-            </p>
-          </Scroller>
-          <Scroller className={algo.formulaStack} label="Formula, scrollable">
-            <p className={algo.formulaCaption}>Iterations</p>
-            <Formula tex={String.raw`\text{Jacobi: } x\leftarrow D^{-1}\bigl(b-(L+U)x\bigr)`} />
-            <Formula tex={String.raw`\text{Gauss-Seidel: } (D+L)\,x^{+}=b-Ux`} />
-            <Formula tex={String.raw`\text{CG: } \alpha_k=\frac{(r_k,z_k)}{(p_k,Ap_k)},\ \beta_k=\frac{(r_{k+1},z_{k+1})}{(r_k,z_k)},\ z=M^{-1}r`} />
-            <Formula tex={String.raw`\lVert e_k\rVert_A\le 2\Bigl(\tfrac{\sqrt\kappa-1}{\sqrt\kappa+1}\Bigr)^k\lVert e_0\rVert_A`} />
-          </Scroller>
-        </>
-      }
+      actions={<Segmented label="View" value={view} options={VIEWS} onChange={setView} tight />}
+      formulas={<Formula tex={String.raw`4u_{i,j}-\sum_{\text{4 neighbours}}u=h^2 f_{i,j},\qquad h=\tfrac1{${m + 1}},\ N=${m * m}`} />}
       stage={
-        <Stage label="Heat map of the solution and the sparsity pattern of the matrix" containerRef={stageRef} aspect="16 / 9" narrowAspect="4 / 5" snapshotName="poisson-solvers" getSnapshot={() => heat.ref.current}>
-          <div className={styles.split}>
+        <Stage
+          label="Heat map of the solution and the sparsity pattern of the matrix, or the residual of each solver"
+          containerRef={stageRef}
+          aspect="4 / 3"
+          narrowAspect="4 / 5"
+          snapshotName="poisson-solvers"
+          getSnapshot={() => (view === 'pattern' ? spy.ref.current : heat.ref.current)}
+          snapshot={view !== 'convergence'}
+        >
+          <div className={styles.split} data-view={view} aria-hidden={view === 'convergence' || undefined}>
             <canvas ref={heat.ref} className={algo.canvas} role="img" aria-label="Heat map of the current iterate of the Poisson solution on the unit square" />
             <canvas ref={spy.ref} className={algo.canvas} role="img" aria-label="Sparsity pattern of the Poisson matrix: five diagonals" />
           </div>
+          {view === 'convergence' && (
+            <div className={styles.chartLayer}>
+              <LineChart
+                series={series}
+                version={live.reduce((s, l) => s + l.len, 0)}
+                xLabel="iteration"
+                yLabel="relative residual"
+                xScale={logX ? 'log' : 'linear'}
+                yScale="log"
+                xDomain={logX ? [1, Math.max(maxIter * 1.1, 20)] : [0, Math.max(maxIter * 1.05, 20)]}
+                yDomain={[Math.min(tol / 100, 1e-6), 10]}
+                ariaLabel="Chart of the relative residual of each solver against the iteration number on logarithmic axes"
+                height="100%"
+              />
+            </div>
+          )}
         </Stage>
       }
       transport={
@@ -343,25 +389,49 @@ export default function SparseExplorer(_props: ExplorerProps) {
           subject="solvers"
         />
       }
+      hud={[
+        { label: `${SOLVERS.find((s) => s.id === show)!.label} iteration`, value: String(shownRow.it) },
+        { label: 'Residual', value: shownRow.res.toExponential(2) },
+        { label: 'Converged', value: `${converged} of ${live.length}` },
+      ]}
+      legend={view === 'convergence' ? <StageKey items={key} label="Chart legend" /> : undefined}
+      controls={
+        <>
+          <Presets label="Right-hand side" items={PROBLEMS} value={kind} onChange={(id) => setKind(id)} />
+          <PanelSection title="Problem">
+            <Slider label="Grid points" tex="m" value={m} onChange={(v) => setM(Math.round(v))} min={8} max={64} step={1} decimals={0} hint="Jacobi needs about m² iterations, CG about m." />
+            <Select label="Tolerance" value={tol} options={TOLERANCES.map((t) => ({ value: t, label: t.toExponential(0) }))} onChange={setTol} />
+            <Select label="Heat map shows" value={show} options={SOLVERS.map((s) => ({ value: s.id, label: s.id === 'pcg' ? 'PCG' : s.label }))} onChange={setShow} />
+            <ButtonRow>
+              <Button size="sm" onClick={() => setTurbo(true)} disabled={allDone(setup.solvers)}>
+                Run to convergence
+              </Button>
+            </ButtonRow>
+          </PanelSection>
+          <PanelSection title="Advanced" defaultOpen={false} summary={preLabel.replace('Incomplete Cholesky ', '').replace(' (diagonal)', '')}>
+            <Select label="PCG preconditioner" value={pre} options={PRECONDITIONERS.map((p) => ({ value: p.id, label: p.label }))} onChange={setPre} hint="Jacobi on a constant diagonal leaves CG unchanged." />
+            <Toggle label="Log iteration axis" checked={logX} onChange={setLogX} />
+          </PanelSection>
+        </>
+      }
       readouts={
         <>
-          <Scroller className={algo.tableWrap} label="Table, scrollable">
+          <Scroller className={algo.tableWrap} label="Solvers, scrollable">
             <table className={algo.table} data-testid="solver-table">
-              <caption>Solvers in lockstep (relative residual {'‖b − Ax‖ / ‖b‖'}, tolerance {tol.toExponential(0)})</caption>
+              <caption>Relative residual ‖b − Ax‖ / ‖b‖, tolerance {tol.toExponential(0)}</caption>
               <thead>
                 <tr>
                   <th scope="col">Solver</th>
                   <th scope="col">Iterations</th>
                   <th scope="col">Residual</th>
-                  <th scope="col">{kind === 'smooth' ? 'Max error vs exact' : 'Status'}</th>
+                  <th scope="col">{kind === 'smooth' ? 'Error' : 'Status'}</th>
                 </tr>
               </thead>
               <tbody>
                 {live.map((l, i) => (
                   <tr key={l.id} data-solver={l.id} data-converged={l.done}>
-                    <th scope="row">
-                      <span className={styles.dot} style={{ background: `var(${SOLVERS[i]!.colour})` }} aria-hidden="true" />{' '}
-                      {l.id === 'pcg' ? `PCG, ${PRECONDITIONERS.find((p) => p.id === pre)!.label}` : SOLVERS[i]!.label}
+                    <th scope="row" className={algo.wrapName}>
+                      <span className={styles.dot} style={{ background: `var(${SOLVERS[i]!.colour})` }} aria-hidden="true" /> {l.id === 'pcg' ? `PCG, ${preLabel}` : SOLVERS[i]!.label}
                     </th>
                     <td data-col="iterations">{l.it}</td>
                     <td data-col="residual">{l.res.toExponential(2)}</td>
@@ -371,60 +441,37 @@ export default function SparseExplorer(_props: ExplorerProps) {
               </tbody>
             </table>
           </Scroller>
-          <ChartBlock title="Relative residual against iteration: dashed lines are the Jacobi rate ρ^k, the CG bound and the tolerance">
-            <LineChart
-              series={series}
-              version={live.reduce((s, l) => s + l.len, 0)}
-              xLabel="iteration"
-              yLabel="relative residual"
-              xScale={logX ? 'log' : 'linear'}
-              yScale="log"
-              xDomain={logX ? [1, Math.max(maxIter * 1.1, 20)] : [0, Math.max(maxIter * 1.05, 20)]}
-              yDomain={[Math.min(tol / 100, 1e-6), 10]}
-              ariaLabel="Chart of the relative residual of each solver against the iteration number on logarithmic axes"
-              height="17rem"
-            />
-            <ul className={styles.key} aria-label="Chart legend">
-              {SOLVERS.map((s) => (
-                <li key={s.id}>
-                  <span className={styles.line} style={{ background: `var(${s.colour})` }} aria-hidden="true" /> {s.id === 'pcg' ? `PCG (${PRECONDITIONERS.find((p) => p.id === pre)!.label})` : s.label}
-                </li>
-              ))}
-              <li>
-                <span className={`${styles.line} ${styles.dashed}`} style={{ color: 'var(--stage-ink-muted)' }} aria-hidden="true" /> Jacobi rate ρ<sup>k</sup>, ρ = cos πh = {spec.jacobiRadius.toFixed(4)}
-              </li>
-              <li>
-                <span className={`${styles.line} ${styles.dashed}`} style={{ color: 'var(--stage-ink)' }} aria-hidden="true" /> CG bound (energy norm)
-              </li>
-            </ul>
-          </ChartBlock>
-          <p className={algo.note}>
-            CG needs about <strong>{predictedCg}</strong> iterations for this tolerance by the bound <Formula tex={String.raw`\tfrac12\sqrt\kappa\,\ln\tfrac2\varepsilon`} />; Jacobi about <strong>{Math.ceil(Math.log(1 / tol) / -Math.log(spec.jacobiRadius))}</strong> (<Formula tex={String.raw`\rho^k\le\varepsilon`} />), Gauss-Seidel about half as many for smooth right-hand sides.
-          </p>
+          <Readouts label="The matrix">
+            <Readout label="Unknowns" tex="N" value={String(m * m)} />
+            <Readout label="Stored entries" value={String(nonZeroCount(m))} />
+            <Readout label="Condition number" tex="\kappa" value={spec.kappa.toFixed(1)} />
+            <Readout label="CG needs about" value={String(predictedCg)} note="iterations, by the bound ½√κ ln(2/ε)" />
+            <Readout label="Jacobi needs about" value={String(predictedJacobi)} note="iterations, from ρᵏ ≤ ε" />
+          </Readouts>
         </>
       }
-      controls={
+      model={
         <>
-          <ControlGroup title="Problem">
-            <Select label="Right-hand side" value={kind} options={PROBLEMS} onChange={setKind} />
-            <Slider label="Grid points per side" tex="m" value={m} onChange={(v) => setM(Math.round(v))} min={8} max={64} step={1} decimals={0} hint="N = m² unknowns. Jacobi needs about m² iterations; CG needs about m." />
-            <Select label="Tolerance" value={tol} options={TOLERANCES.map((t) => ({ value: t, label: t.toExponential(0) }))} onChange={setTol} />
-          </ControlGroup>
-          <ControlGroup title="Solvers">
-            <Select label="Preconditioner of PCG" value={pre} options={PRECONDITIONERS.map((p) => ({ value: p.id, label: p.label }))} onChange={setPre} hint="Jacobi on a constant diagonal leaves CG unchanged; IC(0) and symmetric Gauss-Seidel reduce the iteration count." />
-            <Select label="Heat map shows" value={show} options={SOLVERS.map((s) => ({ value: s.id, label: s.id === 'pcg' ? 'PCG' : s.label }))} onChange={setShow} />
-            <ButtonRow>
-              <Button size="sm" onClick={() => setTurbo(true)} disabled={allDone(setup.solvers)}>Run to convergence</Button>
-              <Button size="sm" pressed={logX} onClick={() => setLogX(!logX)}>Log iteration axis</Button>
-            </ButtonRow>
-          </ControlGroup>
+          <p className={algo.formulaCaption}>Iterations</p>
+          <Scroller className={algo.formulaRow} label="Formula, scrollable">
+            <Formula tex={String.raw`\text{Jacobi: } x\leftarrow D^{-1}\bigl(b-(L+U)x\bigr)`} display />
+          </Scroller>
+          <Scroller className={algo.formulaRow} label="Formula, scrollable">
+            <Formula tex={String.raw`\text{Gauss-Seidel: } (D+L)\,x^{+}=b-Ux`} display />
+          </Scroller>
+          <Scroller className={algo.formulaRow} label="Formula, scrollable">
+            <Formula tex={String.raw`\text{CG: } \alpha_k=\frac{(r_k,z_k)}{(p_k,Ap_k)},\ \beta_k=\frac{(r_{k+1},z_{k+1})}{(r_k,z_k)}`} display />
+          </Scroller>
+          <Scroller className={algo.formulaRow} label="Formula, scrollable">
+            <Formula tex={String.raw`\lVert e_k\rVert_A\le 2\Bigl(\tfrac{\sqrt\kappa-1}{\sqrt\kappa+1}\Bigr)^k\lVert e_0\rVert_A`} display />
+          </Scroller>
+          <Scroller className={algo.formulaRow} label="Formula, scrollable">
+            <Formula tex={String.raw`\mathrm{nnz}=5m^2-4m,\quad \kappa=\cot^2\tfrac{\pi h}{2}`} display />
+          </Scroller>
         </>
       }
-      footer={
-        <p>
-          Matrix-free, but the same operator as the library&rsquo;s CSR matrix: row <Formula tex="k" /> holds the entries at columns <Formula tex={String.raw`k-m,\ k-1,\ k,\ k+1,\ k+m`} />. IC(0) keeps that pattern, <Formula tex={String.raw`M=(D+E)D^{-1}(D+E)^{T}`} /> with <Formula tex={String.raw`d_k=a_{kk}-\sum_{j<k}a_{kj}^2/d_j`} />; symmetric Gauss-Seidel uses <Formula tex="D" /> = diag(A).
-        </p>
-      }
+      about="Matrix-free, but the same operator as the library's CSR matrix: row k holds the entries at columns k−m, k−1, k, k+1 and k+m. IC(0) keeps that pattern; symmetric Gauss-Seidel uses D = diag(A)."
+      keys={[{ keys: 'F', action: 'Full screen' }]}
     />
   );
 }
