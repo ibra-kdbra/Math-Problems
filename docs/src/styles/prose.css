@@ -141,7 +141,7 @@
   border-block-start: 1px solid var(--color-border);
 }
 
-.prose :where(img, video):not(.album-media) {
+.prose :where(img, video):not(.album__media) {
   border-radius: var(--radius-md);
   border: 1px solid var(--color-border);
   block-size: auto;

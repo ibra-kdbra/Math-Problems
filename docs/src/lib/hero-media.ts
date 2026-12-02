@@ -8,16 +8,11 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ImageMetadata } from 'astro';
 import * as albums from '../data/albumImages';
+import { assetByStem } from './images';
 
 export type HeroMedia =
   | { kind: 'asset'; asset: ImageMetadata; alt: string }
   | { kind: 'public'; src: string; alt: string };
-
-const assets = import.meta.glob<{ default: ImageMetadata }>('../assets/imgs/**/*.{png,jpg,jpeg,webp,avif}', { eager: true });
-const assetByStem = new Map<string, ImageMetadata>();
-for (const [path, mod] of Object.entries(assets)) {
-  assetByStem.set(path.replace(/^\.\.\/assets/, '').replace(/\.[a-z]+$/i, ''), mod.default);
-}
 
 /** Screenshots of phones, help overlays and launchers make poor hero images. */
 const POOR = /phone|mobile|help|launch|icon|logo/i;
@@ -49,6 +44,9 @@ function candidates(raw: string, slug: string): { src: string; alt?: string }[] 
  */
 export function demoPoster(project: { id: string; name: string; demo?: { poster?: string } }, small = false): HeroMedia | null {
   if (!project.demo?.poster) return null;
+  // The picture of the program alone, when the project has one, crops better than the whole page.
+  const card = `/demos/${project.id}/poster-card.webp`;
+  if (existsSync(join(process.cwd(), 'public', card))) return { kind: 'public', src: card, alt: project.name };
   const src = `/demos/${project.id}/${small ? 'poster-sm' : 'poster'}.webp`;
   return existsSync(join(process.cwd(), 'public', src)) ? { kind: 'public', src, alt: project.name } : null;
 }
