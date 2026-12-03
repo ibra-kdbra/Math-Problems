@@ -22,6 +22,9 @@ updates:
       - /Unique_Algorithms/Path_planning
     target-branch: dev
     schedule: { interval: monthly }
+    # Minimum versions (>=) are deliberately low so the projects install on older Pythons: they stay as they
+    # are unless a release falls outside them. Exact pins (scripts/requirements.txt) are still bumped.
+    versioning-strategy: increase-if-necessary
     open-pull-requests-limit: 5
     groups:
       python-minor-and-patch:
@@ -32,6 +35,11 @@ updates:
     target-branch: dev
     schedule: { interval: monthly }
     open-pull-requests-limit: 5
+    ignore:
+      # @astrojs/check (astro check, run by the build) supports TypeScript 5 and 6 only; remove this once it
+      # accepts 7.
+      - dependency-name: typescript
+        versions: [">=7"]
     groups:
       docs-minor-and-patch:
         update-types: [minor, patch]
