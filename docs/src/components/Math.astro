@@ -3,7 +3,7 @@
  * Renders a TeX formula with KaTeX at build time. Kept for existing pages; new content should use
  * `$...$` and `$$...$$` (remark-math). The KaTeX stylesheet is loaded once by the layout (#364).
  */
-import katex from 'katex';
+import katex, { type KatexOptions } from 'katex';
 import { katexOptions } from '../plugins/katex-macros.mjs';
 
 interface Props {
@@ -14,7 +14,7 @@ interface Props {
 
 const { formula, displayMode = false } = Astro.props;
 const html = katex.renderToString(formula, {
-  ...(katexOptions as katex.KatexOptions),
+  ...(katexOptions as KatexOptions),
   macros: { ...katexOptions.macros },
   displayMode,
   throwOnError: false,

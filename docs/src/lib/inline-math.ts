@@ -2,7 +2,7 @@
  * Renders a short string that may contain `$...$` TeX (component props such as a theorem's name or
  * an algorithm's input) to HTML: text is escaped, math is rendered with KaTeX and the shared macros.
  */
-import katex from 'katex';
+import katex, { type KatexOptions } from 'katex';
 import { katexOptions } from '../plugins/katex-macros.mjs';
 
 const escape = (s: string) =>
@@ -15,7 +15,7 @@ export function inlineMath(text: string | undefined): string {
     .map((part) =>
       /^\$[^$]+\$$/.test(part)
         ? katex.renderToString(part.slice(1, -1), {
-            ...(katexOptions as katex.KatexOptions),
+            ...(katexOptions as KatexOptions),
             macros: { ...katexOptions.macros },
             throwOnError: false,
           })

@@ -17,6 +17,7 @@ const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
 test.describe('table of contents', () => {
   test('lists "Run it yourself" once and no heading twice on every project page', async ({ page }) => {
+    test.slow(); // visits every project page
     const g = await graph(page);
     const projects = g.nodes.filter((n) => n.type === 'project' && !n.url.startsWith('/graph/'));
     expect(projects.length).toBeGreaterThan(30);
