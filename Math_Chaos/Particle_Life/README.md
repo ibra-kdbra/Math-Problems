@@ -158,8 +158,8 @@ palette colour at $t = (i + \tfrac12)/n$.
 ## Build and run
 
 Requirements: a JDK from 17 to 24 (tested with 21) and a graphics driver with OpenGL 3.3. The Gradle
-wrapper downloads Gradle 8.14.3 and the libraries from Maven Central: LWJGL 3.4.1 (GLFW, OpenGL),
-imgui-java 1.92.7.1 (Dear ImGui) and, for the tests, JUnit 5.14.5.
+wrapper downloads Gradle 9.9.3 and the libraries from Maven Central: LWJGL 3.4.3 (GLFW, OpenGL),
+imgui-java 1.92.7.1 (Dear ImGui) and, for the tests, JUnit 6.1.3.
 
 ```sh
 ./gradlew run                                   # build and start
@@ -453,7 +453,7 @@ shaders, and on machines without a GPU (virtual displays use a software rasteris
 
 ## Tests
 
-`./gradlew test` runs the JUnit 5 tests (compiled with `-Xlint:all -Werror`):
+`./gradlew test` runs the JUnit tests (compiled with `-Xlint:all -Werror`):
 
 * `TorusTest`: wrapping into $[0, L)$ including the rounding pitfall at $-\varepsilon$, shortest
   displacements, and the torus distance as a metric bounded by half the diagonal.

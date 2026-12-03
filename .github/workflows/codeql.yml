@@ -39,10 +39,10 @@ jobs:
           - { language: javascript-typescript, build-mode: none }
           - { language: python, build-mode: none }
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Set up Go
         if: matrix.language == 'go'
-        uses: actions/setup-go@v6
+        uses: actions/setup-go@v7
         with:
           go-version-file: Math_Chaos/Physarum/go.mod
       - uses: github/codeql-action/init@v4
@@ -72,7 +72,7 @@ jobs:
       contents: read
       security-events: write
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Install cppcheck
         run: |
           sudo apt-get update -qq
@@ -116,7 +116,7 @@ jobs:
       ASAN_OPTIONS: detect_leaks=1:abort_on_error=1
       UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Build and test with ASan and UBSan
         working-directory: ${{ matrix.dir }}
         run: ${{ matrix.run }}

@@ -1,4 +1,4 @@
-import katex from 'katex';
+import katex, { type KatexOptions } from 'katex';
 import { useMemo } from 'react';
 // The same macros and options as the MDX pages ($...$ and $$...$$), so a formula can be pasted
 // between a page and an explorer.
@@ -21,7 +21,7 @@ export interface FormulaProps {
  */
 export function Formula({ tex, display = false, className, label }: FormulaProps) {
   const html = useMemo(
-    () => katex.renderToString(tex, { ...katexOptions, displayMode: display, throwOnError: false, output: 'htmlAndMathml' } as katex.KatexOptions),
+    () => katex.renderToString(tex, { ...katexOptions, displayMode: display, throwOnError: false, output: 'htmlAndMathml' } as KatexOptions),
     [tex, display],
   );
   const Tag = display ? 'div' : 'span';
