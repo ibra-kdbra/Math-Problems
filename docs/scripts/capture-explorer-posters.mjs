@@ -21,7 +21,8 @@ const docsDir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const repoRoot = resolve(docsDir, '..');
 const dist = join(docsDir, 'dist');
 const outDir = join(docsDir, 'src/assets/explorers');
-const SKIP = new Set(['.git', 'node_modules', 'build', 'dist', '.venv', 'venv', '.astro', '.claude']);
+// Hidden folders (.git, .venv, .astro, local tool folders) are skipped by name, below.
+const SKIP = new Set(['node_modules', 'build', 'dist', 'venv']);
 
 /** How long to let an explorer run before the picture, and anything to do first (default: 5 s, nothing). */
 const RECIPES = {
@@ -63,7 +64,7 @@ function serve(root) {
 
 function manifests(dir, out = []) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    if (SKIP.has(entry.name)) continue;
+    if (SKIP.has(entry.name) || entry.name.startsWith('.')) continue;
     const path = join(dir, entry.name);
     if (entry.isDirectory()) manifests(path, out);
     else if (entry.name === 'project.yaml') out.push(parse(readFileSync(path, 'utf8')));
