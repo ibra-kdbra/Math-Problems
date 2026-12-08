@@ -158,7 +158,7 @@ Components you compose inside it:
 6. No text below 12 px (also in canvases), no nested boxes, no side stripes, no `touch-action: none` on the stage unless `touch="capture"` is justified.
 7. No horizontal page overflow at 375 px; the skeleton (`meta.aspect`) matches the stage shape.
 8. Tests updated: selectors for sections that start closed open them first; add overflow-at-375, sheet, full-screen cases (see `tests/explorers.spec.ts`, Lorenz section).
-9. axe clean in light and dark; the Impeccable detector (`impeccable detect <url>`) reports nothing on the page.
+9. axe clean in light and dark (`tests/pages.spec.ts` checks every page).
 
 ## Rules every explorer follows (the reference is `explorers/lorenz-attractor/`)
 
