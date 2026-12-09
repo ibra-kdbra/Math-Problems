@@ -21,3 +21,8 @@ concepts: [binary-encoding]
 related: [jpeg-codec]
 docs: encoder-decoder/dnslib
 status: working
+release:
+  programs: [build/fakesrv, build/dnsq, build/dnsdump, build/dnsbench]
+  platforms: [linux]
+  run: ./fakesrv -p 5300 -v
+  check: ./dnsdump -h

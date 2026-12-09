@@ -24,3 +24,9 @@ concepts: [symbolic-differentiation, taylor-series, expression-parsing]
 related: [equa-plot]
 docs: equations-field/differentiator
 status: working
+release:
+  programs: [build/release/differentiator]
+  files: [assets]
+  platforms: [linux, macos]
+  run: ./differentiator -e "sin(x)*x^2" --print
+  check: './differentiator -e "x^2" --print'

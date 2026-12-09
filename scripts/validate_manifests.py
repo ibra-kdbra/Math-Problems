@@ -27,7 +27,8 @@ SKIP_DIRS = {".git", "node_modules", "build", "dist", ".venv", "venv"}
 def find_manifests() -> list[Path]:
     found = []
     for path in ROOT.rglob("project.yaml"):
-        if not SKIP_DIRS.intersection(path.relative_to(ROOT).parts):
+        parts = path.relative_to(ROOT).parts
+        if not SKIP_DIRS.intersection(parts) and not any(p.startswith(".") for p in parts):
             found.append(path)
     return sorted(found)
 

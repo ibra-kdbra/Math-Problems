@@ -13,6 +13,8 @@ build:
   requires:
     apt: [libglfw3-dev, libglew-dev, libglm-dev, git]
     other: ['network access to github.com on the first configure (FetchContent: Dear ImGui v1.92.9b)']
+    brew: [glfw, glew, glm]
+    msys2: [glfw, glew, glm]
 run: {command: ./build/LeaPHI, gui: true, headless: timeout 10 xvfb-run -a ./build/LeaPHI}
 test: {command: ctest --test-dir build --output-on-failure}
 license: MIT
@@ -21,3 +23,8 @@ concepts: [phyllotaxis, golden-ratio, bezier-curves, delaunay-triangulation, qua
 related: [perlin-noise]
 docs: math-chaos/leaphi
 status: working
+release:
+  programs: [build/LeaPHI]
+  files: [res]
+  platforms: [linux, windows]
+  run: ./LeaPHI

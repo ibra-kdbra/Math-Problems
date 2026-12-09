@@ -13,6 +13,7 @@ build:
   commands: [go build ./...]
   requires:
     apt: [libgl1-mesa-dev, xorg-dev, libgl1-mesa-dri]
+    msys2: [go]
 run: {command: go run ./cmd/physarum, gui: false, headless: timeout 120 xvfb-run -a go run ./cmd/viewer -preset network -frames 120}
 test: {command: go vet ./... && go test -race ./...}
 license: MIT
@@ -21,3 +22,9 @@ concepts: [agent-based-models, diffusion, self-organisation]
 related: [particle-life, primordial-particle-system, lenia]
 docs: math-chaos/physarum
 status: working
+release:
+  programs: [{path: viewer, name: physarum-viewer}, physarum]
+  run: ./physarum-viewer
+  # Both commands into this folder; Go adds .exe on Windows.
+  build: [go build -o . ./cmd/physarum ./cmd/viewer]
+  check: ./physarum -agents 20000 -iters 5 -out . -q

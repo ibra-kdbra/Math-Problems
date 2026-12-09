@@ -1,0 +1,221 @@
+# Downloadable programs. Pushing a tag v* builds every project that has a `release` section in its
+# project.yaml for Windows (MSYS2 UCRT64), macOS (Apple silicon) and Linux, packages each one with
+# scripts/release.py, and publishes a GitHub release with the downloads and the changes since the previous
+# tag (scripts/release_notes.py). A push to dev that changes this workflow, those scripts or a manifest, or a
+# manual run, builds and packages everything as workflow artifacts without publishing anything.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+    branches: [dev]
+    paths:
+      - .github/workflows/release.yml
+      - scripts/release.py
+      - scripts/release_notes.py
+      - "**/project.yaml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+env:
+  # One build layout everywhere: single-configuration CMake builds in build/.
+  CMAKE_GENERATOR: Ninja
+  CMAKE_BUILD_TYPE: Release
+
+jobs:
+  plan:
+    name: Plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      version: ${{ steps.plan.outputs.version }}
+      publish: ${{ steps.plan.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r scripts/requirements.txt
+      - name: Programs and version
+        id: plan
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
+        run: |
+          if [ "$REF_TYPE" = tag ]; then
+            version="$REF_NAME"; publish=true
+          else
+            version="dev-${SHA:0:7}"; publish=false
+          fi
+          {
+            echo "matrix=$(python scripts/release.py matrix)"
+            echo "version=$version"
+            echo "publish=$publish"
+          } >> "$GITHUB_OUTPUT"
+          { echo "Version: $version"; echo; python scripts/release.py list | sed 's/^/    /'; } >> "$GITHUB_STEP_SUMMARY"
+
+  draft:
+    name: Draft release
+    needs: plan
+    if: needs.plan.outputs.publish == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Create the draft (the builds add their downloads to it)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: |
+          if ! gh release view "$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$VERSION" --repo "$GITHUB_REPOSITORY" --draft --verify-tag \
+              --title "Math Problems $VERSION" --notes "Building the downloads..."
+          fi
+
+  build:
+    name: ${{ matrix.name }}
+    needs: [plan, draft]
+    # The draft job is skipped on dev and manual runs; build anyway.
+    if: ${{ !cancelled() && !failure() }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: ${{ matrix.timeout }}
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    defaults:
+      run:
+        shell: ${{ matrix.platform == 'windows' && 'msys2 {0}' || 'bash' }}
+    env:
+      ID: ${{ matrix.id }}
+      PLATFORM: ${{ matrix.platform }}
+      VERSION: ${{ needs.plan.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Java
+        if: matrix.java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Validate the Gradle wrapper
+        if: matrix.java
+        uses: gradle/actions/wrapper-validation@v6
+      - name: Cache Gradle and its dependencies
+        if: matrix.java
+        uses: gradle/actions/setup-gradle@v6
+      - name: Set up Go
+        if: matrix.go && matrix.platform != 'windows'
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: ${{ matrix.path }}/go.mod
+
+      # Linux and macOS: the runner's Python runs the scripts.
+      - uses: actions/setup-python@v7
+        if: matrix.platform != 'windows'
+        with:
+          python-version: "3.12"
+      - name: Install the script's dependency
+        if: matrix.platform != 'windows'
+        run: python -m pip install -r scripts/requirements.txt
+
+      - name: Install packages (Linux)
+        if: matrix.platform == 'linux'
+        run: |
+          packages=$(python scripts/release.py deps "$ID" linux)
+          sudo apt-get update -qq
+          # shellcheck disable=SC2086
+          [ -z "$packages" ] || sudo apt-get install -y -qq --no-install-recommends $packages
+          sudo apt-get install -y -qq --no-install-recommends ninja-build
+      - name: Install packages (macOS)
+        if: matrix.platform == 'macos'
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
+        run: |
+          packages=$(python scripts/release.py deps "$ID" macos)
+          # shellcheck disable=SC2086
+          brew install ninja dylibbundler $packages
+
+      # Windows: everything runs in the MSYS2 UCRT64 shell, with its own Python, compilers and libraries.
+      - name: Packages for MSYS2
+        if: matrix.platform == 'windows'
+        id: msys2
+        shell: bash
+        run: |
+          python -m pip install -q -r scripts/requirements.txt
+          echo "packages=$(python scripts/release.py deps "$ID" windows)" >> "$GITHUB_OUTPUT"
+      - uses: msys2/setup-msys2@v2
+        if: matrix.platform == 'windows'
+        with:
+          msystem: UCRT64
+          update: true
+          # The runner's Java (Particle Life) stays reachable.
+          path-type: inherit
+          install: >-
+            git make zip
+            mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-pkgconf mingw-w64-ucrt-x86_64-python mingw-w64-ucrt-x86_64-python-yaml
+            ${{ steps.msys2.outputs.packages }}
+
+      - name: Build
+        run: python scripts/release.py build "$ID" "$PLATFORM"
+      - name: Package
+        id: package
+        run: |
+          file=$(python scripts/release.py package "$ID" "$PLATFORM" --version "$VERSION" --out release-out | tail -n 1)
+          echo "file=$file" >> "$GITHUB_OUTPUT"
+          echo "Packaged ${file##*[\\/]}" >> "$GITHUB_STEP_SUMMARY"
+      - name: Check the packaged program
+        run: python scripts/release.py check "$ID" "$PLATFORM" --out release-out
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.id }}-${{ matrix.platform }}
+          path: ${{ steps.package.outputs.file }}
+          if-no-files-found: error
+          retention-days: 14
+      - name: Add the download to the draft release
+        if: needs.plan.outputs.publish == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FILE: ${{ steps.package.outputs.file }}
+        run: gh release upload "$VERSION" "$FILE" --clobber --repo "$GITHUB_REPOSITORY"
+
+  publish:
+    name: Publish release
+    needs: [plan, build]
+    if: needs.plan.outputs.publish == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r scripts/requirements.txt
+      - name: Notes and publication
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: |
+          mkdir -p release-out
+          gh release view "$VERSION" --json assets --jq '.assets[].name' | while read -r name; do : > "release-out/$name"; done
+          python scripts/release_notes.py --version "$VERSION" --dir release-out > notes.md
+          cat notes.md >> "$GITHUB_STEP_SUMMARY"
+          gh release edit "$VERSION" --notes-file notes.md --draft=false --latest

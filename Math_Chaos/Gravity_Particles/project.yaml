@@ -21,3 +21,6 @@ concepts: [particle-systems, euler-method]
 related: [particle-life, primordial-particle-system, physarum]
 docs: math-chaos/gravity-particles
 status: working
+release:
+  programs: [{path: build/raylib-particle-toy, name: gravity-particles}]
+  run: ./gravity-particles

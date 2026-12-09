@@ -32,6 +32,7 @@
 //     switch     := "switch" "{" { "case" assign ":" branch [ ";" ] } [ "default" ":" branch [ ";" ] ] "}"
 //     branch     := "{" program "}" | assign
 #include "expression.hpp"
+#include "number.hpp"
 
 #include <algorithm>
 #include <array>
@@ -521,7 +522,7 @@ private:
         double value = 0.0;
         const char* first = text_.data() + start;
         const char* last = text_.data() + j;
-        const auto [end, ec] = std::from_chars(first, last, value);
+        const auto [end, ec] = parse_double(first, last, value);
         if (ec == std::errc::result_out_of_range) throw SyntaxError{start, "number is too large"};
         if (ec != std::errc() || end != last) throw SyntaxError{start, "malformed number"};
         tokens_.push_back({Tok::Number, start, j - start, value});

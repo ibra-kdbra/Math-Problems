@@ -5,6 +5,7 @@
 #include "quadratic_map.hpp"
 #include "simulation.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <optional>
 #include <string>

@@ -17,6 +17,7 @@ build:
       qml6-module-qtqml-workerscript, qml6-module-qtquick, qml6-module-qtquick-templates, qml6-module-qtquick-controls,
       qml6-module-qtquick-layouts, qml6-module-qtquick-window, qml6-module-qtquick-dialogs,
       qml6-module-qt-labs-folderlistmodel]
+    msys2: [qt6-base, qt6-declarative, qt6-tools]
 run: {command: ./build/NumberTheoryGUI, gui: true, headless: timeout 10 xvfb-run -a ./build/NumberTheoryGUI}
 test: {command: ctest --test-dir build --output-on-failure}
 license: MIT
@@ -26,3 +27,14 @@ concepts: [euclidean-algorithm, modular-arithmetic, modular-exponentiation, prim
 related: [cryptographic-clang, cryptography-analysis, sorting-visualization]
 docs: number-theory/number-theory
 status: working
+release:
+  programs: [{path: build/NumberTheoryGUI, name: number-theory}]
+  platforms: [linux, windows]
+  qt: true
+  qml: resources/qml
+  apt: [qml6-module-qtqml, qml6-module-qtqml-models, qml6-module-qtqml-workerscript, qml6-module-qtquick, qml6-module-qtquick-templates,
+    qml6-module-qtquick-controls, qml6-module-qtquick-layouts, qml6-module-qtquick-window, qml6-module-qtquick-dialogs, qml6-module-qt-labs-folderlistmodel]
+  run: ./number-theory
+  build:
+    linux: [cmake -S . -B build -DNUMBER_THEORY_ALGORITHMS=OFF, cmake --build build]
+    windows: [cmake -S . -B build -DNUMBER_THEORY_ALGORITHMS=OFF, cmake --build build]
