@@ -173,14 +173,47 @@ def windows_libraries(programs: list[Path], dest: Path) -> list[str]:
     return sorted(copied)
 
 
-def macos_libraries(programs: list[Path], dest: Path) -> list[str]:
-    """Copies the Homebrew dylibs the programs load into libs/ and points the programs at them."""
+def rpaths(path: Path) -> list[str]:
+    out = run("otool", "-l", str(path)).splitlines()
+    return [out[i + 2].split()[1] for i, line in enumerate(out) if line.strip() == "cmd LC_RPATH" and i + 2 < len(out)]
+
+
+def macos_libraries(programs: list[Path], dest: Path, project: Path) -> list[str]:
+    """Copies the Homebrew dylibs (and build-tree frameworks) the programs load next to them and points the
+    programs at them."""
     libs = dest / "libs"
     for program in programs:
         run("dylibbundler", "-cd", "-of", "-b", "-x", str(program), "-d", str(libs), "-p", "@executable_path/libs/")
-    bundled = sorted(p.name for p in libs.glob("*")) if libs.is_dir() else []
-    # Changing install names breaks the signatures; Apple Silicon only runs signed code, so sign again (ad hoc).
-    for path in [*programs, *(libs.glob("*") if libs.is_dir() else [])]:
+    # Frameworks a build links through @rpath (SFML 2's freetype.framework, for one) are not dylibbundler's:
+    # copy them from the build tree to where the rpath @executable_path/libs/ finds them.
+    for program in programs:
+        for line in run("otool", "-L", str(program)).splitlines()[1:]:
+            ref = line.strip().split(" (")[0]
+            match = re.match(r"@rpath/(.*?)([^/]+)\.framework/", ref)
+            if not match:
+                continue
+            target = (libs / match.group(1) / f"{match.group(2)}.framework").resolve()
+            if target.exists():
+                continue
+            source = next((p for p in project.rglob(f"{match.group(2)}.framework") if p.is_dir()), None)
+            if not source:
+                sys.exit(f"release: {program.name} needs {match.group(2)}.framework, which is not in the build tree")
+            libs.mkdir(exist_ok=True)
+            shutil.copytree(source, target, symlinks=True)
+            if "@executable_path/libs/" not in rpaths(program):
+                run("install_name_tool", "-add_rpath", "@executable_path/libs/", str(program))
+    # dyld refuses a binary that lists the same rpath twice, which dylibbundler can leave behind.
+    binaries = [*programs, *libs.glob("*.dylib")] if libs.is_dir() else list(programs)
+    for path in binaries:
+        seen: set[str] = set()
+        for rp in rpaths(path):
+            if rp in seen:
+                run("install_name_tool", "-delete_rpath", rp, str(path))
+            seen.add(rp)
+    bundled = sorted(p.name for p in libs.iterdir()) if libs.is_dir() else []
+    # Changing install names breaks the signatures; Apple silicon only runs signed code, so sign again (ad hoc).
+    frameworks = list(dest.glob("**/*.framework"))
+    for path in [*binaries, *frameworks]:
         run("codesign", "--force", "--sign", "-", str(path))
     return bundled
 
@@ -208,33 +241,14 @@ def deploy_qt(m: dict, programs: list[Path], dest: Path, platform: str) -> None:
         tool = next((t for t in ("windeployqt6", "windeployqt-qt6", "windeployqt") if shutil.which(t)), None)
         if not tool:
             sys.exit("release: windeployqt was not found (install the MSYS2 qt6-tools package)")
-        args = [tool, "--release", "--no-translations", "--no-compiler-runtime"]
+        # The offscreen platform as well, so --help and --version (and the release check) work without a desktop.
+        args = [tool, "--release", "--no-translations", "--no-compiler-runtime", "--include-plugins", "qoffscreen"]
         if qml:
             args += ["--qmldir", str(project / qml)]
         for program in programs:
-            run(*args, str(program))
-        # The offscreen platform as well, so --help and --version (and the release check) work without a desktop.
-        plugins = plugin_dir()
-        offscreen = plugins / "platforms" / "qoffscreen.dll" if plugins else None
-        if offscreen and offscreen.is_file():
-            (dest / "platforms").mkdir(exist_ok=True)
-            shutil.copy2(offscreen, dest / "platforms" / offscreen.name)
+            print(run(*args, str(program)), file=sys.stderr)
     elif platform == "macos":
         sys.exit("release: Qt programs are not packaged for macOS yet")
-
-
-def plugin_dir() -> Path | None:
-    """The Qt plugin folder of the Qt the program was built with (Windows, MSYS2)."""
-    for tool in ("qtpaths6", "qtpaths"):
-        if shutil.which(tool):
-            out = run(tool, "--plugin-dir", check=False).strip()
-            if out:
-                return Path(out)
-    if shutil.which("qmake6"):
-        out = run("qmake6", "-query", "QT_INSTALL_PLUGINS", check=False).strip()
-        if out:
-            return Path(out)
-    return None
 
 
 def readme(m: dict, platform: str, version: str, main: str, extra: list[str]) -> str:
@@ -341,7 +355,7 @@ def package(m: dict, platform: str, version: str, out: Path) -> Path:
         windows_libraries(programs, dest)
     elif platform == "macos":
         if programs:
-            macos_libraries(programs, dest)
+            macos_libraries(programs, dest, project)
         extra += [
             "macOS: the program is not signed by an Apple developer account. If macOS refuses to open it,",
             "remove the download quarantine once, from this folder:",
@@ -357,6 +371,10 @@ def package(m: dict, platform: str, version: str, out: Path) -> Path:
     main = programs[0].name if programs else ""
     (dest / "README.txt").write_text(readme(m, platform, version, main, extra), encoding="utf-8")
     shutil.copy2(ROOT / "LICENSE", dest / "LICENSE")
+    # What the download holds, in the build log.
+    for path in sorted(dest.rglob("*")):
+        if path.is_file():
+            print(f"{path.stat().st_size:>12,}  {path.relative_to(dest).as_posix()}", file=sys.stderr)
     result = archive(dest, platform)
     print(result)
     return result
@@ -376,20 +394,28 @@ def check(m: dict, platform: str, out: Path) -> int:
     env = dict(os.environ)
     env.pop("JAVA_HOME", None)
     if platform == "windows":
-        system = Path(os.environ.get("SystemRoot", r"C:\Windows"))
-        env["PATH"] = os.pathsep.join([str(system / "System32"), str(system)])
-        if program.suffix.lower() in (".bat", ".cmd"):
-            argv = [str(system / "System32" / "cmd.exe"), "/c", str(program), *args[1:]]
-        else:
-            argv = [str(program if program.suffix.lower() == ".exe" else program.with_name(program.name + ".exe")), *args[1:]]
+        system = os.environ.get("SystemRoot", "C:\\Windows")
+        env["PATH"] = f"{system}\\System32;{system}"
+        if program.suffix.lower() not in (".exe", ".bat", ".cmd"):
+            program = program.with_name(program.name + ".exe")
+        # MSYS2's Python writes paths with "/", which cmd does not take.
+        native = str(program).replace("/", "\\")
+        argv = [f"{system}\\System32\\cmd.exe", "/c", native] if program.suffix.lower() in (".bat", ".cmd") else [native]
+        argv += args[1:]
+        # No "DLL not found" or crash dialogs: they would wait for a click. The child inherits the error mode.
+        try:
+            import ctypes
+            ctypes.windll.kernel32.SetErrorMode(0x0001 | 0x0002 | 0x8000)
+        except (ImportError, AttributeError, OSError):
+            pass
     else:
         env["PATH"] = "/usr/bin:/bin"
         argv = [str(program), *args[1:]]
     print(f"[{m['id']}] check in {folder}: {' '.join(argv)}", flush=True)
     try:
-        status = subprocess.run(argv, cwd=folder, env=env, timeout=600).returncode
+        status = subprocess.run(argv, cwd=folder, env=env, timeout=180).returncode
     except subprocess.TimeoutExpired:
-        print(f"[{m['id']}] the check did not finish within 10 minutes", file=sys.stderr)
+        print(f"[{m['id']}] the check did not finish within 3 minutes", file=sys.stderr)
         return 1
     if status != 0:
         print(f"[{m['id']}] the check failed with exit status {status}", file=sys.stderr)
