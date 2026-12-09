@@ -21,3 +21,9 @@ concepts: [quadratic-maps, iterated-maps, strange-attractors, sensitive-dependen
 related: [chaos-patterns, lorenz-attractor]
 docs: math-chaos/chaos-equations
 status: working
+release:
+  programs: [{path: build/ChaosEquations, name: chaos-equations}]
+  run: ./chaos-equations
+  build:
+    windows: [cmake -S . -B build -DCHAOS_FETCH_SFML=ON, cmake --build build]
+    macos: [cmake -S . -B build -DCHAOS_FETCH_SFML=ON, cmake --build build]

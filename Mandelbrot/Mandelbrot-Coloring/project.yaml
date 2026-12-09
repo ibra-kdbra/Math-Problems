@@ -22,3 +22,6 @@ concepts: [mandelbrot-set, escape-time-algorithm, colour-mapping, colour-spaces]
 related: [fractal-gh, mandelbrot-explorer, buddhabrot]
 docs: mandelbrot/coloring
 status: working
+release:
+  programs: [build/mandelbrot]
+  run: ./mandelbrot

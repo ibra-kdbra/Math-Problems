@@ -14,6 +14,8 @@ build:
   requires:
     apt: [cmake, g++, libglfw3-dev, libgl-dev]
     other: ['network access to github.com on the first configure (FetchContent: Dear ImGui v1.93.0, ImPlot v1.1)']
+    brew: [glfw]
+    msys2: [glfw]
 run: {command: ./build/equa_plot, gui: true, headless: timeout 10 xvfb-run -a ./build/equa_plot}
 test: {command: ctest --test-dir build --output-on-failure}
 license: MIT
@@ -22,3 +24,6 @@ concepts: [function-plotting, expression-parsing]
 related: [differentiator]
 docs: equations-field/equa-plot
 status: working
+release:
+  programs: [{path: build/equa_plot, name: equa-plot}]
+  run: ./equa-plot

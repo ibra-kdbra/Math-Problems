@@ -21,3 +21,14 @@ concepts: [particle-systems, self-organisation, euler-method]
 related: [primordial-particle-system, gravity-particles, lenia, physarum]
 docs: math-chaos/particle-life
 status: working
+release:
+  # The build's own zip for the platform, with a trimmed Java runtime in jre/ (jlink, only the modules the
+  # program uses), so the download needs no Java installation.
+  unpack: build/distributions/Particle_Life-*-{platform}.zip
+  run: {linux: ./bin/Particle_Life, windows: bin\Particle_Life-window.bat, macos: ./bin/Particle_Life}
+  build:
+    - ./gradlew --no-daemon assemble
+    - >-
+      rm -rf build/jre && jlink --output build/jre --strip-debug --no-man-pages --no-header-files --compress=zip-6
+      --add-modules "$(jdeps --print-module-deps --ignore-missing-deps --multi-release 21 build/libs/*-all.jar),jdk.unsupported"
+    - ./gradlew --no-daemon "${PLATFORM}Zip" -PjreDir=build/jre

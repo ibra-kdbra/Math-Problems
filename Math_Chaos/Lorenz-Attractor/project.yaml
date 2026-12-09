@@ -22,3 +22,7 @@ concepts: [lorenz-system, ordinary-differential-equations, euler-method, runge-k
 related: [theories-visuals]
 docs: math-chaos/lorenz-attractor
 status: working
+release:
+  programs: [lorenz]
+  platforms: [linux, macos]
+  run: ./lorenz

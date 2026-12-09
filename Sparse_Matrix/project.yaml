@@ -17,6 +17,8 @@ build:
     - cmake --build build -j 4
   requires:
     apt: [libtbb-dev]
+    brew: [tbb]
+    msys2: [tbb]
 run:
   command: build/examples/solve_mtx data/poisson2d_20.mtx --solver cg --precond ic0
   gui: false
@@ -29,3 +31,8 @@ related: [equa-plot, differentiator]
 docs: sparse-matrix/sparse-matrix-library
 ci: {toolchains: [python]}
 status: working
+release:
+  programs: [build/examples/solve_mtx]
+  files: [data]
+  run: ./solve_mtx data/poisson2d_20.mtx --solver cg --precond ic0
+  build: [cmake -S . -B build -DSMM_WITH_EXAMPLES=ON, cmake --build build]

@@ -18,3 +18,7 @@ concepts: [buddhabrot, mandelbrot-set, monte-carlo-methods, complex-numbers, col
 related: [mandelbrot-explorer, fractal-gh, mandelbrot-coloring, chaos-patterns]
 docs: math-chaos/buddhabrot-computation
 status: working
+release:
+  programs: [bin/buddhabrotter]
+  files: [data]
+  run: ./buddhabrotter --threads 4 --out buddhabrot.bmp

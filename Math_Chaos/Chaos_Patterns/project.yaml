@@ -12,6 +12,8 @@ build:
   commands: [cmake -S . -B build -DCMAKE_BUILD_TYPE=Release, cmake --build build]
   requires:
     apt: [libglfw3-dev, libgl1-mesa-dri, xvfb]
+    brew: [glfw]
+    msys2: [glfw]
 run: {command: ./build/barnsley-fern, gui: false, headless: ./build/sierpinski-gasket --out build/gasket.ppm}
 test: {command: ctest --test-dir build --output-on-failure}
 license: MIT
@@ -21,3 +23,6 @@ concepts: [iterated-function-systems, barnsley-fern, chaos-game, sierpinski-tria
 related: [chaos-dotter, buddhabrot, mandelbrot-explorer, fractal-gh]
 docs: math-chaos/chaos-patterns
 status: working
+release:
+  programs: [build/tinkerbell-map, build/barnsley-fern, build/burning-ship, build/mandelbrot-set, build/sierpinski-gasket]
+  run: ./tinkerbell-map

@@ -133,7 +133,7 @@
     "release": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["programs"],
+      "anyOf": [{ "required": ["programs"] }, { "required": ["unpack", "run"] }],
       "description": "Downloadable programs built for a release by scripts/release.py.",
       "properties": {
         "programs": {
@@ -154,17 +154,35 @@
         },
         "files": { "type": "array", "items": { "type": "string" }, "description": "Files or folders the programs read at run time, copied at the same relative paths." },
         "platforms": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "enum": ["linux", "windows", "macos"] }, "description": "Default: linux, windows and macos." },
-        "run": { "type": "string", "description": "How to start the main program from the download's folder, shown in its README." },
-        "build": {
-          "type": "object",
-          "additionalProperties": false,
-          "description": "Build commands that replace build.commands on one platform.",
-          "properties": {
-            "linux": { "type": "array", "items": { "type": "string" } },
-            "windows": { "type": "array", "items": { "type": "string" } },
-            "macos": { "type": "array", "items": { "type": "string" } }
-          }
+        "run": {
+          "description": "How to start the main program from the download's folder, shown in its README; a string, or one command per platform.",
+          "oneOf": [
+            { "type": "string" },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["linux", "windows", "macos"],
+              "properties": { "linux": { "type": "string" }, "windows": { "type": "string" }, "macos": { "type": "string" } }
+            }
+          ]
         },
+        "unpack": { "type": "string", "description": "A zip the build made (glob; {platform} is replaced), used as the download's content; its single top folder is dropped." },
+        "build": {
+          "description": "Build commands that replace build.commands: one list for every platform, or one per platform. $PLATFORM holds the platform while they run.",
+          "oneOf": [
+            { "type": "array", "items": { "type": "string" } },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "linux": { "type": "array", "items": { "type": "string" } },
+                "windows": { "type": "array", "items": { "type": "string" } },
+                "macos": { "type": "array", "items": { "type": "string" } }
+              }
+            }
+          ]
+        },
+        "apt": { "type": "array", "items": { "type": "string" }, "description": "Ubuntu packages a Linux download needs at run time besides the libraries it links (QML modules, plugins)." },
         "qt": { "type": "boolean", "description": "Deploy the Qt libraries and plugins next to the programs." },
         "qml": { "type": "string", "description": "QML folder scanned for imports when deploying a Qt Quick program." }
       }

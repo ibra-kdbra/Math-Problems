@@ -23,3 +23,7 @@ concepts: [block-ciphers, finite-fields, hash-functions, message-authentication,
 related: [cryptography-analysis, solvatore]
 docs: security-algorithms/cryptographic-clang
 status: working
+release:
+  programs: [signature_client, aes_client]
+  platforms: [linux, macos]
+  run: ./signature_client -b 2048

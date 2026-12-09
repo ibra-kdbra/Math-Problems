@@ -21,7 +21,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import mp  # noqa: E402
-from release import ARCH, REPO  # noqa: E402
+from release import ARCH, REPO, archive_name  # noqa: E402
 
 LABELS = {"windows": "Windows", "macos": "macOS", "linux": "Linux"}
 GROUPS = [
@@ -59,8 +59,10 @@ def downloads(version: str, folder: Path) -> list[str]:
         cells = []
         for platform in ("windows", "macos", "linux"):
             ext = "tar.gz" if platform == "linux" else "zip"
-            name = f"{m['id']}-{version}-{platform}-{ARCH[platform]}.{ext}"
+            name = f"{archive_name(m['id'], platform)}.{ext}"
             cells.append(f"[{ext}]({REPO}/releases/download/{version}/{name})" if name in files else "–")
+        if all(c == "–" for c in cells):
+            continue
         title = f"[{m['name']}](https://docs-math.vercel.app/{m['docs'].strip('/')}/)" if m.get("docs") else m["name"]
         rows.append(f"| {title} | {first_sentence(m['summary'])} | {' | '.join(cells)} |")
     if not rows:
@@ -114,7 +116,7 @@ def main() -> int:
         "page with an explorer that runs in the browser.",
         "",
         "Windows builds are 64-bit; macOS builds are for Apple silicon and are not signed by an Apple developer "
-        "account (the README says how to open them); Linux builds need Ubuntu 22.04, Debian 12 or later and list "
+        "account (the README says how to open them); Linux builds need Ubuntu 24.04, Debian 13 or later and list "
         "the packages to install.",
         "",
         "## Downloads",

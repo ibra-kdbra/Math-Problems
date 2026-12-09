@@ -21,3 +21,7 @@ concepts: [discrete-cosine-transform, huffman-coding, lossy-compression, colour-
 related: [dnslib]
 docs: encoder-decoder/img-encoding
 status: working
+release:
+  programs: [{path: bin/encoder, name: jpeg-encode}, {path: bin/decoder, name: jpeg-decode}]
+  run: ./jpeg-encode picture.bmp picture.jpg --quality 85
+  build: [make bin/encoder bin/decoder]

@@ -14,6 +14,7 @@ build:
   commands: [cmake -S . -B build -DCMAKE_BUILD_TYPE=Release, cmake --build build]
   requires:
     apt: [qt6-base-dev, cmake, g++]
+    msys2: [qt6-base, qt6-tools]
 run: {command: ./build/SortingVisualization, gui: true, headless: timeout 10 xvfb-run -a ./build/SortingVisualization
     --start}
 test: {command: ctest --test-dir build --output-on-failure}
@@ -23,3 +24,11 @@ concepts: [sorting-algorithms, algorithmic-complexity]
 related: [number-theory]
 docs: sorting-algorithms/sorting-visualization
 status: working
+release:
+  programs: [{path: build/SortingVisualization, name: sorting-visualization}]
+  platforms: [linux, windows]
+  qt: true
+  run: ./sorting-visualization --start
+  build:
+    linux: [cmake -S . -B build -DSORTVIS_QT=6 -DSORTVIS_TESTS=OFF, cmake --build build]
+    windows: [cmake -S . -B build -DSORTVIS_QT=6 -DSORTVIS_TESTS=OFF, cmake --build build]

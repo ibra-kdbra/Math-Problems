@@ -29,6 +29,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -91,7 +92,9 @@ def environment(project_dir: Path) -> dict:
 def execute(m: dict, command: str, *, allow_timeout: bool = False) -> int:
     project_dir = ROOT / m["path"]
     print(f"\n[{m['id']}] $ {command}", flush=True)
-    status = subprocess.run(["bash", "-eo", "pipefail", "-c", command], cwd=project_dir,
+    # The bash on PATH: on Windows a bare "bash" would start the one in System32 (WSL), not MSYS2's.
+    bash = shutil.which("bash") or "bash"
+    status = subprocess.run([bash, "-eo", "pipefail", "-c", command], cwd=project_dir,
                             env=environment(project_dir)).returncode
     if status == 124 and allow_timeout:
         print(f"[{m['id']}] still running when the timeout expired: counted as success", flush=True)

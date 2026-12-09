@@ -15,10 +15,15 @@ PLATFORM is linux, windows or macos. A project's manifest says what a download h
                                         # an entry {path: example, name: perlin-noise} renames it in the download
       files: [assets]                   # optional: files or folders the programs read, kept at the same paths
       platforms: [linux, windows, macos]  # optional (default: all three)
-      run: ./mandelbrot --threads 4     # optional: how to start it, shown in the download's README
-      build:                            # optional: commands that replace build.commands on one platform
-        windows: [cmake -S . -B build -G Ninja, cmake --build build]
+      run: ./mandelbrot --threads 4     # optional: how to start it, shown in the download's README; or one
+                                        # command per platform: {windows: ..., linux: ..., macos: ...}
+      unpack: build/dist/app-{platform}.zip  # optional: a zip the build made, used as the download's content
+                                        # instead of `programs` (its single top folder is dropped)
+      build:                            # optional: commands that replace build.commands, for every platform
+        windows: [cmake -S . -B build -G Ninja, cmake --build build]   # (a list) or per platform (as here);
+                                        # $PLATFORM holds linux, windows or macos while they run
       qt: true                          # optional: deploy the Qt libraries and plugins next to the program
+      apt: [qml6-module-qtquick]        # optional: Ubuntu packages a Linux download needs besides its libraries
       qml: qml                          # optional: QML folder scanned for imports (Qt Quick programs)
 
 Packages for each platform come from build.requires: `apt` (Linux), `brew` (macOS) and `msys2` (Windows,
@@ -51,7 +56,7 @@ import mp  # noqa: E402  (manifests, find, execute)
 
 ROOT = mp.ROOT
 PLATFORMS = ("linux", "windows", "macos")
-RUNNERS = {"linux": "ubuntu-22.04", "windows": "windows-2025", "macos": "macos-15"}
+RUNNERS = {"linux": "ubuntu-24.04", "windows": "windows-2025", "macos": "macos-15"}
 ARCH = {"linux": "x64", "windows": "x64", "macos": "arm64"}
 MSYS2_PREFIX = "mingw-w64-ucrt-x86_64-"
 DOCS = "https://docs-math.vercel.app"
@@ -107,7 +112,11 @@ def matrix() -> dict:
 
 
 def build(m: dict, platform: str) -> int:
-    commands = (m["release"].get("build") or {}).get(platform) or m["build"].get("commands") or []
+    custom = m["release"].get("build")
+    if isinstance(custom, dict):
+        custom = custom.get(platform)
+    commands = custom or m["build"].get("commands") or []
+    os.environ["PLATFORM"] = platform
     for command in commands:
         status = mp.execute(m, command)
         if status:
@@ -119,7 +128,9 @@ def build(m: dict, platform: str) -> int:
 
 
 def run(*args: str, cwd: Path | None = None, check: bool = True) -> str:
-    result = subprocess.run(list(args), cwd=cwd, capture_output=True, text=True)
+    # Resolve the tool on PATH first: Windows would otherwise look in System32 before PATH.
+    tool = shutil.which(args[0]) or args[0]
+    result = subprocess.run([tool, *args[1:]], cwd=cwd, capture_output=True, text=True)
     if check and result.returncode != 0:
         sys.exit(f"release: {' '.join(args)} failed:\n{result.stdout}{result.stderr}")
     return result.stdout
@@ -143,10 +154,10 @@ def make_executable(path: Path) -> None:
 
 
 def windows_libraries(programs: list[Path], dest: Path) -> list[str]:
-    """Copies the MSYS2 DLLs the programs load (not the Windows system ones) next to them."""
-    copied: set[str] = set()
-    for program in programs:
-        for line in run("ldd", str(program)).splitlines():
+    """Copies the MSYS2 DLLs the programs (and any plugin DLLs already in the folder) load, not the Windows ones."""
+    copied: set[str] = {p.name for p in dest.glob("*.dll")}
+    for program in [*programs, *dest.rglob("*.dll")]:
+        for line in run("ldd", program.as_posix()).splitlines():
             # "	libglfw3.dll => /ucrt64/bin/libglfw3.dll (0x7ff...)"
             match = re.search(r"=>\s+(/\S+)\s+\(", line)
             if not match or "/ucrt64/" not in match.group(1).lower():
@@ -189,7 +200,10 @@ def deploy_qt(m: dict, programs: list[Path], dest: Path, platform: str) -> None:
     qml = m["release"].get("qml")
     project = ROOT / m["path"]
     if platform == "windows":
-        args = ["windeployqt6", "--release", "--no-translations", "--no-compiler-runtime"]
+        tool = next((t for t in ("windeployqt6", "windeployqt-qt6", "windeployqt") if shutil.which(t)), None)
+        if not tool:
+            sys.exit("release: windeployqt was not found (install the MSYS2 qt6-tools package)")
+        args = [tool, "--release", "--no-translations", "--no-compiler-runtime"]
         if qml:
             args += ["--qmldir", str(project / qml)]
         for program in programs:
@@ -201,7 +215,9 @@ def deploy_qt(m: dict, programs: list[Path], dest: Path, platform: str) -> None:
 def readme(m: dict, platform: str, version: str, main: str, extra: list[str]) -> str:
     rel = m["release"]
     command = rel.get("run") or f"./{main}"
-    if platform == "windows":
+    if isinstance(command, dict):
+        command = command[platform]
+    elif platform == "windows":
         command = re.sub(r"^\./(\S+)", lambda x: x.group(1) + ("" if x.group(1).endswith(".exe") else ".exe"), command)
     lines = [
         f"{m['name']} ({version}, {platform} {ARCH[platform]})",
@@ -236,17 +252,46 @@ def archive(folder: Path, platform: str) -> Path:
     return out
 
 
+def archive_name(project_id: str, platform: str) -> str:
+    """Name of a download without its extension, for example lorenz-attractor-macos-arm64."""
+    return f"{project_id}-{platform}-{ARCH[platform]}"
+
+
+def unpack(archive_glob: str, project: Path, platform: str, dest: Path) -> None:
+    """Fills the download from a zip the build made, keeping the files' permissions."""
+    matches = sorted(project.glob(archive_glob.replace("{platform}", platform)))
+    if len(matches) != 1:
+        sys.exit(f"release: expected one archive for '{archive_glob}', found {len(matches)}")
+    with zipfile.ZipFile(matches[0]) as z:
+        tops = {Path(n).parts[0] for n in z.namelist()}
+        strip = len(tops) == 1 and any("/" in n for n in z.namelist())
+        for info in z.infolist():
+            parts = Path(info.filename).parts[1 if strip else 0:]
+            if not parts or info.is_dir():
+                continue
+            target = dest.joinpath(*parts)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            with z.open(info) as src, open(target, "wb") as out:
+                shutil.copyfileobj(src, out)
+            mode = (info.external_attr >> 16) & 0o777
+            if mode:
+                target.chmod(mode)
+
+
 def package(m: dict, platform: str, version: str, out: Path) -> Path:
     rel = m["release"]
     project = ROOT / m["path"]
-    name = f"{m['id']}-{version}-{platform}-{ARCH[platform]}"
+    # No version in the name, so .../releases/latest/download/<name> always points at the newest build.
+    name = archive_name(m["id"], platform)
     dest = out / name
     if dest.exists():
         shutil.rmtree(dest)
     dest.mkdir(parents=True)
 
     programs = []
-    for entry in rel["programs"]:
+    if rel.get("unpack"):
+        unpack(rel["unpack"], project, platform, dest)
+    for entry in rel.get("programs") or []:
         path, rename = (entry, None) if isinstance(entry, str) else (entry["path"], entry.get("name"))
         source = program_file(project, path, platform)
         target = dest / (rename + source.suffix if rename else source.name)
@@ -270,7 +315,8 @@ def package(m: dict, platform: str, version: str, out: Path) -> Path:
     if platform == "windows":
         windows_libraries(programs, dest)
     elif platform == "macos":
-        macos_libraries(programs, dest)
+        if programs:
+            macos_libraries(programs, dest)
         extra += [
             "macOS: the program is not signed by an Apple developer account. If macOS refuses to open it,",
             "remove the download quarantine once, from this folder:",
@@ -278,12 +324,13 @@ def package(m: dict, platform: str, version: str, out: Path) -> Path:
             "",
         ]
     else:
-        needed = linux_packages(programs)
+        needed = sorted(set(linux_packages(programs)) | set(rel.get("apt") or []))
         if needed:
-            extra += ["Linux: install the libraries it uses once (Ubuntu 22.04 or later, Debian 12 or later):",
+            extra += ["Linux: install the libraries it uses once (Ubuntu 24.04 or later, Debian 13 or later):",
                       f"    sudo apt install {' '.join(needed)}", ""]
 
-    (dest / "README.txt").write_text(readme(m, platform, version, programs[0].name, extra), encoding="utf-8")
+    main = programs[0].name if programs else ""
+    (dest / "README.txt").write_text(readme(m, platform, version, main, extra), encoding="utf-8")
     shutil.copy2(ROOT / "LICENSE", dest / "LICENSE")
     result = archive(dest, platform)
     print(result)
@@ -309,7 +356,7 @@ def main() -> int:
 
     if args.action == "list":
         for m in releasable():
-            names = [p if isinstance(p, str) else p["path"] for p in m["release"]["programs"]]
+            names = [p if isinstance(p, str) else p["path"] for p in m["release"].get("programs") or []] or [m["release"]["unpack"]]
             print(f"{m['id']:28s} {', '.join(platforms_of(m)):24s} {', '.join(names)}")
         return 0
     if args.action == "matrix":

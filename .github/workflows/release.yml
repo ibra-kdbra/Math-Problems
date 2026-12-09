@@ -1,8 +1,8 @@
 # Downloadable programs. Pushing a tag v* builds every project that has a `release` section in its
 # project.yaml for Windows (MSYS2 UCRT64), macOS (Apple silicon) and Linux, packages each one with
 # scripts/release.py, and publishes a GitHub release with the downloads and the changes since the previous
-# tag (scripts/release_notes.py). A push to dev that changes this workflow or those scripts, or a manual run,
-# builds and packages everything as workflow artifacts without publishing anything.
+# tag (scripts/release_notes.py). A push to dev that changes this workflow, those scripts or a manifest, or a
+# manual run, builds and packages everything as workflow artifacts without publishing anything.
 name: Release
 
 on:
@@ -13,6 +13,7 @@ on:
       - .github/workflows/release.yml
       - scripts/release.py
       - scripts/release_notes.py
+      - "**/project.yaml"
   workflow_dispatch:
 
 permissions:
