@@ -32,4 +32,7 @@ release:
   build:
     linux: [cmake -S . -B build -DSORTVIS_QT=6 -DSORTVIS_TESTS=OFF, cmake --build build]
     windows: [cmake -S . -B build -DSORTVIS_QT=6 -DSORTVIS_TESTS=OFF, cmake --build build]
-  check: ./sorting-visualization --version
+  # Qt shows --version in a message box when no console is attached (as in CI): on Windows, sort offscreen instead.
+  check:
+    linux: ./sorting-visualization --version
+    windows: QT_QPA_PLATFORM=offscreen ./sorting-visualization --start --exit-when-done --delay 0 --columns 20

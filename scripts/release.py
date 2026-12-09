@@ -26,7 +26,8 @@ PLATFORM is linux, windows or macos. A project's manifest says what a download h
       qt: true                          # optional: deploy the Qt libraries and plugins next to the program
       apt: [qml6-module-qtquick]        # optional: Ubuntu packages a Linux download needs besides its libraries
       check: ./mandelbrot --render check.png   # optional: a command that ends by itself, run in the packaged
-                                        # folder with a minimal PATH, so a missing library fails the build
+                                        # folder with a minimal PATH, so a missing library fails the build;
+                                        # leading NAME=value words set environment variables
       qml: qml                          # optional: QML folder scanned for imports (Qt Quick programs)
 
 Packages for each platform come from build.requires: `apt` (Linux), `brew` (macOS) and `msys2` (Windows,
@@ -390,9 +391,13 @@ def check(m: dict, platform: str, out: Path) -> int:
         return 0
     folder = out / archive_name(m["id"], platform)
     args = shlex.split(command)
-    program = folder / args[0].removeprefix("./")
     env = dict(os.environ)
     env.pop("JAVA_HOME", None)
+    # Leading NAME=value words set environment variables, as in a shell.
+    while args and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=.*", args[0]):
+        name, _, value = args.pop(0).partition("=")
+        env[name] = value
+    program = folder / args[0].removeprefix("./")
     if platform == "windows":
         system = os.environ.get("SystemRoot", "C:\\Windows")
         env["PATH"] = f"{system}\\System32;{system}"
