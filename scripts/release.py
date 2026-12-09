@@ -185,7 +185,8 @@ def linux_packages(programs: list[Path]) -> list[str]:
     """The Ubuntu packages that hold the shared libraries the programs load."""
     names: set[str] = set()
     for program in programs:
-        for line in run("ldd", str(program)).splitlines():
+        # A static program (Go without cgo) has no shared libraries: ldd says so and fails.
+        for line in run("ldd", str(program), check=False).splitlines():
             match = re.search(r"=>\s+(/\S+)\s+\(", line)
             if not match:
                 continue
