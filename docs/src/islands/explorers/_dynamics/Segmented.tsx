@@ -1,3 +1,4 @@
+import { choiceCodec, useShareValue } from '../../kit/share';
 import styles from './segmented.module.css';
 
 export interface SegmentedProps<T extends string> {
@@ -12,6 +13,7 @@ export interface SegmentedProps<T extends string> {
 
 /** A compact segmented control: one option is pressed. Buttons, so keyboard and touch work as usual. */
 export function Segmented<T extends string>({ label, value, options, onChange, hideLabel }: SegmentedProps<T>) {
+  useShareValue<T | null>(label, value, onChange as (v: T | null) => void, choiceCodec(options.map((o) => o.value)), 0);
   return (
     <div className={styles.wrap}>
       {!hideLabel && <span className={styles.caption}>{label}</span>}

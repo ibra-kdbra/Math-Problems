@@ -1,5 +1,6 @@
 import { useId, type ReactNode } from 'react';
 import { Icon } from './Icon';
+import { choiceCodec, useShareValue } from './share';
 import styles from './controls.module.css';
 
 export interface SelectOption<T extends string | number> {
@@ -21,6 +22,7 @@ export interface SelectProps<T extends string | number> {
 /** Native select with the site's styling: keyboard, touch and screen readers work as in the browser. */
 export function Select<T extends string | number>({ label, value, options, onChange, hint, disabled, hideLabel }: SelectProps<T>) {
   const id = useId();
+  useShareValue<T | null>(label, value, onChange as (v: T | null) => void, choiceCodec(options.map((o) => o.value)), 0);
   return (
     <div className={styles.field} data-disabled={disabled || undefined}>
       <label htmlFor={id} className={hideLabel ? 'sr-only' : styles.fieldLabel}>

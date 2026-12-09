@@ -6,7 +6,7 @@
  */
 import { createPortal } from 'react-dom';
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
-import { SERIES, Stage, useAnimationLoop, useReducedMotion, useSampler, useThemeColors } from '../../kit';
+import { SERIES, Stage, useAnimationLoop, useReducedMotion, useSampler, useShareState, useThemeColors } from '../../kit';
 import { AdaptiveScale, backingSize } from '../_gl/gl';
 import { NoWebGL } from '../_gl/NoWebGL';
 import { MandelGL, MAX_ITERATIONS } from './MandelGL';
@@ -26,6 +26,8 @@ import {
   zoomAbout,
   type Sample,
   type View,
+  viewFromText,
+  viewToText,
 } from './mandelbrot';
 import styles from './mandel.module.css';
 
@@ -192,6 +194,16 @@ export function MandelViewer(props: MandelViewerProps) {
       touch();
     },
     [reduced, touch],
+  );
+
+  // Shared links carry the view (`view=cx_cy_r`), so a link opens on the same spot of the set.
+  useShareState(
+    'view',
+    () => viewToText(goal.current),
+    (text) => {
+      const next = viewFromText(text);
+      if (next) jump(next, false);
+    },
   );
 
   useEffect(() => {

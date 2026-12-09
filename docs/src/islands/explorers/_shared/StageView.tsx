@@ -1,6 +1,7 @@
 import { useContext, useEffect, useState, type KeyboardEventHandler, type ReactNode, type RefObject } from 'react';
 import { Icon, useStoredFlag, type IconName } from '../../kit';
 import { DockContext } from '../../kit/frameContext';
+import { choiceCodec, useShareValue } from '../../kit/share';
 import styles from './stageView.module.css';
 
 /** Width of an element in CSS pixels, kept current with a ResizeObserver (`fallback` until measured). */
@@ -41,6 +42,7 @@ export interface ViewSwitchProps<T extends string> {
 /** A segmented control (a group of toggle buttons): for the views of a stage, or the modes of an explorer. */
 export function ViewSwitch<T extends string>({ label, items, value, onChange, tone, size, className }: ViewSwitchProps<T>) {
   const docked = useContext(DockContext);
+  useShareValue<T | null>(label, value, onChange as (v: T | null) => void, choiceCodec(items.map((i) => i.id)), 0);
   const kind = tone ?? (docked ? 'stage' : 'panel');
   return (
     <div className={[styles.switch, className ?? ''].join(' ').trim()} data-tone={kind} data-size={size === 'sm' ? 'sm' : undefined} role="group" aria-label={label}>

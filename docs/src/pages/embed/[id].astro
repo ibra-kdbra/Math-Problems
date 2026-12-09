@@ -1,0 +1,70 @@
+---
+/**
+ * An explorer on its own, for an iframe in slides or a course page: no site header, navigation or footer, and
+ * one line that links to the project's page. Not listed anywhere (no sitemap or search entry, noindex). Shared
+ * links (`?explore=<id>&...`) work here too, and `?theme=light` or `?theme=dark` fixes the colour theme.
+ */
+import { SITE_NAME } from '../../config';
+import Explorer from '../../islands/Explorer.astro';
+import { explorerIds, loadExplorer } from '../../islands/registry';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getKnowledge } from '../../lib/knowledge';
+
+export async function getStaticPaths() {
+  const k = await getKnowledge();
+  return explorerIds()
+    .filter((id) => k.projectById.get(id)?.url)
+    .map((id) => ({ params: { id } }));
+}
+
+const id = Astro.params.id!;
+const k = await getKnowledge();
+const project = k.projectById.get(id)!;
+const domain = k.domainById.get(project.domain);
+const { meta } = await loadExplorer(id);
+const page = project.url!;
+---
+
+<BaseLayout title={meta.title} description={meta.summary} noindex hue={domain?.hue} bodyClass="embed">
+  <script slot="head" is:inline>
+    (function () {
+      try {
+        var theme = new URLSearchParams(location.search).get('theme');
+        if (theme === 'light' || theme === 'dark') {
+          document.documentElement.dataset.theme = theme;
+          document.documentElement.dataset.themePref = theme;
+        }
+      } catch (e) {}
+    })();
+  </script>
+  <main id="main" class="embed-page" tabindex="-1" data-pagefind-ignore="all">
+    <Explorer id={id} page={page} anchor="explorer" />
+    <p class="embed-page__source">
+      <a href={`${page}#explorer`} target="_blank" rel="noopener">{project.name} on {SITE_NAME}</a>
+    </p>
+  </main>
+</BaseLayout>
+
+<style>
+  .embed-page {
+    padding: var(--space-2);
+    outline: none;
+  }
+
+  .embed-page__source {
+    margin: var(--space-2) 0 0;
+    color: var(--color-fg-muted);
+    font-size: var(--text-xs);
+    text-align: end;
+  }
+
+  .embed-page__source a {
+    color: inherit;
+    text-decoration-color: var(--color-border-strong);
+    text-underline-offset: 0.2em;
+  }
+
+  .embed-page__source a:hover {
+    color: var(--color-fg);
+  }
+</style>

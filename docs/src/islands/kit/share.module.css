@@ -1,0 +1,86 @@
+/* The "Share this view" dialog: drops from the stage toolbar, stays inside the stage. */
+.popover {
+  position: absolute;
+  inset-block-start: calc(var(--space-2) + 2.75rem);
+  inset-inline-end: var(--space-2);
+  /* Above the HUD and the floating dock of the frame. */
+  z-index: 6;
+  display: grid;
+  gap: var(--space-1);
+  inline-size: min(24rem, calc(100% - 2 * var(--space-2)));
+  max-block-size: calc(100% - 3.25rem - var(--space-4));
+  overflow: auto;
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-lg);
+  color: var(--color-fg);
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  text-align: start;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-block-end: var(--space-1);
+}
+
+.title {
+  margin: 0;
+  color: var(--color-heading);
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.label {
+  margin-block-start: var(--space-1);
+  color: var(--color-fg-muted);
+  font-size: var(--text-xs);
+  font-weight: 550;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--space-2);
+}
+
+.field {
+  inline-size: 100%;
+  min-block-size: 2rem;
+  padding: var(--space-1) var(--space-1-5);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-2);
+  color: var(--color-fg);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  resize: none;
+}
+
+.field:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 1px;
+}
+
+.foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-block-size: 1.5rem;
+}
+
+.status {
+  margin: 0;
+  color: var(--color-fg-muted);
+  font-size: var(--text-xs);
+}
