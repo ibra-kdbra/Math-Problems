@@ -1,5 +1,6 @@
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { Formula } from './Formula';
+import { numberCodec, useShareValue } from './share';
 import styles from './controls.module.css';
 
 export interface SliderProps {
@@ -39,6 +40,7 @@ function decimalsFor(step: number): number {
  */
 export function Slider({ label, tex, value, onChange, min, max, step = 0.01, log = false, unit, decimals, hint, disabled, hideInput }: SliderProps) {
   const id = useId();
+  useShareValue(label, value, onChange, numberCodec(min, max));
   const digits = decimals ?? decimalsFor(step);
   const toPos = (v: number) => (log ? (Math.log(v) - Math.log(min)) / (Math.log(max) - Math.log(min)) : (v - min) / (max - min));
   const fromPos = (p: number) => {

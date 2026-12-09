@@ -192,6 +192,21 @@ export interface View {
   r: number;
 }
 
+/** A view as text for a shared link, `cx_cy_r`: the centre to the precision its radius needs, then the radius. */
+export function viewToText(v: View): string {
+  const digits = Math.min(17, Math.max(6, Math.ceil(-Math.log10(v.r)) + 6));
+  return [v.cx.toPrecision(digits), v.cy.toPrecision(digits), v.r.toPrecision(6)].map((x) => String(Number(x))).join('_');
+}
+
+/** The view a shared link holds, or null when the text is not a view of the set's neighbourhood. */
+export function viewFromText(text: string): View | null {
+  const parts = text.split(/[_,]/);
+  if (parts.length !== 3 || parts.some((p) => !/^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(p))) return null;
+  const [cx, cy, r] = parts.map(Number) as [number, number, number];
+  if (Math.abs(cx) > 4 || Math.abs(cy) > 4 || !(r > 0) || r > 4) return null;
+  return { cx, cy, r };
+}
+
 /** Zoom limits of the Python explorer: radius from 1e-13 (double precision) to 4. */
 export const RADIUS_MIN = 1e-13;
 export const RADIUS_MAX = 4;

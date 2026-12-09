@@ -12,6 +12,8 @@ export { Legend, type LegendItem } from './Legend';
 export { PanelSection, type PanelSectionProps } from './PanelSection';
 export { Presets, type PresetItem, type PresetsProps } from './Presets';
 export { Readout, Readouts, type ReadoutProps } from './Readout';
+export { SharePopover } from './SharePopover';
+export { ShareProvider, numberCodec, choiceCodec, booleanCodec, useShare, useShareState, useShareValue, shareKey, shareLink, type ShareCodec, type ShareInfo, type SharePriority } from './share';
 export { Select, type SelectOption, type SelectProps } from './Select';
 export { Slider, type SliderProps } from './Slider';
 export { Stage, type StageProps } from './Stage';

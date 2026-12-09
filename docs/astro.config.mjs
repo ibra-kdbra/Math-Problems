@@ -123,8 +123,8 @@ export default defineConfig({
     // Interactive explorers and live demos are React islands (src/islands, see its README).
     react(),
     sitemap({
-      // The kit gallery is a developer page: reachable by URL, not listed.
-      filter: (page) => !/\/(404|kit-gallery)\/?$/.test(page),
+      // The kit gallery is a developer page and embed pages are for iframes: reachable by URL, not listed.
+      filter: (page) => !/\/(404|kit-gallery)\/?$/.test(page) && !/\/embed\//.test(page),
     }),
   ],
   image: {

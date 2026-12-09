@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useId, useRef, useState, type RefObject, type ReactNode } from 'react';
 import { Button } from './Button';
 import { useFrame } from './frameContext';
+import { useShare } from './share';
+import { SharePopover } from './SharePopover';
 import styles from './stage.module.css';
 
 export interface StageProps {
@@ -113,6 +115,10 @@ export function Stage({
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [canFullscreen, setCanFullscreen] = useState(false);
   const [status, setStatus] = useState('');
+  const share = useShare();
+  const [sharing, setSharing] = useState(false);
+  const shareButton = useRef<HTMLButtonElement | null>(null);
+  const closeShare = useCallback(() => setSharing(false), []);
 
   useEffect(() => {
     setCanFullscreen(Boolean(document.fullscreenEnabled));
@@ -184,6 +190,19 @@ export function Stage({
       {overlay && <div className={styles.overlay}>{overlay}</div>}
       <div className={styles.toolbar} role="toolbar" aria-label={`${label}: tools`}>
         {toolbar}
+        {share && (
+          <Button
+            ref={shareButton}
+            size="sm"
+            variant="ghost"
+            icon="link"
+            label="Share this view"
+            aria-expanded={sharing}
+            aria-haspopup="dialog"
+            onClick={() => setSharing((open) => !open)}
+            data-share-button
+          />
+        )}
         {snapshot && <Button size="sm" variant="ghost" icon="camera" label="Save a PNG snapshot" onClick={takeSnapshot} />}
         {fullscreen && (frame || canFullscreen) && (
           <Button
@@ -196,6 +215,7 @@ export function Stage({
           />
         )}
       </div>
+      {share && sharing && <SharePopover share={share} opener={shareButton.current} onClose={closeShare} />}
       <span id={`${id}-status`} className="sr-only" role="status">
         {status}
       </span>

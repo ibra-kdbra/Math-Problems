@@ -1,4 +1,5 @@
 import { useId } from 'react';
+import { choiceCodec, useShareValue } from './share';
 import styles from './panel.module.css';
 
 export interface PresetItem<T extends string = string> {
@@ -20,6 +21,7 @@ export interface PresetsProps<T extends string = string> {
 /** Preset chips (toggle buttons) for the top of the panel; the selected one explains itself in a line. */
 export function Presets<T extends string = string>({ items, value, onChange, label = 'Presets' }: PresetsProps<T>) {
   const id = useId();
+  useShareValue<T | null>(label, value, onChange as (v: T | null) => void, choiceCodec(items.map((i) => i.id)), 1);
   const current = items.find((i) => i.id === value);
   return (
     <div className={styles.presets}>

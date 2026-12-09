@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { choiceCodec, useShareValue } from '../../kit/share';
 import styles from './algo.module.css';
 
 export interface SegmentOption<T extends string | number> {
@@ -22,6 +23,7 @@ export function Segmented<T extends string | number>({
   /** Narrower buttons, for a switch in the frame's header. */
   tight?: boolean;
 }) {
+  useShareValue<T | null>(label, value, onChange as (v: T | null) => void, choiceCodec(options.map((o) => o.value)), 0);
   return (
     <div className={styles.segmented} role="group" aria-label={label} data-size={tight ? 'tight' : undefined}>
       {options.map((o) => (

@@ -9,12 +9,16 @@ import { loadExplorer } from './registry';
 
 interface Props {
   id: string;
+  /** Path of the page that presents the explorer; shared links point there (default: this page). */
+  page?: string;
+  /** Element id that shared links scroll to. */
+  anchor?: string;
 }
 
-const { id } = Astro.props;
+const { id, page = Astro.url.pathname, anchor } = Astro.props;
 const { meta, Fallback } = await loadExplorer(id);
 ---
 
-<ExplorerHost client:visible id={id} title={meta.title} summary={meta.summary} aspect={meta.aspect}>
+<ExplorerHost client:visible id={id} title={meta.title} summary={meta.summary} aspect={meta.aspect} page={page} anchor={anchor}>
   {Fallback && <Fallback />}
 </ExplorerHost>

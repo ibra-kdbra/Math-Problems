@@ -180,6 +180,30 @@ Components you compose inside it:
 - The frame uses `position: fixed` in full-screen mode: do not wrap it in an element with `transform`, `filter`,
   `contain` or `container-type`.
 
+## Share links and embed pages
+
+Every explorer has a **Share** button in its stage toolbar (`kit/share.tsx`, `kit/SharePopover.tsx`). It gives
+a link to the explorer as it is now and an `<iframe>` code for its embed page:
+
+```
+/math-chaos/lorenz-attractor/?explore=lorenz-attractor&presets=periodic&rayleigh-number=100.5#explorer
+/embed/lorenz-attractor/?explore=lorenz-attractor&rayleigh-number=100.5      (add &theme=dark or light)
+```
+
+- Nothing to add in an explorer: `Slider`, `Select`, `Toggle`, `Presets` and the shared switches
+  (`_algo/Segmented`, `_dynamics/Segmented`, `_shared/ViewSwitch`) report their value under a key made from
+  their label ("Rayleigh number" becomes `rayleigh-number`). A link holds only the values that differ from the
+  explorer's opening state.
+- An opened link is applied in three passes: switches and selects, then presets, then everything else. A
+  control that only appears after a mode change takes its value when it mounts.
+- State that no control shows goes through `useShareState(key, read, write)`; the Mandelbrot viewer shares
+  its view that way (`view=cx_cy_r`).
+- Values from the address are untrusted: numbers are clamped to the slider's range, options and presets must
+  exist, anything else is ignored, and a link for another explorer is ignored.
+- Keep labels stable: renaming a control changes its key, and older links then skip that value.
+- `src/pages/embed/[id].astro` shows the explorer alone, with a link to its project page. Embed pages are
+  `noindex`, out of the sitemap and out of search. The tests are in `tests/share.spec.ts`.
+
 ## Add a live demo
 
 Browser projects (static HTML/JS) are embedded as they are. In the project's `project.yaml`:
