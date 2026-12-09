@@ -1,0 +1,23 @@
+cff-version: 1.2.0
+message: If you use this work in teaching or research, please cite it as below.
+type: software
+title: Math Problems
+abstract: >-
+  Interactive computational mathematics: fractals, chaos, number theory, cryptography, numerical linear
+  algebra, metaheuristics and artificial life, written as 33 projects in C, C++, Java, Go, Python and
+  JavaScript. Every project can be explored in the browser on the documentation site.
+authors:
+  - alias: ibra-kdbra
+repository-code: https://github.com/ibra-kdbra/Math-Problems
+url: https://docs-math.vercel.app
+license: MIT
+keywords:
+  - mathematics
+  - fractals
+  - chaos theory
+  - number theory
+  - cryptography
+  - numerical methods
+  - metaheuristics
+  - visualisation
+  - education
