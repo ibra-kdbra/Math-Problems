@@ -354,6 +354,11 @@ def package(m: dict, platform: str, version: str, out: Path) -> Path:
         deploy_qt(m, programs, dest, platform)
     if platform == "windows":
         windows_libraries(programs, dest)
+        extra += [
+            "Windows: the program is not signed, so Windows may say it protected your PC. Choose",
+            "\"More info\", then \"Run anyway\".",
+            "",
+        ]
     elif platform == "macos":
         if programs:
             macos_libraries(programs, dest, project)

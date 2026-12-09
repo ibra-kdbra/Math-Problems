@@ -115,9 +115,9 @@ def main() -> int:
         "Programs from the repository, ready to run: unzip one and follow the README.txt inside. Each one also has a "
         "page with an explorer that runs in the browser.",
         "",
-        "Windows builds are 64-bit; macOS builds are for Apple silicon and are not signed by an Apple developer "
-        "account (the README says how to open them); Linux builds need Ubuntu 24.04, Debian 13 or later and list "
-        "the packages to install.",
+        "Windows builds are 64-bit and macOS builds are for Apple silicon. Neither is signed, so both systems warn "
+        "the first time; each README says how to open the program. Linux builds need Ubuntu 24.04, Debian 13 or "
+        "later, and their README lists the packages to install.",
         "",
         "## Downloads",
         "",
