@@ -19,3 +19,6 @@ concepts: [procedural-noise]
 related: [leaphi]
 docs: math-chaos/perlin-noise
 status: working
+release:
+  programs: [{path: example, name: perlin-noise}]
+  run: ./perlin-noise 8 8 12345 noise.bmp

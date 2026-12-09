@@ -45,7 +45,8 @@ TOOLCHAINS = {"python": "python", "go": "go", "gradle": "java"}
 def manifests() -> list[dict]:
     found = []
     for path in sorted(ROOT.rglob("project.yaml")):
-        if SKIP_DIRS.intersection(path.relative_to(ROOT).parts):
+        parts = path.relative_to(ROOT).parts
+        if SKIP_DIRS.intersection(parts) or any(p.startswith(".") for p in parts):
             continue
         data = yaml.safe_load(path.read_text(encoding="utf-8"))
         data["path"] = path.parent.relative_to(ROOT).as_posix()

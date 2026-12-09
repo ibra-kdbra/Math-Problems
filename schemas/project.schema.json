@@ -31,7 +31,9 @@
           "properties": {
             "apt": { "type": "array", "items": { "type": "string" } },
             "pip": { "type": "array", "items": { "type": "string" } },
-            "other": { "type": "array", "items": { "type": "string" } }
+            "other": { "type": "array", "items": { "type": "string" } },
+            "brew": { "type": "array", "items": { "type": "string" }, "description": "Homebrew formulae for the macOS release build." },
+            "msys2": { "type": "array", "items": { "type": "string" }, "description": "MSYS2 UCRT64 packages for the Windows release build, without the mingw-w64-ucrt-x86_64- prefix." }
           }
         }
       }
@@ -126,6 +128,45 @@
         },
         "python": { "type": "string", "pattern": "^3\\.[0-9]+$", "description": "Python version for the CI job (default 3.12)." },
         "timeout": { "type": "integer", "minimum": 5, "maximum": 120, "description": "Job timeout in minutes (default 30)." }
+      }
+    },
+    "release": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["programs"],
+      "description": "Downloadable programs built for a release by scripts/release.py.",
+      "properties": {
+        "programs": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "oneOf": [
+              { "type": "string" },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["path", "name"],
+                "properties": { "path": { "type": "string" }, "name": { "type": "string", "pattern": "^[A-Za-z0-9._-]+$" } }
+              }
+            ]
+          },
+          "description": "Built programs, relative to the project directory; the first is the main one. Windows adds .exe. {path, name} renames one in the download."
+        },
+        "files": { "type": "array", "items": { "type": "string" }, "description": "Files or folders the programs read at run time, copied at the same relative paths." },
+        "platforms": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "enum": ["linux", "windows", "macos"] }, "description": "Default: linux, windows and macos." },
+        "run": { "type": "string", "description": "How to start the main program from the download's folder, shown in its README." },
+        "build": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Build commands that replace build.commands on one platform.",
+          "properties": {
+            "linux": { "type": "array", "items": { "type": "string" } },
+            "windows": { "type": "array", "items": { "type": "string" } },
+            "macos": { "type": "array", "items": { "type": "string" } }
+          }
+        },
+        "qt": { "type": "boolean", "description": "Deploy the Qt libraries and plugins next to the programs." },
+        "qml": { "type": "string", "description": "QML folder scanned for imports when deploying a Qt Quick program." }
       }
     },
     "status": {
