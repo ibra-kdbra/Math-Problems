@@ -41,6 +41,13 @@ This repository is a structured exploration of computational mathematics: 33 pro
 JavaScript, Java and Go, grouped below by the area of mathematics they explore. Every project has a
 `project.yaml` manifest, and this index is generated from those manifests.
 
+### ⬇️ Download and run
+
+Ready-to-run programs for Windows, macOS and Linux are attached to each
+[release](https://github.com/ibra-kdbra/Math-Problems/releases/latest): unzip one and follow the README.txt
+inside. Every project also has a page with an explorer that runs in the browser on the
+[docs site](https://docs-math.vercel.app).
+
 ### 🚀 Quick start
 
 ```sh

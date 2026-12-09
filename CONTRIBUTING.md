@@ -177,4 +177,39 @@ The **Projects** workflow builds, tests and smoke-runs each project that a push 
 run). Projects marked `status: broken` are still built and reported but do not fail the run. The `ci-ok`
 job summarises the result.
 
+## 📦 Releases and downloads
+
+A project becomes a download when its manifest has a `release` section, read by `scripts/release.py`:
+
+```yaml
+release:
+  programs: [build/mandelbrot]          # what the build makes; the first is the main one (.exe added on Windows)
+  files: [data]                         # files or folders the programs read at run time
+  platforms: [linux, windows, macos]    # the default
+  run: ./mandelbrot                     # shown in the download's README.txt
+  check: ./mandelbrot --render check.png --size 200x200   # ends by itself; run in the packaged folder
+```
+
+Packages for the other platforms go under `build.requires`: `brew` (macOS) and `msys2` (Windows, MSYS2 UCRT64
+names without the `mingw-w64-ucrt-x86_64-` prefix). `release.build` replaces the build commands where a
+platform needs other ones, and `qt: true` deploys the Qt libraries on Windows. The schema describes every
+field.
+
+```sh
+python3 scripts/release.py list                               # projects with a release section
+python3 scripts/release.py build perlin-noise linux
+python3 scripts/release.py package perlin-noise linux --version v1.0.0
+python3 scripts/release.py check perlin-noise linux          # runs the packaged program once
+```
+
+The **Release** workflow builds, packages and checks every download on Windows, macOS (Apple silicon) and
+Linux whenever a push to `dev` changes a manifest or the release scripts. Pushing a tag publishes a release:
+
+```sh
+git tag -s v1.0.0 -m "Math Problems 1.0.0" && git push origin v1.0.0
+```
+
+The release notes list the downloads and the changes since the previous tag, grouped by commit type, so
+Conventional Commit subjects become the changelog.
+
 Thank you for being part of the journey!
