@@ -236,7 +236,7 @@ int main(int argc, char** argv)
     open_window();
 
     const TextOverlay text(!options.no_system_font);
-    sf::Texture texture({ width, height });
+    sf::Texture texture(sf::Vector2u{ width, height });
     std::vector<std::uint8_t> frame(static_cast<std::size_t>(width) * height * 4, 0);
     for (std::size_t i = 3; i < frame.size(); i += 4)
         frame[i] = 255;
