@@ -1,6 +1,7 @@
 // Equa Plot: command line, formula files and the --eval mode.
 // SPDX-License-Identifier: MIT
 #include "cli.hpp"
+#include "number.hpp"
 
 #include <algorithm>
 #include <charconv>
@@ -21,7 +22,7 @@ std::optional<double> parse_number(const std::string& text) {
     const char* first = text.data();
     const char* last = first + text.size();
     if (first != last && *first == '+') ++first;
-    const auto [end, ec] = std::from_chars(first, last, value);
+    const auto [end, ec] = parse_double(first, last, value);
     if (ec != std::errc() || end != last || !std::isfinite(value)) return std::nullopt;
     return value;
 }
