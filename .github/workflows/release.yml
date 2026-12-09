@@ -112,6 +112,9 @@ jobs:
       - name: Validate the Gradle wrapper
         if: matrix.java
         uses: gradle/actions/wrapper-validation@v6
+      - name: Cache Gradle and its dependencies
+        if: matrix.java
+        uses: gradle/actions/setup-gradle@v6
       - name: Set up Go
         if: matrix.go && matrix.platform != 'windows'
         uses: actions/setup-go@v7
@@ -174,6 +177,8 @@ jobs:
           file=$(python scripts/release.py package "$ID" "$PLATFORM" --version "$VERSION" --out release-out | tail -n 1)
           echo "file=$file" >> "$GITHUB_OUTPUT"
           echo "Packaged ${file##*[\\/]}" >> "$GITHUB_STEP_SUMMARY"
+      - name: Check the packaged program
+        run: python scripts/release.py check "$ID" "$PLATFORM" --out release-out
       - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.id }}-${{ matrix.platform }}

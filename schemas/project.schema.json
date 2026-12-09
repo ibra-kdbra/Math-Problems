@@ -183,6 +183,17 @@
           ]
         },
         "apt": { "type": "array", "items": { "type": "string" }, "description": "Ubuntu packages a Linux download needs at run time besides the libraries it links (QML modules, plugins)." },
+        "check": {
+          "description": "A command that ends by itself, run in the packaged folder with a minimal PATH so that a missing library fails the build; a string, or one per platform.",
+          "oneOf": [
+            { "type": "string" },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": { "linux": { "type": "string" }, "windows": { "type": "string" }, "macos": { "type": "string" } }
+            }
+          ]
+        },
         "qt": { "type": "boolean", "description": "Deploy the Qt libraries and plugins next to the programs." },
         "qml": { "type": "string", "description": "QML folder scanned for imports when deploying a Qt Quick program." }
       }

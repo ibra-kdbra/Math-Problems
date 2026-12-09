@@ -27,3 +27,4 @@ release:
   build:
     windows: [cmake -S . -B build -DCHAOS_FETCH_SFML=ON, cmake --build build]
     macos: [cmake -S . -B build -DCHAOS_FETCH_SFML=ON, cmake --build build]
+  check: ./chaos-equations --bench 10

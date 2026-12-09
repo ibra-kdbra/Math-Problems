@@ -36,3 +36,4 @@ release:
   files: [data]
   run: ./solve_mtx data/poisson2d_20.mtx --solver cg --precond ic0
   build: [cmake -S . -B build -DSMM_WITH_EXAMPLES=ON, cmake --build build]
+  check: ./solve_mtx data/poisson2d_20.mtx --solver cg --precond ic0

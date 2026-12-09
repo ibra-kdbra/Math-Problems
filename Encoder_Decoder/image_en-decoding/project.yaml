@@ -25,3 +25,4 @@ release:
   programs: [{path: bin/encoder, name: jpeg-encode}, {path: bin/decoder, name: jpeg-decode}]
   run: ./jpeg-encode picture.bmp picture.jpg --quality 85
   build: [make bin/encoder bin/decoder]
+  check: ./jpeg-encode --help

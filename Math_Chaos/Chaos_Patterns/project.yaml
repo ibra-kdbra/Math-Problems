@@ -26,3 +26,4 @@ status: working
 release:
   programs: [build/tinkerbell-map, build/barnsley-fern, build/burning-ship, build/mandelbrot-set, build/sierpinski-gasket]
   run: ./tinkerbell-map
+  check: ./sierpinski-gasket --size 200 --iterations 200000 --out check.ppm

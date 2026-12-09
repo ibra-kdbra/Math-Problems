@@ -27,3 +27,4 @@ status: working
 release:
   programs: [{path: build/equa_plot, name: equa-plot}]
   run: ./equa-plot
+  check: './equa-plot --eval "sin(x)" 0 1'

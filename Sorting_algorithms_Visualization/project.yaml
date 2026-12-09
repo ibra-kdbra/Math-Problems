@@ -32,3 +32,4 @@ release:
   build:
     linux: [cmake -S . -B build -DSORTVIS_QT=6 -DSORTVIS_TESTS=OFF, cmake --build build]
     windows: [cmake -S . -B build -DSORTVIS_QT=6 -DSORTVIS_TESTS=OFF, cmake --build build]
+  check: ./sorting-visualization --version

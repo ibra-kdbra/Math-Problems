@@ -7,6 +7,7 @@ Usage:
     python3 scripts/release.py deps ID PLATFORM              # packages to install first (apt, brew or MSYS2 names)
     python3 scripts/release.py build ID PLATFORM             # run the build commands for that platform
     python3 scripts/release.py package ID PLATFORM --version V [--out DIR]
+    python3 scripts/release.py check ID PLATFORM [--out DIR]   # run the packaged program's check command
 
 PLATFORM is linux, windows or macos. A project's manifest says what a download holds:
 
@@ -24,6 +25,8 @@ PLATFORM is linux, windows or macos. A project's manifest says what a download h
                                         # $PLATFORM holds linux, windows or macos while they run
       qt: true                          # optional: deploy the Qt libraries and plugins next to the program
       apt: [qml6-module-qtquick]        # optional: Ubuntu packages a Linux download needs besides its libraries
+      check: ./mandelbrot --render check.png   # optional: a command that ends by itself, run in the packaged
+                                        # folder with a minimal PATH, so a missing library fails the build
       qml: qml                          # optional: QML folder scanned for imports (Qt Quick programs)
 
 Packages for each platform come from build.requires: `apt` (Linux), `brew` (macOS) and `msys2` (Windows,
@@ -43,6 +46,7 @@ import json
 import os
 import platform as host
 import re
+import shlex
 import shutil
 import stat
 import subprocess
@@ -209,8 +213,28 @@ def deploy_qt(m: dict, programs: list[Path], dest: Path, platform: str) -> None:
             args += ["--qmldir", str(project / qml)]
         for program in programs:
             run(*args, str(program))
+        # The offscreen platform as well, so --help and --version (and the release check) work without a desktop.
+        plugins = plugin_dir()
+        offscreen = plugins / "platforms" / "qoffscreen.dll" if plugins else None
+        if offscreen and offscreen.is_file():
+            (dest / "platforms").mkdir(exist_ok=True)
+            shutil.copy2(offscreen, dest / "platforms" / offscreen.name)
     elif platform == "macos":
         sys.exit("release: Qt programs are not packaged for macOS yet")
+
+
+def plugin_dir() -> Path | None:
+    """The Qt plugin folder of the Qt the program was built with (Windows, MSYS2)."""
+    for tool in ("qtpaths6", "qtpaths"):
+        if shutil.which(tool):
+            out = run(tool, "--plugin-dir", check=False).strip()
+            if out:
+                return Path(out)
+    if shutil.which("qmake6"):
+        out = run("qmake6", "-query", "QT_INSTALL_PLUGINS", check=False).strip()
+        if out:
+            return Path(out)
+    return None
 
 
 def readme(m: dict, platform: str, version: str, main: str, extra: list[str]) -> str:
@@ -338,6 +362,40 @@ def package(m: dict, platform: str, version: str, out: Path) -> Path:
     return result
 
 
+def check(m: dict, platform: str, out: Path) -> int:
+    """Runs the release's check command in the packaged folder, with only the system's own folders on PATH."""
+    command = m["release"].get("check")
+    if isinstance(command, dict):
+        command = command.get(platform)
+    if not command:
+        print(f"[{m['id']}] no check command for {platform}")
+        return 0
+    folder = out / archive_name(m["id"], platform)
+    args = shlex.split(command)
+    program = folder / args[0].removeprefix("./")
+    env = dict(os.environ)
+    env.pop("JAVA_HOME", None)
+    if platform == "windows":
+        system = Path(os.environ.get("SystemRoot", r"C:\Windows"))
+        env["PATH"] = os.pathsep.join([str(system / "System32"), str(system)])
+        if program.suffix.lower() in (".bat", ".cmd"):
+            argv = [str(system / "System32" / "cmd.exe"), "/c", str(program), *args[1:]]
+        else:
+            argv = [str(program if program.suffix.lower() == ".exe" else program.with_name(program.name + ".exe")), *args[1:]]
+    else:
+        env["PATH"] = "/usr/bin:/bin"
+        argv = [str(program), *args[1:]]
+    print(f"[{m['id']}] check in {folder}: {' '.join(argv)}", flush=True)
+    try:
+        status = subprocess.run(argv, cwd=folder, env=env, timeout=600).returncode
+    except subprocess.TimeoutExpired:
+        print(f"[{m['id']}] the check did not finish within 10 minutes", file=sys.stderr)
+        return 1
+    if status != 0:
+        print(f"[{m['id']}] the check failed with exit status {status}", file=sys.stderr)
+    return status
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0],
                                      formatter_class=argparse.RawDescriptionHelpFormatter, epilog=__doc__)
@@ -353,6 +411,10 @@ def main() -> int:
     p.add_argument("platform")
     p.add_argument("--version", required=True, help="release name, for example v1.0.0")
     p.add_argument("--out", default="release-out", help="folder for the archives (default: release-out)")
+    p = sub.add_parser("check")
+    p.add_argument("project")
+    p.add_argument("platform")
+    p.add_argument("--out", default="release-out", help="folder that holds the packaged folders (default: release-out)")
     args = parser.parse_args()
 
     if args.action == "list":
@@ -372,6 +434,8 @@ def main() -> int:
         return 0
     if args.action == "build":
         return build(m, args.platform)
+    if args.action == "check":
+        return check(m, args.platform, Path(args.out).resolve())
     if not re.fullmatch(r"[A-Za-z0-9._-]+", args.version):
         sys.exit("release: the version may only hold letters, digits, dots, dashes and underscores")
     out = Path(args.out).resolve()

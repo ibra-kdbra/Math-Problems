@@ -29,3 +29,4 @@ release:
   files: [assets]
   platforms: [linux, macos]
   run: ./differentiator -e "sin(x)*x^2" --print
+  check: './differentiator -e "x^2" --print'

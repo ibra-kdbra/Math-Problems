@@ -27,3 +27,4 @@ release:
   run: ./physarum-viewer
   # Both commands into this folder; Go adds .exe on Windows.
   build: [go build -o . ./cmd/physarum ./cmd/viewer]
+  check: ./physarum -agents 20000 -iters 5 -out . -q

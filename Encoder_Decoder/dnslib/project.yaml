@@ -25,3 +25,4 @@ release:
   programs: [build/fakesrv, build/dnsq, build/dnsdump, build/dnsbench]
   platforms: [linux]
   run: ./fakesrv -p 5300 -v
+  check: ./dnsdump -h

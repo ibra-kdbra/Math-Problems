@@ -22,3 +22,4 @@ release:
   programs: [bin/buddhabrotter]
   files: [data]
   run: ./buddhabrotter --threads 4 --out buddhabrot.bmp
+  check: ./buddhabrotter --threads 2 --samples 2000 --out check.bmp

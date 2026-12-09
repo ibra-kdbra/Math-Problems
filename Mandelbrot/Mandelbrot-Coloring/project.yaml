@@ -25,3 +25,4 @@ status: working
 release:
   programs: [build/mandelbrot]
   run: ./mandelbrot
+  check: ./mandelbrot --render check.png --size 200x200 --iterations 100

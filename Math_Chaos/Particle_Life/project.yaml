@@ -32,3 +32,4 @@ release:
       rm -rf build/jre && jlink --output build/jre --strip-debug --no-man-pages --no-header-files --compress=zip-6
       --add-modules "$(jdeps --print-module-deps --ignore-missing-deps --multi-release 21 build/libs/*-all.jar),jdk.unsupported"
     - ./gradlew --no-daemon "${PLATFORM}Zip" -PjreDir=build/jre
+  check: {linux: ./bin/Particle_Life --version, windows: bin/Particle_Life.bat --version, macos: ./bin/Particle_Life --version}
