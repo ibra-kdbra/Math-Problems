@@ -1,0 +1,19 @@
+---
+title: Sensitive dependence
+summary: Two Lorenz trajectories that start 0.001 apart separate exponentially, until the gap is as large as the attractor itself.
+explorer: lorenz-attractor
+minutes: 7
+try: Watch Separation in the values over the picture until it first passes 0.1 (log₁₀ separation −1) and note the Time; then set Initial separation, in Trajectories, to 0.000001, which restarts the run, and repeat. How much later does it happen?
+hint: Slow the playback with the speed control if the value goes past too quickly.
+answer: From 0.001 it passes 0.1 at about t = 13; from 0.000001, at about t = 21. A thousand times smaller start buys only about eight more time units, in line with ln 1000 / 0.906 ≈ 7.6.
+---
+
+The logistic map has one variable. The Lorenz system, a model of convection in a fluid layer, has three, and changes continuously with time:
+
+$$\dot x = \sigma(y - x), \qquad \dot y = x(\rho - z) - y, \qquad \dot z = xy - \beta z .$$
+
+With the classic values $\sigma = 10$, $\rho = 28$, $\beta = 8/3$ every trajectory winds around two wings, switching between them without ever settling or repeating.
+
+The explorer starts four trajectories from almost the same point, 0.001 apart. At first they are indistinguishable. Then they leave one another, and soon they are in unrelated places on the attractor. This is sensitive dependence on initial conditions: the distance grows roughly like $d_0\,e^{\lambda t}$, where $\lambda \approx 0.906$ is the largest Lyapunov exponent of the system. The dashed line in the chart shows that rate on the logarithmic scale; the growth stops when the distance is as large as the attractor.
+
+The consequence is hard on forecasting. Measuring the start a thousand times more precisely does not make a forecast a thousand times longer; it adds a fixed amount of time, about $\ln 1000 / \lambda$.

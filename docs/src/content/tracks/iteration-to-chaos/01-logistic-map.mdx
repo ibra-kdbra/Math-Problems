@@ -1,0 +1,20 @@
+---
+title: The logistic map
+summary: One rule, x → r x (1 − x), repeated. For small r every orbit settles at a fixed point; a cobweb shows how.
+explorer: theories-visuals
+state: growth-rate-r=2.8
+minutes: 5
+try: Set Growth rate r to 2.8, then to 3.2, and compare the Cobweb chart with the Attractor and Fixed point readouts. What is different at 3.2?
+hint: Look at what the cobweb path does near the dot where the curve meets the diagonal.
+answer: At 2.8 the path spirals into the dot (the fixed point, 0.6429) and Attractor reads "a fixed point". At 3.2 the fixed point, 0.6875, is marked "unstable beyond r = 3"; the path circles it, closes into a loop, and Attractor reads "a 2-cycle".
+---
+
+Take a number $x$ between 0 and 1, say the fraction of a habitat that a population fills, and apply one rule over and over: $x_{n+1} = r\,x_n(1 - x_n)$. The number $r$ is a growth rate. The list $x_0, x_1, x_2, \dots$ is an orbit, and this whole track is about what orbits do as $r$ changes.
+
+A fixed point is a value the rule leaves unchanged. Solving $x = r\,x(1-x)$ gives the non-zero one:
+
+$$x^{*} = 1 - \frac{1}{r}, \qquad \text{slope of the rule at } x^{*} = 2 - r .$$
+
+The slope decides whether nearby orbits are pulled in or pushed away. It is gentler than $\pm 1$ exactly when $1 < r < 3$, so in that range $x^{*}$ attracts every orbit that starts between 0 and 1.
+
+The cobweb picture shows this. Draw the curve $y = r\,x(1-x)$ and the diagonal $y = x$. From $x_n$ go up to the curve, then across to the diagonal: you are now at $x_{n+1}$. Repeat, and the path winds into the point where curve and diagonal cross. The explorer draws this for the $r$ you choose, from the starting value $x_0 = 0.4$. Past $r = 3$ the story changes, and that is the next step.

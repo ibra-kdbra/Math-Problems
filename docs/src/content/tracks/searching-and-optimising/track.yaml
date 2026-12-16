@@ -1,0 +1,7 @@
+title: Searching and optimising
+summary: See what ordering, routing and searching cost, and how exact methods with guarantees give way to metaheuristics that trade certainty for reach.
+order: 3
+intro: |
+  Every problem in this track asks for a best answer: the right order, the shortest route, the lowest point of a landscape, the fairest trade-off. You begin by counting the cost of exact methods, from sorting to minimising a Boolean function, then move to landscapes too large to enumerate, where swarms of fireflies, flowers and bats search instead.
+
+  Each step opens a different explorer, already set up, with one challenge to try. No programming is needed.

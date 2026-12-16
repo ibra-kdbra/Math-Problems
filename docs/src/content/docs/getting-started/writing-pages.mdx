@@ -140,6 +140,12 @@ Interactivity is a React island with a static fallback. If the folder `src/islan
 
 An explorer is a folder with an `index.tsx` exporting a default component, a `meta` (`title`, `summary`, stage `aspect`) and optionally a `Fallback`. It uses the kit in `src/islands/kit`, with the mathematics in plain TypeScript modules. `src/islands/README.md` holds the rules (no `window` at module top level, colours from tokens, labelled controls with keyboard alternatives) and the test checklist; `/kit-gallery/` shows every kit component.
 
+## Guided tracks
+
+A guided track is a short course through several projects, at [/tracks/](/tracks/). Each one is a folder in `src/content/tracks/`: a `track.yaml` with its `title`, `summary`, `order` and an optional `intro`, and one `NN-<slug>.mdx` per step, in reading order. A step's front matter names the `explorer` it opens, its `summary`, `minutes` and the `try` challenge, with an optional `hint` and `answer`. The body is the explanation, a few short paragraphs.
+
+The step's `state` sets the explorer up, in the same form as a share link without `explore=`: set the explorer the way the step needs it, press its Share button, and copy everything after `explore=<id>&` into `state`. `tests/tracks.spec.ts` opens every step and fails if a setting was not taken by any control, so a renamed control shows up at once.
+
 ## Design tokens
 
 Colours, type, spacing, radii, shadows and motion are CSS custom properties in `docs/src/styles/tokens.css`, defined for both themes with `light-dark()`. Every text and background pair must reach WCAG AA (4.5:1) in light and dark, or the build fails.

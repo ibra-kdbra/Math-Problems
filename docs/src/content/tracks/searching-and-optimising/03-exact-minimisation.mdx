@@ -1,0 +1,19 @@
+---
+title: Exact minimisation
+summary: Minimise a Boolean function with Quine-McCluskey, an exact method that finds every minimum answer, and see where that guarantee is expensive.
+explorer: quine-mccluskey
+state: view=cover
+minutes: 6
+try: >-
+  In the prime implicant chart, find the three starred (essential) primes and the minterm columns with a ringed cross. Which minterms do the three starred primes leave uncovered, and which primes can cover them?
+hint: >-
+  Cross off every column that a starred row covers; the minterms left over need further primes from the unstarred rows.
+answer: >-
+  The starred primes AD, B'C' and BC leave minterms 2 and 3. Both A'B' and A'C cover them with two literals, so there are two minimum covers, as the Minimum covers readout says.
+---
+
+Some searches can be made exact. A Boolean function of $n$ variables is a table of $2^n$ rows, and to build a circuit for it you want the shortest sum of products. The Quine-McCluskey method merges terms that differ in one bit into larger cubes, round after round. A cube that can merge no further is a *prime implicant*. The task that remains is a covering problem: choose the fewest primes that together cover every minterm, the rows where the function is 1.
+
+A prime that is the only one covering some minterm is *essential* and must be chosen; in the chart it carries a star, and a ringed cross marks the minterm that forces it. The rest is settled by branch and bound, which explores choices and discards any that cannot beat the best so far. The result is a guarantee: the cover is a true minimum, and the explorer lists every minimum cover, not just one.
+
+The guarantee has a price. The number of prime implicants can grow exponentially with $n$, and minimum covering is hard in general, which is why this explorer stops at six variables. When a problem is too large to enumerate, or has no table at all, the track turns to searching. See [Quine-McCluskey](/unique-algorithms/quine-mccluskey/).

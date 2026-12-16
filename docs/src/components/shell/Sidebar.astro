@@ -28,6 +28,11 @@ const guidesOpen = nav.groups.every((g) => g.key === 'guides' || !inGroup(g));
         </a>
       </li>
       <li>
+        <a href="/tracks/" aria-current={isCurrent('/tracks/') ? 'page' : current.startsWith('/tracks/') ? 'true' : undefined}>
+          <Icon name="open-book" size={16} />{t('tracks.title')}
+        </a>
+      </li>
+      <li>
         <a href="/concepts/" aria-current={isCurrent('/concepts/') ? 'page' : undefined}>
           <Icon name="sigma" size={16} />{t('nav.concepts')}
         </a>

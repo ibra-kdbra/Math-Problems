@@ -1,0 +1,16 @@
+---
+title: Euler or RK4?
+summary: "A computer solves the Lorenz equations in small steps, and the method matters: Euler's path is wrong almost at once, RK4's lasts far longer."
+explorer: theories-visuals
+state: system=lorenz
+minutes: 6
+try: On the Project script preset (h = 0.01), read the notes under Euler error and RK4 error, which say when each distance from the reference passes 1; then choose Fine step (h = 0.001) and read them again. What changed for each method?
+hint: Both notes appear under Live values and do not depend on how far the animation has run.
+answer: At h = 0.01 Euler passes 1 at t = 0.22 and RK4 at t = 19.06. At h = 0.001 Euler passes 1 at t = 5.78, while RK4 stays below 1 for the whole run of 30 time units.
+---
+
+A computer cannot follow the Lorenz equations continuously. It moves in steps of size $h$. Forward Euler goes straight along the current direction: $\mathbf y_{k+1} = \mathbf y_k + h\,\mathbf f(\mathbf y_k)$. The fourth-order Runge-Kutta method, RK4, samples the direction four times per step and combines them. Euler's error shrinks in proportion to $h$; RK4's in proportion to $h^4$.
+
+Step 3 showed what happens to a small error here: it grows like $e^{\lambda t}$. So every numerical error, however small, is a kind of nearby trajectory. The explorer runs both methods from the same start, $(0, 1, 1.05)$, with the same step, and measures each against a reference: RK4 with a step ten times smaller. The dashed line in the chart is a distance of 1.
+
+Euler leaves the reference almost immediately, and a ten times smaller step gains it only a few time units. RK4 holds on far longer. Yet it is not a cure: even RK4 eventually goes its own way, because the errors it makes are magnified exponentially too. What a good method preserves is the shape of the attractor, not the path along it.

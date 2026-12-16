@@ -5,6 +5,8 @@
  * - `projects`: every `project.yaml` manifest in the repository, validated against the same rules as
  *   schemas/project.schema.json. A page is joined to its project through the manifest's `docs` field.
  * - `domains` and `concepts`: the vocabulary in knowledge/concepts.yaml.
+ * - `tracks` and `trackSteps`: guided tracks under src/content/tracks/<track>/: `track.yaml` and one
+ *   `NN-<slug>.mdx` per step, in reading order (see src/lib/tracks.ts).
  *
  * The build fails if a manifest or the vocabulary is malformed; dangling references (unknown concept,
  * domain, related project or docs page) are reported by `src/lib/knowledge.ts`.
@@ -103,4 +105,33 @@ const concepts = defineCollection({
   }),
 });
 
-export const collections = { docs, projects, domains, concepts };
+const tracks = defineCollection({
+  loader: glob({ pattern: '*/track.yaml', base: './src/content/tracks', generateId: ({ entry }) => entry.split('/')[0]! }),
+  schema: z.object({
+    title: z.string().min(1),
+    /** One sentence: what the reader will understand at the end. */
+    summary: z.string().min(1).max(240),
+    order: z.number(),
+    /** A few sentences (Markdown) for the track's overview page. */
+    intro: z.string().optional(),
+  }),
+});
+
+const trackSteps = defineCollection({
+  loader: glob({ pattern: '*/[0-9][0-9]-*.mdx', base: './src/content/tracks' }),
+  schema: z.object({
+    title: z.string().min(1),
+    summary: z.string().min(1).max(240),
+    /** The explorer the step opens: a folder in src/islands/explorers/. */
+    explorer: slug,
+    /** The explorer's settings for the step, in share-link form ("presets=periodic&rayleigh-number=100.5"). */
+    state: z.string().optional(),
+    minutes: z.number().int().min(1).max(30),
+    /** The challenge (inline Markdown and math), then an optional hint and answer. */
+    try: z.string().min(1),
+    hint: z.string().optional(),
+    answer: z.string().optional(),
+  }),
+});
+
+export const collections = { docs, projects, domains, concepts, tracks, trackSteps };

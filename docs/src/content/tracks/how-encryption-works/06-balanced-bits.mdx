@@ -1,0 +1,16 @@
+---
+title: Telling a cipher from random
+summary: Cryptanalysis looks for output bits that cancel for every key; the division property finds them without trying every input.
+explorer: solvatore
+state: view=check
+minutes: 8
+try: Press "Run the check" at 4 rounds, then move the Rounds slider to 5 and run it again. For how many of the 12 keys is the XOR zero in each case?
+hint: Read the column "XOR was 0 for", and the verdict beside it.
+answer: At 4 rounds every output bit gives 0 for all 12 keys; the four bits the model proves balanced (0, 4, 8, 12) are marked "confirmed". At 5 rounds the counts range from 2 to 9 of 12, so no bit is zero for every key and the distinguisher has gone.
+---
+
+A good cipher should be impossible to tell from a random permutation. An integral attack looks for a flaw: choose inputs where some bits are constant and the others take every value, encrypt them all and XOR one output bit. For a random permutation that XOR is 0 about half the time. If it is 0 for every key, the bit is balanced, and you have a distinguisher.
+
+The explorer uses a toy 16-bit cipher, not AES: the PRESENT S-box on four 4-bit cells, a swap of two cells, MixColumn and a key addition. With bit 1 constant there are $2^{15} = 32768$ inputs, few enough to run them all. For a 128-bit cipher that is impossible, so [Solvatore](/security-algorithms/solvatore/) follows a division trail through the rounds with simple rules for copy, XOR and the S-box, and asks a SAT solver whether any trail ends in a given output bit. No trail means the bit is balanced for every key.
+
+Here the model proves four balanced bits after 4 rounds, none after 5, and all 16 after 1 to 3 rounds. The Check view tests this by encrypting every input under 12 random keys. The model is cautious: it reports only what it can prove. No known attack of this kind reaches all ten rounds of AES-128.

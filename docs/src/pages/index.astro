@@ -19,9 +19,11 @@ import ProjectGallery from '../islands/home/ProjectGallery';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { galleryData } from '../lib/gallery';
 import { getKnowledge } from '../lib/knowledge';
+import { getTracks } from '../lib/tracks';
 
 const k = await getKnowledge();
 const gallery = await galleryData();
+const tracks = await getTracks();
 
 /** Three ways in: one project from each of the first three domains, with the equation that drives it. */
 const starts = [
@@ -172,6 +174,39 @@ const quickstart = [
             ))
           }
         </ul>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="tracks-title">
+      <div class="band__inner">
+        <header class="band__head">
+          <h2 id="tracks-title">Learn by doing</h2>
+          <p>Guided tracks walk through several projects in a few short steps. Each step opens an explorer already set up, explains one idea and ends with something to try.</p>
+        </header>
+        <ol class="home-tracks" role="list">
+          {
+            tracks.map((track) => (
+              <li>
+                <a class="home-track" data-hue={track.steps[0]?.project.hue} href={track.url}>
+                  <span class="home-track__meta">
+                    {t('tracks.steps', { n: track.steps.length })} · {t('tracks.minutes', { n: track.minutes })}
+                  </span>
+                  <h3 class="home-track__title">{track.title}</h3>
+                  <p class="home-track__summary">{track.summary}</p>
+                  <ol class="home-track__steps">
+                    {track.steps.map((step) => (
+                      <li>{step.data.title}</li>
+                    ))}
+                  </ol>
+                  <span class="home-track__action">
+                    {t('tracks.start')}
+                    <Icon name="arrow-right" />
+                  </span>
+                </a>
+              </li>
+            ))
+          }
+        </ol>
       </div>
     </section>
 
@@ -499,6 +534,76 @@ const quickstart = [
   }
 
   /* ---- Start with these: one large tile and two beside it, each in its domain's tint ---------- */
+  .home-tracks {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+    gap: var(--space-5);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .home-track {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    block-size: 100%;
+    padding: var(--space-5);
+    border: 1px solid var(--color-border);
+    border-block-start: 3px solid var(--d, var(--color-border-strong));
+    border-radius: var(--radius-lg);
+    background: var(--color-surface);
+    color: inherit;
+    text-decoration: none;
+    transition: border-color var(--duration-fast) var(--ease-out);
+  }
+
+  .home-track:hover {
+    border-color: var(--color-border-strong);
+    border-block-start-color: var(--d, var(--color-border-strong));
+  }
+
+  .home-track:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+
+  .home-track__meta {
+    color: var(--d-ink, var(--color-fg-muted));
+    font-size: var(--text-sm);
+    font-weight: 600;
+  }
+
+  .home-track__title {
+    margin: 0;
+    color: var(--color-heading);
+    font-family: var(--font-serif);
+    font-size: var(--text-2xl);
+  }
+
+  .home-track__summary {
+    margin: 0;
+    color: var(--color-fg-muted);
+  }
+
+  .home-track__steps {
+    display: grid;
+    gap: var(--space-1);
+    margin: var(--space-2) 0 var(--space-3);
+    padding-inline-start: var(--space-5);
+    color: var(--color-fg);
+    font-size: var(--text-sm);
+  }
+
+  .home-track__action {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin-block-start: auto;
+    color: var(--d-ink, var(--color-accent));
+    font-weight: 600;
+  }
+
   .starts {
     display: grid;
     gap: var(--space-5);

@@ -1,0 +1,19 @@
+---
+title: Sorting and its cost
+summary: Count the comparisons and swaps of ten sorting algorithms, and see why doubling the input quadruples some costs but barely doubles others.
+explorer: sorting-visualization
+state: view=counters
+minutes: 6
+try: >-
+  Press Finish all and note the Comparisons of Bubble Sort and Quick Sort. Then type 128 into the Columns field (and press Enter), press Finish all again, and work out by what factor each count grew.
+hint: >-
+  The Bubble Sort here makes n(n-1) comparisons on every row, so you can check its row against the formula before you compare the two sorts.
+answer: >-
+  Bubble Sort goes from 4032 to 16256 comparisons, a factor of 4.03, as n(n-1) predicts. Quick Sort goes from 319 to 775, a factor of 2.4, close to the 2.33 that n log₂ n gives.
+---
+
+Putting things in order looks like the simplest problem in computing, and it is still the first place where cost shows. Here ten sorting algorithms race on the same row of columns. The Counters view tallies what each one does: a *comparison* asks which of two columns is taller, a *swap* exchanges two columns, and an *access* is one read or write of a column (the explorer counts two per comparison and four per swap).
+
+The Bubble Sort here makes $n(n-1)$ comparisons, however tidy the row already is (a version that stops early, or skips the sorted tail, makes fewer, but still of the order of $n^2$). Insertion Sort and the other neighbour-swapping sorts make exactly one swap for each *inversion*, a pair of columns in the wrong order; a random row of $n$ columns has about $n(n-1)/4$ of them, and the Inversions readout shows the actual count. Quick Sort and Heap Sort take a different route and, on a random row, need comparisons of the order of $n\log_2 n$.
+
+That gap is the point of this step. Doubling $n$ multiplies $n^2$ by four but $n\log_2 n$ by little more than two, and no sort that works only by comparing pairs of columns can beat about $n\log_2 n$ comparisons in the worst case. The [Sorting Algorithms Visualization](/sorting-algorithms/sorting-visualization/) page has the full table for all ten.

@@ -1,0 +1,20 @@
+---
+title: Chaos in the plane
+summary: A pair of quadratic equations in the plane repeats the period doubling of step 2 and then settles into a strange attractor.
+explorer: chaos-equations
+state: equation-presets=dpddd&hide-the-first-100-iterates=1&trails=none&time=-0.9
+minutes: 8
+try: Press Pause in the transport bar, open Sweep, and type -0.2, then -0.48, then -0.55, then -0.9 in the number box of Time. How many separate spots of colour do you count at each value?
+hint: At -0.9 count clouds, not spots. If t moves on by itself, you have not paused yet.
+answer: Two, four and eight spots, then a cloud of points. It is the doubling of step 2 again, running as t decreases, because this x-equation is the logistic map with r = 3 − t.
+---
+
+Move from a line to a plane. Each new coordinate is a sum of terms chosen from $x^2, y^2, t^2, xy, xt, yt, x, y, t$, every coefficient being $-1$, $0$ or $1$. That gives $3^{18}$ maps, each with a six-letter code. For each value of the parameter $t$, the explorer starts at $(t, t)$, iterates 800 times, and draws every iterate as a dot, coloured by its number.
+
+The preset DPDDD_ is $x' = -x^2 + xt - x$ and $y' = -x^2 - xy - x - y - t$. The first equation does not involve $y$, and it is the logistic map in disguise:
+
+$$x' = x\,(t - 1 - x) \quad\text{behaves like the logistic map with } r = 3 - t .$$
+
+So $t = 0$ is $r = 3$, the first doubling, and chaos begins near $t = 3 - 3.5699 = -0.5699$. The second equation is driven by $x$.
+
+Where $x$ is chaotic, the orbit is bounded, never repeats, and has one positive and one negative Lyapunov exponent: nearby points are stretched in one direction and squeezed in the other. A set that attracts like this is called a strange attractor. Stretching, squeezing and folding together build the cloud you see.

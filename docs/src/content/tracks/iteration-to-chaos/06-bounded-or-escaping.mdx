@@ -1,0 +1,16 @@
+---
+title: Bounded or escaping?
+summary: The Mandelbrot set marks where orbits of z² + c stay bounded. Its boundary is intricate, and its real axis retells the logistic map.
+explorer: mandelbrot-explorer
+state: places=whole
+minutes: 7
+try: Click a point inside the large heart shape and one just outside it, and compare the Clicked point notes; then double-click on the boundary a few times to zoom in. Does the edge ever turn smooth?
+hint: Double-click zooms in; Shift with double-click zooms out.
+answer: Inside, the note says the point did not escape within 200 steps and is in the set; outside, it says "Escapes at n = …", usually with larger n the closer you click to the edge. However far you zoom, the edge keeps showing new detail.
+---
+
+Steps 1 and 2 asked where an orbit settles. Now ask only: does it stay bounded or run away? Take the rule $z \mapsto z^2 + c$ with a complex number $c$, and start at $z_0 = 0$. For some $c$ the orbit stays bounded; for others it escapes to infinity, and once $\lvert z_n\rvert$ passes 2 there is no return. The Mandelbrot set is the set of all $c$ whose orbit stays bounded. The explorer colours each point by the first $n$ with $\lvert z_n\rvert > 2$, and draws the points that never escape in black.
+
+The real axis ties this back to step 2. The substitution $c = \tfrac r2\left(1 - \tfrac r2\right)$ turns the logistic map into $z \mapsto z^2 + c$. So $r = 3$ is $c = -\tfrac34$, where the round disc meets the heart shape; $r = 1 + \sqrt 6$ is $c = -\tfrac54$; the end of the doublings, $r_\infty$, is $c \approx -1.4012$; and $r = 4$ is $c = -2$, the tip of the set. The period-3 window is the small copy of the whole set between about $-1.75$ and $-1.77$ (preset Period-3 island).
+
+Away from the axis the boundary between bounded and escaping orbits is a fractal: it has detail at every scale.

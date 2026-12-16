@@ -1,0 +1,20 @@
+---
+title: Period doubling to chaos
+summary: The attractor splits into 2, 4, 8 cycles at ever closer values of r, until chaos begins near r = 3.5699.
+explorer: theories-visuals
+state: diagram-windows=doubling
+minutes: 8
+try: Slide Growth rate r up from 2.9 and note where the Attractor readout first shows a 2-cycle, a 4-cycle and an 8-cycle, then divide the first gap between these values of r by the second. What do you get?
+hint: The first change is at r = 3, and the gaps shrink quickly.
+answer: The changes come near 3.00, 3.45 and 3.54, so the ratio is about 0.45 / 0.095, close to 4.7, already near Feigenbaum's constant 4.669. A little past 3.57 the Lyapunov exponent turns positive; at r = 3.58 it is about 0.11.
+---
+
+At $r = 3$ the fixed point of step 1 stops attracting, and the orbit instead alternates between two values: a 2-cycle. At $r = 1 + \sqrt 6 \approx 3.4495$ each of those two values splits, giving a 4-cycle. Then come 8, 16, 32, and so on, each doubling arriving sooner than the one before.
+
+The bifurcation diagram shows this at a glance. Each column is one value of $r$. The map is run for a while so that the start is forgotten, and the values it then visits are plotted: one dot for a fixed point, two for a 2-cycle, four for a 4-cycle. The dashed lines mark the first doublings $r_1 = 3$, $r_2$, $r_3$, $r_4$, and the limit $r_\infty \approx 3.5699$.
+
+The gaps between doublings shrink by a fixed factor, Feigenbaum's constant, the same for a whole family of maps with one smooth hump:
+
+$$\delta = \lim_{k \to \infty} \frac{r_k - r_{k-1}}{r_{k+1} - r_k} = 4.6692\ldots$$
+
+Beyond $r_\infty$ orbits no longer repeat. The Lyapunov exponent $\lambda$, the average of $\ln\lvert r(1 - 2x_n)\rvert$ along the orbit, tells the two regimes apart: negative means nearby orbits converge, positive means they separate exponentially. That is chaos.

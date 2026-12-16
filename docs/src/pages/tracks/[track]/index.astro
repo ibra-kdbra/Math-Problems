@@ -1,0 +1,176 @@
+---
+/** /tracks/<track>/: a guided track's overview and its steps (src/lib/tracks.ts). */
+import Icon from '../../../components/Icon.astro';
+import { editUrl } from '../../../config';
+import { t } from '../../../i18n/ui';
+import { markdown } from '../../../lib/markdown';
+import { getTracks, type Track } from '../../../lib/tracks';
+import DocsLayout from '../../../layouts/DocsLayout.astro';
+
+export async function getStaticPaths() {
+  const tracks = await getTracks();
+  return tracks.map((track) => ({ params: { track: track.id }, props: { track } }));
+}
+
+interface Props {
+  track: Track;
+}
+
+const { track } = Astro.props;
+const intro = track.intro ? await markdown(track.intro) : '';
+const steps = track.steps.map((s) => ({ key: s.id, url: s.url }));
+---
+
+<DocsLayout
+  title={track.title}
+  description={track.summary}
+  crumbs={[{ label: t('tracks.title'), href: '/tracks/' }, { label: track.title }]}
+  editUrl={editUrl(`docs/src/content/tracks/${track.id}/track.yaml`)}
+  pageType="Track"
+  hue={track.steps[0]?.project.hue}
+>
+  {intro && <Fragment set:html={intro} />}
+  <div class="track-start not-prose">
+    <a class="button button--primary" href={track.steps[0]!.url} data-track-continue={track.id} data-steps={JSON.stringify(steps)} data-label-continue={t('tracks.continue')} data-label-review={t('tracks.review')}>
+      <span data-label>{t('tracks.start')}</span>
+      <Icon name="arrow-right" />
+    </a>
+    <p class="track-start__meta">
+      <span>{t('tracks.steps', { n: track.steps.length })}</span>
+      <span>{t('tracks.minutes', { n: track.minutes })}</span>
+      <span class="track-start__progress" data-track-progress={track.id} data-total={track.steps.length} data-template={t('tracks.progress', { done: '{done}', total: '{total}' })} hidden />
+    </p>
+  </div>
+  <ol class="track-steps not-prose" aria-label={t('tracks.stepsLabel', { title: track.title })}>
+    {
+      track.steps.map((step) => (
+        <li class="track-step" data-step-key={step.id} data-hue={step.project.hue}>
+          <a class="track-step__link" href={step.url}>
+            <span class="track-step__n" aria-hidden="true">
+              <span class="track-step__number">{step.n}</span>
+              <Icon name="check" class="track-step__check" />
+            </span>
+            <span class="track-step__text">
+              <span class="track-step__title">{step.data.title}</span>
+              <span class="track-step__summary">{step.data.summary}</span>
+              <span class="track-step__meta">
+                {step.project.name} · {t('tracks.minutes', { n: step.data.minutes })}
+                <span class="track-step__done" data-done-label hidden>
+                  · {t('tracks.done')}
+                </span>
+              </span>
+            </span>
+          </a>
+        </li>
+      ))
+    }
+  </ol>
+</DocsLayout>
+
+<script>
+  import '../../../scripts/tracks';
+</script>
+
+<style>
+  .track-start {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3) var(--space-5);
+    margin-block: var(--space-6) var(--space-8);
+  }
+
+  .track-start__meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-4);
+    margin: 0;
+    color: var(--color-fg-muted);
+    font-size: var(--text-sm);
+  }
+
+  .track-start__progress {
+    color: var(--color-accent);
+    font-weight: 600;
+  }
+
+  .track-steps {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .track-step__link {
+    display: grid;
+    grid-template-columns: 2.25rem minmax(0, 1fr);
+    gap: var(--space-4);
+    align-items: start;
+    padding: var(--space-3) var(--space-4);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    color: inherit;
+    text-decoration: none;
+    transition: border-color var(--duration-fast) var(--ease-out);
+  }
+
+  .track-step__link:hover {
+    border-color: var(--color-border-strong);
+  }
+
+  .track-step__link:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+
+  .track-step__n {
+    display: grid;
+    place-items: center;
+    inline-size: 2.25rem;
+    block-size: 2.25rem;
+    border: 1px solid var(--d-line, var(--color-border-strong));
+    border-radius: var(--radius-full);
+    color: var(--d-ink, var(--color-fg));
+    font-family: var(--font-mono);
+    font-weight: 600;
+  }
+
+  .track-step__n :global(.track-step__check) {
+    display: none;
+  }
+
+  .track-step[data-done] .track-step__n {
+    border-color: transparent;
+    background: var(--d, var(--color-accent));
+    color: var(--color-bg);
+  }
+
+  .track-step[data-done] .track-step__number {
+    display: none;
+  }
+
+  .track-step[data-done] .track-step__n :global(.track-step__check) {
+    display: block;
+  }
+
+  .track-step__text {
+    display: grid;
+    gap: var(--space-0-5);
+  }
+
+  .track-step__title {
+    color: var(--color-heading);
+    font-weight: 600;
+  }
+
+  .track-step__summary {
+    color: var(--color-fg);
+  }
+
+  .track-step__meta {
+    color: var(--color-fg-muted);
+    font-size: var(--text-sm);
+  }
+</style>

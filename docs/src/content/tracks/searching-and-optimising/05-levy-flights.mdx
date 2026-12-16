@@ -1,0 +1,21 @@
+---
+title: Lévy flights
+summary: Mix global jumps towards the best flower with local moves, and see how a heavy-tailed step distribution changes what a global move can reach.
+explorer: flower-pollination
+state: switch-probability=1
+minutes: 6
+try: >-
+  With Switch probability set to 1, every move is a global Lévy flight. Run to generation 100 at 16× and note the Error. Then set Levy index to 0.5, press Restart, run to generation 100 again, and compare the Error and the Levy scale readout.
+hint: >-
+  The Levy scale readout changes when you move the Levy index slider, before you run anything.
+answer: >-
+  The Levy scale goes from 0.6966 to 1.4793. At 1.5 the error is usually still near 1 after 100 generations; at 0.5 it is usually far smaller. Over 100 starts we tried, 79 got below 0.01 at 0.5 against 7 at 1.5.
+---
+
+The flower pollination algorithm builds its search from two kinds of move. With probability $p$ a flower makes a *global* move towards the best flower found so far; otherwise it makes a *local* move along the difference between two other flowers. A candidate replaces its flower only if it is not worse. The global move is scaled by a random number $L$ from a Lévy distribution:
+
+$$x_i' = x_i + \gamma\,L(\lambda)\,(g^\ast - x_i)$$
+
+A Lévy flight is a walk of mostly short steps with now and then a very long one. The chance of a step longer than $x$ falls off only like $x^{-\lambda}$, so a smaller Levy index $\lambda$ means a heavier tail: many more long jumps, and far longer ones. The explorer draws them with Mantegna's method, whose scale is the Levy scale readout.
+
+Long jumps are the global half of the bargain: they can carry a flower far past the best one, well out of the valley it sits in. Which mix of local and global moves works best depends on the landscape and on $\lambda$, and the answer comes from running the search, not from a proof. The key under the stage tells the two kinds of move apart on the stage. See [Flower Pollination](/unique-algorithms/flower-pollination/).

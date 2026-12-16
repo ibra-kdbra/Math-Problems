@@ -1,0 +1,14 @@
+---
+title: RSA and why padding matters
+summary: Two primes give a public and a private exponent, and plain RSA encrypts with them but is not secure without padding.
+explorer: cryptographic-clang
+state: algorithm=textbook&view=pitfalls
+minutes: 8
+try: In the Pitfalls table, read the Malleable row. What does multiplying $E(m)$ by $E(2)$ give, and what does that let an attacker do?
+hint: To see the third weakness, set the public exponent $e$ to 7 and the message to 3; the Small messages row then changes.
+answer: The product $2790 \cdot 1752 \bmod 3233 = 3017$ is exactly $E(2m)$, the encryption of 130. An attacker can turn a ciphertext into the ciphertext of a related message without the key and without learning $m$. With $e = 7$ and $m = 3$ the row says $m^e = 2187 < n$, so anyone can recover $m$ by taking the ordinary 7th root of $c$.
+---
+
+Choose two primes, here $p = 61$ and $q = 53$, and publish $n = pq = 3233$ with an exponent $e = 17$. The private exponent $d$ is the inverse of $e$ modulo $\lambda(n) = \operatorname{lcm}(p-1, q-1) = 780$, found by step 1: $d = 413$, since $17 \cdot 413 = 9 \cdot 780 + 1$. The explorer also shows $\varphi(n) = 3120$. To encrypt $m = 65$ compute $c = m^e \bmod n = 2790$, with step 2; to decrypt compute $c^d \bmod n$, which returns 65. Anyone who can factor $n$ can recompute $d$, which is why real moduli have 2048 bits or more.
+
+Textbook RSA, exactly as shown here, is not secure and must never protect real data. It is deterministic, so equal messages give equal ciphertexts. It is malleable, so ciphertexts can be combined into valid ones. And a short message can be broken without any key. Real systems add random padding first: OAEP for encryption, PKCS#1 v1.5 or PSS for signatures. The Algorithm switch of this explorer has both OAEP and Signature modes. Because RSA is slow, it usually only carries a symmetric key, which leads to the next step.

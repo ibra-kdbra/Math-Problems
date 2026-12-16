@@ -54,6 +54,10 @@ const path = Astro.url.pathname;
         <Icon name="graph" size={18} />
         <span class="header-link__text">{t('header.graph')}</span>
       </a>
+      <a class="header-link" href="/tracks/" aria-current={path.startsWith('/tracks') ? 'page' : undefined}>
+        <Icon name="open-book" size={18} />
+        <span class="header-link__text">{t('header.tracks')}</span>
+      </a>
       <a class="header-link header-link--wide" href="/concepts/" aria-current={path.startsWith('/concepts') ? 'page' : undefined}>
         <Icon name="sigma" size={18} />
         <span class="header-link__text">{t('header.concepts')}</span>
