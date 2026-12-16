@@ -5,6 +5,7 @@ import { LongReadout, StagePane, ViewSwitch } from '../_shared/StageView';
 import { makeKey, modPow, modPowSteps, privateCrt, randomPrime, type RsaKey } from './rsa';
 import { brief, type ModeFrame } from './mode';
 import styles from './crypto.module.css';
+import { TEXTBOOK_EXAMPLES as EXAMPLES } from './examples';
 
 export const TEXTBOOK_META: ExplorerMeta = {
   title: 'Cryptography explorer',
@@ -82,11 +83,6 @@ function Ring({ n, m, c }: { n: bigint; m: bigint; c: bigint }) {
   );
 }
 
-const EXAMPLES = [
-  { id: 'readme', label: 'p = 61, q = 53', hint: 'The README example.', p: '61', q: '53', e: '17', m: '65' },
-  { id: 'large', label: 'Larger primes', hint: 'e = 65537, as in practice.', p: '104729', q: '1299709', e: '65537', m: '123456789' },
-  { id: 'small', label: 'Small message', hint: 'm^e is below n: no key needed to break it.', p: '10007', q: '10009', e: '3', m: '40' },
-];
 
 type View = 'ring' | 'steps' | 'pitfalls';
 const VIEWS = [
