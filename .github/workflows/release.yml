@@ -170,7 +170,13 @@ jobs:
             ${{ steps.msys2.outputs.packages }}
 
       - name: Build
-        run: python scripts/release.py build "$ID" "$PLATFORM"
+        # One retry after a minute: package registries sometimes refuse a burst of downloads.
+        run: |
+          python scripts/release.py build "$ID" "$PLATFORM" || {
+            echo "::warning::The build failed; trying once more in a minute."
+            sleep 60
+            python scripts/release.py build "$ID" "$PLATFORM"
+          }
       - name: Package
         id: package
         run: |
