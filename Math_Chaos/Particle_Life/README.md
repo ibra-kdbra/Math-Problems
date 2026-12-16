@@ -494,6 +494,6 @@ shaders, and on machines without a GPU (virtual displays use a software rasteris
   `App` (window, frame loop, input).
 * `packaging/`: start scripts of the platform distributions; `src/main/resources`: shaders, palettes, scenes.
 
-## Licence
+## License
 
 MIT, like the rest of this repository.

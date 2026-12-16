@@ -54,7 +54,7 @@ cmake -S . -B build -DEQUAPLOT_BUILD_APP=OFF
 cmake --build build -j
 ```
 
-| Dependency | Version | Licence | Source |
+| Dependency | Version | License | Source |
 |---|---|---|---|
 | Dear ImGui | v1.93.0 | MIT | FetchContent, tag `v1.93.0` |
 | ImPlot | v1.1 | MIT | FetchContent, tag `v1.1` |

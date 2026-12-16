@@ -2,9 +2,10 @@
   <h1>🌌 Math-Problems: A Journey into Complexity</h1>
   <p><b>Computational Explorations in Chaos, Evolution, and Algorithmic Topology</b></p>
 
-  [![Research Framework](https://img.shields.io/badge/Research-Computational%20Mathematics-blue.svg)](https://github.com/ibra-kdbra/Math-Problems)
-  [![Licence: MIT](https://img.shields.io/badge/Licence-MIT-yellow.svg)](LICENSE)
-  [![Environment](https://img.shields.io/badge/Environment-Multilingual-green.svg)](#technologies)
+  [![Projects](https://github.com/ibra-kdbra/Math-Problems/actions/workflows/projects.yml/badge.svg?branch=main)](https://github.com/ibra-kdbra/Math-Problems/actions/workflows/projects.yml)
+  [![Docs](https://github.com/ibra-kdbra/Math-Problems/actions/workflows/docs.yml/badge.svg?branch=main)](https://docs-math.vercel.app)
+  [![Download](https://img.shields.io/github/v/release/ibra-kdbra/Math-Problems?label=download&color=blue)](https://github.com/ibra-kdbra/Math-Problems/releases/latest)
+  [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
   <br />
 
@@ -180,9 +181,9 @@ This multi-disciplinary laboratory leverages a multilingual stack:
 
 ## ⚖️ Licensing
 
-Every project in this repository is original work released under the [MIT licence](LICENSE). No
+Every project in this repository is original work released under the [MIT license](LICENSE). No
 third-party source code, fonts or media are stored here; libraries that some projects download at build
-time keep their own licences. [`THIRD_PARTY.md`](THIRD_PARTY.md), generated from the project manifests,
+time keep their own licenses. [`THIRD_PARTY.md`](THIRD_PARTY.md), generated from the project manifests,
 records this and would list any exception.
 
 ---

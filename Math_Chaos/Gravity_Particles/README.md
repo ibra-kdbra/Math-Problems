@@ -80,5 +80,5 @@ timeout 10 xvfb-run -a ./build/raylib-particle-toy
 
 ## Credits
 
-Built on [raylib](https://www.raylib.com) by Ramon Santamaria (zlib licence), which is downloaded
+Built on [raylib](https://www.raylib.com) by Ramon Santamaria (zlib license), which is downloaded
 at build time and not stored in this repository.

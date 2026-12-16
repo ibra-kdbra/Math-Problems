@@ -206,6 +206,6 @@ The tests also run cleanly under AddressSanitizer and UndefinedBehaviorSanitizer
   ffmpeg (`tools/record_previews.sh build/SortingVisualization [docs image directory]`).
 * [`SortingVisualization.pro`](SortingVisualization.pro): the qmake project.
 
-## Licence
+## License
 
 MIT, like the rest of this repository.

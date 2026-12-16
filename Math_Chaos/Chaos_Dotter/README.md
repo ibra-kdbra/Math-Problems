@@ -89,4 +89,4 @@ Playwright the browser test is reported as skipped.
 
 ## Credits
 
-Part of the Math-Problems repository by ibra-kdbra. MIT licence (see the repository `LICENSE`).
+Part of the Math-Problems repository by ibra-kdbra. MIT license (see the repository `LICENSE`).

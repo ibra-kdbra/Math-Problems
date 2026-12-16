@@ -272,6 +272,6 @@ UndefinedBehaviorSanitizer (`-DCHAOS_SANITIZE=ON`).
 * [`src/viewer.cpp`](src/viewer.cpp): the window, drawing, trails and keys.
 * [`src/font_lookup.cpp`](src/font_lookup.cpp): finds a system font.
 
-## Licence
+## License
 
 MIT, like the rest of this repository.

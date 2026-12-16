@@ -128,6 +128,6 @@ times of the KEMs against RSA. Both are generated from the CSV files:
 python3 summarize_results.py    # needs matplotlib for the chart
 ```
 
-## Licence
+## License
 
 MIT, see [`LICENSE`](LICENSE).

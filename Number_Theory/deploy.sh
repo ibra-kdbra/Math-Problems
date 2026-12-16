@@ -151,7 +151,7 @@ EOF
             echo "        qml6-module-qtquick-window qml6-module-qtquick-dialogs qml6-module-qt-labs-folderlistmodel"
         fi
         echo
-        echo "Licence: MIT (see the Math-Problems repository)."
+        echo "License: MIT (see the Math-Problems repository)."
     } > "${staging}/README.md"
 
     tar -czf "${DIST_DIR}/${PACKAGE}.tar.gz" -C "${DIST_DIR}" "${PACKAGE}"

@@ -133,6 +133,6 @@ with the problem statement, its input format and the method:
 | [fantastic_sets.cpp](algorithms/problems/fantastic_sets.cpp) | source not recorded: counts divisibility chains | DP over multiples |
 | [ibra_nuclear_reactor.cpp](algorithms/problems/ibra_nuclear_reactor.cpp) | source not recorded: product of 1..n without multiples of a prime m, mod m | Wilson's theorem |
 
-## Licence
+## License
 
 MIT, like the rest of the repository.
