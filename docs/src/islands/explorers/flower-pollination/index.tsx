@@ -19,7 +19,7 @@ const PRESETS: readonly { id: string; label: string; hint: string; params: Flowe
   { id: 'default', label: 'Default', hint: 'The settings of the project: p = 0.8, λ = 1.5.', params: DEFAULT_PARAMS },
   { id: 'global', label: 'Global', hint: 'Almost always a Levy flight towards the best flower.', params: { p: 0.95, gamma: 0.1, lambda: 1.5 } },
   { id: 'local', label: 'Local', hint: 'Mostly local pollination between random flowers.', params: { p: 0.1, gamma: 0.1, lambda: 1.5 } },
-  { id: 'heavy', label: 'Heavy tail', hint: 'λ = 0.5: rarer but much longer jumps.', params: { p: 0.8, gamma: 0.1, lambda: 0.5 } },
+  { id: 'heavy', label: 'Heavy tail', hint: 'λ = 0.5: a heavier tail, many more long jumps.', params: { p: 0.8, gamma: 0.1, lambda: 0.5 } },
 ];
 
 export default function FlowerExplorer(_props: ExplorerProps) {
@@ -78,7 +78,7 @@ export default function FlowerExplorer(_props: ExplorerProps) {
           <Slider label="Flowers" tex="n" value={n} onChange={(v) => setN(Math.round(v))} min={5} max={100} step={1} decimals={0} />
           <Slider label="Switch probability" tex="p" value={params.p} onChange={set('p')} min={0} max={1} step={0.01} hint="Chance of global pollination." />
           <Slider label="Global step" tex="\gamma" value={params.gamma} onChange={set('gamma')} min={0.001} max={1} step={0.001} log decimals={3} />
-          <Slider label="Levy index" tex="\lambda" value={params.lambda} onChange={set('lambda')} min={0.3} max={2} step={0.01} hint="Smaller: rarer, longer jumps." />
+          <Slider label="Levy index" tex="\lambda" value={params.lambda} onChange={set('lambda')} min={0.3} max={2} step={0.01} hint="Smaller: a heavier tail, more long jumps." />
         </>
       }
       extraValues={<Readout label="Levy scale" tex="\sigma_u" value={mantegnaSigma(params.lambda).toFixed(4)} note="0.6966 for λ = 1.5" />}
