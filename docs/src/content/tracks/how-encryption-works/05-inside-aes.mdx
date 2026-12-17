@@ -1,0 +1,16 @@
+---
+title: Inside AES
+summary: A block cipher repeats a round of substitution, shifting, mixing and key addition until one flipped input bit changes about half the output.
+explorer: cryptographic-clang
+state: view=spread
+minutes: 7
+try: Open the Avalanche section and drag "Bit to flip" to several values. At the end of round 3, about how many of the 128 bits differ, and does it depend on which bit you flipped?
+hint: The line shows how many of the 128 bits differ; the dashed line marks 64, one half.
+answer: With this key and block it is between 51 and 76 bits for every one of the 128 input bits, close to half whichever bit you flip. At the end of round 1 it is still only 5 to 22 bits.
+---
+
+A symmetric cipher uses one key to lock and unlock, and it is fast. AES encrypts a block of 128 bits, laid out as a 4 by 4 grid of bytes, by repeating a round: 10 rounds for a 128-bit key, and 12 or 14 for 192 and 256 bits.
+
+A round has four steps. SubBytes replaces each byte through the S-box, the only non-linear step, which hides the relation between key and ciphertext. ShiftRows moves row $r$ left by $r$ places, and MixColumns multiplies each column by a fixed matrix over $\mathrm{GF}(2^8)$; together they spread every byte across the block. AddRoundKey XORs the block with a round key derived from the secret key. One AddRoundKey comes before round 1, and the last round leaves out MixColumns.
+
+A good cipher shows the avalanche effect: flip one input bit and about half of the output bits change. The explorer encrypts the FIPS-197 test block twice, once with one bit flipped, and plots how many bits differ after every step. AES alone hides the content but does not detect tampering; a message authentication code such as CMAC or HMAC, both in the [Cryptography in C](/security-algorithms/cryptographic-clang/) project, adds that.

@@ -1,0 +1,19 @@
+---
+title: Many objectives at once
+summary: Keep a whole trade-off between two objectives in a shared archive, and see what a coarser archive costs in hypervolume.
+explorer: bat-searching
+state: test-problem=zdt2
+minutes: 7
+try: >-
+  Speed up to 16× and run to iteration 200, then note the Archive size and the Hypervolume. Open the Archive section, set Capacity to 10, press Restart and run again. What changes in the picture and in the readouts?
+hint: >-
+  Watch the archive dots against the dashed true front, and compare the IGD in the corner of the stage.
+answer: >-
+  The archive shrinks from 100 to 10 points, still spread from one end of the front to the other. The Hypervolume falls from about 0.99 to about 0.87, and the IGD rises from about 0.004 to about 0.05.
+---
+
+So far each problem had one answer to look for. Often there are two objectives that pull against each other, such as cost and weight, and no solution is best at both. A solution *dominates* another if it is no worse in both objectives and better in at least one. The solutions that nothing dominates form the *Pareto front*: the whole menu of best trade-offs.
+
+In ZDT2 the front is the curve $f_2=1-f_1^2$, which bends the wrong way for a weighted sum. Minimise $w_1f_1+w_2f_2$ for any weights and you land on one end of the curve and never reach the middle. The bat search avoids the weights. Swarms of bats move in decision space, and every non-dominated solution they find goes into a shared archive, which is trimmed by crowding distance when it exceeds its capacity.
+
+The Objective view shows the archive against the true front (dashed). Quality is measured by IGD, the mean distance from the true front to the archive, and by *hypervolume*, the area the archive dominates up to a reference point, relative to the true front. Each run costs about 20 000 evaluations, shown in the Evaluations readout, the same habit of counting cost that began this track. See [Bat Searching](/unique-algorithms/bat-searching/).

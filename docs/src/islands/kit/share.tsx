@@ -13,6 +13,10 @@
  *
  * Values from the address are untrusted: each control decodes and checks its own (numbers are clamped to the
  * slider's range, options and presets must exist) and anything it does not recognise is ignored.
+ *
+ * A page can also open an explorer already set up (a guided-track step): `initial` holds the same parameters,
+ * used when the address has none for this explorer. Once everything has been applied, the provider reports
+ * the keys nothing took (`onSettled`), so a misspelt setting shows up in tests instead of being lost.
  */
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
@@ -44,6 +48,8 @@ export interface ShareInfo {
   page: string;
   /** Absolute URL of the explorer's embed page. */
   embed: string;
+  /** Settings to open with when the address holds none for this explorer, in share-link form ("a=1&b=2"). */
+  initial?: string;
 }
 
 export interface ShareRegistry extends ShareInfo {
@@ -77,12 +83,15 @@ export function shareKey(label: string): string {
   return slug || 'value';
 }
 
-/** The values a page address holds for explorer `id` (empty unless `?explore=<id>`). */
-function fromAddress(id: string): Map<string, string> {
+/** The values to apply: the page address's for explorer `id` (`?explore=<id>&...`), else the `initial` ones. */
+function fromAddress(id: string, initial?: string): Map<string, string> {
   const out = new Map<string, string>();
   if (typeof window === 'undefined') return out;
-  const params = new URLSearchParams(window.location.search);
-  if (params.get(EXPLORE_PARAM) !== id) return out;
+  let params = new URLSearchParams(window.location.search);
+  if (params.get(EXPLORE_PARAM) !== id) {
+    if (!initial) return out;
+    params = new URLSearchParams(initial);
+  }
   for (const [key, value] of params) {
     if (key === EXPLORE_PARAM || key === 'theme' || value.length > MAX_VALUE) continue;
     out.set(key, value);
@@ -103,13 +112,15 @@ export function shareLink(share: ShareRegistry, where: 'page' | 'embed'): string
   return url.href;
 }
 
-export function ShareProvider({ info, children }: { info: ShareInfo; children: ReactNode }) {
+export function ShareProvider({ info, onSettled, children }: { info: ShareInfo; onSettled?: (unused: string[]) => void; children: ReactNode }) {
   const entries = useRef(new Map<string, Entry>());
   // The opening value of every key ever seen, so a control that unmounts and mounts again (it moved with a
   // mode change) still compares with where the explorer started.
   const initials = useRef(new Map<string, string | null>());
   const pending = useRef<Map<string, string> | null>(null);
-  if (pending.current === null) pending.current = fromAddress(info.id);
+  if (pending.current === null) pending.current = fromAddress(info.id, info.initial);
+  const settled = useRef(onSettled);
+  settled.current = onSettled;
   const [phase, setPhase] = useState(() => (pending.current!.size ? 0 : 3));
   const [tick, setTick] = useState(0);
 
@@ -138,13 +149,17 @@ export function ShareProvider({ info, children }: { info: ShareInfo; children: R
     }),
     // The info strings are fixed for an explorer's lifetime.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [info.id, info.page, info.embed, info.title],
+    [info.id, info.page, info.embed, info.title, info.initial],
   );
 
   // Runs after the controls' own effects, so every control that is on screen has registered.
   useEffect(() => {
     const queue = pending.current!;
-    if (!queue.size) return;
+    // Everything taken already (a preset alone, say): go straight to the last phase, which reports.
+    if (!queue.size) {
+      if (phase !== 3) setPhase(3);
+      return;
+    }
     const apply = (pick: (e: Entry) => boolean, consume: boolean) => {
       for (const entry of [...entries.current.values()]) {
         const text = queue.get(entry.key);
@@ -167,6 +182,13 @@ export function ShareProvider({ info, children }: { info: ShareInfo; children: R
       apply(() => true, true);
       if (phase === 2) setPhase(3);
     }
+  }, [phase, tick]);
+
+  // A moment after the last pass (controls that mount late take their values on mounting), report what is left.
+  useEffect(() => {
+    if (phase !== 3) return;
+    const timer = window.setTimeout(() => settled.current?.([...pending.current!.keys()]), 1200);
+    return () => window.clearTimeout(timer);
   }, [phase, tick]);
 
   return <ShareContext.Provider value={registry}>{children}</ShareContext.Provider>;

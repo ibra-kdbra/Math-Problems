@@ -13,12 +13,14 @@ interface Props {
   page?: string;
   /** Element id that shared links scroll to. */
   anchor?: string;
+  /** Settings to open with, in share-link form (a guided-track step); a shared link's settings win. */
+  state?: string;
 }
 
-const { id, page = Astro.url.pathname, anchor } = Astro.props;
+const { id, page = Astro.url.pathname, anchor, state } = Astro.props;
 const { meta, Fallback } = await loadExplorer(id);
 ---
 
-<ExplorerHost client:visible id={id} title={meta.title} summary={meta.summary} aspect={meta.aspect} page={page} anchor={anchor}>
+<ExplorerHost client:visible id={id} title={meta.title} summary={meta.summary} aspect={meta.aspect} page={page} anchor={anchor} initial={state}>
   {Fallback && <Fallback />}
 </ExplorerHost>

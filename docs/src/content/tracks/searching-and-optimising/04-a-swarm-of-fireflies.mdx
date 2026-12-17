@@ -1,0 +1,21 @@
+---
+title: A swarm of fireflies
+summary: Search a landscape of many valleys with a swarm, and see how the decay of its random step trades exploring against settling.
+explorer: firefly-algorithm
+state: presets=converge
+minutes: 7
+try: >-
+  Set the speed to 16× and let the Converge swarm run: watch the best value (solid line) and the population mean (dashed). Then choose Explore, press Restart, and run again to generation 500. Which setting is still improving after generation 100, and what does the dashed line tell you?
+hint: >-
+  Read the Error in the readouts at generation 100 and again at 500 for each setting.
+answer: >-
+  Converge usually freezes within about 50 generations at an error of roughly 1 or more, its dashed line merging with the solid one because the whole swarm sits in one valley. Explore keeps improving to about 0.01, and its mean stays high because the swarm is still spread out.
+---
+
+Now the landscape has no table to enumerate: the Rastrigin function of two real variables has a regular grid of about 11 by 11 local minima and a single global minimum, 0, at the origin. You cannot see all of it, so you send a swarm. Each firefly moves towards every brighter one (a lower value), with an attractiveness that fades with distance, and adds a random step:
+
+$$\alpha_t=\alpha_0\,\theta^{t}$$
+
+The step size $\alpha_t$ shrinks by the factor $\theta$ each generation, and that one dial sets the balance between *exploring*, with large steps that reach new valleys, and *exploiting*, with small steps that refine the valley already found.
+
+Converge starts with a small step ($\alpha_0=0.2$) and a fast decay ($\theta=0.9$), so after 50 generations the random step is about a thousandth of the box width. Explore starts large ($\alpha_0=0.9$) and decays slowly ($\theta=0.995$). Neither has a guarantee. The Error readout, the best value minus the known minimum, shows how far a run ended from the true minimum, which we can only know here because the test function is chosen with a known one. See [Firefly Algorithm](/unique-algorithms/firefly-algorithm/).

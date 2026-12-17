@@ -30,5 +30,5 @@ body:
     attributes:
       label: Origin
       options:
-        - label: This is original work, or third-party code whose licence and author are stated in the proposal.
+        - label: This is original work, or third-party code whose license and author are stated in the proposal.
           required: true

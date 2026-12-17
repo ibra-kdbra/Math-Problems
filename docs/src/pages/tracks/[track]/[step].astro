@@ -1,0 +1,270 @@
+---
+/**
+ * /tracks/<track>/<step>/: one step of a guided track. The explorer opens already set up for the step (its
+ * `state`, the same parameters a share link carries; a shared link's own settings win), the explanation
+ * follows, then the challenge, an optional hint and answer, and the way on.
+ */
+import { render } from 'astro:content';
+import Icon from '../../../components/Icon.astro';
+import { editUrl } from '../../../config';
+import { t } from '../../../i18n/ui';
+import Explorer from '../../../islands/Explorer.astro';
+import { markdown } from '../../../lib/markdown';
+import { getTracks, type Track, type TrackStep } from '../../../lib/tracks';
+import DocsLayout from '../../../layouts/DocsLayout.astro';
+
+export async function getStaticPaths() {
+  const tracks = await getTracks();
+  return tracks.flatMap((track) => track.steps.map((step) => ({ params: { track: track.id, step: step.slug }, props: { track, step } })));
+}
+
+interface Props {
+  track: Track;
+  step: TrackStep;
+}
+
+const { track, step } = Astro.props;
+const { Content } = await render(step.entry);
+const challenge = await markdown(step.data.try, { inline: true });
+const hint = step.data.hint ? await markdown(step.data.hint, { inline: true }) : '';
+const answer = step.data.answer ? await markdown(step.data.answer, { inline: true }) : '';
+const prev = track.steps[step.n - 2];
+const next = track.steps[step.n];
+const total = track.steps.length;
+---
+
+<DocsLayout
+  title={step.data.title}
+  description={step.data.summary}
+  crumbs={[{ label: t('tracks.title'), href: '/tracks/' }, { label: track.title, href: track.url }, { label: t('tracks.stepOf', { n: step.n, total }) }]}
+  renderTitle={false}
+  inlineToc={false}
+  editUrl={editUrl(`docs/src/content/tracks/${step.id}.mdx`)}
+  filters={{ type: 'Track' }}
+  pageType="Track step"
+  hue={step.project.hue}
+  lead
+  wide
+>
+  <header slot="lead" class="step-head">
+    <p class="step-head__track">
+      <a href={track.url}>{track.title}</a>
+      <span aria-hidden="true">·</span>
+      <span>{t('tracks.stepOf', { n: step.n, total })}</span>
+      <span aria-hidden="true">·</span>
+      <span>{t('tracks.minutes', { n: step.data.minutes })}</span>
+    </p>
+    <ol class="step-head__progress" aria-hidden="true">
+      {track.steps.map((s) => <li data-step-key={s.id} data-current={s.id === step.id || undefined} />)}
+    </ol>
+    <h1 class="step-head__title">{step.data.title}</h1>
+    <p class="step-head__summary">{step.data.summary}</p>
+  </header>
+
+  <div slot="wide" id="explorer" class="step-explorer">
+    <Explorer id={step.data.explorer} state={step.data.state} anchor="explorer" />
+  </div>
+
+  <Content />
+
+  <div slot="after" class="step-after">
+    <section class="try" aria-labelledby="try-title" data-try>
+      <h2 id="try-title" class="try__title">
+        <Icon name="lightbulb" />
+        {t('tracks.try')}
+      </h2>
+      <p class="try__text" set:html={challenge} />
+      {
+        hint && (
+          <details class="try__more">
+            <summary>{t('tracks.hint')}</summary>
+            <p set:html={hint} />
+          </details>
+        )
+      }
+      {
+        answer && (
+          <details class="try__more">
+            <summary>{t('tracks.answer')}</summary>
+            <p set:html={answer} />
+          </details>
+        )
+      }
+    </section>
+
+    {
+      step.project.url && (
+        <p class="step-project">
+          <a href={step.project.url}>{t('tracks.project', { name: step.project.name })}</a>
+        </p>
+      )
+    }
+
+    <nav class="step-nav" aria-label={t('pager.label')}>
+      <button type="button" class="button step-nav__done" data-step-done={step.id} aria-pressed="false">
+        <Icon name="check" />
+        <span data-label-off>{t('tracks.markDone')}</span>
+        <span data-label-on hidden>{t('tracks.done')}</span>
+      </button>
+      <div class="step-nav__links">
+        {
+          prev && (
+            <a class="button button--ghost" href={prev.url} rel="prev">
+              <Icon name="arrow-left" />
+              {t('tracks.prev')}
+            </a>
+          )
+        }
+        {
+          next ? (
+            <a class="button button--primary" href={next.url} rel="next" data-step-next={step.id}>
+              {t('tracks.next')}
+              <Icon name="arrow-right" />
+            </a>
+          ) : (
+            <a class="button button--primary" href={track.url} data-step-next={step.id}>
+              {t('tracks.finish')}
+              <Icon name="arrow-right" />
+            </a>
+          )
+        }
+      </div>
+    </nav>
+  </div>
+</DocsLayout>
+
+<script>
+  import '../../../scripts/tracks';
+</script>
+
+<style>
+  .step-head {
+    margin-block-end: var(--space-6);
+  }
+
+  .step-head__track {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-2);
+    margin: 0 0 var(--space-3);
+    color: var(--color-fg-muted);
+    font-size: var(--text-sm);
+  }
+
+  .step-head__track a {
+    color: var(--d-ink, var(--color-accent));
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  .step-head__track a:hover {
+    text-decoration: underline;
+  }
+
+  .step-head__progress {
+    display: flex;
+    gap: var(--space-1);
+    max-inline-size: 24rem;
+    margin: 0 0 var(--space-5);
+    padding: 0;
+    list-style: none;
+  }
+
+  .step-head__progress li {
+    flex: 1;
+    block-size: 0.3rem;
+    border-radius: var(--radius-full);
+    background: var(--color-surface-3);
+  }
+
+  .step-head__progress li[data-done] {
+    background: var(--d-line, var(--color-border-strong));
+  }
+
+  .step-head__progress li[data-current] {
+    background: var(--d, var(--color-accent));
+  }
+
+  .step-head__title {
+    margin: 0 0 var(--space-2);
+    color: var(--color-heading);
+    font-family: var(--font-serif);
+    font-size: var(--text-4xl);
+    line-height: var(--leading-tight);
+  }
+
+  .step-head__summary {
+    max-inline-size: 60ch;
+    margin: 0;
+    color: var(--color-fg-muted);
+    font-size: var(--text-lg);
+  }
+
+  .step-after {
+    display: grid;
+    gap: var(--space-6);
+    margin-block: var(--space-8) var(--space-6);
+  }
+
+  .try {
+    padding: var(--space-5);
+    border: 1px solid var(--d-line, var(--color-border));
+    border-radius: var(--radius-lg);
+    background: var(--d-soft, var(--color-surface-2));
+  }
+
+  .try__title {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin: 0 0 var(--space-2);
+    color: var(--d-ink, var(--color-heading));
+    font-family: var(--font-sans);
+    font-size: var(--text-lg);
+  }
+
+  .try__text {
+    margin: 0;
+    font-size: var(--text-lg);
+  }
+
+  .try__more {
+    margin-block-start: var(--space-3);
+  }
+
+  .try__more summary {
+    color: var(--d-ink, var(--color-accent));
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .try__more p {
+    margin: var(--space-2) 0 0;
+  }
+
+  .step-project {
+    margin: 0;
+  }
+
+  .step-nav {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding-block-start: var(--space-5);
+    border-block-start: 1px solid var(--color-border);
+  }
+
+  .step-nav__links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+
+  .step-nav__done[aria-pressed='true'] {
+    border-color: var(--d-line, var(--color-border-strong));
+    background: var(--d-soft, var(--color-surface-2));
+    color: var(--d-ink, var(--color-fg));
+  }
+</style>

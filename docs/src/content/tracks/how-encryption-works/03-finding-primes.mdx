@@ -1,0 +1,16 @@
+---
+title: Finding large primes
+summary: The sieve of Eratosthenes lists primes exactly but cannot scale, so cryptography draws random numbers and tests them.
+explorer: number-theory
+state: algorithm=sieve
+minutes: 5
+try: With the limit at 100, press "Finish the sieve" and compare the primes found with the "Expected count" readout. Then press "Up to 400" and compare again.
+hint: The note under "Expected count" prints both numbers side by side.
+answer: There are 25 primes up to 100 against an estimate of 21.7, and 78 up to 400 against 66.8. The estimate $n/\ln n$ is about 13 to 14 per cent low, but it captures how slowly primes thin out.
+---
+
+An RSA key starts with two large primes, so you need a way to find them. The oldest method is the sieve of Eratosthenes: take the next number not yet crossed out, call it $p$, and cross out its multiples. Start at $p^2$, because smaller multiples have a smaller prime factor and are already gone, and stop when $p > \sqrt n$. The numbers left are prime.
+
+The sieve is exact but it touches every number up to $n$. For a prime of 1024 bits that is hopeless, and so is trial division, which would need more than $10^{150}$ divisions. Fortunately primes are common: about one number in $\ln n$ is prime, which is the "Expected count" $n/\ln n$ in the readouts. Near $2^{1024}$ that is one number in about 710, or one odd number in 355. So real key generation draws a random odd number and tests it, repeating until one passes.
+
+The test is built on step 2. If $p$ is prime then $a^{p-1} \equiv 1 \pmod p$, and a modular power checks that quickly. A few composites, such as 561, fool this test for every base coprime to them, so practical code uses the stronger Miller-Rabin test, as the RSA mode of the Cryptography explorer does.

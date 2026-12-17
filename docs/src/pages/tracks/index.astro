@@ -1,0 +1,132 @@
+---
+/** /tracks/: every guided track (src/lib/tracks.ts), with a strip of the explorers it opens. */
+import { Image } from 'astro:assets';
+import { t } from '../../i18n/ui';
+import { explorerPoster } from '../../lib/images';
+import { getTracks } from '../../lib/tracks';
+import DocsLayout from '../../layouts/DocsLayout.astro';
+
+const tracks = await getTracks();
+const cards = tracks.map((track) => ({
+  track,
+  posters: track.steps
+    .map((s) => explorerPoster(s.data.explorer))
+    .filter((p, i, all) => p && all.indexOf(p) === i)
+    .slice(0, 3),
+}));
+---
+
+<DocsLayout title={t('tracks.title')} description={t('tracks.description')} crumbs={[{ label: t('tracks.title') }]} pageType="Index">
+  <p>{t('tracks.lead')}</p>
+  <ol class="tracks not-prose" role="list">
+    {
+      cards.map(({ track, posters }) => (
+        <li class="track-card" data-hue={track.steps[0]?.project.hue}>
+          <a class="track-card__link" href={track.url}>
+            <div class="track-card__strip" aria-hidden="true">
+              {posters.map((p) => (
+                <Image src={p!} alt="" widths={[240, 360]} sizes="(min-width: 64rem) 12rem, 30vw" loading="lazy" decoding="async" />
+              ))}
+            </div>
+            <div class="track-card__body">
+              <h2 class="track-card__title">{track.title}</h2>
+              <p class="track-card__summary">{track.summary}</p>
+              <p class="track-card__meta">
+                <span>{t('tracks.steps', { n: track.steps.length })}</span>
+                <span>{t('tracks.minutes', { n: track.minutes })}</span>
+                <span class="track-card__progress" data-track-progress={track.id} data-total={track.steps.length} data-template={t('tracks.progress', { done: '{done}', total: '{total}' })} hidden />
+              </p>
+            </div>
+          </a>
+        </li>
+      ))
+    }
+  </ol>
+</DocsLayout>
+
+<script>
+  import '../../scripts/tracks';
+</script>
+
+<style>
+  .tracks {
+    display: grid;
+    gap: var(--space-5);
+    margin: var(--space-8) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .track-card__link {
+    display: grid;
+    grid-template-columns: minmax(0, 15rem) minmax(0, 1fr);
+    gap: var(--space-5);
+    align-items: center;
+    padding: var(--space-4);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface);
+    color: inherit;
+    text-decoration: none;
+    transition: border-color var(--duration-fast) var(--ease-out);
+  }
+
+  .track-card__link:hover {
+    border-color: var(--color-border-strong);
+  }
+
+  .track-card__link:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+
+  .track-card__strip {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-1);
+  }
+
+  .track-card__strip :global(img) {
+    inline-size: 100%;
+    block-size: auto;
+    aspect-ratio: 16 / 10;
+    border-radius: var(--radius-sm);
+    object-fit: cover;
+  }
+
+  .track-card__strip :global(img:first-child) {
+    grid-column: 1 / -1;
+  }
+
+  .track-card__title {
+    margin: 0 0 var(--space-1);
+    color: var(--color-heading);
+    font-family: var(--font-serif);
+    font-size: var(--text-xl);
+  }
+
+  .track-card__summary {
+    margin: 0 0 var(--space-3);
+    color: var(--color-fg-muted);
+  }
+
+  .track-card__meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-4);
+    margin: 0;
+    color: var(--color-fg-muted);
+    font-size: var(--text-sm);
+  }
+
+  .track-card__progress {
+    color: var(--d-ink, var(--color-accent));
+    font-weight: 600;
+  }
+
+  @media (max-width: 40rem) {
+    .track-card__link {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>

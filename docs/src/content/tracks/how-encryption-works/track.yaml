@@ -1,0 +1,7 @@
+title: How encryption works
+summary: You will see why public keys work, why unpadded RSA is unsafe, how AES scrambles a block, and what makes a cipher distinguishable.
+order: 2
+intro: |
+  Modern encryption is built from a few ideas you can run yourself: arithmetic with remainders, fast powers, large primes, and a fast cipher to do the bulk of the work. This track starts with a clock and ends with the question cryptographers keep asking, which is whether a cipher can be told apart from random.
+
+  Each step opens an explorer with exact integers, so you can check every number. The RSA examples use tiny keys on purpose; real keys have 2048 bits or more, and real RSA is never used without padding.

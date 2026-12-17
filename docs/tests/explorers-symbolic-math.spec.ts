@@ -7,6 +7,7 @@ import { sampleFunction, centralDifference } from '../src/islands/explorers/equa
 import { FIPS_VECTORS, SBOX, bytesToHex, encryptBlock, encryptTrace, expandKey, gmul, hexToBytes, hamming } from '../src/islands/explorers/cryptographic-clang/aes';
 import { sha256, utf8 } from '../src/islands/explorers/cryptographic-clang/sha256';
 import { TEST_KEY, bigToBytes, bytesToBig, emsaPkcs1v15, makeKey, modInverse, modPow, modPowSteps, oaepDecode, oaepEncode, rsaPublic, privateCrt, isProbablePrime, gcd } from '../src/islands/explorers/cryptographic-clang/rsa';
+import { TEXTBOOK_EXAMPLES } from '../src/islands/explorers/cryptographic-clang/examples';
 import { C_OAEP_CIPHERTEXT, C_PKCS1_SIGNATURE } from './crypto-fixtures';
 import { SOLVATORE_BALANCED } from './solvatore-fixtures';
 import { DIVISION_TABLE, PRESENT_SBOX, bruteForce, copyRoutes, encrypt, propagate, roundNoKey, startVector, trailTo } from '../src/islands/explorers/solvatore/division';
@@ -303,6 +304,15 @@ test.describe('SHA-256 and RSA', () => {
     expect(makeKey(60n, 53n, 17n)).toContain('not a prime');
     expect(makeKey(61n, 61n, 17n)).toContain('different primes');
     expect(makeKey(61n, 53n, 13n)).toContain('shares the factor 13');
+  });
+
+  test('every textbook RSA preset makes a valid key and a message below the modulus', () => {
+    for (const ex of TEXTBOOK_EXAMPLES) {
+      const key = makeKey(BigInt(ex.p), BigInt(ex.q), BigInt(ex.e));
+      expect(typeof key, `${ex.id}: ${String(key)}`).toBe('object');
+      if (typeof key === 'string') continue;
+      expect(BigInt(ex.m) < key.n, ex.id).toBe(true);
+    }
   });
 
   test('the project test key is a valid key: n = p q, e d = 1 mod lambda', () => {

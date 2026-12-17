@@ -581,7 +581,7 @@ export function LogisticView({ switcher, title, summary }: { switcher: ReactNode
     const lam = lyapunov(r, start, 500, 4000);
     return { period, lam };
   }, [r, start]);
-  const periodText = r <= 1 ? 'extinction, x = 0' : info.period === 0 ? (info.lam > 0 ? 'chaotic: no period' : 'period above 64') : info.period === 1 ? 'a fixed point' : `a ${info.period}-cycle`;
+  const periodText = r <= 1 ? 'extinction, x = 0' : info.period === 0 ? (info.lam > 0 ? 'chaotic: no period' : 'period above 64') : info.period === 1 ? 'a fixed point' : `${/^(8|11|18)/.test(String(info.period)) ? 'an' : 'a'} ${info.period}-cycle`;
   const span = win.r1 - win.r0;
   const rDecimals = Math.max(3, decimalsFor(span / 2000) + 1);
 

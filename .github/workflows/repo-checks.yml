@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   manifests:
-    name: Manifests and licences
+    name: Manifests and licenses
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:

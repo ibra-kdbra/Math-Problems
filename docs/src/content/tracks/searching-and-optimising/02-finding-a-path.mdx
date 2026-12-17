@@ -1,0 +1,19 @@
+---
+title: Finding a path
+summary: Compare a sampling planner that always finds a way with a potential field that follows the slope and gets stuck in a cup.
+explorer: path-planning
+state: planner=apf&scenarios=cup
+minutes: 6
+try: >-
+  Read the Outcome and the Distance to goal of the potential field in the Cup trap. Then switch Planner to Bi-RRT and let it run: after how many iterations does it connect start and goal, and how much longer than the straight line is its path?
+hint: >-
+  For Bi-RRT the Iterations value on the stage and the status line give the count, and the Straight line readout notes how many times longer the path is.
+answer: >-
+  The potential field ends in a local minimum, 12.00 from the goal. Bi-RRT finds a path after 227 iterations, of length 28.66, which is 1.19 times the straight line of 24.00.
+---
+
+Once things are in order, ask for a route. On a grid of squares, Dijkstra's algorithm, and A* with a heuristic that never overestimates, return a shortest path and prove that nothing shorter exists. But they need the world cut into cells, and a fine cut is expensive. This explorer keeps the world continuous: a point robot among round obstacles, and two planners that never cut it up.
+
+Bi-RRT grows two trees, one from the start and one from the goal. It draws a random point, extends the nearest tree node a fixed step towards it unless the step would hit a disc, and stops when the trees meet. It is *probabilistically complete*: if a path exists, the chance of finding it tends to 1 as samples accumulate. The price is that the path is crooked and not shortest, so the explorer shortens it by shortcuts.
+
+The potential field is deterministic. The goal attracts, the discs repel, and the robot slides downhill on the sum $U$. Every step must lower $U$, so it can stall where attraction and repulsion cancel: a *local minimum*, which the Cup trap is built to produce. Keep that word in mind. The same trap waits in the landscapes later in this track. See [Path Planning](/unique-algorithms/path-planning/).

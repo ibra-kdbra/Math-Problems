@@ -1,0 +1,7 @@
+title: Iteration to chaos
+summary: How a simple repeated rule produces order, then period doubling, then chaos, and why chaos limits prediction and leaves fractal boundaries.
+order: 1
+intro: |
+  Repeat one simple rule and watch what happens. At first the numbers settle to a steady value; then they begin to alternate, then to split again and again, and finally they never repeat at all.
+  This track follows that road in six short steps: the logistic map and its period doubling, sensitive dependence in the Lorenz system, the cost of computing chaos, a chaotic map of the plane, and the fractal edge of the Mandelbrot set.
+  Each step opens an explorer already set up, with one thing to try.

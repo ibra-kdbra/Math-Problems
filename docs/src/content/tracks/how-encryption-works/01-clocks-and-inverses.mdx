@@ -1,0 +1,20 @@
+---
+title: Clocks, gcd and inverses
+summary: Euclid's algorithm finds the greatest common divisor, and its extended form gives the inverse that division needs in modular arithmetic.
+explorer: number-theory
+state: examples=coprime
+minutes: 5
+try: Type $a = 35$ and $b = 12$ in the two number boxes and read "Inverse of a mod b". Then change $b$ to 15. What changes, and why?
+hint: Look at the gcd in the top readout; an inverse needs it to be 1.
+answer: With $b = 12$ the gcd is 1 and the inverse is 11, since $35 \cdot 11 = 385 = 32 \cdot 12 + 1$. With $b = 15$ the gcd is 5 and the readout says "none (gcd ≠ 1)". A number has an inverse modulo $b$ exactly when it shares no factor with $b$.
+---
+
+On a 12-hour clock, five hours after 9 o'clock is 2 o'clock, because $14 \bmod 12 = 2$: you keep only the remainder. In this modular arithmetic you can add, subtract and multiply as usual, and every result stays in a small finite set. Division is the awkward operation. To divide by $a$ modulo $n$ you need an inverse, a number $x$ with $ax \equiv 1 \pmod n$.
+
+Euclid's algorithm finds the greatest common divisor by repeated division, using $\gcd(a,b)=\gcd(b,\ a \bmod b)$. Its extended form keeps the quotients and also produces whole numbers $x$ and $y$ with
+
+$$ax + by = \gcd(a,b).$$
+
+When the gcd is 1, reducing $x$ modulo $b$ gives the inverse of $a$.
+
+The explorer opens on $a = 240$ and $b = 17$. The picture cuts a 240 by 17 rectangle into squares, one division at a time: 14 squares of side 17, then 8 of side 2, then 2 of side 1. The last side, 1, is the gcd. The readouts show the Bezout numbers $-8$ and $113$, and the inverse 9: $240 \cdot 9 = 2160 = 127 \cdot 17 + 1$. RSA will use exactly this step to compute its private key.

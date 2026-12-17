@@ -203,15 +203,17 @@ export default function LorenzExplorer(_props: ExplorerProps) {
     if (!ticking) requestDraw();
   }, [ticking, requestDraw, params, trail, dt, theme.colors, metrics, nonce, count, spread]);
 
-  const restart = useCallback(
-    (settings?: { start?: [number, number, number]; count?: number; spread?: number }) => {
-      const s = simRef.current!;
-      s.reset({ start: settings?.start ?? start, count: settings?.count ?? count, spread: settings?.spread ?? spread, dt });
-      accumulator.current = 0;
-      setNonce((n) => n + 1);
-    },
-    [start, count, spread, dt],
-  );
+  // The settings of the last restart, so that two restarts in one update (a shared link that sets the number of
+  // trajectories and their separation, say) build on each other instead of the second undoing the first.
+  const latest = useRef({ start, count, spread, dt });
+  latest.current = { start, count, spread, dt };
+  const restart = useCallback((settings?: { start?: [number, number, number]; count?: number; spread?: number }) => {
+    const next = { ...latest.current, ...settings };
+    latest.current = next;
+    simRef.current!.reset(next);
+    accumulator.current = 0;
+    setNonce((n) => n + 1);
+  }, []);
 
   const applyPreset = (p: Preset) => {
     setPreset(p.id);

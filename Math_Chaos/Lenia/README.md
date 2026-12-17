@@ -427,6 +427,6 @@ node --test 'web/test/*.test.js'         # browser modules under Node; the page 
   links (also hostile ones), PNG / GIF / WebM downloads, the help dialog, accessible names, HiDPI, 375 px phone width without
   horizontal overflow, and the dark scheme. Skipped when Playwright and its Chromium are not installed.
 
-## Licence
+## License
 
 MIT, like the rest of this repository.

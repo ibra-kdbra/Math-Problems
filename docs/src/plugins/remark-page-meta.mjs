@@ -1,5 +1,5 @@
 /**
- * Inserts a `<PageMeta />` element into every MDX page, right after the page's own title block
+ * Inserts a `<PageMeta />` element into every MDX docs page (src/content/docs), right after the page's own title block
  * (a leading `# Title`, possibly wrapped in a `<div>` with a `<GroupName>` eyebrow) or at the top of
  * the body when the page has no H1. The docs route maps `PageMeta` to the page tools under the title
  * (the narrow-screen table of contents) and wraps the title block in `PageTitleBlock`, which project
@@ -20,7 +20,8 @@ export default function remarkPageMeta() {
   /** @param {any} tree @param {any} file */
   return (tree, file) => {
     const path = String(file.path ?? file.history?.[0] ?? '');
-    if (!path.endsWith('.mdx')) return;
+    // Docs pages only: other MDX (guided-track steps) has no page tools under a title.
+    if (!path.endsWith('.mdx') || !/[\\/]content[\\/]docs[\\/]/.test(path)) return;
     const children = tree.children;
     const first = children.findIndex((n) => n.type !== 'mdxjsEsm' && n.type !== 'yaml' && n.type !== 'toml');
     if (first === -1) return;

@@ -4,24 +4,24 @@ What comes next for the repository. Today it holds 33 projects (fractals, chaos,
 cryptography, numerical linear algebra, metaheuristics and artificial life) in C, C++, Java, Go, Python and
 JavaScript. Every project builds and passes its tests in CI, and every one can be explored in the browser on
 the [docs site](https://docs-math.vercel.app), where a concept graph links them. Each explorer can be shared
-as a link that keeps its settings, or embedded on its own in slides and course pages.
+as a link that keeps its settings, or embedded on its own in slides and course pages. Three
+[guided tracks](https://docs-math.vercel.app/tracks/) walk through the projects in short steps.
 
 ## Next
 
-1. **Downloadable apps.** Tagging a version builds the native projects for Windows, macOS and Linux and
-   attaches them to a GitHub release with a changelog, so trying one no longer needs a compiler.
-2. **Guided tracks.** Short courses through the concept graph. Each step is an explorer preset, a few
-   paragraphs and a "try this" challenge. The first three:
-   - *Iteration to chaos:* logistic map, bifurcations, the Lorenz system, strange attractors, fractals.
-   - *How encryption works:* modular arithmetic, RSA, block ciphers, cryptanalysis.
-   - *Searching and optimising:* sorting, path planning, swarm methods.
-3. **New projects** for areas the graph does not cover yet:
+1. **Downloadable apps.** Tagging a version builds 19 programs for Windows, macOS and Linux and attaches them
+   to a GitHub release with a changelog; the first release comes with the `v1.0.0` tag. Still to come: LeaPHI
+   and the two Qt programs on macOS; Lorenz, the Differentiator and the two cryptography tools on Windows;
+   dnslib beyond Linux.
+2. **New projects** for areas the graph does not cover yet:
    - Fourier epicycles: draw a shape and watch rotating circles rebuild it.
    - Newton fractals and domain colouring: complex functions made visible.
    - Double pendulum: chaos in mechanics, next to the Lorenz system.
    - Random walks and the central limit theorem.
    - Linear maps: the plane transformed, with its eigenvectors in view.
    - L-systems: plants grown from rewriting rules, next to phyllotaxis.
+3. **More guided tracks**, for the domains that have none yet: fractals, complex systems, numerical methods and
+   symbolic computation.
 4. **A second language** for the docs site.
 
 ## How changes land

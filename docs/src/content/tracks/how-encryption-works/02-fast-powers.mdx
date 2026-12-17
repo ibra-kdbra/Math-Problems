@@ -1,0 +1,20 @@
+---
+title: Fast modular powers
+summary: Square and multiply computes a huge power modulo m in a number of steps equal to the bit length of the exponent.
+explorer: number-theory
+state: algorithm=power&examples=big
+minutes: 5
+try: Replace the exponent e by 1024 and read Squarings and Multiplications in the top readouts. Then try 1023. Why are the two counts so different?
+hint: Write both exponents in binary; the row of bits is drawn above the table.
+answer: 1024 is a 1 followed by ten 0s, so it needs 11 squarings but only 1 multiplication. 1023 is ten 1s, so it needs 10 squarings and 10 multiplications. The cost depends on the length of the exponent and on its number of 1 bits, not on its size.
+---
+
+RSA needs $m^e \bmod n$ where $e$ may be hundreds of digits long. Multiplying $m$ by itself $e$ times is out of the question: the exponent 987654321987654321 would take about $10^{18}$ multiplications. Square and multiply needs about 60.
+
+Write the exponent in binary. The explorer reads the bits from the lowest one up. Each step squares the base modulo $m$, which gives $a, a^2, a^4, a^8, \dots$, and whenever the current bit is 1 it multiplies that square into the result. Since $e$ is the sum of the powers of two at its 1 bits, the result is $a^e$:
+
+$$a^{e}=\prod_{i:\ e_i=1} a^{2^i}.$$
+
+Every number stays below the modulus, so nothing ever grows large.
+
+The Large example has a 60-bit exponent, of which 35 bits are 1, and gives $123456789^{987654321987654321} \bmod 1000000007 = 689051811$. The "Repeated product" readout says the exponent is too large for the naive check; for exponents up to 200000 it multiplies one at a time and agrees with square and multiply.

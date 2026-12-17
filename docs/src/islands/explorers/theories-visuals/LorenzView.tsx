@@ -27,7 +27,7 @@ const PRESETS: Preset[] = [
   { id: 'project', name: 'Project script', note: 'dt = 0.01, 10 000 steps from (0, 1, 1.05), classic parameters.', params: CLASSIC, dt: 0.01, steps: 10000 },
   { id: 'coarse', name: 'Coarse step', note: 'dt = 0.025: Euler is visibly wrong within a few time units.', params: CLASSIC, dt: 0.025, steps: 4000 },
   { id: 'fine', name: 'Fine step', note: 'dt = 0.001: Euler follows the attractor much longer.', params: CLASSIC, dt: 0.001, steps: 30000 },
-  { id: 'periodic', name: 'Periodic', note: 'ρ = 100.5: a stable limit cycle, so both methods stay close.', params: { sigma: 10, rho: 100.5, beta: 8 / 3 }, dt: 0.01, steps: 10000 },
+  { id: 'periodic', name: 'Periodic', note: 'ρ = 100.5: a stable limit cycle instead of chaos.', params: { sigma: 10, rho: 100.5, beta: 8 / 3 }, dt: 0.01, steps: 10000 },
 ];
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
