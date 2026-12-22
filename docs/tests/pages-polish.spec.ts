@@ -39,13 +39,13 @@ test.describe('project hero', () => {
     const explorerHero = page.locator('.project-hero [data-hero-kind="explorer"]');
     const picture = explorerHero.locator('img');
     await expect(picture).toBeVisible();
-    expect(await picture.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBeGreaterThanOrEqual(300);
+    await expect.poll(() => picture.evaluate((img: HTMLImageElement) => (img.complete ? img.naturalWidth : 0))).toBeGreaterThanOrEqual(300);
     await expect(explorerHero.getByRole('link', { name: /Explore Lorenz Attractor/ })).toHaveAttribute('href', '#explorer');
 
     await page.goto('/math-chaos/genepool/');
     const poster = page.locator('.project-hero [data-hero-kind="public"] img[alt^="Screenshot of"]');
     expect(await poster.getAttribute('src')).toMatch(/^\/demos\/genepool\/poster(-card)?\.webp$/);
-    expect(await poster.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBeGreaterThanOrEqual(1000);
+    await expect.poll(() => poster.evaluate((img: HTMLImageElement) => (img.complete ? img.naturalWidth : 0))).toBeGreaterThanOrEqual(1000);
 
     // Every project now has an explorer or a demo: a page image is only the last resort, so no
     // project hero should fall back to it.
