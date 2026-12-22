@@ -26,8 +26,9 @@ function dot(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, fil
   ctx.fill();
 }
 
-/** With few pendulums the rods are ink and every mass is drawn; with many, thin coloured rods do. */
+/** With few pendulums the rods are ink and every mass is drawn; with many, thin rods in this many colours do. */
 const FEW = 10;
+const SHADES = 24;
 
 export function drawRun(ctx: CanvasRenderingContext2D, width: number, height: number, run: Run, trails: boolean, c: Colours) {
   const { system: s, states, count } = run;
@@ -65,20 +66,36 @@ export function drawRun(ctx: CanvasRenderingContext2D, width: number, height: nu
   const heavy = Math.max(s.m1, s.m2);
   const size = Math.max(0.6, Math.min(1, v.unit / 110));
   const radius = (m: number) => size * (5 + 9 * Math.cbrt(m / heavy));
-  for (let i = count - 1; i >= 0; i--) {
-    const t = count > 1 ? i / (count - 1) : 0;
+  const rods = (i: number) => {
     const [ex, ey] = toScreen(v, elbow(s, states, 4 * i));
     const [tx, ty] = toScreen(v, tip(s, states, 4 * i));
-    ctx.beginPath();
     ctx.moveTo(v.cx, v.cy);
     ctx.lineTo(ex, ey);
     ctx.lineTo(tx, ty);
-    ctx.lineWidth = count <= FEW ? 3 : 1.5;
-    ctx.strokeStyle = count <= FEW ? c.ink.alpha(0.85) : mix(c.first, c.last, t, 0.6);
+    return [ex, ey, tx, ty] as const;
+  };
+  const many = count > FEW;
+  if (many) {
+    // One stroke for all the rods of a colour: far cheaper than one for each pendulum.
+    ctx.lineWidth = 1.5;
+    const shades = Math.min(SHADES, count);
+    for (let k = shades - 1; k >= 0; k--) {
+      ctx.beginPath();
+      for (let i = Math.ceil((k * count) / shades); i < ((k + 1) * count) / shades; i++) rods(i);
+      ctx.strokeStyle = mix(c.first, c.last, k / (shades - 1), 0.7);
+      ctx.stroke();
+    }
+  }
+  // The masses, the first pendulum on top.
+  for (let i = many ? 0 : count - 1; i >= 0; i--) {
+    const colour = mix(c.first, c.last, count > 1 ? i / (count - 1) : 0, 1);
+    ctx.beginPath();
+    const [ex, ey, tx, ty] = rods(i);
+    ctx.lineWidth = many ? 1.5 : 3;
+    ctx.strokeStyle = many ? colour : c.ink.alpha(0.85);
     ctx.stroke();
-    if (count > FEW && i > 0) continue;
-    dot(ctx, ex, ey, radius(s.m1), mix(c.first, c.last, t, 1));
-    dot(ctx, tx, ty, radius(s.m2), mix(c.first, c.last, t, 1));
+    dot(ctx, ex, ey, radius(s.m1), colour);
+    dot(ctx, tx, ty, radius(s.m2), colour);
   }
   dot(ctx, v.cx, v.cy, 4.5, c.muted.css);
 }

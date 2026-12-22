@@ -27,9 +27,8 @@ export const degrees = (radians: number) => (radians * 180) / Math.PI;
 /** At rest, from angles in degrees. */
 export const atRest = (upper: number, lower: number): State => Float64Array.of(radians(upper), radians(lower), 0, 0);
 
-// The accelerations of the last call of `rates`; two variables instead of an object for every one of millions of calls.
-let up = 0;
-let low = 0;
+// The accelerations of the last call of `rates`, in one place that is used again: it is called millions of times.
+const out = new Float64Array(2);
 function rates(s: System, a1: number, a2: number, w1: number, w2: number) {
   const d = a1 - a2;
   const sine = Math.sin(d);
@@ -40,13 +39,13 @@ function rates(s: System, a1: number, a2: number, w1: number, w2: number) {
   const s2 = Math.sin(a2);
   const pull1 = s.l1 * w1 * w1;
   const pull2 = s.l2 * w2 * w2;
-  up = (s.m2 * s.g * s2 * cosine - m * s.g * s1 - s.m2 * sine * (pull2 + pull1 * cosine)) / (s.l1 * spread);
-  low = (m * s.g * (s1 * cosine - s2) + sine * (m * pull1 + s.m2 * pull2 * cosine)) / (s.l2 * spread);
+  out[0] = (s.m2 * s.g * s2 * cosine - m * s.g * s1 - s.m2 * sine * (pull2 + pull1 * cosine)) / (s.l1 * spread);
+  out[1] = (m * s.g * (s1 * cosine - s2) + sine * (m * pull1 + s.m2 * pull2 * cosine)) / (s.l2 * spread);
 }
 /** The angular accelerations of the upper and lower rod. */
 export function accelerations(s: System, q: State): [number, number] {
   rates(s, q[0]!, q[1]!, q[2]!, q[3]!);
-  return [up, low];
+  return [out[0]!, out[1]!];
 }
 
 /** One step of the classical fourth-order Runge-Kutta method, in place; `at` is where the state starts in `q`. */
@@ -57,26 +56,26 @@ export function step(s: System, q: Float64Array, h: number, at = 0) {
   const w2 = q[at + 3]!;
   const half = h / 2;
   rates(s, a1, a2, w1, w2);
-  const u1 = up;
-  const v1 = low;
+  const u1 = out[0]!;
+  const v1 = out[1]!;
   const x2 = w1 + half * u1;
   const y2 = w2 + half * v1;
   rates(s, a1 + half * w1, a2 + half * w2, x2, y2);
-  const u2 = up;
-  const v2 = low;
+  const u2 = out[0]!;
+  const v2 = out[1]!;
   const x3 = w1 + half * u2;
   const y3 = w2 + half * v2;
   rates(s, a1 + half * x2, a2 + half * y2, x3, y3);
-  const u3 = up;
-  const v3 = low;
+  const u3 = out[0]!;
+  const v3 = out[1]!;
   const x4 = w1 + h * u3;
   const y4 = w2 + h * v3;
   rates(s, a1 + h * x3, a2 + h * y3, x4, y4);
   const f = h / 6;
   q[at] = a1 + f * (w1 + 2 * x2 + 2 * x3 + x4);
   q[at + 1] = a2 + f * (w2 + 2 * y2 + 2 * y3 + y4);
-  q[at + 2] = w1 + f * (u1 + 2 * u2 + 2 * u3 + up);
-  q[at + 3] = w2 + f * (v1 + 2 * v2 + 2 * v3 + low);
+  q[at + 2] = w1 + f * (u1 + 2 * u2 + 2 * u3 + out[0]!);
+  q[at + 3] = w2 + f * (v1 + 2 * v2 + 2 * v3 + out[1]!);
 }
 
 /** The state after `seconds`, rounded to whole steps. */
