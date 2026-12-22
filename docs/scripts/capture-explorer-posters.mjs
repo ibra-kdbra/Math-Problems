@@ -45,6 +45,7 @@ const RECIPES = {
   'path-planning': { wait: 7000 },
   'lorenz-attractor': { wait: 7000 },
   pyspace: { wait: 6000 },
+  'fourier-epicycles': { wait: 7000 },
 };
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.avif': 'image/avif', '.woff2': 'font/woff2', '.wasm': 'application/wasm', '.mp4': 'video/mp4', '.webm': 'video/webm' };

@@ -392,6 +392,10 @@ concepts:
     summary: Turning numbers such as iteration counts or densities into colours with palettes and histogram equalisation.
 
   # Signals, coding and compression
+  - id: fourier-series
+    name: Fourier series
+    domain: signals-coding
+    summary: Writes a periodic signal as a sum of steady rotations, each with its own size, speed and starting angle.
   - id: discrete-cosine-transform
     name: Discrete cosine transform
     domain: signals-coding

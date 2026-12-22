@@ -1,0 +1,93 @@
+---
+title: Fourier Epicycles
+description: Draw a closed shape and watch rotating circles, the terms of its Fourier series, draw it again.
+---
+
+import { GroupName, TextBlock, Album, ControlsTable, Aside, Steps } from '../../../components/components'
+
+<div class="space-y-0">
+<GroupName>Signal Processing</GroupName>
+# Fourier Epicycles
+</div>
+
+<TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
+Any closed curve is a sum of circles, each one turning on the rim of the one before. This C++17 program finds them for a shape that you draw, keeps as many as you ask for, and saves the result as an SVG file that a browser animates by itself.
+</TextBlock>
+
+<Album images={[{ src: '/imgs/fourier_epicycles/window.png', alt: 'The window: twenty-four blue circles, joined by white arms, draw the outline of a cat in orange over the grey original' }]} columns={1} />
+
+## Curves as sums of circles
+
+A point of the plane is a complex number $z = x + iy$, so a closed curve is a complex function $z(t)$ of period 1. Its Fourier series is
+
+$$
+z(t) = \sum_k c_k\, e^{2\pi i k t} .
+$$
+
+The term $c_k e^{2\pi i k t}$ moves on a circle of radius $|c_k|$. It starts at the angle $\arg c_k$ and turns $k$ times while the curve is drawn once; a negative $k$ turns clockwise.
+
+A drawing arrives as unevenly spaced points. The program first takes $N = 1024$ points at equal distances along it, so that the pen moves at a steady speed. The coefficients are then the discrete Fourier transform
+
+$$
+c_k = \frac1N \sum_{n=0}^{N-1} z_n\, e^{-2\pi i k n / N},
+$$
+
+computed with a radix-2 fast Fourier transform.
+
+## How many circles are enough?
+
+The circles are sorted by radius and the largest are kept. Parseval's theorem gives the mean square error without drawing anything: it is the sum of $|c_k|^2$ over the circles that were left out.
+
+| Shape | Circles for 5% error | for 1% | for 0.1% |
+| --- | --- | --- | --- |
+| Star | 3 | 6 | 28 |
+| Square | 3 | 7 | 31 |
+| Heart | 7 | 19 | 80 |
+| Cat | 13 | 32 | 104 |
+| Pi | 15 | 42 | 209 |
+
+The error is relative to half the larger side of the shape.
+
+## Corners and symmetry
+
+A smooth curve needs few circles because its radii shrink very quickly. A corner makes them shrink only like $1/k^2$. The square shows it exactly: only $k = 1, -3, 5, -7, \dots$ appear, with radius
+
+$$
+|c_k| = \frac{8\sqrt2}{\pi^2 k^2}
+$$
+
+for half-side 1. The gaps come from symmetry: a shape that looks the same after a turn by $1/m$ has only the circles with $k \equiv 1 \pmod m$. In the explorer, compare the bars of the square ($m = 4$), the star ($m = 5$) and the flower ($m = 6$).
+
+## Build and run
+
+You need CMake 3.25 or later and Ninja. An installed raylib 5.0 or later is used; otherwise CMake fetches raylib 5.5, which on Linux needs `libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libgl1-mesa-dev`.
+
+<Steps>
+1. Configure: `cmake --preset=default`
+2. Build: `cmake --build --preset=default`
+3. Run: `./build/fourier-epicycles`
+4. Test (no window needed): `ctest --test-dir build --output-on-failure`
+</Steps>
+
+<ControlsTable
+  controls={[
+    { key: 'Drag', description: 'Draw a new shape; its ends are joined' },
+    { key: '1 to 8', description: 'The built-in shapes' },
+    { key: 'Up / Down', description: 'One circle more or less (Page Up, Page Down: twice, half)' },
+    { key: 'Left / Right', description: 'Slower, faster' },
+    { key: 'Space', description: 'Pause' },
+    { key: 'S', description: 'Save the animation as an SVG file' },
+  ]}
+/>
+
+Without the window:
+
+```bash
+./build/fourier-epicycles --shape square --circles 10 --report    # radii, turns and the error that is left
+./build/fourier-epicycles --shape cat --circles 40 --svg cat.svg  # an animated SVG
+./build/fourier-epicycles --points data/three_loops.txt --report  # a curve from a file
+```
+
+<Aside type="note">
+The animated SVG holds no script. Every circle is a group inside the group of the circle before it, so it only has to turn relative to its parent: $k_n - k_{n-1}$ times per round.
+</Aside>

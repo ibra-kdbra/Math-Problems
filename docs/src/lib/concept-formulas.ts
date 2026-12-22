@@ -82,6 +82,7 @@ export const CONCEPT_FORMULAS: Record<string, ConceptFormula> = {
   'ray-marching': { tex: String.raw`t_{k+1} = t_k + d\bigl(\mathbf{o} + t_k \mathbf{r}\bigr)`, note: 'Advance along the ray by the distance to the nearest surface; it can never overshoot.' },
   'procedural-noise': { tex: String.raw`\operatorname{fade}(t) = 6 t^5 - 15 t^4 + 10 t^3`, note: 'Perlin’s smoothing curve for blending random gradients into continuous noise.' },
   'colour-mapping': { tex: String.raw`\nu = n + 1 - \log_2 \ln |z_n|`, note: 'A smooth, non-integer escape time, mapped through a colour table to remove visible bands.' },
+  'fourier-series': { tex: String.raw`f(t) = \sum_{k=-\infty}^{\infty} c_k\, e^{2\pi i k t}, \qquad c_k = \int_0^1 f(t)\, e^{-2\pi i k t}\, dt`, note: 'Each term turns k times per period; its coefficient is the average of f seen from that rotation.' },
   'discrete-cosine-transform': { tex: String.raw`X_k = \sum_{n=0}^{N-1} x_n \cos\!\Bigl[\frac{\pi}{N}\Bigl(n + \tfrac12\Bigr)k\Bigr]`, note: 'Re-express a block of samples as a sum of cosines; most of the energy lands in a few terms.' },
   'huffman-coding': { tex: String.raw`L = \sum_i p_i\, \ell_i \;\ge\; H = -\sum_i p_i \log_2 p_i`, note: 'The average code length L can approach, never beat, the entropy H of the source.' },
   'lossy-compression': { tex: String.raw`\hat{X}_k = \operatorname{round}\bigl(X_k / Q_k\bigr)`, note: 'Quantisation: divide each coefficient by a step size and round, discarding the fine detail.' },

@@ -319,11 +319,13 @@ test.describe('graph page', () => {
   test('reduced motion: the camera jumps and nothing is left running', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await openGraph(page);
+    const overview = (await state(page)).k;
     const p = await nodePoint(page, 'project:lenia');
     await page.mouse.click(p.x, p.y);
     await expect(page.locator('[data-graph-panel]')).toHaveCount(1);
     await expect.poll(async () => (await state(page)).animating).toBe(false);
-    expect((await state(page)).k).toBeGreaterThan(1.1);
+    // How close it gets depends on how far away the neighbours of the project are.
+    expect((await state(page)).k).toBeGreaterThan(1.2 * overview);
   });
 
   for (const theme of ['light', 'dark'] as const) {

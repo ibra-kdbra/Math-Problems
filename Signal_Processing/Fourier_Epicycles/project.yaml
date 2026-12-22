@@ -1,0 +1,31 @@
+# Project manifest: read by CI, the docs site and the knowledge graph.
+# Schema: schemas/project.schema.json  ·  Concepts: knowledge/concepts.yaml
+schema: 1
+id: fourier-epicycles
+name: Fourier Epicycles
+summary: 'Draw any closed shape and watch rotating circles, one on the rim of the other, draw it again. Choose how many
+  circles to keep, see the error that is left, and save the result as an animated SVG.'
+domain: signals-coding
+languages: [C++]
+build:
+  system: cmake
+  commands: [cmake --preset=default, cmake --build --preset=default]
+  requires:
+    apt: [cmake, ninja-build, git, libx11-dev, libxrandr-dev, libxinerama-dev, libxcursor-dev, libxi-dev, libgl1-mesa-dev]
+    other: [raylib >= 5.0 if installed; otherwise CMake fetches raylib 5.5 from GitHub (network access at configure time)]
+run:
+  command: ./build/fourier-epicycles
+  gui: true
+  headless: xvfb-run -a ./build/fourier-epicycles --shape cat --frames 30 && ./build/fourier-epicycles --shape square --report
+test: {command: ctest --test-dir build --output-on-failure}
+license: MIT
+upstream: null
+concepts: [fourier-series, fast-fourier-transform, complex-numbers]
+related: [jpeg-codec, lenia, equa-plot]
+docs: signal-processing/fourier-epicycles
+status: working
+release:
+  programs: [build/fourier-epicycles]
+  files: [data]
+  run: ./fourier-epicycles
+  check: ./fourier-epicycles --shape square --report

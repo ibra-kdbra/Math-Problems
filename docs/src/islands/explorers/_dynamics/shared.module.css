@@ -92,6 +92,15 @@ p.note {
   line-height: var(--leading-snug);
 }
 
+/* A note that belongs to the preset chips above it. */
+p.presetNote {
+  margin: 0;
+  padding-block-end: var(--space-4);
+  color: var(--color-fg-muted);
+  font-size: var(--text-xs);
+  line-height: var(--leading-snug);
+}
+
 .chips {
   display: flex;
   flex-wrap: wrap;

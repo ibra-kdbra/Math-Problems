@@ -38,7 +38,7 @@
 
 ## 🗺️ The Repository Map
 
-This repository is a structured exploration of computational mathematics: 34 projects in C, C++, Python,
+This repository is a structured exploration of computational mathematics: 35 projects in C, C++, Python,
 JavaScript, Java and Go, grouped below by the area of mathematics they explore. Every project has a
 `project.yaml` manifest, and this index is generated from those manifests.
 
@@ -153,6 +153,7 @@ explains the task runner and the manifests.
 | Project | What it is | Stack | Docs |
 | --- | --- | --- | --- |
 | **dnslib**<br>[`Encoder_Decoder/dnslib`](Encoder_Decoder/dnslib) | A C++20 library that maps DNS wire-format messages (header, questions, EDNS(0) and many resource-record types including DNSSEC, with name compression and loop-proof decompression) to C++ values and back, plus a toy UDP and TCP server, a dig-like query tool, a benchmark and fuzz tests. | C++ · CMake | [page](https://docs-math.vercel.app/encoder-decoder/dnslib/) |
+| **Fourier Epicycles**<br>[`Signal_Processing/Fourier_Epicycles`](Signal_Processing/Fourier_Epicycles) | Draw any closed shape and watch rotating circles, one on the rim of the other, draw it again. Choose how many circles to keep, see the error that is left, and save the result as an animated SVG. | C++ · CMake | [page](https://docs-math.vercel.app/signal-processing/fourier-epicycles/) |
 | **JPEG Encoder and Decoder**<br>[`Encoder_Decoder/image_en-decoding`](Encoder_Decoder/image_en-decoding) | A dependency-free C++17 JPEG codec - a baseline, extended and progressive Huffman JPEG decoder that writes BMP and a baseline JFIF encoder that reads 24-bit BMP - implementing the DCT, quantisation, Huffman coding and YCbCr. | C++ · Make | [page](https://docs-math.vercel.app/encoder-decoder/img-encoding/) |
 
 <!-- project-index:end -->
