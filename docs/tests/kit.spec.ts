@@ -118,6 +118,12 @@ test.describe('kit gallery', () => {
     await expect(play).toHaveText('Pause');
     await play.click();
     await expect(play).toHaveText('Play');
+    // Pausing draws one last still picture, a frame or two later: count after it.
+    await page.evaluate(() => new Promise<void>((done) => {
+      let left = 10;
+      const next = () => (left-- > 0 ? void requestAnimationFrame(next) : done());
+      next();
+    }));
     const stopped = await frames(page);
     await page.waitForTimeout(400);
     expect(await frames(page)).toBe(stopped);

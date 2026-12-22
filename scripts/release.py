@@ -8,6 +8,7 @@ Usage:
     python3 scripts/release.py build ID PLATFORM             # run the build commands for that platform
     python3 scripts/release.py package ID PLATFORM --version V [--out DIR]
     python3 scripts/release.py check ID PLATFORM [--out DIR]   # run the packaged program's check command
+    python3 scripts/release.py published                     # list the latest release's files for the docs site
 
 PLATFORM is linux, windows or macos. A project's manifest says what a download holds:
 
@@ -53,6 +54,7 @@ import stat
 import subprocess
 import sys
 import tarfile
+import urllib.request
 import zipfile
 from pathlib import Path
 
@@ -66,6 +68,8 @@ ARCH = {"linux": "x64", "windows": "x64", "macos": "arm64"}
 MSYS2_PREFIX = "mingw-w64-ucrt-x86_64-"
 DOCS = "https://docs-math.vercel.app"
 REPO = "https://github.com/ibra-kdbra/Math-Problems"
+# The files of the latest release: the docs site shows a download button for each (docs/src/lib/downloads.ts).
+PUBLISHED = ROOT / "docs/src/data/release.json"
 # Shared libraries every Linux system has: not listed as packages to install.
 LINUX_BASE = {"libc6", "libgcc-s1", "libstdc++6", "libc6-dev", "libgcc1", "libstdc++-12-dev", "zlib1g"}
 
@@ -432,12 +436,34 @@ def check(m: dict, platform: str, out: Path) -> int:
     return status
 
 
+def published() -> int:
+    """Writes the latest release's file names and sizes to docs/src/data/release.json. The buttons link to the
+    latest release, so this only has to run again after a release that adds or drops a download."""
+    api = REPO.replace("https://github.com/", "https://api.github.com/repos/") + "/releases/latest"
+    request = urllib.request.Request(api, headers={"Accept": "application/vnd.github+json"})
+    token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
+    if token:
+        request.add_header("Authorization", f"Bearer {token}")
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            release = json.load(response)
+    except OSError as error:
+        sys.exit(f"release: could not read the latest release: {error}")
+    files = {a["name"]: a["size"] for a in sorted(release["assets"], key=lambda a: a["name"])}
+    if not files:
+        sys.exit(f"release: {release['tag_name']} has no files")
+    PUBLISHED.write_text(json.dumps({"version": release["tag_name"], "files": files}, indent=2) + "\n", encoding="utf-8")
+    print(f"{PUBLISHED.relative_to(ROOT)}: {release['tag_name']}, {len(files)} files")
+    return 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0],
                                      formatter_class=argparse.RawDescriptionHelpFormatter, epilog=__doc__)
     sub = parser.add_subparsers(dest="action", required=True)
     sub.add_parser("list")
     sub.add_parser("matrix")
+    sub.add_parser("published")
     for action in ("deps", "build"):
         p = sub.add_parser(action)
         p.add_argument("project")
@@ -461,6 +487,8 @@ def main() -> int:
     if args.action == "matrix":
         print(json.dumps(matrix()))
         return 0
+    if args.action == "published":
+        return published()
     m = mp.find(args.project)
     if not m.get("release"):
         sys.exit(f"release: {m['id']} has no release section in its project.yaml")

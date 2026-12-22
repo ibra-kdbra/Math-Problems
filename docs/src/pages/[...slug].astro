@@ -13,6 +13,7 @@ import ProjectHero from '../components/project/ProjectHero.astro';
 import { editUrl, SITE_NAME, SITE_URL, treeUrl } from '../config';
 import { t } from '../i18n/ui';
 import { hasExplorer } from '../islands/registry';
+import { downloadsOf } from '../lib/downloads';
 import { getKnowledge } from '../lib/knowledge';
 import { docUrl } from '../lib/urls';
 import DocsLayout from '../layouts/DocsLayout.astro';
@@ -38,12 +39,13 @@ const hasExplore = Boolean(project && (hasExplorer(project.id) || project.demo))
 const extraHeadings = project
   ? [
       ...(hasExplore ? [{ depth: 2, slug: 'explore', text: t('project.explore') }] : []),
+      ...(downloadsOf(project.id).length > 0 ? [{ depth: 2, slug: 'download', text: t('project.download') }] : []),
       { depth: 2, slug: 'project-build-run', text: t('project.buildRun') },
       { depth: 2, slug: 'project-connections', text: t('project.connections') },
     ]
   : [];
 const exploreHeading = extraHeadings.filter((h) => h.slug === 'explore');
-// The generated sections (Explore, Run it yourself, Connections) are listed once: an authored heading with the
+// The generated sections (Explore, Download, Run it yourself, Connections) are listed once: an authored heading with the
 // same text or the same anchor is left out of the table of contents.
 const norm = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 const generated = new Set(extraHeadings.flatMap((h) => [h.slug, norm(h.text)]));

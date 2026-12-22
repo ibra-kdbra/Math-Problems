@@ -22,6 +22,13 @@ export function licenseUrl(id: string): string | undefined {
   return `https://spdx.org/licenses/${id}.html`;
 }
 
+/** File size for people: 24 KB, 1.6 MB, 50 MB. */
+export function fileSize(bytes: number): string {
+  if (bytes < 999_500) return `${Math.max(1, Math.round(bytes / 1000))} KB`;
+  const mb = bytes / 1e6;
+  return `${mb < 9.95 ? mb.toFixed(1) : Math.round(mb)} MB`;
+}
+
 export function plural(n: number, one: string, many: string): string {
   return `${n} ${n === 1 ? one : many}`;
 }

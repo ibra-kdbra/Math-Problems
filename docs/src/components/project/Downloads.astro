@@ -1,0 +1,151 @@
+---
+/**
+ * The "Download" section of a project page: one button per platform of the latest release, and what to expect the
+ * first time. The button for the visitor's own system is filled in the browser; without JavaScript they all look
+ * the same. Renders nothing for a project that has no download.
+ */
+import { t } from '../../i18n/ui';
+import { downloadsOf, LATEST_RELEASE_URL, PLATFORMS } from '../../lib/downloads';
+import { fileSize } from '../../lib/format';
+import Icon from '../Icon.astro';
+
+interface Props {
+  id: string;
+}
+
+const downloads = downloadsOf(Astro.props.id);
+const has = (platform: string) => downloads.some((d) => d.platform.id === platform);
+const missing = PLATFORMS.filter((p) => !has(p.id)).map((p) => p.name);
+---
+
+{
+  downloads.length > 0 && (
+    <>
+      <h2 id="download">{t('project.download')}</h2>
+      <ul class="downloads" role="list">
+        {downloads.map(({ platform, url, bytes }) => (
+          <li>
+            <a class="download" href={url} data-platform={platform.id}>
+              <Icon name="download" size={22} />
+              <span class="download__text">
+                <span class="download__name">
+                  <span class="sr-only">{t('project.downloadFor')} </span>
+                  {platform.name}
+                  <span class="sr-only" data-yours-label hidden> {t('project.downloadYours')}</span>
+                </span>
+                <span class="download__detail">
+                  {platform.machine} · {fileSize(bytes)}
+                </span>
+              </span>
+            </a>
+          </li>
+        ))}
+      </ul>
+      <p class="downloads__note">
+        {t('project.downloadHow')}
+        {(has('windows') || has('macos')) && ` ${t('project.downloadUnsigned')}`}
+        {has('linux') && ` ${t('project.downloadLinux')}`}
+        {missing.length > 0 && ` ${t('project.downloadMissing', { platforms: missing.join(' or ') })}`}{' '}
+        <a href={LATEST_RELEASE_URL}>{t('project.downloadAll')}</a>
+      </p>
+    </>
+  )
+}
+
+<script>
+  /** The visitor's desktop system, or undefined on phones, tablets and anything else. */
+  function system(): string | undefined {
+    const ua = navigator.userAgent;
+    // iPads say they are Macs, but Macs have no touch screen.
+    if (/Android|iPhone|iPad|CrOS/.test(ua) || (/Mac/.test(ua) && navigator.maxTouchPoints > 1)) return undefined;
+    if (/Windows/.test(ua)) return 'windows';
+    if (/Mac OS X/.test(ua)) return 'macos';
+    return /Linux/.test(ua) ? 'linux' : undefined;
+  }
+
+  const mine = system();
+  const link = mine && document.querySelector<HTMLElement>(`.download[data-platform="${mine}"]`);
+  if (link) {
+    link.dataset.yours = '';
+    link.querySelector<HTMLElement>('[data-yours-label]')!.hidden = false;
+  }
+</script>
+
+<style>
+  .downloads {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr));
+    gap: var(--space-3);
+    margin-block: var(--space-4) !important;
+    padding: 0 !important;
+    list-style: none;
+  }
+
+  .downloads li {
+    margin: 0 !important;
+  }
+
+  .download {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    block-size: 100%;
+    padding: var(--space-3) var(--space-4);
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    color: var(--color-fg);
+    font-family: var(--font-sans);
+    text-decoration: none;
+    transition:
+      background-color var(--duration-fast) var(--ease-out),
+      border-color var(--duration-fast) var(--ease-out);
+  }
+
+  .download:hover {
+    border-color: var(--color-accent-border);
+    background: var(--color-accent-soft);
+    color: var(--color-fg);
+  }
+
+  .download > :global(svg) {
+    flex: none;
+    color: var(--color-accent);
+  }
+
+  .download[data-yours] {
+    border-color: var(--color-accent);
+    background: var(--color-accent);
+    color: var(--color-on-accent);
+  }
+
+  .download[data-yours]:hover {
+    border-color: var(--color-accent-strong);
+    background: var(--color-accent-strong);
+  }
+
+  .download[data-yours] > :global(svg),
+  .download[data-yours] .download__detail {
+    color: inherit;
+  }
+
+  .download__text {
+    display: grid;
+    min-inline-size: 0;
+  }
+
+  .download__name {
+    font-size: var(--text-md);
+    font-weight: 600;
+  }
+
+  .download__detail {
+    color: var(--color-fg-muted);
+    font-size: var(--text-xs);
+  }
+
+  .downloads__note {
+    color: var(--color-fg-muted);
+    font-size: var(--text-md);
+  }
+</style>

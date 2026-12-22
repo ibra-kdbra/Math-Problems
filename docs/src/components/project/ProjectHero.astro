@@ -1,13 +1,14 @@
 ---
 /**
  * Hero of a project page, generated from the manifest and the page: title, summary and the primary actions
- * (run the live demo, explore, view the source) with a small picture beside them (the explorer's own static
+ * (run the live demo, explore, download, view the source) with a small picture beside them (the explorer's own static
  * frame, a screenshot of the demo, or the first picture of the page). The domain is in the breadcrumbs.
  */
 import { Image } from 'astro:assets';
 import { treeUrl } from '../../config';
 import { t } from '../../i18n/ui';
 import { hasExplorer, loadExplorer } from '../../islands/registry';
+import { downloadsOf } from '../../lib/downloads';
 import { demoPoster, heroMedia, type HeroMedia } from '../../lib/hero-media';
 import { explorerPoster } from '../../lib/images';
 import { getKnowledge } from '../../lib/knowledge';
@@ -50,6 +51,13 @@ const alt = t('project.heroMedia', { name: project.name });
         explorerExists && (
           <a class:list={['button', !hasDemo && 'button--primary']} href="#explorer">
             <Icon name="sparkles" />{t('project.exploreAction')}
+          </a>
+        )
+      }
+      {
+        downloadsOf(id).length > 0 && (
+          <a class="button" href="#download">
+            <Icon name="download" />{t('project.download')}
           </a>
         )
       }
