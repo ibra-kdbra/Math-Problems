@@ -81,6 +81,7 @@ int run_viewer(const ViewerOptions& options) {
         iterates.clear();
     };
 
+    bool written = true;
     for (int frame = 0; !WindowShouldClose() && (options.frames == 0 || frame < options.frames); ++frame) {
         const float width = static_cast<float>(GetScreenWidth()), height = static_cast<float>(GetScreenHeight());
         view.origin = {width / 2 + (show_panel && width > 900 ? 150.0F : 0.0F), height / 2};
@@ -218,8 +219,13 @@ int run_viewer(const ViewerOptions& options) {
             DrawText(note.c_str(), x, static_cast<int>(height) - 44, size, kInk);
         }
         EndDrawing();
-        if (options.frames && frame + 1 == options.frames && !options.screenshot.empty()) TakeScreenshot(options.screenshot.c_str());
+        if (options.frames && frame + 1 == options.frames && !options.screenshot.empty()) {
+            const Image image = LoadImageFromScreen();
+            written = ExportImage(image, options.screenshot.c_str());
+            UnloadImage(image);
+        }
     }
     CloseWindow();
-    return 0;
+    if (!written) std::fprintf(stderr, "linear-maps: cannot write %s\n", options.screenshot.c_str());
+    return written ? 0 : 1;
 }
