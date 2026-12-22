@@ -1,9 +1,13 @@
-# Downloadable programs. Pushing a tag v* builds every project that has a `release` section in its
+# Downloadable programs. Publishing a version builds every project that has a `release` section in its
 # project.yaml for Windows (MSYS2 UCRT64), macOS (Apple silicon) and Linux, packages each one with
 # scripts/release.py, and publishes a GitHub release with the downloads and the changes since the previous
-# tag (scripts/release_notes.py). A push to dev that changes this workflow, those scripts or a manifest, or a
-# manual run, builds and packages everything as workflow artifacts without publishing anything.
+# tag (scripts/release_notes.py). There are two ways to publish:
+#   - run this workflow by hand on main with a version such as v1.0.0: the tag is created with the release;
+#   - push a tag v*.
+# A push to dev that changes this workflow, those scripts or a manifest, or a manual run without a version,
+# builds and packages everything as workflow artifacts and publishes nothing.
 name: Release
+run-name: ${{ inputs.version && format('Publish {0}', inputs.version) || '' }}
 
 on:
   push:
@@ -15,13 +19,19 @@ on:
       - scripts/release_notes.py
       - "**/project.yaml"
   workflow_dispatch:
+    inputs:
+      version:
+        description: Version to publish, such as v1.0.0 (on main). Leave empty for a trial build.
+        type: string
+        default: ""
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+  # A run that publishes is never cancelled by a later one.
+  group: ${{ github.workflow }}-${{ inputs.version || github.ref }}
+  cancel-in-progress: ${{ inputs.version == '' && !startsWith(github.ref, 'refs/tags/') }}
 
 env:
   # One build layout everywhere: single-configuration CMake builds in build/.
@@ -37,6 +47,8 @@ jobs:
       matrix: ${{ steps.plan.outputs.matrix }}
       version: ${{ steps.plan.outputs.version }}
       publish: ${{ steps.plan.outputs.publish }}
+      # Commit to tag when the release is published by hand (empty for a pushed tag).
+      target: ${{ steps.plan.outputs.target }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -49,9 +61,19 @@ jobs:
           REF_TYPE: ${{ github.ref_type }}
           REF_NAME: ${{ github.ref_name }}
           SHA: ${{ github.sha }}
+          INPUT_VERSION: ${{ inputs.version }}
         run: |
+          fail() { echo "::error::$1"; exit 1; }
+          target=""
           if [ "$REF_TYPE" = tag ]; then
             version="$REF_NAME"; publish=true
+          elif [ -n "$INPUT_VERSION" ]; then
+            version="$INPUT_VERSION"; publish=true; target="$SHA"
+            [[ "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "'$version' is not a version such as v1.0.0."
+            [ "$REF_NAME" = main ] || fail "Publish from main, not from $REF_NAME: choose main under 'Use workflow from'."
+            if git ls-remote --exit-code --tags origin "refs/tags/$version" >/dev/null; then
+              fail "$version already exists. Choose the next version."
+            fi
           else
             version="dev-${SHA:0:7}"; publish=false
           fi
@@ -59,6 +81,7 @@ jobs:
             echo "matrix=$(python scripts/release.py matrix)"
             echo "version=$version"
             echo "publish=$publish"
+            echo "target=$target"
           } >> "$GITHUB_OUTPUT"
           { echo "Version: $version"; echo; python scripts/release.py list | sed 's/^/    /'; } >> "$GITHUB_STEP_SUMMARY"
 
@@ -74,17 +97,26 @@ jobs:
       - name: Create the draft (the builds add their downloads to it)
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           VERSION: ${{ needs.plan.outputs.version }}
+          TARGET: ${{ needs.plan.outputs.target }}
         run: |
-          if ! gh release view "$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release create "$VERSION" --repo "$GITHUB_REPOSITORY" --draft --verify-tag \
+          draft=$(gh release view "$VERSION" --json isDraft --jq .isDraft 2>/dev/null || echo none)
+          if [ -n "$TARGET" ]; then
+            # Published by hand: GitHub creates the tag on this commit when the draft is published. A draft
+            # left by an earlier failed run may point at another commit, so start again.
+            if [ "$draft" = true ]; then gh release delete "$VERSION" --yes; fi
+            gh release create "$VERSION" --draft --target "$TARGET" \
+              --title "Math Problems $VERSION" --notes "Building the downloads..."
+          elif [ "$draft" = none ]; then
+            gh release create "$VERSION" --draft --verify-tag \
               --title "Math Problems $VERSION" --notes "Building the downloads..."
           fi
 
   build:
     name: ${{ matrix.name }}
     needs: [plan, draft]
-    # The draft job is skipped on dev and manual runs; build anyway.
+    # The draft job is skipped when nothing is published; build anyway.
     if: ${{ !cancelled() && !failure() }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: ${{ matrix.timeout }}
@@ -222,6 +254,7 @@ jobs:
         run: |
           mkdir -p release-out
           gh release view "$VERSION" --json assets --jq '.assets[].name' | while read -r name; do : > "release-out/$name"; done
-          python scripts/release_notes.py --version "$VERSION" --dir release-out > notes.md
+          # The tag may not exist yet, so the changes are read up to this commit.
+          python scripts/release_notes.py --version "$VERSION" --ref "$GITHUB_SHA" --dir release-out > notes.md
           cat notes.md >> "$GITHUB_STEP_SUMMARY"
           gh release edit "$VERSION" --notes-file notes.md --draft=false --latest

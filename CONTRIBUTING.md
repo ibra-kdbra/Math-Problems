@@ -203,7 +203,12 @@ python3 scripts/release.py check perlin-noise linux          # runs the packaged
 ```
 
 The **Release** workflow builds, packages and checks every download on Windows, macOS (Apple silicon) and
-Linux whenever a push to `dev` changes a manifest or the release scripts. Pushing a tag publishes a release:
+Linux whenever a push to `dev` changes a manifest or the release scripts.
+
+To publish a release, open **Actions → Release → Run workflow**, keep the branch `main`, type a version such
+as `v1.0.0` and run it. The programs are built into a hidden draft; when all of them pass, the release is
+published and its tag created on that commit. If a build fails, nothing is published: use "Re-run failed
+jobs". Pushing a tag does the same:
 
 ```sh
 git tag -s v1.0.0 -m "Math Problems 1.0.0" && git push origin v1.0.0
