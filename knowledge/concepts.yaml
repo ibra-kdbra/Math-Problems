@@ -47,6 +47,16 @@ concepts:
     name: Sensitive dependence on initial conditions
     domain: dynamical-systems
     summary: Nearby starting points separate exponentially fast; the defining property of chaos.
+  - id: lyapunov-exponents
+    name: Lyapunov exponents
+    domain: dynamical-systems
+    broader: sensitive-dependence
+    summary: The average rate at which nearby states separate; positive for a chaotic system.
+  - id: double-pendulum
+    name: Double pendulum
+    domain: dynamical-systems
+    broader: ordinary-differential-equations
+    summary: Two pendulums in a chain, one of the simplest mechanical systems that is chaotic.
   - id: iterated-maps
     name: Iterated maps
     domain: dynamical-systems

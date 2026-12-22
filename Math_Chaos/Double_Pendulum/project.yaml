@@ -1,0 +1,30 @@
+# Project manifest: read by CI, the docs site and the knowledge graph.
+# Schema: schemas/project.schema.json  ·  Concepts: knowledge/concepts.yaml
+schema: 1
+id: double-pendulum
+name: Double Pendulum
+summary: 'Let go of double pendulums that start almost alike and watch them drift apart. A map of all starts shows how
+  long each one takes to swing over the top, and which ones never can.'
+domain: dynamical-systems
+languages: [C++]
+build:
+  system: cmake
+  commands: [cmake --preset=default, cmake --build --preset=default]
+  requires:
+    apt: [cmake, ninja-build, git, libx11-dev, libxrandr-dev, libxinerama-dev, libxcursor-dev, libxi-dev, libgl1-mesa-dev]
+    other: [raylib >= 5.0 if installed; otherwise CMake fetches raylib 5.5 from GitHub (network access at configure time)]
+run:
+  command: ./build/double-pendulum
+  gui: true
+  headless: xvfb-run -a ./build/double-pendulum --frames 30 && ./build/double-pendulum --report
+test: {command: ctest --test-dir build --output-on-failure}
+license: MIT
+upstream: null
+concepts: [double-pendulum, sensitive-dependence, lyapunov-exponents, runge-kutta-methods]
+related: [lorenz-attractor, theories-visuals, chaos-dotter]
+docs: math-chaos/double-pendulum
+status: working
+release:
+  programs: [build/double-pendulum]
+  run: ./double-pendulum
+  check: ./double-pendulum --start together --report
