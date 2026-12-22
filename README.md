@@ -38,7 +38,7 @@
 
 ## 🗺️ The Repository Map
 
-This repository is a structured exploration of computational mathematics: 35 projects in C, C++, Python,
+This repository is a structured exploration of computational mathematics: 36 projects in C, C++, Python,
 JavaScript, Java and Go, grouped below by the area of mathematics they explore. Every project has a
 `project.yaml` manifest, and this index is generated from those manifests.
 
