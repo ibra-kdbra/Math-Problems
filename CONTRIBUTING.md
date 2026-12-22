@@ -217,4 +217,11 @@ git tag -s v1.0.0 -m "Math Problems 1.0.0" && git push origin v1.0.0
 The release notes list the downloads and the changes since the previous tag, grouped by commit type, so
 Conventional Commit subjects become the changelog.
 
+The download buttons on the project pages always open the latest release. The site shows a button for each
+file in `docs/src/data/release.json`, so after a release that adds or drops a download, refresh that list:
+
+```sh
+python3 scripts/release.py published
+```
+
 Thank you for being part of the journey!

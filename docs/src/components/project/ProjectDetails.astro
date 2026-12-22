@@ -1,6 +1,6 @@
 ---
 /**
- * Rendered after a project page's own content: how to build, run and test the project (from its
+ * Rendered after a project page's own content: its downloads, how to build, run and test the project (from its
  * manifest) and how it connects to the rest of the repository (related projects and the local
  * knowledge graph).
  */
@@ -9,6 +9,7 @@ import { getKnowledge, relatedProjects } from '../../lib/knowledge';
 import CodeBlock from '../CodeBlock.astro';
 import LocalGraph from '../graph/LocalGraph.astro';
 import CardList from './CardList.astro';
+import Downloads from './Downloads.astro';
 import ProjectCard from './ProjectCard.astro';
 
 interface Props {
@@ -31,6 +32,8 @@ const runner = [`python3 scripts/mp.py deps ${p.id}`, `python3 scripts/mp.py ci 
 ---
 
 <section class="project-details prose" aria-labelledby="project-build-run">
+  <Downloads id={p.id} />
+
   <h2 id="project-build-run">{t('project.buildRun')}</h2>
   {
     requires.other?.length ? (
