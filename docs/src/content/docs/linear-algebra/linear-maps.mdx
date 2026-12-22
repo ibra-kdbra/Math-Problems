@@ -1,0 +1,94 @@
+---
+title: Linear Maps
+description: Drag the basis vectors of a 2 × 2 matrix and watch the plane, the unit circle and the eigenvectors follow.
+---
+
+import { GroupName, TextBlock, Album, ControlsTable, Aside, Steps } from '../../../components/components'
+
+<div class="space-y-0">
+<GroupName>Linear Algebra</GroupName>
+# Linear Maps
+</div>
+
+<TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
+A 2 × 2 matrix moves every point of the plane at once. This C++17 program shows how: drag the images of the two basis vectors and the grid, the unit circle and the kept directions follow. Its command line prints the same facts for a 2 × 2 matrix and finds the singular values of one of any size.
+</TextBlock>
+
+<Album images={[{ src: '/imgs/linear_maps/window.png', alt: 'The map with columns (2, 1) and (1, 2): a slanted blue grid, an ellipse, two arrows and two perpendicular eigenvector lines' }]} columns={1} />
+
+## The columns are the picture
+
+The matrix
+
+$$
+A = \begin{pmatrix} a & b \\ c & d \end{pmatrix}
+$$
+
+sends $\mathbf{i} = (1, 0)$ to its first column $(a, c)$ and $\mathbf{j} = (0, 1)$ to its second, $(b, d)$. Every other point follows, because $A(x\,\mathbf{i} + y\,\mathbf{j}) = x\,A\mathbf{i} + y\,A\mathbf{j}$. That is why grid lines stay straight, parallel and evenly spaced.
+
+Areas grow by the factor $\det A = ad - bc$. If it is negative the plane was turned over; if it is zero the plane was flattened onto a line, and no inverse can undo that.
+
+## Directions that are kept
+
+An **eigenvector** $\mathbf{v}$ is a direction the map only scales, $A\mathbf{v} = \lambda\mathbf{v}$. The factors are the roots of
+
+$$
+\lambda^2 - (a + d)\,\lambda + (ad - bc) = 0 .
+$$
+
+| Roots | Example | Directions kept |
+| --- | --- | --- |
+| two different real ones | symmetric, saddle | two |
+| a double root, $A = \lambda I$ | scaling | all of them |
+| a double root, any other $A$ | shear | one |
+| a complex pair | rotation | none |
+
+The root larger in magnitude is computed first and the other from $\lambda_1 \lambda_2 = \det A$, so neither loses digits to cancellation.
+
+## The ellipse
+
+The unit circle always becomes an ellipse (flattened to a segment when $\det A = 0$). Its half-axes are the **singular values**, which in two dimensions have a closed form:
+
+$$
+\sigma_{1,2} = \Bigl|\, \tfrac12\sqrt{(a+d)^2 + (c-b)^2} \;\pm\; \tfrac12\sqrt{(a-d)^2 + (c+b)^2} \,\Bigr| .
+$$
+
+Their ratio $\sigma_1/\sigma_2$ is the condition number, the measure of how unevenly the map stretches. For larger matrices the program uses one-sided Jacobi rotations, which make the columns of $AV$ orthogonal pair by pair until their lengths are the singular values.
+
+## Power iteration
+
+Multiply a vector by $A$, rescale it to length 1, and repeat. The direction turns towards the eigenvector whose eigenvalue is larger in magnitude, and the error shrinks by $|\lambda_2/\lambda_1|$ each time. Choose **Power iteration** in the explorer to watch it: the symmetric matrix settles in a few steps, the Fibonacci matrix swings from side to side because its second eigenvalue is negative, and the rotation never settles.
+
+## Build and run
+
+You need CMake 3.25 or later and Ninja. An installed raylib 5.0 or later is used; otherwise CMake fetches raylib 5.5, which on Linux needs `libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libgl1-mesa-dev`.
+
+<Steps>
+1. Configure: `cmake --preset=default`
+2. Build: `cmake --build --preset=default`
+3. Run: `./build/linear-maps`
+4. Test (no window needed): `ctest --test-dir build --output-on-failure`
+</Steps>
+
+<ControlsTable
+  controls={[
+    { key: 'Drag an arrow tip', description: 'Set a column of the matrix (Shift: half steps)' },
+    { key: '1 to 8', description: 'The eight named maps' },
+    { key: 'Space', description: 'Play from the identity to the map' },
+    { key: 'P', description: 'One more step of power iteration' },
+    { key: 'I, T, R', description: 'Inverse, transpose, identity' },
+    { key: 'S', description: 'Save the picture as an SVG file' },
+  ]}
+/>
+
+Without the window:
+
+```bash
+./build/linear-maps --matrix 3,1,0,2 --report      # determinant, eigenvalues, singular values, polar parts
+./build/linear-maps --preset symmetric --power 10  # the steps of power iteration
+./build/linear-maps --file data/hilbert4.txt       # singular values and rank of a matrix from a file
+```
+
+<Aside type="note">
+The 4 × 4 Hilbert matrix in `data/` looks harmless and has condition number about 15,500: solving with it can cost four digits of accuracy.
+</Aside>

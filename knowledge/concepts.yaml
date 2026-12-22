@@ -147,6 +147,25 @@ concepts:
     domain: numerical-methods
     broader: ordinary-differential-equations
     summary: Higher-order one-step integrators (RK2, RK4) and adaptive variants such as Runge-Kutta-Fehlberg.
+  - id: linear-maps
+    name: Linear maps
+    domain: numerical-methods
+    summary: Maps that keep lines straight and the origin fixed; in coordinates, multiplication by a matrix.
+  - id: eigenvalues
+    name: Eigenvalues and eigenvectors
+    domain: numerical-methods
+    broader: linear-maps
+    summary: The directions that a linear map only scales, and the factors by which it scales them.
+  - id: singular-value-decomposition
+    name: Singular value decomposition
+    domain: numerical-methods
+    broader: linear-maps
+    summary: Writes any matrix as a rotation, a stretch along perpendicular axes and another rotation.
+  - id: power-iteration
+    name: Power iteration
+    domain: numerical-methods
+    broader: eigenvalues
+    summary: Multiplying a vector by a matrix again and again until it points along the dominant eigenvector.
   - id: sparse-matrices
     name: Sparse matrices
     domain: numerical-methods

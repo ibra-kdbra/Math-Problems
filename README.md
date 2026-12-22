@@ -38,7 +38,7 @@
 
 ## 🗺️ The Repository Map
 
-This repository is a structured exploration of computational mathematics: 33 projects in C, C++, Python,
+This repository is a structured exploration of computational mathematics: 34 projects in C, C++, Python,
 JavaScript, Java and Go, grouped below by the area of mathematics they explore. Every project has a
 `project.yaml` manifest, and this index is generated from those manifests.
 
@@ -101,6 +101,7 @@ explains the task runner and the manifests.
 
 | Project | What it is | Stack | Docs |
 | --- | --- | --- | --- |
+| **Linear Maps**<br>[`Linear_Algebra/Linear_Maps`](Linear_Algebra/Linear_Maps) | See what a 2 x 2 matrix does to the plane: drag the basis vectors and watch the grid, the unit circle and the eigenvectors. The command line finds eigenvalues, singular values and power iteration steps. | C++ · CMake | [page](https://docs-math.vercel.app/linear-algebra/linear-maps/) |
 | **Sparse Matrix Math**<br>[`Sparse_Matrix`](Sparse_Matrix) | A header-only C++17 library of coordinate and CSR sparse matrices with Matrix Market input/output and preconditioned Krylov solvers (CG, BiCG, CGS, BiCGStab; Jacobi, symmetric Gauss-Seidel, IC(0), ILU(0)), tested against SciPy. | C++ · CMake | [page](https://docs-math.vercel.app/sparse-matrix/sparse-matrix-library/) |
 
 ### Number theory and algebra

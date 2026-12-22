@@ -11,6 +11,7 @@ body:
         - Encoder_Decoder/image_en-decoding
         - Equations_Field/Differentiator
         - Equations_Field/Equa_Plot
+        - Linear_Algebra/Linear_Maps
         - Mandelbrot/Fractal-gh
         - Mandelbrot/Mandelbrot-Coloring
         - Mandelbrot/Mandelbrot-set-explorer
