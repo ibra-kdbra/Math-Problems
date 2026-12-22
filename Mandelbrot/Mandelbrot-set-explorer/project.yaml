@@ -20,6 +20,6 @@ test: {command: .venv/bin/python -m pytest}
 license: MIT
 upstream: null
 concepts: [mandelbrot-set, escape-time-algorithm, colour-mapping, complex-numbers]
-related: [fractal-gh, mandelbrot-coloring, buddhabrot]
+related: [fractal-gh, mandelbrot-coloring, buddhabrot, newton-fractals]
 docs: mandelbrot/mandelbrot-explorer
 status: working

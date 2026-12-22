@@ -1,0 +1,30 @@
+# Project manifest: read by CI, the docs site and the knowledge graph.
+# Schema: schemas/project.schema.json  ·  Concepts: knowledge/concepts.yaml
+schema: 1
+id: newton-fractals
+name: Newton Fractals
+summary: 'Which root does Newton''s method find? Drag the roots of a function and watch the fractal borders between the
+  answers, or zoom into a map of all cubics, where Mandelbrot sets mark the ones it gets stuck on.'
+domain: fractals
+languages: [C++]
+build:
+  system: cmake
+  commands: [cmake --preset=default, cmake --build --preset=default]
+  requires:
+    apt: [cmake, ninja-build, git, libx11-dev, libxrandr-dev, libxinerama-dev, libxcursor-dev, libxi-dev, libgl1-mesa-dev]
+    other: [raylib >= 5.0 if installed; otherwise CMake fetches raylib 5.5 from GitHub (network access at configure time)]
+run:
+  command: ./build/newton-fractals
+  gui: true
+  headless: xvfb-run -a ./build/newton-fractals --frames 30 && ./build/newton-fractals --report
+test: {command: ctest --test-dir build --output-on-failure}
+license: MIT
+upstream: null
+concepts: [newtons-method, newton-fractals, domain-colouring, complex-numbers, mandelbrot-set]
+related: [mandelbrot-explorer, mandelbrot-coloring, buddhabrot]
+docs: math-chaos/newton-fractals
+status: working
+release:
+  programs: [build/newton-fractals]
+  run: ./newton-fractals
+  check: ./newton-fractals --function stuck --report

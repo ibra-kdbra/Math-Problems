@@ -1,0 +1,111 @@
+---
+title: Newton Fractals
+description: Which root does Newton's method find from a given start? Colour the plane by the answer, drag the roots, and find Mandelbrot sets among the cubics.
+---
+
+import { GroupName, TextBlock, Album, ControlsTable, Aside, Steps } from '../../../components/components'
+
+<div class="space-y-0">
+<GroupName>Math Chaos</GroupName>
+# Newton Fractals
+</div>
+
+<TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
+Newton's method finds a root of a function by following the tangent again and again. With several roots, which one does it find? Colour every start by the answer and a fractal appears. This C++17 program lets you drag the roots, shows the function itself in colours, and maps all cubics at once.
+</TextBlock>
+
+<Album
+  images={[
+    { src: '/imgs/newton_fractals/window.png', alt: 'The window: orange, blue and green basins with chains of bulbs along their borders, and black spots where no root is found' },
+    { src: '/imgs/newton_fractals/function.png', alt: 'The function in colours: rainbow rings around three roots, and in the opposite order around a pole in the middle' },
+    { src: '/imgs/newton_fractals/cubics.png', alt: 'Part of the map of all cubics: a black Mandelbrot set between orange, blue and green areas' },
+  ]}
+  columns={3}
+/>
+
+## Newton's method
+
+From a guess $z$ the method goes to the point where the tangent is zero:
+
+$$
+N(z) = z - \frac{f(z)}{f'(z)} .
+$$
+
+The program knows a function by its roots $r_k$ and poles $q_k$, so it needs no coefficients:
+
+$$
+\frac{f'(z)}{f(z)} = \sum_k \frac{1}{z - r_k} - \sum_k \frac{1}{z - q_k} .
+$$
+
+The starts that lead to one root are its basin. For two roots the border between the basins is a straight line. For three or more it is a fractal, and wherever two basins meet, all the others are there too.
+
+## Other steps
+
+Near a root the number of correct digits doubles with every step. Halley's method also uses the second derivative and triples them:
+
+$$
+H(z) = z - \frac{2 f f'}{2 f'^2 - f f''} .
+$$
+
+A step factor $a$ takes $a$ times the step. Near a root the distance then shrinks to $\lvert 1 - a \rvert$ of its size each time, which is much slower.
+
+| $z^3 - 1$, starts within ±1.6 | Average steps to 0.001 from a root |
+| --- | --- |
+| Halley's method | 2.7 |
+| Newton's method | 5.2 |
+| Newton, half steps | 11.1 |
+| Newton, 1.8 times the step | 27.9 |
+
+## Getting stuck
+
+For $z^3 - 2z + 2$ the start 0 leads to 1, and 1 leads back to 0. Starts nearby are pulled into this cycle, so whole regions never find a root. They are black in the picture.
+
+There is a simple way to find all such cycles. By a theorem of Fatou, every one of them also attracts a zero of $f''$ that is not a root. A polynomial has only a few of those points, so the program follows each of them.
+
+## All cubics at once
+
+Moving, turning and scaling the plane does not change Newton's method. So two roots of a cubic can stay at $-1$ and $1$, and the third root $c$ is a point of the plane. The only zero of $f''$ is the middle of the roots, $c/3$, and the map shows where it leads for every $c$.
+
+The black points are the cubics with a cycle, and they form copies of the Mandelbrot set. Near such a cycle several steps of Newton's method together act like $z \mapsto z^2 + c$, the map that the Mandelbrot set is made from.
+
+## The function in colours
+
+The hue is the angle of $f(z)$, and the size of $f(z)$ doubles from ring to ring. Around a simple root all colours appear once, around a double root twice, and around a pole once in the opposite order. You can count roots and poles without a formula.
+
+## Build and run
+
+You need CMake 3.25 or later and Ninja. An installed raylib 5.0 or later is used; otherwise CMake fetches raylib 5.5, which on Linux needs `libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libgl1-mesa-dev`.
+
+<Steps>
+1. Configure: `cmake --preset=default`
+2. Build: `cmake --build --preset=default`
+3. Run: `./build/newton-fractals`
+4. Test (no window needed): `ctest --test-dir build --output-on-failure`
+</Steps>
+
+<ControlsTable
+  controls={[
+    { key: 'Drag', description: 'Move a root, a pole or the plane; a root dropped on another makes a double root' },
+    { key: 'Click', description: 'Show the path of a start; on the map, open that cubic' },
+    { key: 'Wheel, R', description: 'Zoom, reset the view' },
+    { key: 'Tab', description: 'Basins, the function, all cubics' },
+    { key: '1 to 8', description: 'The built-in functions' },
+    { key: 'A, P, X', description: 'Add a root or a pole, remove one' },
+    { key: 'M', description: 'Newton or Halley' },
+    { key: 'Left / Right', description: 'Smaller or larger step factor' },
+    { key: 'Up / Down', description: 'More or fewer steps before giving up' },
+    { key: 'Space', description: 'Grow the fractal step by step' },
+  ]}
+/>
+
+Without the window:
+
+```bash
+./build/newton-fractals --coefficients 1,0,-2,2 --report                     # basins, cycles and a path
+./build/newton-fractals --function ring --image ring.bmp --size 1920x1080    # a picture
+./build/newton-fractals --show cubics --centre 4.52i --radius 0.13 --image set.bmp
+```
+
+<Aside type="note">
+Halley's method is Newton's method in disguise: a step for $f$ is a Newton step for $f / \sqrt{f'}$. For $z^3 - 1$ that is a multiple of $(z^3 - 1)/z$, so the Pole example of the explorer has exactly the same basins.
+</Aside>

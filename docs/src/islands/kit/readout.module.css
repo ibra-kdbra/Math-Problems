@@ -95,6 +95,7 @@
   block-size: 0.7rem;
   background: var(--swatch);
   border-radius: 2px;
+  box-shadow: 0 0 0 1px var(--color-border-strong);
 }
 
 .swatch[data-shape='dashed'] {
