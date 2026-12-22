@@ -16,6 +16,11 @@ export const CONCEPT_FORMULAS: Record<string, ConceptFormula> = {
   },
   'strange-attractors': { tex: String.raw`D_{\mathrm{KY}} = k + \frac{\lambda_1 + \dots + \lambda_k}{|\lambda_{k+1}|}`, note: 'The Kaplan–Yorke dimension from the Lyapunov exponents: a strange attractor has a fractional dimension.' },
   'sensitive-dependence': { tex: String.raw`|\delta(t)| \approx |\delta_0|\, e^{\lambda t}, \qquad \lambda > 0`, note: 'Two nearby orbits separate exponentially fast at the rate of the largest Lyapunov exponent λ.' },
+  'lyapunov-exponents': { tex: String.raw`\lambda = \lim_{t\to\infty}\, \lim_{\delta_0\to 0}\, \frac1t \ln \frac{|\delta(t)|}{|\delta_0|}`, note: 'The average rate at which a tiny difference grows: positive means chaos.' },
+  'double-pendulum': {
+    tex: String.raw`\begin{aligned}(m_1 + m_2)(l_1\ddot\theta_1 + g\sin\theta_1) + m_2 l_2(\ddot\theta_2\cos\Delta + \dot\theta_2^2\sin\Delta) &= 0\\ l_2\ddot\theta_2 + g\sin\theta_2 + l_1(\ddot\theta_1\cos\Delta - \dot\theta_1^2\sin\Delta) &= 0\end{aligned}`,
+    note: 'Two coupled equations for the angles θ₁ and θ₂ of the rods, with Δ = θ₁ − θ₂.',
+  },
   'iterated-maps': { tex: String.raw`x_{n+1} = f(x_n)`, note: 'Apply the same function again and again; the sequence x₀, x₁, x₂, … is the orbit.' },
   'logistic-map': { tex: String.raw`x_{n+1} = r\, x_n\,(1 - x_n)`, note: 'A one-line model of population growth that is chaotic for r above about 3.57.' },
   bifurcations: { tex: String.raw`\delta = \lim_{n\to\infty} \frac{r_n - r_{n-1}}{r_{n+1} - r_n} \approx 4.6692`, note: 'Feigenbaum’s constant: the period-doubling bifurcations of the logistic map pile up geometrically.' },

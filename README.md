@@ -38,7 +38,7 @@
 
 ## 🗺️ The Repository Map
 
-This repository is a structured exploration of computational mathematics: 35 projects in C, C++, Python,
+This repository is a structured exploration of computational mathematics: 36 projects in C, C++, Python,
 JavaScript, Java and Go, grouped below by the area of mathematics they explore. Every project has a
 `project.yaml` manifest, and this index is generated from those manifests.
 
@@ -72,6 +72,7 @@ explains the task runner and the manifests.
 | --- | --- | --- | --- |
 | **Chaos Equations**<br>[`Math_Chaos/Chaos-Equations`](Math_Chaos/Chaos-Equations) | Iterates random two-dimensional quadratic maps whose coefficients are -1, 0 or 1 while sweeping a time parameter with an adaptive step, drawing each iterate as a coloured anti-aliased dot with fading trails and optional glow; equations are shared as six-letter codes; text works with or without a system font. | C++ · CMake | [page](https://docs-math.vercel.app/math-chaos/chaos-equations/) |
 | **Chaos Theory Visuals**<br>[`Math_Chaos/Theories_Visuals`](Math_Chaos/Theories_Visuals) | Matplotlib scripts that integrate the Lorenz system (Euler, odeint, solve_ivp) and plot its projections, and draw the bifurcation diagram of the logistic map. | Python · pip | [page](https://docs-math.vercel.app/math-chaos/theories-visuals/) |
+| **Double Pendulum**<br>[`Math_Chaos/Double_Pendulum`](Math_Chaos/Double_Pendulum) | Let go of double pendulums that start almost alike and watch them drift apart. A map of all starts shows how long each one takes to swing over the top, and which ones never can. | C++ · CMake | [page](https://docs-math.vercel.app/math-chaos/double-pendulum/) |
 | **Lorenz Attractor**<br>[`Math_Chaos/Lorenz-Attractor`](Math_Chaos/Lorenz-Attractor) | Integrates the Lorenz system with six Runge-Kutta methods (Euler to adaptive RKF45) and animates the trajectory in 3D with OpenGL and GLUT, with presets, mouse rotation and keys to change sigma, rho, beta, the time step and the solver. | C++ · Make | [page](https://docs-math.vercel.app/math-chaos/lorenz-attractor/) |
 
 ### Fractal geometry

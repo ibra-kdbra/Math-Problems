@@ -6,7 +6,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { axeViolations, setTheme } from './helpers';
 
-const PROJECTS = 35;
+const PROJECTS = 36;
 
 async function openGallery(page: Page, path = '/') {
   await page.goto(path);
@@ -381,7 +381,7 @@ test.describe('keyboard', () => {
     await page.keyboard.press('Tab');
     await page.keyboard.press('Space');
     await expect(page.locator('[data-gallery-filters] [aria-pressed="true"]')).toHaveCount(2);
-    await expect(tiles(page)).toHaveCount(3 + 7); // Dynamical systems, then Fractals
+    await expect(tiles(page)).toHaveCount(4 + 7); // Dynamical systems, then Fractals
     // A checkbox takes Space.
     const python = page.locator('input[data-lang="Python"]');
     await python.focus();

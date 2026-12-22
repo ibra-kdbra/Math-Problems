@@ -19,6 +19,7 @@ body:
         - Math_Chaos/Chaos-Equations
         - Math_Chaos/Chaos_Dotter
         - Math_Chaos/Chaos_Patterns
+        - Math_Chaos/Double_Pendulum
         - Math_Chaos/GenePool
         - Math_Chaos/Gravity_Particles
         - Math_Chaos/LeaPHI

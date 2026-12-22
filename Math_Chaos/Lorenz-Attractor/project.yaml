@@ -19,7 +19,7 @@ license: MIT
 upstream: null
 concepts: [lorenz-system, ordinary-differential-equations, euler-method, runge-kutta-methods, strange-attractors,
   sensitive-dependence]
-related: [theories-visuals]
+related: [theories-visuals, double-pendulum]
 docs: math-chaos/lorenz-attractor
 status: working
 release:

@@ -1,0 +1,99 @@
+---
+title: Double Pendulum
+description: Two pendulums in a chain, let go almost alike, soon move in entirely different ways. Watch them part, and see the map of all starts.
+---
+
+import { GroupName, TextBlock, Album, ControlsTable, Aside, Steps } from '../../../components/components'
+
+<div class="space-y-0">
+<GroupName>Math Chaos</GroupName>
+# Double Pendulum
+</div>
+
+<TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
+Hang a pendulum from the end of another one and let go. Two of them that start a thousandth of a degree apart do entirely different things ten seconds later. This C++17 program shows them side by side, measures how fast they part, and maps every possible start.
+</TextBlock>
+
+<Album
+  images={[
+    { src: '/imgs/double_pendulum/window.png', alt: 'The window: an orange and a blue double pendulum with looping trails that have just drifted apart, and a chart of the distance between them' },
+    { src: '/imgs/double_pendulum/flip_map.png', alt: 'The flip map: a grey lens of starts that never flip, surrounded by swirls of yellow, orange and violet' },
+  ]}
+  columns={2}
+/>
+
+## Equations of motion
+
+Two masses $m_1$ and $m_2$ hang on weightless rods of lengths $l_1$ and $l_2$, without friction. The angles $\theta_1$ and $\theta_2$ are measured from hanging straight down. The Lagrangian, kinetic minus potential energy, gives
+
+$$
+\begin{aligned}
+(m_1 + m_2)(l_1 \ddot\theta_1 + g \sin\theta_1) + m_2 l_2 (\ddot\theta_2 \cos\Delta + \dot\theta_2^2 \sin\Delta) &= 0 \\
+l_2 \ddot\theta_2 + g \sin\theta_2 + l_1 (\ddot\theta_1 \cos\Delta - \dot\theta_1^2 \sin\Delta) &= 0
+\end{aligned}
+$$
+
+with $\Delta = \theta_1 - \theta_2$. No formula solves them, so the program takes 1000 fourth-order Runge-Kutta steps per second. The energy has to stay the same; its error shows how far the numbers can be trusted.
+
+## How fast do two starts part?
+
+A tiny difference $\delta_0$ grows on average like $\delta_0\, e^{\lambda t}$, where $\lambda$ is the largest Lyapunov exponent. With both rods let go at 120°, $\lambda \approx 1.4$ per second: ten times further apart about every 1.6 seconds. Measuring the start more accurately therefore buys very little time.
+
+| The starts differ by | 10 cm apart after |
+| --- | --- |
+| 1° | 2.3 s |
+| 0.1° | 5.3 s |
+| 0.001° | 7.6 s |
+| a millionth of a degree | 11.9 s |
+| a billionth of a degree | 16.4 s |
+
+With little energy the same pendulum is regular. Small swings mix two modes: both rods to the same side (slow), or against each other (fast). For equal masses and rods of length $l$ their angular frequencies are
+
+$$
+\omega^2 = \bigl(2 \mp \sqrt 2\bigr)\, \frac gl .
+$$
+
+## The flip map
+
+Every point of the map is a start at rest, with $\theta_1$ across and $\theta_2$ up. Its colour is the time until an arm first swings over the top. A rod can only stand straight up if the energy allows it, so a start in the grey lens never flips. For equal masses and rods the others satisfy
+
+$$
+2\cos\theta_1 + \cos\theta_2 \le 1 ,
+$$
+
+which leaves out 31% of all starts. In the smooth areas you can predict the flip from the start. Where the colours are finely mixed you cannot, however well you measure.
+
+## Build and run
+
+You need CMake 3.25 or later and Ninja. An installed raylib 5.0 or later is used; otherwise CMake fetches raylib 5.5, which on Linux needs `libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libgl1-mesa-dev`.
+
+<Steps>
+1. Configure: `cmake --preset=default`
+2. Build: `cmake --build --preset=default`
+3. Run: `./build/double-pendulum`
+4. Test (no window needed): `ctest --test-dir build --output-on-failure`
+</Steps>
+
+<ControlsTable
+  controls={[
+    { key: 'Drag', description: 'Take a mass and set the start by hand' },
+    { key: '1 to 8', description: 'The built-in starts' },
+    { key: 'M', description: 'The flip map; click it to let go from there' },
+    { key: 'Up / Down', description: 'More or fewer pendulums, up to 500' },
+    { key: 'Page Up / Page Down', description: 'Ten times more or less difference between the first and the last' },
+    { key: 'Left / Right', description: 'Slower, faster' },
+    { key: 'Space, R', description: 'Pause, let go again' },
+  ]}
+/>
+
+Without the window:
+
+```bash
+./build/double-pendulum --start classic --report                  # energy, small swings, first flip, chaos
+./build/double-pendulum --angles 120,-30 --csv motion.csv         # the motion, 100 rows per second
+./build/double-pendulum --masses 1,5 --map heavy.bmp --size 1200  # the flip map of another pendulum
+```
+
+<Aside type="note">
+A pendulum and its mirror image flip at the same moment, so only half of the map has to be computed. The other half is the same picture turned by 180°.
+</Aside>

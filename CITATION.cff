@@ -4,7 +4,7 @@ type: software
 title: Math Problems
 abstract: >-
   Interactive computational mathematics: fractals, chaos, number theory, cryptography, numerical linear
-  algebra, metaheuristics and artificial life, written as 35 projects in C, C++, Java, Go, Python and
+  algebra, metaheuristics and artificial life, written as 36 projects in C, C++, Java, Go, Python and
   JavaScript. Every project can be explored in the browser on the documentation site.
 authors:
   - alias: ibra-kdbra
