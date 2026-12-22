@@ -55,7 +55,7 @@ inline Dense read_matrix(std::istream& in) {
     std::vector<std::vector<double>> rows;
     std::string line;
     for (int n = 1; std::getline(in, line); ++n) {
-        line = line.substr(0, line.find('#'));
+        line.resize(std::min(line.find('#'), line.size()));
         std::replace_if(line.begin(), line.end(), [](char c) { return c == ',' || c == ';' || c == '\r'; }, ' ');
         std::istringstream words(line);
         std::vector<double> row;

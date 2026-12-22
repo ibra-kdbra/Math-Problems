@@ -168,7 +168,7 @@ inline Curve read_points(std::istream& in) {
     Curve out;
     std::string line;
     for (int n = 1; std::getline(in, line); ++n) {
-        line = line.substr(0, line.find('#'));
+        line.resize(std::min(line.find('#'), line.size()));
         std::replace_if(line.begin(), line.end(), [](char c) { return c == ',' || c == ';' || c == '\r'; }, ' ');
         std::istringstream words(line);
         std::string word;
