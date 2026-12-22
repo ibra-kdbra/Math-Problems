@@ -96,16 +96,24 @@ test.describe('chaos equations: the maps of Chaos-Equations', () => {
     // clamps
     expect(chaos.nextStep(1e-6, 1e9, lo, hi, rule)).toBe(lo);
     expect(chaos.nextStep(9.9e-6, 0.001, lo, hi, rule)).toBe(hi);
-    // 20 000 random measurements keep the step inside the speed-scaled limits
+    // 20 000 random measurements keep the step inside the speed-scaled limits (the extremes are asserted once:
+    // every expect() is a recorded step, and 120 000 of them took minutes)
     const rand = mulberry32(3);
     const sweep = new chaos.TimeSweep();
     for (const speed of [0.1, 1, 10]) {
       sweep.restart(-1);
+      let smallest = Infinity;
+      let largest = -Infinity;
+      let numbers = 0;
       for (let i = 0; i < 20000; i++) {
         sweep.advance({ kind: 'moved', pixels: Math.exp(rand() * 12 - 6) }, 1, speed);
-        expect(sweep.step).toBeGreaterThanOrEqual(1e-7 * speed * (1 - 1e-12));
-        expect(sweep.step).toBeLessThanOrEqual(1e-5 * speed * (1 + 1e-12));
+        smallest = Math.min(smallest, sweep.step);
+        largest = Math.max(largest, sweep.step);
+        if (Number.isFinite(sweep.step)) numbers++;
       }
+      expect(numbers).toBe(20000);
+      expect(smallest).toBeGreaterThanOrEqual(1e-7 * speed * (1 - 1e-12));
+      expect(largest).toBeLessThanOrEqual(1e-5 * speed * (1 + 1e-12));
     }
   });
 

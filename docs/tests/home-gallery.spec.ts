@@ -6,7 +6,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { axeViolations, setTheme } from './helpers';
 
-const PROJECTS = 33;
+const PROJECTS = 35;
 
 async function openGallery(page: Page, path = '/') {
   await page.goto(path);
@@ -20,7 +20,7 @@ const area = (page: Page, id: string) => page.locator(`[data-gallery-filters] [d
 const params = (page: Page) => new URL(page.url()).searchParams;
 
 test.describe('catalogue', () => {
-  test('lists all 33 projects in one flat grid, ordered by domain, with no per-domain headings', async ({ page }) => {
+  test('lists every project in one flat grid, ordered by domain, with no per-domain headings', async ({ page }) => {
     await openGallery(page);
     await expect(tiles(page)).toHaveCount(PROJECTS);
     await expect(status(page)).toHaveText(`All ${PROJECTS} projects`);
@@ -103,10 +103,10 @@ test.describe('filters', () => {
     await expect(area(page, 'fractals')).toHaveAttribute('aria-pressed', 'true');
     await expect(area(page, 'all')).toHaveAttribute('aria-pressed', 'false');
     await expect(tiles(page)).toHaveCount(7);
-    await expect(status(page)).toHaveText('7 of 33 projects');
+    await expect(status(page)).toHaveText(`7 of ${PROJECTS} projects`);
     await area(page, 'cryptography').click();
     await expect(tiles(page)).toHaveCount(10);
-    await expect(status(page)).toHaveText('10 of 33 projects');
+    await expect(status(page)).toHaveText(`10 of ${PROJECTS} projects`);
     for (const hue of await tiles(page).evaluateAll((els) => [...new Set(els.map((e) => e.getAttribute('data-hue')))])) expect(['2', '6']).toContain(hue);
     await area(page, 'fractals').click();
     await expect(tiles(page)).toHaveCount(3);

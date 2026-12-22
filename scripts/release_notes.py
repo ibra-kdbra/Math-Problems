@@ -2,12 +2,12 @@
 """Writes the notes of a GitHub release: a table of the downloads and the changes since the previous release.
 
 Usage:
-    python3 scripts/release_notes.py --version v1.0.0 --dir release-out [--previous v0.9.0] > notes.md
+    python3 scripts/release_notes.py --version v1.0.0 --dir release-out [--previous v0.9.0] [--ref COMMIT] > notes.md
 
 The downloads are the archives in --dir (made by scripts/release.py package). The changes come from the
-commit subjects between the previous tag and this one, grouped by their Conventional Commits type; without
-a previous tag the notes say it is the first release. Merge commits are left out, and dependency updates are
-counted rather than listed.
+commit subjects between the previous tag and --ref (default: the version's tag), grouped by their
+Conventional Commits type; without a previous tag the notes say it is the first release. Merge commits are
+left out, and dependency updates are counted rather than listed.
 
 Requires PyYAML.
 """
@@ -71,8 +71,8 @@ def downloads(version: str, folder: Path) -> list[str]:
     return [head, "| --- | --- | --- | --- | --- |", *rows]
 
 
-def changes(previous: str, version: str) -> list[str]:
-    log = git("log", "--no-merges", "--format=%h%x09%s", f"{previous}..{version}")
+def changes(previous: str, version: str, ref: str) -> list[str]:
+    log = git("log", "--no-merges", "--format=%h%x09%s", f"{previous}..{ref}")
     grouped: dict[str, list[str]] = {}
     dependencies = 0
     other = 0
@@ -109,6 +109,7 @@ def main() -> int:
     parser.add_argument("--version", required=True)
     parser.add_argument("--dir", required=True, help="folder that holds the release archives")
     parser.add_argument("--previous", help="previous release tag (default: the newest other v* tag)")
+    parser.add_argument("--ref", help="last commit of the release (default: the version's tag)")
     args = parser.parse_args()
 
     out = [
@@ -126,7 +127,7 @@ def main() -> int:
     ]
     previous = args.previous or previous_tag(args.version)
     if previous:
-        out += [f"## Changes since {previous}", "", *changes(previous, args.version)]
+        out += [f"## Changes since {previous}", "", *changes(previous, args.version, args.ref or args.version)]
     else:
         out += ["This is the first release."]
     print("\n".join(out).rstrip() + "\n")

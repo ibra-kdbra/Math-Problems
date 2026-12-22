@@ -1,0 +1,31 @@
+# Project manifest: read by CI, the docs site and the knowledge graph.
+# Schema: schemas/project.schema.json  ·  Concepts: knowledge/concepts.yaml
+schema: 1
+id: linear-maps
+name: Linear Maps
+summary: 'See what a 2 x 2 matrix does to the plane: drag the basis vectors and watch the grid, the unit circle and the
+  eigenvectors. The command line finds eigenvalues, singular values and power iteration steps.'
+domain: numerical-methods
+languages: [C++]
+build:
+  system: cmake
+  commands: [cmake --preset=default, cmake --build --preset=default]
+  requires:
+    apt: [cmake, ninja-build, git, libx11-dev, libxrandr-dev, libxinerama-dev, libxcursor-dev, libxi-dev, libgl1-mesa-dev]
+    other: [raylib >= 5.0 if installed; otherwise CMake fetches raylib 5.5 from GitHub (network access at configure time)]
+run:
+  command: ./build/linear-maps
+  gui: true
+  headless: xvfb-run -a ./build/linear-maps --preset symmetric --frames 30 && ./build/linear-maps --preset symmetric --report
+test: {command: ctest --test-dir build --output-on-failure}
+license: MIT
+upstream: null
+concepts: [linear-maps, eigenvalues, singular-value-decomposition, power-iteration]
+related: [sparse-matrix, mandelbrot-coloring]
+docs: linear-algebra/linear-maps
+status: working
+release:
+  programs: [build/linear-maps]
+  files: [data]
+  run: ./linear-maps
+  check: ./linear-maps --preset symmetric --report

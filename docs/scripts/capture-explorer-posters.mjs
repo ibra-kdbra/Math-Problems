@@ -45,6 +45,7 @@ const RECIPES = {
   'path-planning': { wait: 7000 },
   'lorenz-attractor': { wait: 7000 },
   pyspace: { wait: 6000 },
+  'fourier-epicycles': { wait: 7000 },
 };
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.avif': 'image/avif', '.woff2': 'font/woff2', '.wasm': 'application/wasm', '.mp4': 'video/mp4', '.webm': 'video/webm' };
@@ -90,7 +91,7 @@ mkdirSync(outDir, { recursive: true });
 
 const server = await serve(dist);
 const base = `http://127.0.0.1:${server.address().port}`;
-const browser = await chromium.launch();
+const browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM_PATH || undefined });
 const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 2, colorScheme: 'light', reducedMotion: 'no-preference' });
 let failed = 0;
 for (const project of projects) {

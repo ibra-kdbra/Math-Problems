@@ -11,6 +11,7 @@ body:
         - Encoder_Decoder/image_en-decoding
         - Equations_Field/Differentiator
         - Equations_Field/Equa_Plot
+        - Linear_Algebra/Linear_Maps
         - Mandelbrot/Fractal-gh
         - Mandelbrot/Mandelbrot-Coloring
         - Mandelbrot/Mandelbrot-set-explorer
@@ -33,6 +34,7 @@ body:
         - Security_Algorithms/Cryptographic_Clang
         - Security_Algorithms/Cryptography-Analysis
         - Security_Algorithms/SOLvatore
+        - Signal_Processing/Fourier_Epicycles
         - Sorting_algorithms_Visualization
         - Sparse_Matrix
         - Unique_Algorithms/FireflyAlgorithm

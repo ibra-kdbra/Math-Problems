@@ -38,7 +38,7 @@
 
 ## 🗺️ The Repository Map
 
-This repository is a structured exploration of computational mathematics: 33 projects in C, C++, Python,
+This repository is a structured exploration of computational mathematics: 35 projects in C, C++, Python,
 JavaScript, Java and Go, grouped below by the area of mathematics they explore. Every project has a
 `project.yaml` manifest, and this index is generated from those manifests.
 
@@ -101,6 +101,7 @@ explains the task runner and the manifests.
 
 | Project | What it is | Stack | Docs |
 | --- | --- | --- | --- |
+| **Linear Maps**<br>[`Linear_Algebra/Linear_Maps`](Linear_Algebra/Linear_Maps) | See what a 2 x 2 matrix does to the plane: drag the basis vectors and watch the grid, the unit circle and the eigenvectors. The command line finds eigenvalues, singular values and power iteration steps. | C++ · CMake | [page](https://docs-math.vercel.app/linear-algebra/linear-maps/) |
 | **Sparse Matrix Math**<br>[`Sparse_Matrix`](Sparse_Matrix) | A header-only C++17 library of coordinate and CSR sparse matrices with Matrix Market input/output and preconditioned Krylov solvers (CG, BiCG, CGS, BiCGStab; Jacobi, symmetric Gauss-Seidel, IC(0), ILU(0)), tested against SciPy. | C++ · CMake | [page](https://docs-math.vercel.app/sparse-matrix/sparse-matrix-library/) |
 
 ### Number theory and algebra
@@ -152,6 +153,7 @@ explains the task runner and the manifests.
 | Project | What it is | Stack | Docs |
 | --- | --- | --- | --- |
 | **dnslib**<br>[`Encoder_Decoder/dnslib`](Encoder_Decoder/dnslib) | A C++20 library that maps DNS wire-format messages (header, questions, EDNS(0) and many resource-record types including DNSSEC, with name compression and loop-proof decompression) to C++ values and back, plus a toy UDP and TCP server, a dig-like query tool, a benchmark and fuzz tests. | C++ · CMake | [page](https://docs-math.vercel.app/encoder-decoder/dnslib/) |
+| **Fourier Epicycles**<br>[`Signal_Processing/Fourier_Epicycles`](Signal_Processing/Fourier_Epicycles) | Draw any closed shape and watch rotating circles, one on the rim of the other, draw it again. Choose how many circles to keep, see the error that is left, and save the result as an animated SVG. | C++ · CMake | [page](https://docs-math.vercel.app/signal-processing/fourier-epicycles/) |
 | **JPEG Encoder and Decoder**<br>[`Encoder_Decoder/image_en-decoding`](Encoder_Decoder/image_en-decoding) | A dependency-free C++17 JPEG codec - a baseline, extended and progressive Huffman JPEG decoder that writes BMP and a baseline JFIF encoder that reads 24-bit BMP - implementing the DCT, quantisation, Huffman coding and YCbCr. | C++ · Make | [page](https://docs-math.vercel.app/encoder-decoder/img-encoding/) |
 
 <!-- project-index:end -->
