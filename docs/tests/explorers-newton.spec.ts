@@ -299,6 +299,33 @@ test.describe('Newton fractals: the explorer', () => {
     await expect(field(page, 'Imaginary part')).toHaveValue('0.00');
   });
 
+  test('two fingers zoom, one finger drags a root', async ({ browser }) => {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, reducedMotion: 'reduce' });
+    const page = await context.newPage();
+    await open(page, CASE);
+    const cdp = await context.newCDPSession(page);
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', ...fingers: [number, number][]) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: fingers.map(([x, y], id) => ({ x, y, id })) });
+    const from = await at(page, view, [1, 0]);
+    const to = await at(page, view, [0.4, 0.5]);
+    await touch('touchStart', from);
+    for (let i = 1; i <= 6; i++) await touch('touchMove', [from[0] + ((to[0] - from[0]) * i) / 6, from[1] + ((to[1] - from[1]) * i) / 6]);
+    await touch('touchEnd');
+    // The root is where the finger left it; a tap beside it starts a path there.
+    const formula = page.locator('[data-explorer-frame]').getByRole('group', { name: 'Governing formula' }).locator('annotation');
+    await expect(formula).toHaveText('f(z) = (z - r_1)(z - r_2)(z - r_3)');
+    await expectColour(page, view, [0.55, 0.62], nf.basinColour(nf.follow({ roots: [[0.4, 0.5], ...preset('cubic').roots.slice(1)], poles: [] }, nf.PLAIN, [0.55, 0.62], 60), 60, nf.halfLight(nf.PLAIN, 60)));
+    // Fingers twice as far apart show half as much of the plane, around the point between them.
+    const [x, y] = await at(page, view, [0, -1]);
+    await touch('touchStart', [x - 30, y], [x + 30, y]);
+    for (let i = 1; i <= 6; i++) await touch('touchMove', [x - 30 - 5 * i, y], [x + 30 + 5 * i, y]);
+    await touch('touchEnd');
+    const half: View = { cx: 0, cy: -0.5, r: view.r / 2 };
+    await touch('touchStart', await at(page, half, [0.4, -0.9]));
+    await touch('touchEnd');
+    await expect(hud(page, 'z')).toContainText(/0\.(39|40|41)\d* − 0\.(89|90|91)\d*i/);
+    await context.close();
+  });
+
   test('a link carries the function, the method, the path and the view', async ({ page }) => {
     const linkOf = async (p: Page) => {
       await p.locator('[data-share-button]').first().click();
@@ -337,5 +364,10 @@ test.describe('Newton fractals: the explorer', () => {
     const map = await visit(await linkOf(page));
     await expect(map.getByRole('button', { name: 'All cubics', exact: true })).toHaveAttribute('aria-pressed', 'true');
     await expect(hud(map, 'c')).toContainText('4.546i');
+    // Back from the map, the plane shows all points of the linked function.
+    const far = await visit('?explore=newton-fractals&view=cubics&roots=5_0_6_0_5_1');
+    await far.getByRole('button', { name: 'Basins', exact: true }).click();
+    await far.mouse.move(...(await at(far, nf.fit({ roots: [[5, 0], [6, 0], [5, 1]], poles: [] }), [5, 0.5])));
+    await expect(hud(far, 'z')).toContainText('5.00 + 0.50i');
   });
 });

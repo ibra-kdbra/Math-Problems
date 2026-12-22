@@ -315,17 +315,19 @@ export default function NewtonFractals(_props: ExplorerProps) {
   );
 
   // ---- share links -----------------------------------------------------------------------------------
+  const latest = useRef(func);
+  latest.current = func;
   const own = (kind: Kind) => (preset === null && func[kind].length ? pointsToText(func[kind]) : null);
   const take = (kind: Kind) => (text: string) => {
     const points = pointsFromText(text);
-    if (!points || (kind === 'roots' && !points.length)) return;
-    setFunc((f) => {
-      const next = { ...f, [kind]: points };
-      if (next.roots.length + next.poles.length > MOST_POINTS) return f;
-      if (!cubics) goTo(fit(next), false);
-      return next;
-    });
-    setPreset(null);
+    if (!points) return;
+    // Roots and poles arrive one after the other, before the next render.
+    const next = { ...latest.current, [kind]: points };
+    if (next.roots.length + next.poles.length > MOST_POINTS) return;
+    latest.current = next;
+    change(next);
+    if (cubics) waiting.current = fit(next);
+    else goTo(fit(next), false);
     setFrom(null);
   };
   useShareState('roots', () => own('roots'), take('roots'), 1);
