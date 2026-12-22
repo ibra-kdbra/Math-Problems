@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { DOUBLE_CLICK_MS } from './engine';
 import { GraphIcon } from './icons';
 import styles from './graph.module.css';
 import type { GraphData, GraphLabels, GraphNodeData } from './types';
@@ -64,8 +65,14 @@ export function Panel({ node, data, relations, labels, onSelect, onClose }: Pane
   const typeLabel = node.type === 'project' ? labels.typeOneProject : node.type === 'concept' ? labels.typeOneConcept : labels.typeOneDomain;
   const hasPage = !node.url.startsWith('/graph/');
   const links = relations.length;
+  // The panel can open under the pointer: let the second click of a double click through to the graph.
+  const [solid, setSolid] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSolid(true), DOUBLE_CLICK_MS);
+    return () => window.clearTimeout(timer);
+  }, []);
   return (
-    <aside className={styles.panel} aria-label={`${node.label}`} data-graph-panel data-node={node.id}>
+    <aside className={styles.panel} aria-label={`${node.label}`} data-graph-panel data-node={node.id} style={solid ? undefined : { pointerEvents: 'none' }}>
       <div className={styles.panelHead} style={{ ['--hue' as string]: `var(--domain-${node.hue})` }}>
         <p className={styles.panelType}>
           <span className={styles.dot} aria-hidden="true" />
