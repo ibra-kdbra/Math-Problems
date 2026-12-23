@@ -75,7 +75,8 @@ void report(const std::string& name, const Scene& s, View view, Complex from) {
     Complex z = from;
     for (int n = 0; n <= s.limit; ++n) {
         const double distance = end.root < 0 ? 0 : std::abs(z - f.roots[static_cast<std::size_t>(end.root)]);
-        std::printf("%5d %-30s %12.3e %12.3e\n", n, text(z, 10).c_str(), std::abs(value(f, z)), distance);
+        const double size = std::abs(value(f, z));
+        std::printf("%5d %-30s %12.3e %12.3e\n", n, text(z, 10).c_str(), size, distance);
         if (end.root < 0 || !end.arrived ? n >= 20 : distance < 1e-14) break;
         const Complex next = step(f, s.method, z);
         if (next == z || !(std::norm(next) < 1e30)) break;
