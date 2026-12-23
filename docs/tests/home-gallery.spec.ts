@@ -6,7 +6,9 @@
 import { expect, test, type Page } from '@playwright/test';
 import { axeViolations, setTheme } from './helpers';
 
-const PROJECTS = 36;
+const PROJECTS = 37;
+/** Of them in the area "Fractals". */
+const FRACTALS = 8;
 
 async function openGallery(page: Page, path = '/') {
   await page.goto(path);
@@ -102,11 +104,11 @@ test.describe('filters', () => {
     await area(page, 'fractals').click();
     await expect(area(page, 'fractals')).toHaveAttribute('aria-pressed', 'true');
     await expect(area(page, 'all')).toHaveAttribute('aria-pressed', 'false');
-    await expect(tiles(page)).toHaveCount(7);
-    await expect(status(page)).toHaveText(`7 of ${PROJECTS} projects`);
+    await expect(tiles(page)).toHaveCount(FRACTALS);
+    await expect(status(page)).toHaveText(`${FRACTALS} of ${PROJECTS} projects`);
     await area(page, 'cryptography').click();
-    await expect(tiles(page)).toHaveCount(10);
-    await expect(status(page)).toHaveText(`10 of ${PROJECTS} projects`);
+    await expect(tiles(page)).toHaveCount(FRACTALS + 3);
+    await expect(status(page)).toHaveText(`${FRACTALS + 3} of ${PROJECTS} projects`);
     for (const hue of await tiles(page).evaluateAll((els) => [...new Set(els.map((e) => e.getAttribute('data-hue')))])) expect(['2', '6']).toContain(hue);
     await area(page, 'fractals').click();
     await expect(tiles(page)).toHaveCount(3);
@@ -187,7 +189,7 @@ test.describe('filters', () => {
     await area(page, 'fractals').click();
     await expect(tiles(page)).toHaveCount(2);
     await python.uncheck();
-    await expect(tiles(page)).toHaveCount(7);
+    await expect(tiles(page)).toHaveCount(FRACTALS);
     // A language past the first few is behind "Show more" and stays visible once chosen.
     await area(page, 'all').click();
     await page.getByRole('button', { name: /^Show \d+ more$/ }).click();
@@ -349,10 +351,10 @@ test.describe('the phone sheet', () => {
     }
     await sheet.locator('[data-area="fractals"]').click();
     await sheet.locator('[data-area="cryptography"]').click();
-    await expect(sheet.getByRole('button', { name: /^Show 10 projects$/ })).toBeVisible();
-    await sheet.getByRole('button', { name: /^Show 10 projects$/ }).click();
+    await expect(sheet.getByRole('button', { name: `Show ${FRACTALS + 3} projects` })).toBeVisible();
+    await sheet.getByRole('button', { name: `Show ${FRACTALS + 3} projects` }).click();
     await expect(sheet).toHaveCount(0);
-    await expect(tiles(page)).toHaveCount(10);
+    await expect(tiles(page)).toHaveCount(FRACTALS + 3);
     await expect(button).toContainText('2'); // the active count
     const chips = page.getByRole('list', { name: 'Active filters' });
     await expect(chips.getByRole('button')).toHaveCount(2);
@@ -381,7 +383,7 @@ test.describe('keyboard', () => {
     await page.keyboard.press('Tab');
     await page.keyboard.press('Space');
     await expect(page.locator('[data-gallery-filters] [aria-pressed="true"]')).toHaveCount(2);
-    await expect(tiles(page)).toHaveCount(4 + 7); // Dynamical systems, then Fractals
+    await expect(tiles(page)).toHaveCount(4 + FRACTALS); // Dynamical systems, then Fractals
     // A checkbox takes Space.
     const python = page.locator('input[data-lang="Python"]');
     await python.focus();

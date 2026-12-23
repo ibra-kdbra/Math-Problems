@@ -180,6 +180,27 @@ test.describe('graph page', () => {
     await Promise.all([page.waitForURL('**/math-chaos/lorenz-attractor/'), page.mouse.dblclick(p.x, p.y)]);
   });
 
+  test('double click also opens the page of a node that the panel covers after the first click', async ({ page, request }) => {
+    const graph = (await (await request.get('/graph.json')).json()) as Graph;
+    await openGraph(page);
+    // The project furthest to the right, where the panel opens.
+    const id = await page.evaluate((sel) => {
+      const engine = (document.querySelector(sel) as unknown as { __engine: EngineHandle }).__engine;
+      const x = (n: { id: string }) => engine.screenPos(n.id)!.x;
+      return engine.nodes.filter((n) => n.id.startsWith('project:')).sort((a, b) => x(b) - x(a))[0]!.id;
+    }, CANVAS);
+    const p = await nodePoint(page, id);
+    await page.mouse.click(p.x, p.y);
+    const panel = page.locator('[data-graph-panel]');
+    await expect(panel).toHaveAttribute('data-node', id);
+    const cover = (await panel.boundingBox())!;
+    expect(p.x).toBeGreaterThan(cover.x);
+    expect(p.y).toBeGreaterThan(cover.y);
+    await openGraph(page);
+    const url = graph.nodes.find((n) => n.id === id)!.url;
+    await Promise.all([page.waitForURL(`**${url}`), page.mouse.dblclick(p.x, p.y)]);
+  });
+
   test('the URL restores the focused node, from ?focus= and from the hash', async ({ page }) => {
     await openGraph(page, '?focus=project:lenia');
     await expect(page.locator('[data-graph-panel] [data-panel-title]')).toHaveText('Lenia');

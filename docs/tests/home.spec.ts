@@ -5,7 +5,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { axeViolations, setTheme, watchErrors } from './helpers';
 
-const PROJECTS = 36;
+const PROJECTS = 37;
 
 /** Fraction of non-transparent pixels of a (WebGL) canvas, read through a 2D copy. */
 async function canvasInk(page: Page): Promise<number> {
@@ -228,7 +228,7 @@ test.describe('domain spectrum', () => {
   test('every segment and legend entry opens the gallery on its domain, with an accessible name', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/');
-    const fractals = page.locator('.spectrum__bar').getByRole('link', { name: 'Fractal geometry, 7 projects' });
+    const fractals = page.locator('.spectrum__bar').getByRole('link', { name: 'Fractal geometry, 8 projects' });
     await expect(fractals).toHaveAttribute('href', '/?domain=fractals#projects');
     await expect(page.locator('.spectrum__bar').getByRole('link', { name: 'Number theory and algebra, 1 project' })).toBeVisible();
     for (const seg of await page.locator('[data-spectrum-segment]').all()) {
@@ -238,7 +238,7 @@ test.describe('domain spectrum', () => {
       await expect(page.locator(`[data-spectrum-key="${id}"]`)).toHaveAttribute('href', `/?domain=${id}#projects`);
     }
     // The legend shows a short label and the count.
-    await expect(page.locator('[data-spectrum-key="fractals"]')).toHaveText(/Fractals\s*7/);
+    await expect(page.locator('[data-spectrum-key="fractals"]')).toHaveText(/Fractals\s*8/);
   });
 
   test('following a segment filters the gallery to that domain', async ({ page }) => {
@@ -254,7 +254,7 @@ test.describe('domain spectrum', () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/');
     await expect(page.locator('.spectrum__legend')).toBeHidden();
-    await expect(page.locator('.spectrum__total')).toHaveText('36 projects in 11 areas');
+    await expect(page.locator('.spectrum__total')).toHaveText('37 projects in 11 areas');
     const bar = await page.locator('.spectrum__bar').boundingBox();
     expect(bar!.x).toBeGreaterThanOrEqual(0);
     expect(bar!.x + bar!.width).toBeLessThanOrEqual(390);
@@ -292,7 +292,7 @@ test.describe('footer', () => {
       await page.goto(path);
       const footer = page.locator('footer.site-footer');
       await expect(footer.locator('.site-footer__tagline')).toHaveText('Mathematics you can run.');
-      await expect(footer.locator('[data-footer-stats]')).toHaveText('36 projects · 88 concepts · 11 domains');
+      await expect(footer.locator('[data-footer-stats]')).toHaveText('37 projects · 91 concepts · 11 domains');
       await expect(footer.getByRole('link', { name: 'MIT License' })).toHaveAttribute('href', /github\.com\/ibra-kdbra\/Math-Problems\/blob\/main\/LICENSE$/);
       await expect(footer).toContainText('© 2026 ibra-kdbra');
       await expect(footer).toContainText('Original work under the MIT License');

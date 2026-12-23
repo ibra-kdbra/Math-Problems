@@ -100,6 +100,11 @@ concepts:
     domain: fractals
     broader: escape-time-algorithm
     summary: An escape-time fractal from z -> (|Re z| + i |Im z|)^2 + c.
+  - id: newton-fractals
+    name: Newton fractals
+    domain: fractals
+    broader: iterated-maps
+    summary: The plane coloured by the root that Newton's method finds from every start; for three or more roots the borders are fractals.
   - id: iterated-function-systems
     name: Iterated function systems
     domain: fractals
@@ -157,6 +162,10 @@ concepts:
     domain: numerical-methods
     broader: ordinary-differential-equations
     summary: Higher-order one-step integrators (RK2, RK4) and adaptive variants such as Runge-Kutta-Fehlberg.
+  - id: newtons-method
+    name: Newton's method
+    domain: numerical-methods
+    summary: Finds a root of a function by following the tangent again and again; near a simple root the correct digits double with every step.
   - id: linear-maps
     name: Linear maps
     domain: numerical-methods
@@ -400,6 +409,11 @@ concepts:
     name: Colour mapping
     domain: geometry-graphics
     summary: Turning numbers such as iteration counts or densities into colours with palettes and histogram equalisation.
+  - id: domain-colouring
+    name: Domain colouring
+    domain: geometry-graphics
+    broader: colour-mapping
+    summary: A picture of a complex function that paints every point by its value, with the angle as the hue and the size as the brightness.
 
   # Signals, coding and compression
   - id: fourier-series

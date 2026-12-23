@@ -99,6 +99,8 @@ interface Rect {
   h: number;
 }
 
+/** Two clicks within this time are a double click. */
+export const DOUBLE_CLICK_MS = 360;
 const MIN_K = 0.12;
 const MAX_K = 7;
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
@@ -695,8 +697,9 @@ export class GraphEngine {
       }
       // A click or tap.
       const now = performance.now();
-      const id = g.node?.id ?? null;
-      const dbl = lastTap && now - lastTap.t < 360 && Math.hypot(g.sx - lastTap.x, g.sy - lastTap.y) < 24 && lastTap.id === id;
+      const dbl = lastTap && now - lastTap.t < DOUBLE_CLICK_MS && Math.hypot(g.sx - lastTap.x, g.sy - lastTap.y) < 24;
+      // The first click may have moved the graph, so the second one means what the first one hit.
+      const id = dbl ? lastTap!.id : (g.node?.id ?? null);
       lastTap = { id, t: now, x: g.sx, y: g.sy };
       if (id) {
         if (dbl) {

@@ -25,6 +25,7 @@ body:
         - Math_Chaos/LeaPHI
         - Math_Chaos/Lenia
         - Math_Chaos/Lorenz-Attractor
+        - Math_Chaos/Newton_Fractals
         - Math_Chaos/Particle_Life
         - Math_Chaos/PerlinNoise
         - Math_Chaos/Physarum
