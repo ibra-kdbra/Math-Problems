@@ -1,0 +1,11 @@
+# A frond that curls up at its tip. Change something, save, and the window shows it at once:
+#     l-systems --file examples/fern.txt
+axiom = +(8)X
+X = F(2)[+Y][-Y]-(5)*(0.9)!(0.9)X             # the stem goes on, a little shorter, thinner and to the right
+Y = F(1.1)[+(50)@(0.8)][-(50)@(0.8)]*(0.86)Y  # a leaflet with leaves on both sides
+end X = @
+end Y = @(0.8)
+angle = 58
+steps = 22
+look = plant
+width = 1.2
