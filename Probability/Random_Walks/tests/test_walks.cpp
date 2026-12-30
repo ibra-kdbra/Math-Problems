@@ -53,6 +53,17 @@ void random_numbers() {
     for (const int k : of) near(k, 10000, 330, "one of three");
 }
 
+/// Bessel function J_n(x): the average of cos(n t - x sin t) over half a turn. (Not every standard library has std::cyl_bessel_j.)
+double bessel(int n, double x) {
+    const int parts = 24 + static_cast<int>(x);  // far more than the digits of a double need
+    double sum = 0;
+    for (int i = 0; i < parts; ++i) {
+        const double t = kPi * (i + 0.5) / parts;
+        sum += std::cos(n * t - x * std::sin(t));
+    }
+    return sum / parts;
+}
+
 /// Goes through every walk of n steps on the grid; returns the mean squared distance.
 double every_walk(int n, bool forward) {
     double sum = 0, walks_done = 0;
@@ -75,6 +86,9 @@ void distances() {
     }
     check(mean_square(Step::Levy, 0) == 0 && std::isinf(mean_square(Step::Levy, 1)), "a Levy flight has no mean square");
 
+    near(bessel(0, 2.404825557695773), 0, 1e-14, "first zero of J0");
+    near(bessel(1, 3.8317059702075125), 0, 1e-14, "first zero of J1");
+    near(bessel(0, 86), -0.07957194751921752, 1e-13, "J0 far out");
     // The radius that holds half of the stable law, from its characteristic function: P(R < r) = r * integral of
     // J1(k r) exp(-k^1.5) over k.
     const auto below = [](double r) {
@@ -83,7 +97,7 @@ void distances() {
         const double width = 14.0 / n;
         for (int i = 0; i < n; ++i) {
             const double k = (i + 0.5) * width;
-            sum += std::cyl_bessel_j(1.0, k * r) * std::exp(-std::pow(k, kTail)) * width;
+            sum += bessel(1, k * r) * std::exp(-std::pow(k, kTail)) * width;
         }
         return r * sum;
     };
@@ -93,7 +107,7 @@ void distances() {
     const double k = 0.01;
     double mean = 0;
     const int parts = 400000;
-    for (int i = 0; i < parts; ++i) mean += std::cyl_bessel_j(0.0, k * std::pow((i + 0.5) / parts, -1 / kTail)) / parts;
+    for (int i = 0; i < parts; ++i) mean += bessel(0, k * std::pow((i + 0.5) / parts, -1 / kTail)) / parts;
     near((1 - mean + 0.75 * k * k) / std::pow(k, kTail), scale, 0.002, "scale of the Levy flight");
 }
 
