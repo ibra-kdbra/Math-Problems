@@ -64,7 +64,7 @@ const headings = [
 ];
 
 const stats = [
-  { value: projects.length, label: t('concept.figure.projects') },
+  { value: projects.length, label: t(projects.length === 1 ? 'concept.figure.project' : 'concept.figure.projects') },
   ...(narrower.length ? [{ value: narrower.length, label: t('concept.figure.narrower') }] : []),
   ...(runnable ? [{ value: runnable, label: t('concept.figure.interactive') }] : []),
 ];
