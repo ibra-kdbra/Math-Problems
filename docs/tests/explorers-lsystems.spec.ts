@@ -62,6 +62,15 @@ test.describe('l-systems: the mathematics', () => {
     expect(older).toMatch(/a.*b|b.*a/);
   });
 
+  test('ends come once, after the last step; thinner and shorter lines', () => {
+    expect(ls.wordText(ls.wordAfter(ls.parseSystem('axiom = AB\nA = AA\nend B = FA\nend A = f\nF = FF'), 2))).toBe('ffffFA');
+    const { parts } = ls.draw(ls.parseSystem('axiom = F!F*F!(0.5)F*(0.5)F'), 0);
+    parts.forEach((p, i) => {
+      expect(p.width).toBeCloseTo([1, 0.7, 0.7, 0.35, 0.35][i]!, 12);
+      expect(p.to[1] - p.from[1]).toBeCloseTo([1, 1, 0.8, 0.8, 0.4][i]!, 12);
+    });
+  });
+
   test('growth: exact, and unknown where it cannot be known', () => {
     const grow = (text: string) => new ls.Growth(ls.parseSystem(text));
     const algae = grow('axiom = A\nA = AB\nB = A');
@@ -125,6 +134,9 @@ test.describe('l-systems: the mathematics', () => {
     const drawn = paths(hilbert);
     expect(drawn.length).toBeLessThanOrEqual(97);
     expect(drawn.reduce((n, p) => n + p.d.split('L').length - 1, 0)).toBe(1023);
+    // Lines that do not touch stay apart.
+    const gap = ls.parseSystem('axiom = FFfF\nlook = plant');
+    expect(paths(shapes(gap, ls.draw(gap, 0), HOME, 400, 300, palette)).map((p) => p.d.replace(/[^ML]/g, ''))).toEqual(['MLLML']);
     const file = svgFile(hilbert, 400, 300, palette.paper);
     expect(file.startsWith('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"')).toBe(true);
     expect(file.match(/<path /g)).toHaveLength(drawn.length);
