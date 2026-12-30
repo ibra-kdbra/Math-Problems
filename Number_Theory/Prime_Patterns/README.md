@@ -25,8 +25,8 @@ other numbers of their size, with
 $$C = 2 \prod_{p > 2} \left( 1 - \frac{\chi(p)}{p - 1} \right),$$
 
 where $\chi(p)$ is 1 if the discriminant is a square modulo $p$, −1 if not, and 0 if $p$ divides it. For Euler's
-$j^2 + j + 41$ no prime below 41 ever divides a value, and $C$ is 6.64. The program ranks all half diagonals by $C$
-and their length, without a look at the primes, and marks the best ten:
+$j^2 + j + 41$ no prime below 41 ever divides a value, and $C$ is 6.64. The program predicts the primes on every
+half diagonal in this way, without a look at the real ones, and marks the best ten:
 
 ```console
 $ ./build/prime-patterns --report
@@ -34,12 +34,12 @@ spiral       from 1, 500 rings
 numbers      1002001, 78650 of them prime
 …
 numbers                       j  how many    primes  predicted  elsewhere
-j^2 + j + 41               even       481       271      269.1       40.5
 j^2 + j + 41                odd       481       272      269.3       40.6
+j^2 + j + 41               even       481       271      269.1       40.5
 j^2 + 58                    odd       472       235      233.4       39.4
 j^2 + 163                  even       420       227      224.2       33.8
 …
-all ten                                        2171     2158.7
+all ten                                        2184     2170.0
 ```
 
 ![The spiral with 41 in the middle: one diagonal through the middle is almost entirely prime](../../docs/src/assets/imgs/prime_patterns/spiral.png)

@@ -29,11 +29,11 @@ public:
     Whole mirrored(const Whole& p) const { return {p.a + t_ * p.b, -p.b}; }
     /// The square of the distance from 0. The norm of a product is the product of the norms.
     i64 norm(const Whole& p) const { return p.a * p.a + t_ * p.a * p.b + p.b * p.b; }
-    double x(const Whole& p) const { return static_cast<double>(p.a) + 0.5 * t_ * static_cast<double>(p.b); }
+    double x(const Whole& p) const { return static_cast<double>(p.a) + 0.5 * static_cast<double>(t_ * p.b); }
     double y(const Whole& p) const { return (t_ == 0 ? 1.0 : std::sqrt(0.75)) * static_cast<double>(p.b); }
     /// The number closest to a place in the plane.
     Whole nearest(double px, double py) const {
-        const double b = py / (t_ == 0 ? 1.0 : std::sqrt(0.75)), a = px - 0.5 * t_ * b;
+        const double b = py / (t_ == 0 ? 1.0 : std::sqrt(0.75)), a = px - 0.5 * static_cast<double>(t_) * b;
         Whole best{};
         double least = 1e300;
         for (int i = 0; i < 2; ++i)

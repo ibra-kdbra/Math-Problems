@@ -243,7 +243,10 @@ void estimates() {
         for (int k = 1; k < 120; ++k) term *= z / static_cast<double>(k), sum += term / static_cast<double>(k);
         near(std::abs(exponential_integral(z) - sum), 0, 1e-11, "Ei near " + std::to_string(z.imag()));
     }
-    near(std::abs(exponential_integral({0.5, 39.996}) - exponential_integral({0.5, 39.998})), std::abs(std::exp(0.5) / 40 * 0.002), 1e-6, "Ei where the method changes");
+    for (const double size : {12.0, 30.0}) {  // its derivative e^z / z, across the places where the number of terms changes
+        const Complex z(0.5, size), step(0, 1e-3);
+        near(std::abs((exponential_integral(z + step) - exponential_integral(z - step)) / (2.0 * step) - std::exp(z) / z), 0, 1e-7, "Ei near " + std::to_string(size));
+    }
     for (const double z : {0.1, 0.999, 1.001, 5.0}) {
         double sum = 0;  // the integral of e^-t / t from z on, with t = z e^s
         const double h = 0.001;

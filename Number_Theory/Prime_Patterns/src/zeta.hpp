@@ -87,21 +87,13 @@ inline double log_integral(double x) {
     }
     return sum;
 }
-/// The exponential integral Ei(z) for z away from the real axis, without its constant i pi.
+/// The exponential integral Ei(z) for z away from the real axis, without its constant i pi: a continued fraction, summed
+/// from its end. The larger z is, the fewer terms it needs.
 inline Complex exponential_integral(Complex z) {
-    if (std::abs(z) > 40) {
-        Complex sum = 1, term = 1;
-        for (int k = 1; k < 40; ++k) {
-            term *= static_cast<double>(k) / z;
-            sum += term;
-            if (std::norm(term) < 1e-24) break;
-        }
-        return std::exp(z) / z * sum;
-    }
-    // -E1(-z) as a continued fraction, from the end to the start.
+    const double size = std::norm(z);
     const Complex w = -z;
     Complex below = 0;
-    for (int k = 120; k >= 1; --k) below = static_cast<double>(k) / (1.0 + static_cast<double>(k) / (w + below));
+    for (int k = size > 900 ? 10 : size > 144 ? 16 : 40; k >= 1; --k) below = static_cast<double>(k) / (1.0 + static_cast<double>(k) / (w + below));
     return -std::exp(z) / (w + below);
 }
 
@@ -113,7 +105,7 @@ inline double exponential_rest(double z) {
         return sum;
     }
     double below = 0;
-    for (int k = 80; k >= 1; --k) below = k / (1 + k / (z + below));
+    for (int k = z > 8 ? 16 : 80; k >= 1; --k) below = k / (1 + k / (z + below));
     return std::exp(-z) / (z + below);
 }
 

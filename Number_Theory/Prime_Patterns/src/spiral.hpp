@@ -130,8 +130,7 @@ public:
             for (const bool rising : {true, false})
                 for (const bool right : {true, false}) {
                     const Arm arm{rising, right, shift};
-                    const double length = rings_ - arm.first_ring() + 1;
-                    all.push_back({length * luck_of(polynomial_of(arm, static_cast<i64>(start_)), few), arm});
+                    if (luck_of(polynomial_of(arm, static_cast<i64>(start_)), few) > 0) all.push_back({tally(arm, few).expected(), arm});
                 }
         count = std::min(count, all.size());
         std::partial_sort(all.begin(), all.begin() + static_cast<std::ptrdiff_t>(count), all.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
