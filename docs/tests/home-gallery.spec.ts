@@ -6,7 +6,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { axeViolations, setTheme } from './helpers';
 
-const PROJECTS = 37;
+const PROJECTS = 38;
 /** Of them in the area "Fractals". */
 const FRACTALS = 8;
 
@@ -46,7 +46,7 @@ test.describe('catalogue', () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await openGallery(page);
     const rows = page.locator('[data-gallery-filters] [data-area]:not([data-area="all"])');
-    expect(await rows.count()).toBe(11);
+    expect(await rows.count()).toBe(12);
     let total = 0;
     for (const row of await rows.all()) {
       await expect(row).toHaveAttribute('data-hue', /^\d+$/);
@@ -325,7 +325,7 @@ test.describe('the phone sheet', () => {
     await expect(sheet.getByRole('button', { name: 'Close' })).toBeFocused();
     expect(await page.evaluate(() => getComputedStyle(document.documentElement).overflow)).toBe('hidden');
     // The sheet holds the same rail.
-    await expect(sheet.locator('[data-area]')).toHaveCount(12);
+    await expect(sheet.locator('[data-area]')).toHaveCount(13);
     await expect(sheet.locator('input[data-runs]')).toHaveCount(2);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 

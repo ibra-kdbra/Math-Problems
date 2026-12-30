@@ -2,7 +2,7 @@
 /**
  * Site footer. Two variants share one set of columns:
  *  - "full" (the home page and the stand-alone pages): a closing band with the line, one sentence and
- *    two actions, then a slim strip of the eleven domain colours, the link columns and a bottom bar.
+ *    two actions, then a slim strip of the twelve domain colours, the link columns and a bottom bar.
  *  - "docs" (inside the documentation shell, in the column to the right of the sidebar): the same
  *    columns without the band, so it fits the content column and never goes under the sidebar.
  * The layout follows the footer's own width (container queries), so the same markup serves a
@@ -224,7 +224,7 @@ const stats = `${k.projects.length} projects · ${k.concepts.length} concepts ·
     padding-block-end: var(--space-4);
   }
 
-  /* ---- The strip: the eleven domain colours, as wide as each domain has projects ------------- */
+  /* ---- The strip: the twelve domain colours, as wide as each domain has projects ------------- */
   .site-footer__spectrum {
     display: grid;
     gap: var(--space-3);
@@ -290,7 +290,7 @@ const stats = `${k.projects.length} projects · ${k.concepts.length} concepts ·
     list-style: none;
   }
 
-  /* The eleven areas: two columns on a phone, three while the footer is a content column. */
+  /* The twelve areas: two columns on a phone, three while the footer is a content column. */
   .site-footer__list--areas {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     column-gap: var(--space-4);

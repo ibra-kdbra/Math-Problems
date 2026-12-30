@@ -134,7 +134,7 @@
   --env-algorithm: light-dark(#735acc, #aa9cf7);
   --env-algorithm-bg: light-dark(#f4f1fd, #1f1b33);
 
-  /* Domains: each of the eleven owns one vivid colour, in a fixed order (never cycled).
+  /* Domains: each of the twelve owns one vivid colour, in a fixed order (never cycled).
      base: dots, bars, art and graph nodes; ink: text and filled controls (>= 4.5:1 on the page and on
      the tint); soft: tinted backgrounds; line: borders on the tint. Colour is never the only cue:
      every domain colour sits next to its name. */
@@ -182,6 +182,10 @@
   --domain-11-ink: light-dark(#607602, #9db854);
   --domain-11-soft: light-dark(#f0f7e2, #1f260c);
   --domain-11-line: light-dark(#cfdfac, #414e17);
+  --domain-12: light-dark(#996439, #c89669);
+  --domain-12-ink: light-dark(#825430, #cea580);
+  --domain-12-soft: light-dark(#faf2ea, #251c16);
+  --domain-12-line: light-dark(#e5ccb7, #523d2d);
 
   /* Chart series (first slots of the same palette) and chart chrome */
   --series-1: var(--domain-1);
@@ -247,6 +251,7 @@
 [data-hue="9"] { --d: var(--domain-9); --d-ink: var(--domain-9-ink); --d-soft: var(--domain-9-soft); --d-line: var(--domain-9-line); }
 [data-hue="10"] { --d: var(--domain-10); --d-ink: var(--domain-10-ink); --d-soft: var(--domain-10-soft); --d-line: var(--domain-10-line); }
 [data-hue="11"] { --d: var(--domain-11); --d-ink: var(--domain-11-ink); --d-soft: var(--domain-11-soft); --d-line: var(--domain-11-line); }
+[data-hue="12"] { --d: var(--domain-12); --d-ink: var(--domain-12-ink); --d-soft: var(--domain-12-soft); --d-line: var(--domain-12-line); }
 [data-hue] {
   --color-accent: var(--d-ink);
   --color-accent-strong: var(--d-ink);

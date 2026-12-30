@@ -32,6 +32,7 @@ body:
         - Math_Chaos/Primordial-Particle-System
         - Math_Chaos/Theories_Visuals
         - Number_Theory
+        - Probability/Random_Walks
         - PySpace
         - Security_Algorithms/Cryptographic_Clang
         - Security_Algorithms/Cryptography-Analysis

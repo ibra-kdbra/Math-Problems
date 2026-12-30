@@ -1,0 +1,106 @@
+---
+title: Random Walks
+description: Walkers that take random steps, balls that fall into a bell curve, and averages that settle down. Watch chance turn into order.
+---
+
+import { GroupName, TextBlock, Album, ControlsTable, Aside, Steps } from '../../../components/components'
+
+<div class="space-y-0">
+<GroupName>Probability</GroupName>
+# Random Walks
+</div>
+
+<TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
+Where one random walker ends up nobody can say, but where a thousand of them end up is almost certain. This C++17 program shows how order comes out of chance: a crowd of walkers, a Galton board that builds a bell curve, and averages that settle down. Next to every measured number stands the one that theory predicts.
+</TextBlock>
+
+<Album
+  images={[
+    { src: '/imgs/random_walks/walkers.png', alt: 'The window with 6000 walkers as a blue cloud around the start, five coloured paths and a circle that holds half of the walkers' },
+    { src: '/imgs/random_walks/board.png', alt: 'A Galton board with orange balls falling through 12 rows of pegs into blue bins that follow a bell curve' },
+    { src: '/imgs/random_walks/averages.png', alt: 'Averages of waiting times narrowing towards 1, next to a histogram with a bell curve' },
+    { src: '/imgs/random_walks/long-walk.png', alt: 'One walk of 300,000 steps, coloured from blue at the start to yellow at the end' },
+  ]}
+  columns={2}
+/>
+
+## How far does a walker get?
+
+Every step has length 1. If the steps know nothing of each other, their squares simply add up:
+
+$$
+\mathbb{E}\,\lvert X_1 + \dots + X_n \rvert^2 = n .
+$$
+
+The typical distance after $n$ steps is therefore $\sqrt n$. To get twice as far, a walker needs four times as long. Walkers that never turn straight back get about $\sqrt 2$ times as far, but the square root stays.
+
+A **Lévy flight** breaks the rule. A share of $L^{-1.5}$ of its steps is longer than $L$, so a few huge jumps decide everything. The mean squared distance is infinite, and the circle that holds half of the walkers grows like $n^{2/3}$.
+
+## Does the walker come home?
+
+On a grid it depends on the dimension, as Pólya proved in 1921. On a line and in the plane every walker comes back to the start sooner or later. In space 66% never do.
+
+| Steps | On a line | In the plane | In space |
+| --- | --- | --- | --- |
+| 10 | 75.4% | 42.1% | 25.3% |
+| 1000 | 97.5% | 67.8% | 33.1% |
+| for ever | 100% | 100% | 34.05% |
+
+## The Galton board
+
+At each of $n$ pegs a ball goes right with chance $p$, and its bin counts the turns to the right. Bin $k$ has the binomial chance
+
+$$
+P(k) = \binom nk\, p^k (1 - p)^{n - k} .
+$$
+
+With more rows it comes closer and closer to the bell curve with mean $np$ and standard deviation $\sqrt{np(1-p)}$.
+
+## Averages, and when they fail
+
+Four thousand people each average their own random numbers. With more numbers everybody gets closer to the mean $\mu$, and the errors follow a bell curve of width $\sigma / \sqrt n$, whatever the numbers themselves look like. Four times as many numbers halve the error.
+
+| Numbers | What happens |
+| --- | --- |
+| a die | the bell curve is there after a few throws |
+| waiting times | lopsided at first, close to a bell from about 30 |
+| two humps | the average lies where no single number can be |
+| a lottery | after 100 tickets, 37% have still won nothing |
+| no average | the averages never settle, however many numbers |
+
+The last kind is a lamp that spins at random and lights up a straight wall. Now and then the light lands so far away that it spoils every average before it. The law of large numbers needs a mean, and this one has none.
+
+## Build and run
+
+You need CMake 3.25 or later and Ninja. An installed raylib 5.0 or later is used; otherwise CMake fetches raylib 5.5, which on Linux needs `libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libgl1-mesa-dev`.
+
+<Steps>
+1. Configure: `cmake --preset=default`
+2. Build: `cmake --build --preset=default`
+3. Run: `./build/random-walks`
+4. Test (no window needed): `ctest --test-dir build --output-on-failure`
+</Steps>
+
+<ControlsTable
+  controls={[
+    { key: 'Tab', description: 'Walkers, Galton board, averages' },
+    { key: '1 to 5', description: 'The kind of step, or the kind of number' },
+    { key: 'Left / Right', description: 'Walkers, chance to go right, or how many numbers in an average' },
+    { key: '+ / − or wheel', description: 'Rows of the board' },
+    { key: 'Drag, Z', description: 'Choose how many numbers to average, zoom in' },
+    { key: 'Up / Down', description: 'Faster, slower' },
+    { key: 'Space, R', description: 'Pause, start again with new random numbers' },
+  ]}
+/>
+
+Without the window:
+
+```bash
+./build/random-walks --report --step forward                      # distances next to the formulas
+./build/random-walks --home                                       # the way home in 1, 2 and 3 dimensions
+./build/random-walks --image walk.bmp --steps 300000 --seed 13    # one long walk as a picture
+```
+
+<Aside type="note">
+The same seed always gives the same run, on every system. That is why a program about chance can have exact tests.
+</Aside>

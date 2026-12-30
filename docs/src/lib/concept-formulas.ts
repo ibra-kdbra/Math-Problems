@@ -95,4 +95,9 @@ export const CONCEPT_FORMULAS: Record<string, ConceptFormula> = {
   'huffman-coding': { tex: String.raw`L = \sum_i p_i\, \ell_i \;\ge\; H = -\sum_i p_i \log_2 p_i`, note: 'The average code length L can approach, never beat, the entropy H of the source.' },
   'lossy-compression': { tex: String.raw`\hat{X}_k = \operatorname{round}\bigl(X_k / Q_k\bigr)`, note: 'Quantisation: divide each coefficient by a step size and round, discarding the fine detail.' },
   'colour-spaces': { tex: String.raw`Y = 0.299\,R + 0.587\,G + 0.114\,B`, note: 'Luma from red, green and blue: one of the linear transforms between colour spaces.' },
+  'random-walks': { tex: String.raw`\mathbb{E}\,\lvert X_1 + \dots + X_n \rvert^2 = n`, note: 'Steps of length 1 in independent directions: the squares add up, so the distance grows like the square root of n.' },
+  'binomial-distribution': { tex: String.raw`P(k) = \binom{n}{k}\, p^k\, (1 - p)^{n - k}`, note: 'The number of ways to place k successes among n tries, times the chance of each way.' },
+  'normal-distribution': { tex: String.raw`f(x) = \frac{1}{\sigma \sqrt{2\pi}}\; e^{-(x - \mu)^2 / 2\sigma^2}`, note: 'About 95% of the area lies within two standard deviations σ of the mean μ.' },
+  'central-limit-theorem': { tex: String.raw`\sqrt{n}\;\frac{\bar X_n - \mu}{\sigma} \;\longrightarrow\; \mathcal{N}(0, 1)`, note: 'The error of an average of n numbers, magnified by √n, follows the same bell curve in the end.' },
+  'law-of-large-numbers': { tex: String.raw`\bar X_n = \frac{X_1 + \dots + X_n}{n} \;\longrightarrow\; \mu`, note: 'The average settles on the mean μ. Without a mean, as for the Cauchy distribution, it never settles.' },
 };
