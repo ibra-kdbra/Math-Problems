@@ -86,6 +86,8 @@ const COLOURS = {
 /** A picture without motion starts with this many steps or balls done; large crowds get fewer, to stay quick. */
 const HEAD_START = 1000;
 const headStart = (walkers: number) => Math.min(HEAD_START, Math.floor(3e6 / walkers));
+/** Milliseconds of every frame that the walkers may take. */
+const FRAME_WORK = 9;
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 const whole = (n: number) => n.toLocaleString('en-GB');
@@ -162,7 +164,9 @@ export default function RandomWalksExplorer(_props: ExplorerProps) {
         return;
       }
       if (view === 'walkers') {
-        walk.step(walk.pace.due(passed, walk.crowd.steps, 5));
+        // A large crowd at full speed takes longer than a frame has: then it walks a little slower instead of stuttering.
+        const until = performance.now() + FRAME_WORK;
+        for (let due = walk.pace.due(passed, walk.crowd.steps, 5); due > 0 && performance.now() < until; due--) walk.step();
         if (walk.finished) setPlaying(false);
       } else {
         balls.release(balls.pace.due(passed, balls.board.balls, 3));
