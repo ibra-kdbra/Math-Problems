@@ -255,6 +255,23 @@ concepts:
     name: Primality testing
     domain: number-theory
     summary: Deciding whether n is prime, by trial division or probabilistic tests such as Miller-Rabin.
+  - id: ulam-spiral
+    name: Prime spirals
+    domain: number-theory
+    summary: Whole numbers wound up in a spiral, where primes gather on the diagonals of polynomials such as n^2 + n + 41.
+  - id: gaussian-integers
+    name: Gaussian integers
+    domain: number-theory
+    broader: complex-numbers
+    summary: Numbers a + bi with whole a and b, which have primes of their own and factor into them in just one way.
+  - id: prime-number-theorem
+    name: Prime number theorem
+    domain: number-theory
+    summary: Near x about one number in ln x is prime, so there are about x / ln x primes up to x.
+  - id: riemann-zeta-function
+    name: Riemann zeta function
+    domain: number-theory
+    summary: The sum of 1 / n^s, continued to complex s; its zeros are the waves that make up the count of the primes.
   - id: eulers-totient
     name: Euler's totient function
     domain: number-theory

@@ -112,6 +112,7 @@ explains the task runner and the manifests.
 | Project | What it is | Stack | Docs |
 | --- | --- | --- | --- |
 | **Number Theory Explorer**<br>[`Number_Theory`](Number_Theory) | A Qt 6 / QML desktop app that runs number-theory algorithms step by step (GCD and Bezout coefficients, modular inverse and exponentiation, primality, sieves, Euler's phi, linear recurrences by matrix power, divisor counts, LCM sums), plus 23 standalone algorithm and competitive-programming programs with sample-I/O tests. | C++, QML · CMake | [page](https://docs-math.vercel.app/number-theory/number-theory/) |
+| **Prime Patterns**<br>[`Number_Theory/Prime_Patterns`](Number_Theory/Prime_Patterns) | Where the primes are: on the diagonals of a spiral, on a star in the complex plane that you can walk across, and in a staircase rebuilt from the zeros of the zeta function. Every prediction stands next to the count. | C++ · CMake | [page](https://docs-math.vercel.app/number-theory/prime-patterns/) |
 
 ### Cryptography
 
