@@ -7,9 +7,9 @@
  *
  *   /math-chaos/lorenz-attractor/?explore=lorenz-attractor&rho=99.96#explorer
  *
- * An explorer opened from such a link applies them in three passes, so each one lands on the right state:
- * switches and selects (they decide which controls exist), then presets (they set many values at once), then
- * everything else. A control that appears later (after a mode change) takes its value when it mounts.
+ * An explorer opened from such a link applies them in passes, so each one lands on the right state: switches and
+ * selects (they decide which controls exist; three times, because a switch can bring up another one), then presets
+ * (they set many values at once), then everything else. A control that appears later (after a mode change) takes its value when it mounts.
  *
  * Values from the address are untrusted: each control decodes and checks its own (numbers are clamped to the
  * slider's range, options and presets must exist) and anything it does not recognise is ignored.
@@ -68,6 +68,9 @@ export function useShare(): ShareRegistry | null {
 /** Query parameter that names the explorer a link is for. */
 export const EXPLORE_PARAM = 'explore';
 const MAX_PARAMS = 64;
+/** The passes over a link: this many over the switches, one over the presets, one over the rest. */
+const SWITCH_ROUNDS = 3;
+const DONE = SWITCH_ROUNDS + 2;
 const MAX_VALUE = 400;
 
 /** A short, readable key for a label: "Prandtl number" -> "prandtl-number". */
@@ -121,7 +124,7 @@ export function ShareProvider({ info, onSettled, children }: { info: ShareInfo; 
   if (pending.current === null) pending.current = fromAddress(info.id, info.initial);
   const settled = useRef(onSettled);
   settled.current = onSettled;
-  const [phase, setPhase] = useState(() => (pending.current!.size ? 0 : 3));
+  const [phase, setPhase] = useState(() => (pending.current!.size ? 0 : DONE));
   const [tick, setTick] = useState(0);
 
   const registry = useMemo<ShareRegistry>(
@@ -157,7 +160,7 @@ export function ShareProvider({ info, onSettled, children }: { info: ShareInfo; 
     const queue = pending.current!;
     // Everything taken already (a preset alone, say): go straight to the last phase, which reports.
     if (!queue.size) {
-      if (phase !== 3) setPhase(3);
+      if (phase !== DONE) setPhase(DONE);
       return;
     }
     const apply = (pick: (e: Entry) => boolean, consume: boolean) => {
@@ -172,21 +175,21 @@ export function ShareProvider({ info, onSettled, children }: { info: ShareInfo; 
         }
       }
     };
-    if (phase === 0) {
+    if (phase < SWITCH_ROUNDS) {
       apply((e) => e.priority === 0, false);
-      setPhase(1);
-    } else if (phase === 1) {
+      setPhase(phase + 1);
+    } else if (phase === SWITCH_ROUNDS) {
       apply((e) => e.priority === 1, true);
-      setPhase(2);
+      setPhase(phase + 1);
     } else {
       apply(() => true, true);
-      if (phase === 2) setPhase(3);
+      if (phase !== DONE) setPhase(DONE);
     }
   }, [phase, tick]);
 
   // A moment after the last pass (controls that mount late take their values on mounting), report what is left.
   useEffect(() => {
-    if (phase !== 3) return;
+    if (phase !== DONE) return;
     const timer = window.setTimeout(() => settled.current?.([...pending.current!.keys()]), 1200);
     return () => window.clearTimeout(timer);
   }, [phase, tick]);
