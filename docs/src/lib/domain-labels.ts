@@ -1,5 +1,5 @@
 /**
- * Short names and one-line descriptions of the eleven mathematical domains, keyed by domain id
+ * Short names and one-line descriptions of the twelve mathematical domains, keyed by domain id
  * (knowledge/concepts.yaml). The full names are long ("Logic, discrete mathematics and algorithms");
  * tight UI such as filter rows, tile labels and chips uses these instead.
  */
@@ -15,6 +15,7 @@ export const DOMAIN_LABELS: Record<string, string> = {
   calculus: 'Calculus',
   'geometry-graphics': 'Geometry & graphics',
   'signals-coding': 'Signals & coding',
+  probability: 'Probability',
 };
 
 /** One line on what a domain is about, shown above the tiles when a single area is selected. */
@@ -30,6 +31,7 @@ export const DOMAIN_BLURBS: Record<string, string> = {
   calculus: 'Derivatives, integrals and algebra, worked out symbolically by the machine.',
   'geometry-graphics': 'Points, curves and surfaces, and how they become pictures.',
   'signals-coding': 'Waves, spectra and the codes that store and send information compactly.',
+  probability: 'Chance, one step at a time, and the order that appears when there is a lot of it.',
 };
 
 export function domainLabel(id: string, fallback: string): string {

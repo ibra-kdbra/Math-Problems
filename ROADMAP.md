@@ -1,8 +1,8 @@
 # Roadmap
 
-What comes next for the repository. Today it holds 37 projects (fractals, chaos, number theory,
-cryptography, numerical linear algebra, metaheuristics and artificial life) in C, C++, Java, Go, Python and
-JavaScript. Every project builds and passes its tests in CI, and every one can be explored in the browser on
+What comes next for the repository. Today it holds 38 projects (fractals, chaos, number theory,
+probability, cryptography, numerical linear algebra, metaheuristics and artificial life) in C, C++, Java, Go,
+Python and JavaScript. Every project builds and passes its tests in CI, and every one can be explored in the browser on
 the [docs site](https://docs-math.vercel.app), where a concept graph links them. Each explorer can be shared
 as a link that keeps its settings, or embedded on its own in slides and course pages. Three
 [guided tracks](https://docs-math.vercel.app/tracks/) walk through the projects in short steps.
@@ -12,9 +12,7 @@ as a link that keeps its settings, or embedded on its own in slides and course p
 1. **More downloads.** The [latest release](https://github.com/ibra-kdbra/Math-Problems/releases/latest) has 23
    programs for Windows, macOS and Linux, with buttons on their project pages. Still to come: LeaPHI and the two
    Qt programs on macOS; Lorenz, the Differentiator and the two cryptography tools on Windows; dnslib beyond Linux.
-2. **New projects** for areas the graph does not cover yet:
-   - Random walks and the central limit theorem.
-   - L-systems: plants grown from rewriting rules, next to phyllotaxis.
+2. **New projects**, such as L-systems: plants grown from rewriting rules, next to phyllotaxis.
 3. **More guided tracks**, for the domains that have none yet: fractals, complex systems, numerical methods and
    symbolic computation.
 4. **A second language** for the docs site.

@@ -27,6 +27,8 @@ domains:
     name: Geometry and computer graphics
   - id: signals-coding
     name: Signals, coding and compression
+  - id: probability
+    name: Probability and statistics
 
 concepts:
   # Dynamical systems and chaos
@@ -316,6 +318,7 @@ concepts:
   - id: levy-flights
     name: Levy flights
     domain: optimisation
+    broader: random-walks
     summary: Random walks with heavy-tailed step lengths that mix local search with occasional long jumps.
   - id: multi-objective-optimisation
     name: Multi-objective optimisation
@@ -440,3 +443,26 @@ concepts:
     name: Binary encodings and protocols
     domain: signals-coding
     summary: Laying out structured data as bytes, including byte order, length fields and DNS name compression.
+
+  # Probability and statistics
+  - id: random-walks
+    name: Random walks
+    domain: probability
+    summary: Paths made of independent random steps; after n steps the typical distance from the start is the square root of n.
+  - id: binomial-distribution
+    name: Binomial distribution
+    domain: probability
+    summary: The chances of 0, 1, 2 and more successes in a fixed number of tries, such as the bins of a Galton board.
+  - id: normal-distribution
+    name: Normal distribution
+    domain: probability
+    summary: The bell curve, fixed by its mean and standard deviation; sums of many small random effects follow it.
+  - id: central-limit-theorem
+    name: Central limit theorem
+    domain: probability
+    broader: normal-distribution
+    summary: Averages of many independent numbers follow a bell curve, whatever the numbers look like, as long as their spread is finite.
+  - id: law-of-large-numbers
+    name: Law of large numbers
+    domain: probability
+    summary: The average of more and more independent numbers settles on their mean, if they have one.

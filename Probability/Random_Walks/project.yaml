@@ -1,0 +1,30 @@
+# Project manifest: read by CI, the docs site and the knowledge graph.
+# Schema: schemas/project.schema.json  ·  Concepts: knowledge/concepts.yaml
+schema: 1
+id: random-walks
+name: Random Walks
+summary: 'Chance, one step at a time. Watch thousands of walkers wander off, balls fall through a Galton board into a bell
+  curve, and averages settle down, and compare each with what theory predicts.'
+domain: probability
+languages: [C++]
+build:
+  system: cmake
+  commands: [cmake --preset=default, cmake --build --preset=default]
+  requires:
+    apt: [cmake, ninja-build, git, libx11-dev, libxrandr-dev, libxinerama-dev, libxcursor-dev, libxi-dev, libgl1-mesa-dev]
+    other: [raylib >= 5.0 if installed; otherwise CMake fetches raylib 5.5 from GitHub (network access at configure time)]
+run:
+  command: ./build/random-walks
+  gui: true
+  headless: xvfb-run -a ./build/random-walks --frames 30 && ./build/random-walks --home
+test: {command: ctest --test-dir build --output-on-failure}
+license: MIT
+upstream: null
+concepts: [random-walks, levy-flights, binomial-distribution, normal-distribution, central-limit-theorem, law-of-large-numbers]
+related: [flower-pollination, physarum, perlin-noise]
+docs: probability/random-walks
+status: working
+release:
+  programs: [build/random-walks]
+  run: ./random-walks
+  check: ./random-walks --home

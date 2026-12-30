@@ -31,7 +31,7 @@ const description = t('domain.description', {
   name: domain.name.toLowerCase(),
 });
 const stats = [
-  { value: projects.length, label: t('domain.figure.projects') },
+  { value: projects.length, label: t(projects.length === 1 ? 'domain.figure.project' : 'domain.figure.projects') },
   { value: domain.concepts.length, label: t('domain.figure.concepts') },
   ...(projects.some((p) => runnable(p)) ? [{ value: projects.filter((p) => runnable(p)).length, label: t('domain.figure.interactive') }] : []),
 ];

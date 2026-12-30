@@ -35,6 +35,7 @@ const SPEC = {
   d9: '--domain-9',
   d10: '--domain-10',
   d11: '--domain-11',
+  d12: '--domain-12',
 } as const;
 
 const TYPES: NodeType[] = ['project', 'concept', 'domain'];
@@ -139,7 +140,7 @@ export default function GraphExplorer({ data, labels }: Props) {
         edge: colors.edge.css,
         edgeStrong: rgb(colors.edgeStrong),
         accent: rgb(colors.accent),
-        domain: [colors.d1, colors.d2, colors.d3, colors.d4, colors.d5, colors.d6, colors.d7, colors.d8, colors.d9, colors.d10, colors.d11].map(rgb),
+        domain: [colors.d1, colors.d2, colors.d3, colors.d4, colors.d5, colors.d6, colors.d7, colors.d8, colors.d9, colors.d10, colors.d11, colors.d12].map(rgb),
         font: getComputedStyle(document.body).fontFamily || 'sans-serif',
       };
       engine.setColors(palette);

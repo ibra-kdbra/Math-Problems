@@ -19,6 +19,6 @@ test: {command: .venv/bin/python -m pytest}
 license: MIT
 upstream: null
 concepts: [metaheuristics, levy-flights, benchmark-functions]
-related: [firefly-algorithm, bat-searching]
+related: [firefly-algorithm, bat-searching, random-walks]
 docs: unique-algorithms/flower-pollination
 status: working

@@ -5,7 +5,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { axeViolations, setTheme, watchErrors } from './helpers';
 
-const PROJECTS = 37;
+const PROJECTS = 38;
 
 /** Fraction of non-transparent pixels of a (WebGL) canvas, read through a 2D copy. */
 async function canvasInk(page: Page): Promise<number> {
@@ -118,7 +118,7 @@ test.describe('hero', () => {
     await expect(page.locator('[data-project-card]')).toHaveCount(PROJECTS);
     await expect(page.locator('[data-project-card] a[href^="/"]')).toHaveCount(PROJECTS);
     await expect(page.locator('.start')).toHaveCount(3);
-    await expect(page.locator('[data-spectrum-segment]')).toHaveCount(11);
+    await expect(page.locator('[data-spectrum-segment]')).toHaveCount(12);
     await context.close();
   });
 });
@@ -209,12 +209,12 @@ test.describe('domain spectrum', () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/');
     const items = page.locator('.spectrum__item');
-    await expect(items).toHaveCount(11);
+    await expect(items).toHaveCount(12);
     const rows = await items.evaluateAll((els) =>
       els.map((e) => ({ count: Number(e.getAttribute('data-count')), hue: Number(e.getAttribute('data-hue')), width: e.getBoundingClientRect().width })),
     );
     expect(rows.reduce((s, r) => s + r.count, 0)).toBe(PROJECTS);
-    expect(rows.map((r) => r.hue)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+    expect(rows.map((r) => r.hue)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
     const bar = await page.locator('.spectrum__bar').evaluate((el) => el.getBoundingClientRect().width);
     expect(rows.reduce((s, r) => s + r.width, 0)).toBeCloseTo(bar, 0);
     for (const r of rows) expect(r.width / bar, `domain ${r.hue}`).toBeCloseTo(r.count / PROJECTS, 2);
@@ -222,7 +222,7 @@ test.describe('domain spectrum', () => {
     const fills = await page
       .locator('.spectrum__segment')
       .evaluateAll((els) => els.map((e) => getComputedStyle(e, '::before').backgroundColor));
-    expect(new Set(fills).size).toBe(11);
+    expect(new Set(fills).size).toBe(12);
   });
 
   test('every segment and legend entry opens the gallery on its domain, with an accessible name', async ({ page }) => {
@@ -254,7 +254,7 @@ test.describe('domain spectrum', () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/');
     await expect(page.locator('.spectrum__legend')).toBeHidden();
-    await expect(page.locator('.spectrum__total')).toHaveText('37 projects in 11 areas');
+    await expect(page.locator('.spectrum__total')).toHaveText('38 projects in 12 areas');
     const bar = await page.locator('.spectrum__bar').boundingBox();
     expect(bar!.x).toBeGreaterThanOrEqual(0);
     expect(bar!.x + bar!.width).toBeLessThanOrEqual(390);
@@ -292,7 +292,7 @@ test.describe('footer', () => {
       await page.goto(path);
       const footer = page.locator('footer.site-footer');
       await expect(footer.locator('.site-footer__tagline')).toHaveText('Mathematics you can run.');
-      await expect(footer.locator('[data-footer-stats]')).toHaveText('37 projects · 91 concepts · 11 domains');
+      await expect(footer.locator('[data-footer-stats]')).toHaveText('38 projects · 96 concepts · 12 domains');
       await expect(footer.getByRole('link', { name: 'MIT License' })).toHaveAttribute('href', /github\.com\/ibra-kdbra\/Math-Problems\/blob\/main\/LICENSE$/);
       await expect(footer).toContainText('© 2026 ibra-kdbra');
       await expect(footer).toContainText('Original work under the MIT License');
@@ -309,7 +309,7 @@ test.describe('footer', () => {
     const band = page.locator('footer.site-footer[data-variant="full"]');
     await expect(band.getByRole('link', { name: 'Browse the projects' })).toHaveAttribute('href', '/#projects');
     await expect(band.getByRole('link', { name: 'Source on GitHub' })).toHaveAttribute('href', /github\.com\/ibra-kdbra\/Math-Problems$/);
-    await expect(band.locator('.site-footer__strip li')).toHaveCount(11);
+    await expect(band.locator('.site-footer__strip li')).toHaveCount(12);
     await page.goto('/getting-started/quickstart/');
     await expect(page.locator('footer.site-footer[data-variant="docs"]')).toHaveCount(1);
     await expect(page.locator('footer.site-footer .site-footer__actions')).toHaveCount(0);
@@ -321,10 +321,10 @@ test.describe('footer', () => {
     for (const href of internal) expect((await request.get(href)).status(), href).toBe(200);
   });
 
-  test('the areas column lists the eleven domains with their colours and links to their pages', async ({ page, request }) => {
+  test('the areas column lists the twelve domains with their colours and links to their pages', async ({ page, request }) => {
     await page.goto('/');
     const items = page.locator('footer [data-footer-col="areas"] li');
-    await expect(items).toHaveCount(11);
+    await expect(items).toHaveCount(12);
     const rows = await items.evaluateAll((els) =>
       els.map((e) => ({
         hue: e.getAttribute('data-hue'),
@@ -333,7 +333,7 @@ test.describe('footer', () => {
         dot: getComputedStyle(e.querySelector('.site-footer__dot')!).backgroundColor,
       })),
     );
-    expect(new Set(rows.map((r) => r.dot)).size).toBe(11);
+    expect(new Set(rows.map((r) => r.dot)).size).toBe(12);
     expect(rows[1]).toMatchObject({ href: '/domains/fractals/', label: 'Fractals' });
     expect(rows[9]!.label).toBe('Geometry & graphics');
     for (const r of rows) expect((await request.get(r.href)).status(), r.href).toBe(200);

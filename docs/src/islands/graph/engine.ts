@@ -22,7 +22,7 @@ export interface GraphColors {
   edge: string;
   edgeStrong: RGB;
   accent: RGB;
-  /** `--domain-1 ... --domain-11`. */
+  /** `--domain-1 ... --domain-12`. */
   domain: RGB[];
   font: string;
 }
