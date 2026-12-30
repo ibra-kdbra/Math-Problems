@@ -17,8 +17,9 @@ using namespace walks;
 namespace {
 
 constexpr Color kBackground{15, 16, 19, 255}, kPanel{22, 23, 26, 255}, kInk{230, 232, 236, 255}, kMuted{160, 164, 172, 255}, kLine{74, 77, 86, 255}, kAccent{106, 166, 255, 255}, kBars{74, 118, 190, 255}, kCurve{255, 160, 90, 255};
-constexpr Color kTrails[] = {{255, 137, 80, 255}, {71, 207, 121, 255}, {252, 182, 13, 255}, {251, 120, 176, 255}, {5, 203, 198, 255}};
-constexpr int kPanelWidth = 320, kMostSteps = 10000, kMostBalls = 100000, kMostFalling = 40, kPeople = 4000, kMostSize = 1000;
+// The averages leave out the first one, the colour of the bell curve.
+constexpr Color kTrails[] = {{255, 137, 80, 255}, {71, 207, 121, 255}, {252, 182, 13, 255}, {251, 120, 176, 255}, {5, 203, 198, 255}, {164, 145, 255, 255}};
+constexpr int kFollowed = 5, kPanelWidth = 320, kMostSteps = 10000, kMostBalls = 100000, kMostFalling = 40, kPeople = 4000, kMostSize = 1000;
 
 float to_f(double x) { return static_cast<float>(x); }
 
@@ -62,7 +63,7 @@ struct Area {
 /// The walkers and the ways of the first few.
 class Walkers {
 public:
-    Walkers(Step kind, int count, std::uint32_t seed) : crowd_(kind, count, seed), ways_(static_cast<std::size_t>(std::min<int>(count, std::size(kTrails))), {{0, 0}}) {
+    Walkers(Step kind, int count, std::uint32_t seed) : crowd_(kind, count, seed), ways_(static_cast<std::size_t>(std::min(count, kFollowed)), {{0, 0}}) {
         if (kind == Step::Square) home_ = chance_home(2, kMostSteps);
     }
     void step(int n) {
@@ -80,10 +81,13 @@ public:
         // The scale follows the circle that holds half of the walkers, so the crowd always looks the same size.
         const double half = half_radius(crowd_.kind(), std::max(crowd_.steps(), 6)), scale = 0.5 * std::min(a.width, a.height) / (2.9 * half);
         const auto at = [&](double x, double y) { return Vector2{to_f(std::clamp(a.x + 0.5 * a.width + scale * x, -1e5, 1e5)), to_f(std::clamp(a.y + 0.5 * a.height - scale * y, -1e5, 1e5))}; };
-        const float dot = crowd_.walkers() > 20000 ? 1.5F : crowd_.walkers() > 500 ? 2.5F : 4.0F;
+        // On a grid many walkers share a point. While the points are far apart, large pale dots add up and show how many.
+        const bool grid = crowd_.kind() == Step::Square || crowd_.kind() == Step::Forward;
+        const float small = crowd_.walkers() > 20000 ? 1.5F : crowd_.walkers() > 500 ? 2.5F : 4.0F, dot = grid ? std::clamp(to_f(0.45 * scale), small, 10.0F) : small;
+        const Color crowd = Fade(kAccent, std::max(0.15F, 0.75F * small / dot));
         for (int i = static_cast<int>(ways_.size()); i < crowd_.walkers(); ++i) {
             const Vector2 p = at(crowd_.x(i), crowd_.y(i));
-            DrawRectangleRec({p.x - dot / 2, p.y - dot / 2, dot, dot}, Fade(kAccent, 0.75F));
+            DrawRectangleRec({p.x - dot / 2, p.y - dot / 2, dot, dot}, crowd);
         }
         for (std::size_t i = 0; i < ways_.size(); ++i) {
             const std::vector<Vector2>& way = ways_[i];
@@ -225,11 +229,11 @@ public:
             }
         };
         band(0, 3, Fade(kBars, 0.35F)), band(1, 2, Fade(kBars, 0.55F));
-        for (std::size_t person = 0; person < std::size(kTrails); ++person)
+        for (std::size_t person = 0; person < kFollowed; ++person)
             for (std::size_t k = 1; k < sizes.size(); ++k) {
                 const double before = all_.at(k - 1)[person], now = all_.at(k)[person];
                 if ((before < low && now < low) || (before > high && now > high)) continue;
-                DrawLineEx({x(sizes[k - 1]), y(before)}, {x(sizes[k]), y(now)}, 1.5F, kTrails[person]);
+                DrawLineEx({x(sizes[k - 1]), y(before)}, {x(sizes[k]), y(now)}, 1.5F, kTrails[person + 1]);
             }
         for (const int sign : {-1, 1})
             for (std::size_t k = 1; k < sizes.size(); ++k) {
