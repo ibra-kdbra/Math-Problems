@@ -6,9 +6,9 @@
 import { expect, test, type Page } from '@playwright/test';
 import { axeViolations, setTheme } from './helpers';
 
-const PROJECTS = 38;
+const PROJECTS = 39;
 /** Of them in the area "Fractals". */
-const FRACTALS = 8;
+const FRACTALS = 9;
 
 async function openGallery(page: Page, path = '/') {
   await page.goto(path);

@@ -126,6 +126,18 @@ concepts:
     domain: fractals
     broader: iterated-function-systems
     summary: A fern-shaped IFS made of four affine maps chosen with fixed probabilities.
+  - id: l-systems
+    name: L-systems
+    domain: fractals
+    summary: Rules that rewrite every letter of a word at the same time; a turtle that follows the word draws plants and curves.
+  - id: space-filling-curves
+    name: Space-filling curves
+    domain: fractals
+    summary: Curves without a gap that pass through every part of a square, an island or a cube, such as those of Hilbert and Gosper.
+  - id: fractal-dimension
+    name: Fractal dimension
+    domain: fractals
+    summary: How fast the detail of a shape grows with its size; the Koch snowflake lies between a line and a surface, at 1.26.
   - id: distance-estimated-fractals
     name: Distance-estimated 3D fractals
     domain: fractals
@@ -388,6 +400,10 @@ concepts:
     name: Phyllotaxis
     domain: geometry-graphics
     summary: The arrangement of leaves and seeds; organs placed at the golden angle (about 137.5 degrees) pack most evenly.
+  - id: penrose-tiling
+    name: Penrose tilings
+    domain: geometry-graphics
+    summary: Two kinds of tile that cover the plane without ever repeating; their numbers are in the golden ratio.
   - id: bezier-curves
     name: Bezier curves
     domain: geometry-graphics

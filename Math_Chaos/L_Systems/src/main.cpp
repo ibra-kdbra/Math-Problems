@@ -6,6 +6,7 @@
 
 #include <cstdio>
 #include <exception>
+#include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <iterator>
@@ -159,7 +160,7 @@ int run(int argc, char** argv) {
             const std::string file = next();
             const std::string text = file == "-" ? std::string(std::istreambuf_iterator<char>(std::cin), std::istreambuf_iterator<char>()) : read_file(file);
             if (options.items.size() > kGallery.size()) options.items.erase(options.items.begin());
-            options.items.insert(options.items.begin(), {"file", file == "-" ? "Your system" : file, "your own rules", parse_system(text)});
+            options.items.insert(options.items.begin(), {"file", file == "-" ? "Your system" : std::filesystem::path(file).filename().string(), "your own rules", parse_system(text)});
             options.item = 0, options.file = file == "-" ? "" : file;
         } else if (arg == "--steps") {
             options.steps = whole(next(), arg, 0, kMostSteps);

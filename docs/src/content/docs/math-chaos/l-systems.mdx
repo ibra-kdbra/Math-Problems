@@ -1,0 +1,134 @@
+---
+title: L-systems
+description: Plants and curves that grow from a few rewriting rules, with snowflakes, dragons, a Penrose tiling and trees in space. Write your own rules.
+---
+
+import { GroupName, TextBlock, Album, ControlsTable, Aside, Steps } from '../../../components/components'
+
+<div class="space-y-0">
+<GroupName>Math Chaos</GroupName>
+# L-systems
+</div>
+
+<TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
+Take a word and a rule for every letter. Replace all letters at the same time, again and again, and let a turtle draw the word: a few short rules are enough for a snowflake, a tiling that never repeats, or a tree. This C++17 program comes with fourteen systems, reads your own rules from a text file, and computes exactly how fast they grow.
+</TextBlock>
+
+<Album
+  images={[
+    { src: '/imgs/l_systems/tree.png', alt: 'The window with a tree in space, a brown trunk under a crown of green leaves, next to its four rules' },
+    { src: '/imgs/l_systems/penrose.png', alt: 'A Penrose tiling of thick and thin rhombs, coloured from blue to yellow in the order of drawing' },
+    { src: '/imgs/l_systems/cube.png', alt: 'Hilbert’s curve in space, a single line that visits all 512 small cubes of a large one' },
+    { src: '/imgs/l_systems/lupin.png', alt: 'A lupin with violet blossoms that wind around the stem at the golden angle' },
+    { src: '/imgs/l_systems/fern.png', alt: 'A curled fern frond that grew from a text file with two rules' },
+    { src: '/imgs/l_systems/dragon.png', alt: 'The dragon curve after 15 steps, from blue at the start to yellow at the end' },
+  ]}
+  columns={2}
+/>
+
+## Rules that rewrite
+
+Aristid Lindenmayer described the growth of algae in 1968 with two rules. A grown cell `A` divides into `AB`, a young cell `B` grows up to `A`, and all cells do so at once:
+
+```text
+A → AB → ABA → ABAAB → ABAABABA → …
+```
+
+The lengths 1, 2, 3, 5, 8 are Fibonacci numbers. For a picture the letters become orders for a turtle:
+
+| Sign | The turtle |
+| --- | --- |
+| `F` | draws a line |
+| `+` `-` | turns left, right |
+| `&` `^` | turns down, up |
+| `\` `/` | rolls left, right |
+| `[` `]` | starts a branch, and goes back to where it began |
+| `@` `%` | draws a leaf, a blossom |
+
+With turns of 60° the single rule `F = F+F--F+F` gives every line a bump, and `F--F--F` becomes the Koch snowflake.
+
+## Counting without drawing
+
+After 20 steps the snowflake has more than three million million lines. To count them nobody has to write the word. If $M_{ij}$ is the number of letters $j$ that a letter $i$ becomes, the letters after $n$ steps are
+
+$$
+v_n = v_0 M^n ,
+$$
+
+and in the long run every step multiplies the number of lines by $\rho$, the largest eigenvalue of $M$ among the letters that lead to lines. When chance picks the rules, $M$ holds averages.
+
+## Between a line and a surface
+
+If a drawing that is $s$ times as large holds $\rho$ times as many lines, its dimension is
+
+$$
+D = \frac{\log \rho}{\log s} .
+$$
+
+| System | Lines, every step | Size, every step | Dimension |
+| --- | --- | --- | --- |
+| Koch snowflake | 4 | 3 | 1.2619 |
+| Sierpinski arrowhead | 3 | 2 | 1.5850 |
+| Dragon curve | 2 | $\sqrt 2$ | 2 |
+| Gosper curve | 7 | $\sqrt 7$ | 2 |
+| Penrose tiling | $\varphi^2$ | $\varphi$ | 2 |
+| Hilbert curve in space | 8 | 2 | 3 |
+
+A plain line has dimension 1 and a filled square 2. The snowflake lies in between. Hilbert's curve is a line that fills a square, and its cousin fills a cube.
+
+## Chance and space
+
+Two rules for one letter let chance decide, so every seed grows another plant of the same kind. One more step adds to a plant and leaves its older part as it is.
+
+The blossoms of the lupin follow each other by the golden angle, 137.5°. No simple fraction of a turn comes near it, so none hangs right above another.
+
+## Your own rules
+
+```text
+axiom = +(8)X
+X = F(2)[+Y][-Y]-(5)*(0.9)!(0.9)X
+Y = F(1.1)[+(50)@(0.8)][-(50)@(0.8)]*(0.86)Y
+end X = @
+end Y = @(0.8)
+angle = 58
+steps = 22
+look = plant
+width = 1.2
+```
+
+This is the fern in the album. Keep the window open while you edit the file: it reads it again whenever it changes, and shows a mistake in the panel. You can also try rules in the explorer on this page, which understands the same format.
+
+## Build and run
+
+You need CMake 3.25 or later and Ninja. An installed raylib 5.0 or later is used; otherwise CMake fetches raylib 5.5, which on Linux needs `libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libgl1-mesa-dev`.
+
+<Steps>
+1. Configure: `cmake --preset=default`
+2. Build: `cmake --build --preset=default`
+3. Run: `./build/l-systems`
+4. Test (no window needed): `ctest --test-dir build --output-on-failure`
+</Steps>
+
+<ControlsTable
+  controls={[
+    { key: 'Left / Right', description: 'Another system' },
+    { key: 'Up / Down', description: 'More or fewer steps' },
+    { key: '+ / −', description: 'A larger or smaller angle, with Shift by a tenth of a degree' },
+    { key: 'Drag, wheel', description: 'Turn a plant in space or move a flat one, zoom' },
+    { key: 'Space', description: 'Watch the turtle draw' },
+    { key: 'R', description: 'Another plant, when there is chance in the rules' },
+    { key: 'S, V', description: 'Save the picture as PNG or as SVG' },
+  ]}
+/>
+
+Without the window:
+
+```bash
+./build/l-systems --file examples/fern.txt                        # your own rules
+./build/l-systems --system penrose --report                       # lines, growth and dimension
+./build/l-systems --system dragon --steps 15 --image dragon.svg   # a picture for printing
+```
+
+<Aside type="note">
+The explorer and the program share their rules and their random numbers: plant 7 in the explorer is `--seed 7` in the program.
+</Aside>
