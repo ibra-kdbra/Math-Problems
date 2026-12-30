@@ -9,7 +9,7 @@ as a link that keeps its settings, or embedded on its own in slides and course p
 
 ## Next
 
-1. **More downloads.** The [latest release](https://github.com/ibra-kdbra/Math-Problems/releases/latest) has 21
+1. **More downloads.** The [latest release](https://github.com/ibra-kdbra/Math-Problems/releases/latest) has 23
    programs for Windows, macOS and Linux, with buttons on their project pages. Still to come: LeaPHI and the two
    Qt programs on macOS; Lorenz, the Differentiator and the two cryptography tools on Windows; dnslib beyond Linux.
 2. **New projects** for areas the graph does not cover yet:

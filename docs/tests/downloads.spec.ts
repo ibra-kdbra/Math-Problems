@@ -48,7 +48,8 @@ test('the hero button leads to the section', async ({ page }) => {
   await expect(page.locator('.download')).toHaveCount(3);
   const tops = await page.locator('.download').evaluateAll((all) => all.map((a) => Math.round(a.getBoundingClientRect().top)));
   expect(new Set(tops).size, 'the three buttons share a row').toBe(1);
-  await expect(page.getByRole('link', { name: 'Download for macOS Apple silicon · 438 KB', exact: true })).toBeVisible();
+  const size = fileSize(release.files['linear-maps-macos-arm64.zip']);
+  await expect(page.getByRole('link', { name: `Download for macOS Apple silicon · ${size}`, exact: true })).toBeVisible();
   await expect(page.locator('[data-toc] a[href="#download"]').first()).toHaveText('Download');
 });
 
