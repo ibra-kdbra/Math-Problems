@@ -212,6 +212,9 @@ test.describe('l-systems: the explorer', () => {
     await expect(rules(page)).toHaveValue(/F = F\[\+F\]F\[-F\]F/);
     await expect(hud(page, 'Lines')).toContainText('125');
     expect((await pixels(page)).hash).toBe(picture.hash);
+    await rules(page).fill(`axiom = ${'F+'.repeat(200)}`);
+    await expect(page.getByText('They are too long for a link.')).toBeVisible();
+    expect(await shared(page)).not.toContain('axiom');
   });
 
   test('turning, moving and zooming; the view and the plant travel in the link', async ({ page }) => {

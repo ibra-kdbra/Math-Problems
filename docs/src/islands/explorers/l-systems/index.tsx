@@ -100,11 +100,9 @@ export default function LSystemsExplorer(_props: ExplorerProps) {
   // ---- links -----------------------------------------------------------------------------------------
   const view = useRef<View>({ ...HOME });
   const moved = useRef(false);
-  useShareState('rules', () => {
-    if (preset !== null) return null;
-    const compact = text.replace(/#.*/g, '').split('\n').map((l) => l.trim()).filter(Boolean).join(';');
-    return mistake === null && compact.length <= MOST_SHARED ? compact : null;
-  }, (shown) => changeRules(shown.replace(/;/g, '\n')), 1);
+  const compact = text.replace(/#.*/g, '').split('\n').map((l) => l.trim()).filter(Boolean).join(';');
+  const tooLong = compact.length > MOST_SHARED;
+  useShareState('rules', () => (preset === null && mistake === null && !tooLong ? compact : null), (shown) => changeRules(shown.replace(/;/g, '\n')), 1);
   useShareState('plant', () => (seed === 1 ? null : String(seed)), (value) => /^\d{1,6}$/.test(value) && setSeed(Number(value)));
   useShareState(
     'view',
@@ -401,7 +399,7 @@ export default function LSystemsExplorer(_props: ExplorerProps) {
       controls={
         <>
           <Presets items={GALLERY} value={preset} onChange={choose} label="Gallery" />
-          {preset === null && <p className={shared.presetNote}>Your own rules.</p>}
+          {preset === null && <p className={shared.presetNote}>Your own rules.{tooLong && ' They are too long for a link.'}</p>}
           <PanelSection title="Growth">
             <Slider label="Steps" tex="n" value={steps} onChange={changeSteps} min={0} max={Math.max(1, most)} step={1} decimals={0} />
             {usesAngle(system) && <Slider label="Angle" value={angle} onChange={changeAngle} min={0} max={180} step={0.5} decimals={1} unit="°" />}
