@@ -302,6 +302,9 @@ export function evaluate(scene: Scene, x: Vec3, passes: number = scene.passes.va
       else p = applyFold(op, p, env);
     }
   }
+  // The colour is a sum over the folds: with fewer than usual it is brought up to the usual brightness.
+  const gain = Math.max(1, scene.passes.value / passes);
+  orbit.forEach((v, i) => (orbit[i] = v * gain));
   for (const s of scene.post) take(s);
   return { distance: best, colour };
 }
@@ -409,6 +412,7 @@ export function compileScene(scene: Scene): string {
   }
   sdfBody.push(`for (int level = 0; level < ${scene.passes.max}; ++level) {\n    if (level >= uIter) break;\n    ${loopSdf.join('\n    ')}\n  }`);
   paintBody.push(`for (int level = 0; level < ${scene.passes.max}; ++level) {\n    if (level >= uIter) break;\n    ${loopPaint.join('\n    ')}\n  }`);
+  if (scene.loop.some((o) => o.t === 'orbit')) paintBody.push(`orbit *= max(1.0, ${f(scene.passes.value)} / float(uIter));`); // as in evaluate
   scene.post.forEach(shape);
   return [`float scene_distance(vec3 x) {\n  ${sdfBody.join('\n  ')}\n  return d;\n}`, `vec3 scene_colour(vec3 x) {\n  ${paintBody.join('\n  ')}\n  return best.rgb;\n}`].join('\n\n');
 }

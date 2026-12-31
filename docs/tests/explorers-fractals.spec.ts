@@ -600,6 +600,30 @@ test.describe('PySpace mathematics', () => {
     expect(evaluate(tree, [4, 0.001, 4], 6).colour).toEqual([0.42, 0.55, 0.28]); // floor
   });
 
+  test('the surface is as bright with few folds as with the usual number', () => {
+    for (const id of ['menger', 'sierpinski']) {
+      const scene = sceneById(id);
+      const eye = scene.camera.eye;
+      const rng = makeRng(4);
+      const rays = Array.from({ length: 150 }, () => {
+        const way = eye.map((v) => 4 * rng() - 2 - v);
+        return way.map((v) => v / Math.hypot(...way)) as [number, number, number];
+      });
+      /** Mean colour where the rays from the camera land. */
+      const light = (passes: number) => {
+        const colours = rays.flatMap((way) => {
+          const t = sphereTrace(scene, eye, way, passes, 0, 300, 60, 1e-3);
+          return t < 0 ? [] : evaluate(scene, [eye[0] + way[0] * t, eye[1] + way[1] * t, eye[2] + way[2] * t], passes).colour;
+        });
+        return colours.reduce((a, b) => a + b, 0) / colours.length;
+      };
+      const usual = scene.passes.value;
+      for (let n = 1; n < usual; n++) expect(Math.abs(light(n) / light(usual) - 1), `${id}, ${n} folds`).toBeLessThan(0.25);
+      expect(light(usual + 2)).toBeGreaterThan(light(usual)); // from there on the sum of the program
+      expect(compileScene(scene)).toContain(`orbit *= max(1.0, ${usual}.0 / float(uIter));`);
+    }
+  });
+
   test('the compiled GLSL has the project’s structure: a loop of the folds, shapes divided by w, an orbit trap', () => {
     const glsl = compileScene(sceneById('menger'));
     expect(glsl).toContain('float scene_distance(vec3 x)');
