@@ -183,3 +183,17 @@ test.describe('375 px', () => {
     });
   }
 });
+
+test('formulas in the text: small exponents and indices, and no line break inside', async ({ page }) => {
+  // The stylesheet and the HTML of KaTeX must come from the same version, or the classes do not match.
+  for (const path of ['/number-theory/prime-patterns/', '/tracks/iteration-to-chaos/bounded-or-escaping/']) {
+    await page.goto(path);
+    const raised = await page.locator('.prose .katex-html .msupsub .mtight').evaluateAll((all) =>
+      all.map((e) => parseFloat(getComputedStyle(e).fontSize) / parseFloat(getComputedStyle(e.closest('.katex')!).fontSize)),
+    );
+    expect(raised.length, path).toBeGreaterThan(3);
+    expect(Math.max(...raised), path).toBeLessThan(0.75);
+    const breaking = await page.locator('.prose .katex-html .base').evaluateAll((all) => all.filter((e) => getComputedStyle(e).whiteSpaceCollapse !== undefined && getComputedStyle(e).textWrapMode !== 'nowrap').length);
+    expect(breaking, path).toBe(0);
+  }
+});
