@@ -50,11 +50,11 @@ const path = Astro.url.pathname;
       </button>
     </div>
     <nav class="site-header__links" aria-label="Site">
-      <a class="header-link" href="/graph/" aria-current={path.startsWith('/graph') ? 'page' : undefined}>
+      <a class="header-link header-link--graph" href="/graph/" aria-current={path.startsWith('/graph') ? 'page' : undefined}>
         <Icon name="graph" size={18} />
         <span class="header-link__text">{t('header.graph')}</span>
       </a>
-      <a class="header-link" href="/tracks/" aria-current={path.startsWith('/tracks') ? 'page' : undefined}>
+      <a class="header-link header-link--tracks" href="/tracks/" aria-current={path.startsWith('/tracks') ? 'page' : undefined}>
         <Icon name="open-book" size={18} />
         <span class="header-link__text">{t('header.tracks')}</span>
       </a>
@@ -99,6 +99,11 @@ const path = Astro.url.pathname;
       gap: var(--space-2);
       padding-inline: var(--gutter);
     }
+  }
+
+  /* Only the search field may give way: squeezed icons would hide that there is no room left. */
+  .site-header__inner > :global(:not(.site-header__search)) {
+    flex-shrink: 0;
   }
 
   .site-header__menu {
@@ -252,6 +257,28 @@ const path = Astro.url.pathname;
   .header-link--wide,
   .header-link--github {
     display: none;
+  }
+
+  /* With every icon the header needs 420 px. On narrower phones the graph gives way first, then the tracks: the menu
+     and the footer have both. */
+  @media (max-width: 26.24rem) {
+    .site-header__inner {
+      padding-inline: var(--space-2) var(--space-1);
+    }
+
+    .header-link--graph {
+      display: none;
+    }
+  }
+
+  @media (max-width: 22.99rem) {
+    .site-header__brand {
+      font-size: var(--text-base);
+    }
+
+    .header-link--tracks {
+      display: none;
+    }
   }
 
   @media (min-width: 30rem) {
