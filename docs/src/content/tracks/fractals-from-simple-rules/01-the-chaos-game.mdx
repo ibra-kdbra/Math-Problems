@@ -1,0 +1,20 @@
+---
+title: The chaos game
+summary: Jump halfway to a random corner, again and again. The jumps are random, and the picture is always the same triangle full of holes.
+explorer: chaos-patterns
+state: pattern=gasket&colour=vertex
+minutes: 5
+try: Choose Square, which also jumps half of the way. Where are the holes? Then set Jump ratio to 0.6 and look again, and compare Similarity dimension under Values.
+hint: Each colour marks the points whose last jump went to the same corner. Ask how large that part is, compared with the whole.
+answer: At 0.5 there are no holes. The four parts are half as large as the whole and fill the square exactly, so the dimension is 2.000. At 0.6 each part has 0.4 times the size, gaps open between them and inside them, and the dimension falls to 1.513.
+---
+
+Mark the three corners of a triangle and start anywhere. Pick a corner at random, move half of the way towards it, and draw a dot. Repeat. After a few jumps the dots have settled on one figure, the Sierpinski triangle, wherever you started.
+
+The colours show why. A jump halfway to a corner $v$ sends every point $p$ to $p + \tfrac12(v - p)$, so it shrinks the whole picture to half its size and places it at that corner. The figure consists of three such copies of itself, one per colour. Each copy consists of three smaller ones, and so on without end.
+
+Randomness only decides the order in which the dots appear. The shape is fixed by the three maps: it is the one set that is the union of its own images,
+
+$$S = f_1(S) \cup f_2(S) \cup f_3(S) .$$
+
+If the $n$ copies are $s$ times as large as the whole and do not overlap, the similarity dimension is $D = \ln n / \ln(1/s)$. For three copies of half the size that is $\ln 3 / \ln 2 \approx 1.585$: more than a line, less than a surface.

@@ -1,0 +1,20 @@
+---
+title: A fern from four maps
+summary: Replace the corners by four maps that also turn and squash, and the same game draws a fern.
+explorer: chaos-patterns
+state: pattern=fern&colour-by-map=1
+minutes: 5
+try: Let the fern grow, then choose Equal, which picks each map a quarter of the time. After about a million points, compare Pixels touched with the first setting. Is it a different fern?
+hint: Points plotted and Pixels touched are the two values over the picture. Look at which parts of the fern stay thin.
+answer: "It is the same fern, but it fills in far more slowly: after a million points, Equal has touched at least five times fewer pixels than Project. Most points land near the stem and in the lower leaflets, because the map that carries points up the fern is used in only one jump out of four."
+---
+
+The maps of step 1 only shrink. An affine map can also turn, lean and squash:
+
+$$f(x, y) = (a x + b y + e,\; c x + d y + f) .$$
+
+Michael Barnsley found four of them whose common figure looks like a fern. The first squeezes everything into the stem. The second shrinks the fern to 85 per cent, turns it a little and lifts it, so each pair of leaflets is a copy of the pair below. The third and fourth make the lowest leaflet on the left and on the right, and each of those is a whole fern again. The colours mark which map was used last.
+
+That is $6 \times 4 = 24$ numbers for a picture with endless detail. A set of maps used in this way is called an iterated function system.
+
+The chances have no say in the shape, only in the speed. A good choice gives each map about the share of the picture that its copy covers. The stem has almost no area, so 1 per cent is enough; the large copy gets 85.

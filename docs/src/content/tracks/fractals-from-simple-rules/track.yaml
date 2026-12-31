@@ -1,0 +1,7 @@
+title: Fractals from simple rules
+summary: Four ways to make a fractal, how to measure its dimension, and why one rule repeated many times leaves shapes with detail at every scale.
+order: 4
+intro: |
+  A fractal looks complicated, and the rule behind it is often one line long. This track makes fractals in four ways: by random jumps, by rewriting a line, by asking where a repeated formula ends up, and by folding space.
+  Along the way you measure them. A dimension between 1 and 2 says how much more than a line a curve is, and one small calculation works for a triangle full of holes, a snowflake and a sponge.
+  Each step opens an explorer already set up, with one thing to try.

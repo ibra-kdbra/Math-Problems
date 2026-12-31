@@ -1,0 +1,18 @@
+---
+title: Connected or dust
+summary: Every point c has its own Julia set. The Mandelbrot set is the map of those that hang together.
+explorer: mandelbrot-coloring
+state: scheme=fire&julia-set-mini-view=1
+minutes: 6
+try: Click a point well inside the black set, then one outside it on the right, and watch the small Julia set in the panel. What changes, and what does the note under Julia point, in Values, say?
+hint: The black parts of the small picture never escape. Look at whether any are left.
+answer: Inside, the Julia set has a black middle and is one piece; the note ends with "connected Julia set". Outside, the black is gone and only separate glowing specks are left; the note ends with "Julia dust". Closer to the edge the dust gets denser, but it never joins up.
+---
+
+So far the rules built a figure out of copies. Now take a rule that moves points, $z \mapsto z^2 + c$, and sort all starting points by what becomes of them. Some run away to infinity and some stay. The border between the two kinds is the Julia set of $c$, one for every complex number $c$.
+
+These sets come in only two kinds. Either the set is in one piece, or it falls apart into dust, with no two points connected. And one orbit decides which: that of the starting point 0. If it stays bounded, the Julia set is connected; if it escapes, it is dust.
+
+The Mandelbrot set is the set of all $c$ whose orbit of 0 stays bounded. So it is a map: every point of the large picture stands for one Julia set, and black means connected.
+
+The colours outside count the steps until the orbit has escaped. Near the edge the count grows, and that is where the detail is. [Buddhabrot](/math-chaos/buddhabrot-computation/) draws the same rule in another way: it adds up all places the escaping orbits visit.

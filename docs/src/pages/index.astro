@@ -536,11 +536,24 @@ const quickstart = [
   /* ---- Start with these: one large tile and two beside it, each in its domain's tint ---------- */
   .home-tracks {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+    /* One, two or four in a row: with three, the fourth track would stand alone. */
+    grid-template-columns: repeat(var(--tracks-in-a-row, 1), minmax(0, 1fr));
     gap: var(--space-5);
     margin: 0;
     padding: 0;
     list-style: none;
+  }
+
+  @media (min-width: 42rem) {
+    .home-tracks {
+      --tracks-in-a-row: 2;
+    }
+  }
+
+  @media (min-width: 78rem) {
+    .home-tracks {
+      --tracks-in-a-row: 4;
+    }
   }
 
   .home-track {
