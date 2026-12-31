@@ -5,7 +5,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { axeViolations, setTheme, watchErrors } from './helpers';
 
-const PROJECTS = 39;
+const PROJECTS = 40;
 
 /** Fraction of non-transparent pixels of a (WebGL) canvas, read through a 2D copy. */
 async function canvasInk(page: Page): Promise<number> {
@@ -230,7 +230,7 @@ test.describe('domain spectrum', () => {
     await page.goto('/');
     const fractals = page.locator('.spectrum__bar').getByRole('link', { name: 'Fractal geometry, 9 projects' });
     await expect(fractals).toHaveAttribute('href', '/?domain=fractals#projects');
-    await expect(page.locator('.spectrum__bar').getByRole('link', { name: 'Number theory and algebra, 1 project' })).toBeVisible();
+    await expect(page.locator('.spectrum__bar').getByRole('link', { name: 'Number theory and algebra, 2 projects' })).toBeVisible();
     for (const seg of await page.locator('[data-spectrum-segment]').all()) {
       const id = await seg.getAttribute('data-spectrum-segment');
       await expect(seg).toHaveAttribute('href', `/?domain=${id}#projects`);
@@ -254,7 +254,7 @@ test.describe('domain spectrum', () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/');
     await expect(page.locator('.spectrum__legend')).toBeHidden();
-    await expect(page.locator('.spectrum__total')).toHaveText('39 projects in 12 areas');
+    await expect(page.locator('.spectrum__total')).toHaveText('40 projects in 12 areas');
     const bar = await page.locator('.spectrum__bar').boundingBox();
     expect(bar!.x).toBeGreaterThanOrEqual(0);
     expect(bar!.x + bar!.width).toBeLessThanOrEqual(390);
@@ -292,7 +292,7 @@ test.describe('footer', () => {
       await page.goto(path);
       const footer = page.locator('footer.site-footer');
       await expect(footer.locator('.site-footer__tagline')).toHaveText('Mathematics you can run.');
-      await expect(footer.locator('[data-footer-stats]')).toHaveText('39 projects · 100 concepts · 12 domains');
+      await expect(footer.locator('[data-footer-stats]')).toHaveText('40 projects · 104 concepts · 12 domains');
       await expect(footer.getByRole('link', { name: 'MIT License' })).toHaveAttribute('href', /github\.com\/ibra-kdbra\/Math-Problems\/blob\/main\/LICENSE$/);
       await expect(footer).toContainText('© 2026 ibra-kdbra');
       await expect(footer).toContainText('Original work under the MIT License');

@@ -53,6 +53,8 @@ const RECIPES = {
   'random-walks': { wait: 9000 },
   // The turtle has finished the tree.
   'l-systems': { wait: 8000 },
+  // The spiral has wound up.
+  'prime-patterns': { wait: 9000 },
 };
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.avif': 'image/avif', '.woff2': 'font/woff2', '.wasm': 'application/wasm', '.mp4': 'video/mp4', '.webm': 'video/webm' };

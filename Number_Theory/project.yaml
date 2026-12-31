@@ -24,7 +24,7 @@ license: MIT
 upstream: null
 concepts: [euclidean-algorithm, modular-arithmetic, modular-exponentiation, prime-sieves, primality-testing, eulers-totient,
   arithmetic-functions, linear-recurrences]
-related: [cryptographic-clang, cryptography-analysis, sorting-visualization]
+related: [prime-patterns, cryptographic-clang, cryptography-analysis, sorting-visualization]
 docs: number-theory/number-theory
 status: working
 release:

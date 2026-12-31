@@ -1,0 +1,125 @@
+---
+title: Prime Patterns
+description: Primes on a spiral, primes in the complex plane that you can walk across, and their count rebuilt from the zeros of the zeta function.
+---
+
+import { GroupName, TextBlock, Album, ControlsTable, Aside, Steps } from '../../../components/components'
+
+<div class="space-y-0">
+<GroupName>Number Theory</GroupName>
+# Prime Patterns
+</div>
+
+<TextBlock size="lg" maxWidth="3xl" isProse={true} invertInDark={true}>
+Primes seem to fall anywhere. Yet written on a spiral they gather on some diagonals, in the complex plane they form a star, and their count is a sum of smooth waves. This C++17 program shows all three and puts the numbers predicted by theory next to the counted ones.
+</TextBlock>
+
+<Album
+  images={[
+    { src: '/imgs/prime_patterns/plane.png', alt: 'The window with the Gaussian primes, a star coloured from blue to yellow by the number of jumps from the middle' },
+    { src: '/imgs/prime_patterns/spiral.png', alt: 'The spiral with 41 in the middle, where one diagonal through the middle is almost entirely prime' },
+    { src: '/imgs/prime_patterns/gaussian.png', alt: 'A quarter of a million Gaussian primes that can be reached with jumps of at most the root of 10' },
+    { src: '/imgs/prime_patterns/eisenstein.png', alt: 'The Eisenstein primes that can be reached with jumps of at most 2, a figure that repeats after a sixth of a turn' },
+    { src: '/imgs/prime_patterns/staircase.png', alt: 'The staircase of the primes up to 100, and the curve built from 30 zeros that already follows it' },
+    { src: '/imgs/prime_patterns/divisors.png', alt: 'Every number of the spiral coloured by how many divisors it has' },
+  ]}
+  columns={2}
+/>
+
+## The spiral
+
+Stanisław Ulam doodled in a dull meeting in 1963: he wrote the whole numbers in a spiral and marked the primes. Some diagonals had far more of them than others.
+
+Along half a diagonal the numbers are the values of $j^2 + j + c$ or $j^2 + c$, where $j$ takes every second value. In general one number in $p$ is divisible by $p$. Among the values of a polynomial it is as many in $p$ as the polynomial has roots modulo $p$: none, one or two. Hardy and Littlewood took all primes together in 1923 and conjectured that the values are prime $C$ times as often as other numbers of their size:
+
+$$
+C = 2 \prod_{p > 2} \left( 1 - \frac{\chi(p)}{p - 1} \right)
+$$
+
+Here $\chi(p)$ is 1 if the discriminant is a square modulo $p$, −1 if not, and 0 if $p$ divides it. The program predicts the primes on every half diagonal in this way, without a look at the real ones, and marks the best ten:
+
+| Numbers | Counted primes | Predicted | Elsewhere |
+| --- | ---: | ---: | ---: |
+| $j^2 + j + 41$, odd $j$ | 272 | 269.3 | 40.6 |
+| $j^2 + j + 41$, even $j$ | 271 | 269.1 | 40.5 |
+| $j^2 + 58$, odd $j$ | 235 | 233.4 | 39.4 |
+| $j^2 + 163$, even $j$ | 227 | 224.2 | 33.8 |
+| the ten best together | 2,184 | 2,170.0 | |
+
+Nobody has proved the conjecture, not even that any of these polynomials has infinitely many prime values.
+
+## Primes in the plane
+
+The numbers $a + bi$ with whole $a$ and $b$ have primes of their own, and factor into them in just one way. Some primes of the line fall apart, such as $5 = (2+i)(2-i)$. Others stay, such as 3 and 7. The Eisenstein primes do the same with $\omega$, a third of a full turn, in place of $i$.
+
+Start at the primes next to 0 and jump from prime to prime. How far can you go?
+
+| Longest jump | Primes reached | Farthest | Distance |
+| --- | ---: | --- | ---: |
+| 1 | 12 | $2 + i$ | 2.24 |
+| $\sqrt 2$ | 100 | $11 + 4i$ | 11.70 |
+| 2 | 720 | $42 + 17i$ | 45.31 |
+| $\sqrt 8$ | 2,996 | $84 + 41i$ | 93.47 |
+| $\sqrt{10}$ | 249,508 | $976 + 311i$ | 1,024.35 |
+| 4 | 2,780,476 | $3297 + 2780i$ | 4,312.61 |
+
+Every one of these walks ends at a moat without primes. Whether some length of jump leads arbitrarily far is an open question.
+
+## The staircase
+
+$\pi(x)$ counts the primes up to $x$. Gauss guessed that a number near $x$ is prime with a chance of $1/\ln x$. Riemann found the exact formula in 1859, and it consists of waves:
+
+$$
+J(x) = \mathrm{li}(x) - \sum_\rho \mathrm{li}(x^\rho) - \ln 2 + \int_x^\infty \frac{dt}{t (t^2 - 1) \ln t}, \qquad \pi(x) = \sum_{n \ge 1} \frac{\mu(n)}{n} J(x^{1/n})
+$$
+
+The sum runs over the zeros $\rho = \tfrac12 + i\gamma$ of the zeta function. Each adds a wave that goes up and down with $\gamma \ln x$, and wave by wave the smooth curve bends into steps. Up to 100 it is off by 0.331 on average without a wave, by 0.075 with 100 zeros and by 0.029 with 500.
+
+That all zeros have the real part ½ is the Riemann hypothesis. It would mean that no wave ever grows faster than about $\sqrt x$.
+
+## Counting without finding
+
+| $x$ | Primes | $x / \ln x$ | Gauss | Riemann |
+| --- | ---: | ---: | ---: | ---: |
+| $10^3$ | 168 | −23 | +9 | 0 |
+| $10^6$ | 78,498 | −6,116 | +129 | +29 |
+| $10^9$ | 50,847,534 | −2,592,592 | +1,700 | −79 |
+| $10^{12}$ | 37,607,912,018 | −1,416,705,193 | +38,262 | −1,476 |
+
+The last three columns say how far each estimate is off. The program gets the exact count for $10^{12}$ in about a second, without finding a single one of the large primes: it starts with all numbers and takes away those with the smallest factor 2, then 3, then 5.
+
+## Build and run
+
+You need GCC or Clang, CMake 3.25 or later and Ninja. An installed raylib 5.0 or later is used; otherwise CMake fetches raylib 5.5, which on Linux needs `libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libgl1-mesa-dev`.
+
+<Steps>
+1. Configure: `cmake --preset=default`
+2. Build: `cmake --build --preset=default`
+3. Run: `./build/prime-patterns`
+4. Test (no window needed): `ctest --test-dir build --output-on-failure`
+</Steps>
+
+<ControlsTable
+  controls={[
+    { key: 'Tab', description: 'Spiral, plane or staircase' },
+    { key: 'Mouse', description: 'The diagonal through a number, its factors in the plane, or the count at a place' },
+    { key: 'Wheel, drag', description: 'Zoom and move' },
+    { key: '1 to 5', description: 'Known starts of the spiral, or a longer jump in the plane' },
+    { key: 'D, L', description: 'Colour by divisors, mark the best diagonals' },
+    { key: 'E', description: 'Gaussian or Eisenstein primes' },
+    { key: 'Space, Left / Right', description: 'Add waves, or one zero more or less' },
+    { key: 'S', description: 'Save the picture as PNG' },
+  ]}
+/>
+
+Without the window:
+
+```bash
+./build/prime-patterns --count 1000000000000               # exact, next to three estimates
+./build/prime-patterns --factor 7,4                        # 7 + 4i = i * (2 - i) * (3 - 2i)
+./build/prime-patterns --show plane --jump 10 --report     # how far each walk leads
+```
+
+<Aside type="note">
+The explorer on this page computes everything in your browser, with the same methods as the program.
+</Aside>

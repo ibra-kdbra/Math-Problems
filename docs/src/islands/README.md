@@ -194,8 +194,8 @@ a link to the explorer as it is now and an `<iframe>` code for its embed page:
   (`_algo/Segmented`, `_dynamics/Segmented`, `_shared/ViewSwitch`) report their value under a key made from
   their label ("Rayleigh number" becomes `rayleigh-number`). A link holds only the values that differ from the
   explorer's opening state.
-- An opened link is applied in three passes: switches and selects, then presets, then everything else. A
-  control that only appears after a mode change takes its value when it mounts.
+- An opened link is applied in passes: switches and selects (three times, because a switch can bring up another
+  one), then presets, then everything else. A control that only appears later takes its value when it mounts.
 - State that no control shows goes through `useShareState(key, read, write)`; the Mandelbrot viewer shares
   its view that way (`view=cx_cy_r`).
 - Values from the address are untrusted: numbers are clamped to the slider's range, options and presets must
