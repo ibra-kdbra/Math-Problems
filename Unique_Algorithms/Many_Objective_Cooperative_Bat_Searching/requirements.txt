@@ -1,5 +1,5 @@
 # Runtime
-numpy==2.5.5
+numpy==2.6.0
 # Optional: only for `demo.py --plot PATH`
 matplotlib==3.11.2
 # Tests

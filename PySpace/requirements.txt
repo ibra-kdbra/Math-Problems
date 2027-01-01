@@ -2,7 +2,7 @@
 PyOpenGL==3.1.10
 pygame==2.6.1
 numpy==2.2.6; python_version < "3.11"
-numpy==2.5.5; python_version >= "3.11"
+numpy==2.6.0; python_version >= "3.11"
 # tests
 pytest==8.4.2; python_version < "3.11"
 pytest==9.2.0; python_version >= "3.11"
