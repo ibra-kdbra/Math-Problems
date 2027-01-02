@@ -58,7 +58,7 @@ jobs:
       MERMAID_STRICT: "1"
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v7
         with:
           node-version-file: docs/.nvmrc
           cache: npm
@@ -102,7 +102,7 @@ jobs:
           - { group: rest, shard: 1/1 }
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v7
         with:
           node-version-file: docs/.nvmrc
           cache: npm
