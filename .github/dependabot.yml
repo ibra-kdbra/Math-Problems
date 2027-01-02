@@ -37,6 +37,10 @@ updates:
     # are unless a release falls outside them. Exact pins (scripts/requirements.txt) are still bumped.
     versioning-strategy: increase-if-necessary
     open-pull-requests-limit: 5
+    ignore:
+      # SymPy 1.14 needs mpmath below 1.4; remove this once it accepts newer ones.
+      - dependency-name: mpmath
+        versions: [">=1.4"]
     groups:
       python-minor-and-patch:
         update-types: [minor, patch]
