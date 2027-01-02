@@ -98,7 +98,6 @@ async function sampleLoop(my: number, push: Push) {
       sampler.run(Math.min(batch, target - sampler.stats.tried));
       const t1 = performance.now();
       activeMs += t1 - last;
-      last = t1;
       // Batches of about 25 ms keep the worker answering messages.
       const took = Math.max(t1 - t0, 0.2);
       batch = Math.max(20, Math.min(200000, Math.round(batch * (25 / took))));

@@ -6,6 +6,7 @@
 // SPDX-License-Identifier: MIT
 
 #include <cerrno>
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -51,7 +52,7 @@ bool parse_double(const std::string& text, double& out) {
     char* end = nullptr;
     errno = 0;
     out = std::strtod(text.c_str(), &end);
-    return errno == 0 && *end == '\0' && out == out && out - out == 0; // rejects NaN and infinity
+    return errno == 0 && *end == '\0' && std::isfinite(out);
 }
 
 bool parse_long(const std::string& text, long long& out) {

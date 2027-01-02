@@ -428,9 +428,8 @@ function encodeRData(type: number, cls: number, data: RData, out: WireWriter, co
 
 function encodeRecord(out: WireWriter, rr: DnsRecord, compress: boolean) {
   const group = out.group;
-  let from = out.out.length;
   out.name(rr.name, compress, 'NAME');
-  from = out.out.length;
+  let from = out.out.length;
   out.u16(rr.type);
   out.mark('type', 'TYPE', typeLabel(rr.type), from);
   from = out.out.length;
