@@ -1,0 +1,15 @@
+---
+title: Where three colours meet
+summary: Newton's method finds the roots of an equation. Colour each start by the root it finds, and the borders are fractals.
+explorer: newton-fractals
+minutes: 7
+try: Zoom in on any place where two colours touch. Can you find one where the third colour is missing? Then open All cubics, choose Mandelbrot set, and see what waits there.
+hint: Scroll or pinch to zoom. The chip Cubic brings the whole picture back.
+answer: There is no such place. Wherever two colours meet, the third is there too, in ever smaller drops. On the map of all cubics a black Mandelbrot set appears. For the cubics in it, some starts find no root at all and end in a cycle.
+---
+
+Newton's method solves $f(z) = 0$ by following the tangent: from $z$ go to $z - f(z)/f'(z)$. Near a root it is very fast. The explorer runs it for $z^3 = 1$, which has three roots in the complex plane, and gives every starting point the colour of the root it ends at.
+
+One might expect three sectors with straight borders. But a point exactly on a border leads to no root, and next to it the smallest change of the start decides between all three. Every border point touches all three colours at once. With straight borders that would be possible only at a single point, so the borders have to be infinitely ragged.
+
+This is step 4 again: a rule repeated, the plane sorted by where the points end up, and a Julia set as the border. The link is closer still. For a cubic with the roots $-1$, $1$ and $c$ it is enough to follow one start, the middle of the roots. The map All cubics shows what that start finds for every $c$, and where it finds nothing, the Mandelbrot set turns up in an equation that nobody had asked about it.

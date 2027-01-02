@@ -183,3 +183,44 @@ test.describe('375 px', () => {
     });
   }
 });
+
+test('formulas in the text: small exponents and indices, and no line break inside', async ({ page }) => {
+  // The stylesheet and the HTML of KaTeX must come from the same version, or the classes do not match.
+  for (const path of ['/number-theory/prime-patterns/', '/tracks/iteration-to-chaos/bounded-or-escaping/']) {
+    await page.goto(path);
+    const raised = await page.locator('.prose .katex-html .msupsub .mtight').evaluateAll((all) =>
+      all.map((e) => parseFloat(getComputedStyle(e).fontSize) / parseFloat(getComputedStyle(e.closest('.katex')!).fontSize)),
+    );
+    expect(raised.length, path).toBeGreaterThan(3);
+    expect(Math.max(...raised), path).toBeLessThan(0.75);
+    const parts = await page.locator('.prose .katex-html > *').evaluateAll((all) => all.map((e) => getComputedStyle(e).textWrapMode));
+    expect(parts.length, path).toBeGreaterThan(3);
+    expect(new Set(parts), path).toEqual(new Set(['nowrap']));
+  }
+});
+
+test('a formula with a line of its own is a display formula, and nothing sticks out on the narrowest phones', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  for (const path of ['/', '/graph/', '/concepts/rsa/', '/number-theory/prime-patterns/', '/math-chaos/lorenz-attractor/', '/unique-algorithms/flower-pollination/', '/tracks/iteration-to-chaos/chaos-in-the-plane/']) {
+    await page.goto(path);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(320);
+  }
+  // Written as $$ ... $$ on one line, and too long for this screen: it is centred and scrolls by itself.
+  const formula = page.locator('.prose p > .katex-display');
+  await expect(formula).toHaveCount(1);
+  expect(await formula.evaluate((e) => e.scrollWidth > e.clientWidth && getComputedStyle(e).overflowX)).toBe('auto');
+});
+
+test('the header fits every width: no icon is squeezed or pushed out', async ({ page }) => {
+  for (const path of ['/', '/concepts/rsa/'])
+    for (const width of [320, 344, 360, 375, 390, 412, 430, 480, 640, 768, 1024, 1280]) {
+      await page.setViewportSize({ width, height: 700 });
+      await page.goto(path);
+      const boxes = await page.locator('.site-header__inner').locator('button, nav a').evaluateAll((all) =>
+        all.filter((e) => (e as HTMLElement).offsetWidth > 0).map((e) => e.getBoundingClientRect()).map((b) => ({ width: b.width, right: b.right })),
+      );
+      expect(boxes.length, `${path} at ${width} px`).toBeGreaterThanOrEqual(2);
+      expect(Math.min(...boxes.map((b) => b.width)), `${path} at ${width} px: narrowest`).toBeGreaterThanOrEqual(39.5);
+      expect(Math.max(...boxes.map((b) => b.right)), `${path} at ${width} px: right edge`).toBeLessThanOrEqual(width);
+    }
+});

@@ -1,0 +1,20 @@
+---
+title: How rough is a curve?
+summary: Rewriting every line into four shorter ones gives the Koch snowflake, a curve whose dimension you can set with one angle.
+explorer: l-systems
+state: gallery=snowflake
+minutes: 6
+try: Under Values, read Lines, Size and Dimension. Then move Angle from 60 to 90. What happens to the dimension, and what does the curve look like at the end?
+hint: Every step still makes four lines out of one. Only the growth in size changes.
+answer: At 60 degrees every step makes 4 times as many lines and a drawing 3 times as large, so the dimension is 1.2619. As the angle grows, the size grows less and the dimension rises. At 90 degrees the drawing only doubles, the dimension is 2.0000, and the curve runs over a square grid until it covers an area.
+---
+
+A curve can be a fractal too. Start with a triangle and replace every line by four lines, each a third as long, with a tooth in the middle. An L-system writes this as text: `F` means draw a line, `+` and `-` mean turn, and in every step each `F` becomes `F+F--F+F`.
+
+Each step multiplies the length by $\tfrac43$, so the length grows without limit while the snowflake stays on the page. Length is the wrong ruler. Compare instead how the number of lines and the size of the drawing grow. The explorer keeps every line equally long and lets the drawing grow: 4 times as many lines, 3 times as large.
+
+$$D = \frac{\ln 4}{\ln 3} \approx 1.2619$$
+
+For a straight line, 3 times as large needs 3 times as many lines, and $D = 1$. To cover an area, 3 times as large needs 9 times as many, and $D = 2$. The snowflake lies between. This is the calculation of step 1, read outwards instead of inwards.
+
+Other curves in the gallery fit the same formula. Hilbert and Dragon reach 2, and Sierpinski shows the 1.585 of step 1 again, this time drawn as a single line.

@@ -7,6 +7,7 @@ import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { watchErrors } from './helpers';
+import { MAIN, openSection, readout, setSlider } from './workbench';
 
 const DIST = join(process.cwd(), 'dist', 'tracks');
 
@@ -33,8 +34,8 @@ async function settled(page: Page) {
   return host;
 }
 
-test('the build has three tracks of five or six steps', () => {
-  expect(tracks.length).toBe(3);
+test('the build has four tracks of five or six steps', () => {
+  expect(tracks.length).toBe(4);
   for (const track of tracks) {
     const count = steps.filter((p) => p.startsWith(`/tracks/${track}/`)).length;
     expect(count, track).toBeGreaterThanOrEqual(5);
@@ -112,4 +113,45 @@ test('the home page shows the tracks', async ({ page }) => {
   await page.goto('/');
   const section = page.locator('section', { has: page.locator('#tracks-title') });
   for (const track of tracks) await expect(section.locator(`a[href="/tracks/${track}/"]`)).toBeVisible();
+  // Every row is full: no track stands alone under the others.
+  for (const width of [390, 820, 1100, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const tops = await section.locator('.home-track').evaluateAll((all) => all.map((a) => Math.round(a.getBoundingClientRect().top)));
+    const rows = [...new Set(tops)].map((top) => tops.filter((t) => t === top).length);
+    expect(new Set(rows).size, `${width} px: ${rows.join(', ')} in a row`).toBe(1);
+  }
+});
+
+test.describe('Fractals from simple rules: the explorers show what the answers say', () => {
+  const go = async (page: Page, step: string) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto(`/tracks/fractals-from-simple-rules/${step}/`);
+    await settled(page);
+    await openSection(page, 'Values');
+  };
+
+  test('dimensions: the square, the snowflake and the angle', async ({ page }) => {
+    await go(page, 'the-chaos-game');
+    await expect(readout(page, 'Similarity dimension')).toHaveText('1.585');
+    await page.getByRole('button', { name: 'Square', exact: true }).click();
+    await expect(readout(page, 'Similarity dimension')).toHaveText('2.000');
+    await setSlider(page, 'Jump ratio', '0.6');
+    await expect(readout(page, 'Similarity dimension')).toHaveText('1.513');
+    await go(page, 'how-rough-is-a-curve');
+    await expect(readout(page, 'Dimension')).toHaveText('1.2619');
+    await setSlider(page, 'Angle', '90');
+    await expect(readout(page, 'Size, every step')).toHaveText('× 2');
+    await expect(readout(page, 'Dimension')).toHaveText('2.0000');
+    await page.getByRole('button', { name: 'Sierpinski', exact: true }).click();
+    await expect(readout(page, 'Dimension')).toHaveText('1.5850');
+  });
+
+  test('connected inside the Mandelbrot set, dust outside', async ({ page }) => {
+    await go(page, 'connected-or-dust');
+    const box = (await page.locator(MAIN).boundingBox())!;
+    await page.mouse.click(box.x + 0.65 * box.width, box.y + 0.5 * box.height);
+    await expect(page.getByText('In the set: connected Julia set')).toBeVisible();
+    await page.mouse.click(box.x + 0.85 * box.width, box.y + 0.5 * box.height);
+    await expect(page.getByText('Outside the set: Julia dust')).toBeVisible();
+  });
 });

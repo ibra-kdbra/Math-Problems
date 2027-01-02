@@ -50,5 +50,10 @@
     "playwright-core": "^1.63.0",
     "rehype-mermaid": "^3.0.0",
     "typescript": "^6.0.3"
+  },
+  "overrides": {
+    "rehype-katex": {
+      "katex": "$katex"
+    }
   }
 }

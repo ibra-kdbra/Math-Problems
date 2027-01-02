@@ -10,6 +10,7 @@ import rehypeKatex from 'rehype-katex';
 import rehypeMermaid from 'rehype-mermaid';
 import remarkMath from 'remark-math';
 import { chromium } from 'playwright';
+import remarkDisplayMath from './src/plugins/remark-display-math.mjs';
 import { katexOptions } from './src/plugins/katex-macros.mjs';
 import remarkPageMeta from './src/plugins/remark-page-meta.mjs';
 import remarkTheorems from './src/plugins/remark-theorems.mjs';
@@ -88,7 +89,7 @@ export default defineConfig({
   i18n: { defaultLocale: 'en', locales: ['en'], routing: { prefixDefaultLocale: false } },
   markdown: {
     processor: unified({
-      remarkPlugins: [remarkMath, remarkTheorems, remarkPageMeta],
+      remarkPlugins: [remarkMath, remarkDisplayMath, remarkTheorems, remarkPageMeta],
       rehypePlugins: [
         [rehypeKatex, katexOptions],
         rehypeMathGuard,

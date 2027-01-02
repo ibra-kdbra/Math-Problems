@@ -1,0 +1,18 @@
+---
+title: Folding space
+summary: Fold space onto itself a few times and a single tetrahedron becomes many. A ray marcher makes the result visible.
+explorer: pyspace
+state: scene=sierpinski&fold-passes=1
+minutes: 6
+try: Raise Fold passes from 1 to 2 and to 3 and count the small tetrahedra, or work them out. Then use the formula from step 1. What dimension does the finished figure have?
+hint: One pass gives four tetrahedra, each half as large as the whole.
+answer: Four, sixteen, sixty-four, so there are four copies of half the size and the dimension is ln 4 / ln 2 = 2. The figure stands in space, but it is only as large as a surface. The Menger sponge consists of 20 copies of a third of the size, which gives ln 20 / ln 3 ≈ 2.727.
+---
+
+A computer cannot draw a fractal in space by listing its parts, because there are too many. Folding turns this round. To ask how far a point is from the figure, reflect it at a few planes until it lies in the part next to one corner, scale that part up to full size, and repeat. After $n$ passes only one plain tetrahedron is left to measure, though it stands for $4^n$ of them.
+
+Dividing the measured distance by the scale gives a safe estimate of the real one. That is all a ray marcher needs. For each pixel it sends a ray into the scene, asks for the distance, moves on by that much, and stops when the distance is almost 0.
+
+So the last step returns to the first: a figure made of small copies of itself, now read from the outside in.
+
+There is more to explore. The [Mandelbrot Explorer](/mandelbrot/mandelbrot-explorer/) zooms in until the numbers of the computer run out, the [web version of the Mandelbrot set](/mandelbrot/fractal-gh/) and [Chaos Dotter](/math-chaos/chaos-dotter/) are small programs to read and change, and the [L-systems](/math-chaos/l-systems/) grow whole plants from a few rules.
