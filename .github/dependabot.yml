@@ -1,27 +1,38 @@
 # Dependency updates, grouped per ecosystem and opened against dev once a month.
 # Each pull request still has to pass the Projects workflow for the projects it touches.
+# A release has to be a week old before it is proposed (security updates are not held back): most hijacked
+# packages are found within days. scripts/check_dependabot.py checks that no folder is missing here.
 version: 2
 updates:
   - package-ecosystem: github-actions
     directory: /
     target-branch: dev
     schedule: { interval: monthly }
+    cooldown: { default-days: 7 }
     groups:
       actions: { patterns: ["*"] }
 
   - package-ecosystem: pip
     directories:
       - /scripts
+      - /Encoder_Decoder/dnslib/tests
       - /Encoder_Decoder/image_en-decoding
+      - /Equations_Field/Differentiator/test
       - /Mandelbrot/Mandelbrot-set-explorer
+      - /Math_Chaos/Lenia/python
       - /Math_Chaos/Theories_Visuals
       - /PySpace
+      - /Security_Algorithms/Cryptographic_Clang/tests
+      - /Security_Algorithms/SOLvatore
+      - /Sparse_Matrix/tests/scipy
       - /Unique_Algorithms/FireflyAlgorithm
       - /Unique_Algorithms/Many_Objective_Cooperative_Bat_Searching
       - /Unique_Algorithms/Metaheuristic_Flower_Pollination
       - /Unique_Algorithms/Path_planning
+      - /Unique_Algorithms/Quine-McCluskey
     target-branch: dev
     schedule: { interval: monthly }
+    cooldown: { default-days: 7 }
     # Minimum versions (>=) are deliberately low so the projects install on older Pythons: they stay as they
     # are unless a release falls outside them. Exact pins (scripts/requirements.txt) are still bumped.
     versioning-strategy: increase-if-necessary
@@ -34,6 +45,7 @@ updates:
     directory: /docs
     target-branch: dev
     schedule: { interval: monthly }
+    cooldown: { default-days: 7 }
     open-pull-requests-limit: 5
     ignore:
       # @astrojs/check (astro check, run by the build) supports TypeScript 5 and 6 only; remove this once it
@@ -48,6 +60,7 @@ updates:
     directory: /Math_Chaos/Particle_Life
     target-branch: dev
     schedule: { interval: monthly }
+    cooldown: { default-days: 7 }
     groups:
       gradle: { patterns: ["*"] }
 
@@ -55,5 +68,6 @@ updates:
     directory: /Math_Chaos/Physarum
     target-branch: dev
     schedule: { interval: monthly }
+    cooldown: { default-days: 7 }
     groups:
       go: { patterns: ["*"] }
