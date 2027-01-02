@@ -3,7 +3,7 @@
  * the footer sits in the content column and never under the sidebar, the drawer scrolls on its own, and
  * the wording uses "license" with an s everywhere in the built site.
  */
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 
@@ -112,9 +112,10 @@ test.describe('wording', () => {
     const dist = join(process.cwd(), 'dist');
     const hits: string[] = [];
     const walk = (dir: string) => {
-      for (const name of readdirSync(dir)) {
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        const name = entry.name;
         const file = join(dir, name);
-        if (statSync(file).isDirectory()) {
+        if (entry.isDirectory()) {
           if (name === 'pagefind') continue;
           walk(file);
         } else if (/\.(html|xml|json|txt|js|css)$/.test(name) && /licence/i.test(readFileSync(file, 'utf8'))) {

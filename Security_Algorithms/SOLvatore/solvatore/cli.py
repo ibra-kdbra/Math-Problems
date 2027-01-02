@@ -109,7 +109,10 @@ def write_json_atomically(path: Path, document: dict[str, Any]) -> None:
         with os.fdopen(handle, "w", encoding="utf-8") as stream:
             json.dump(document, stream, indent=1)
             stream.write("\n")
-        os.chmod(temporary, 0o644)           # mkstemp creates the file private; reports are ordinary files
+        # mkstemp creates the file private; a report gets the permissions of any other new file.
+        mask = os.umask(0o077)
+        os.umask(mask)
+        os.chmod(temporary, 0o666 & ~mask)
         os.replace(temporary, path)
     except BaseException:
         if os.path.exists(temporary):

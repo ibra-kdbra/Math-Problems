@@ -295,13 +295,14 @@ test('index.html in headless Chromium', { skip }, async (t) => {
             await page.click('#pattern-load');
             assert.match(await page.textContent('#files-note'), /id/);
             // A catalogue file with two creatures goes into the menu.
-            const file = path.join(os.tmpdir(), `lenia-test-${process.pid}.json`);
+            const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'lenia-test-'));
+            const file = path.join(folder, 'two.json');
             const two = { format: 'lenia-creatures/1', creatures: [{ ...entry, id: 'one', name: 'One' }, { ...entry, id: 'two', name: 'Two' }] };
             fs.writeFileSync(file, JSON.stringify(two));
             await page.setInputFiles('#pattern-file', file);
             await page.waitForFunction(() => /Added 2 creatures/.test(document.getElementById('files-note').textContent));
             assert.ok(await page.$('#creature option[value="two"]'));
-            fs.unlinkSync(file);
+            fs.rmSync(folder, { recursive: true });
             // Save to my creatures.
             await page.fill('#save-name', 'My test');
             await page.click('#save-mine');

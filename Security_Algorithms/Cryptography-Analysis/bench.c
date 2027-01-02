@@ -1,9 +1,11 @@
 #include "bench.h"
 
+#include <fcntl.h>
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include <unistd.h>
 
 #include <openssl/err.h>
 
@@ -113,9 +115,12 @@ static double percentile(const double *sorted, int count, double p) {
 }
 
 FILE *bench_csv_open(const char *path) {
-    FILE *csv = fopen(path, "w");
+    const int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+    FILE *csv = fd < 0 ? NULL : fdopen(fd, "w");
     if (csv == NULL) {
         perror(path);
+        if (fd >= 0)
+            close(fd);
         return NULL;
     }
     fprintf(csv, "family,algorithm,operation,message_bytes,iterations,median_us,p95_us,mean_us,min_us,"
