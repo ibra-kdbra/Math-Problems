@@ -3,6 +3,7 @@
 #include "problems.h"
 
 #include <cstdio>
+#include <fstream>
 #include <sstream>
 #include <string>
 
@@ -216,10 +217,9 @@ TEST_CASE(dense_text_errors) {
 	for (const char* text : broken) {
 		CONTEXT(text);
 		{
-			std::FILE* out = std::fopen(file.path.c_str(), "w");
-			REQUIRE(out != nullptr);
-			std::fputs(text, out);
-			std::fclose(out);
+			std::ofstream out(file.path);
+			REQUIRE(out.is_open());
+			out << text;
 		}
 		SMM::CSRMatrix<double> m;
 		CHECK_EQ(SMM::loadMatrix(file.path, m), SMM::MatrixLoadStatus::PARSE_ERROR_DENSE_TEXT);

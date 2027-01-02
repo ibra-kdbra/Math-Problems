@@ -4,7 +4,8 @@
 Always: SHA-256 against hashlib, HMAC-SHA-256 against hmac, big-integer arithmetic against Python's
 integers, Miller-Rabin against a deterministic Python test, and RSA key generation, PKCS#1 v1.5
 signatures (with and without the CRT parameters), RSA-OAEP and textbook RSA on decimal strings
-against direct Python implementations of RFC 8017.
+against direct Python implementations of RFC 8017. Files: encrypting and decrypting one gives it back, and
+the files written are private.
 When the `cryptography` package is installed (pip install -r tests/requirements.txt): AES-CBC with
 PKCS#7, AES-CMAC and RSA signatures against it as well.
 
@@ -15,9 +16,12 @@ import argparse
 import hashlib
 import hmac
 import math
+import os
 import random
+import stat
 import subprocess
 import sys
+import tempfile
 
 DIGEST_INFO_SHA256 = bytes.fromhex("3031300d060960864801650304020105000420")
 
@@ -334,6 +338,23 @@ def check_with_cryptography(tool, rng):
                        f"3072 bits) are identical, verify and decrypt, in both directions ({wrong} wrong)")
 
 
+def check_files(tool, rng):
+    key, iv, message = rng.randbytes(32).hex(), rng.randbytes(16).hex(), rng.randbytes(1000)
+    with tempfile.TemporaryDirectory() as folder:
+        plain, secret, back = (os.path.join(folder, name) for name in ("plain", "secret", "back"))
+        with open(plain, "wb") as f:
+            f.write(message)
+        mask = os.umask(0)  # with the loosest umask only the program itself can keep a file private
+        try:
+            for command, source, target in (("cbc-encrypt", plain, secret), ("cbc-decrypt", secret, back)):
+                subprocess.run([tool.path, command, key, iv, source, target], check=True)
+        finally:
+            os.umask(mask)
+        with open(back, "rb") as f:
+            report(f.read() == message, "file encrypted and decrypted again")
+        report(all(stat.S_IMODE(os.stat(f).st_mode) == 0o600 for f in (secret, back)), "files written are private (0600)")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("tool")
@@ -346,6 +367,7 @@ def main():
     keys = check_rsa(tool, rng)
     check_oaep(tool, rng, keys)
     check_textbook(tool, rng, keys)
+    check_files(tool, rng)
     check_with_cryptography(tool, rng)
     print("differential tests: " + ("all passed" if failures == 0 else f"{failures} failed"))
     return 1 if failures else 0

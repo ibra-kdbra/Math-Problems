@@ -18,6 +18,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <fstream>
 #include <string>
 #include <vector>
 
@@ -417,19 +418,18 @@ void write_snapshot() {
     glPixelStorei(GL_PACK_ALIGNMENT, 1);
     glReadBuffer(GL_BACK);
     glReadPixels(0, 0, app.width, app.height, GL_RGB, GL_UNSIGNED_BYTE, pixels.data());
-    std::FILE* f = std::fopen(app.snapshot.c_str(), "wb");
+    std::ofstream f(app.snapshot, std::ios::binary);
     if (!f) {
         std::fprintf(stderr, "lorenz: cannot write %s\n", app.snapshot.c_str());
         std::exit(1);
     }
-    std::fprintf(f, "P6\n%d %d\n255\n", app.width, app.height);
+    f << "P6\n" << app.width << ' ' << app.height << "\n255\n";
     const std::size_t row = static_cast<std::size_t>(app.width) * 3;
-    bool ok = true;
     for (int y = app.height - 1; y >= 0; --y) { // OpenGL rows start at the bottom
-        ok = ok && std::fwrite(&pixels[static_cast<std::size_t>(y) * row], 1, row, f) == row;
+        f.write(reinterpret_cast<const char*>(&pixels[static_cast<std::size_t>(y) * row]), static_cast<std::streamsize>(row));
     }
-    ok = (std::fclose(f) == 0) && ok;
-    if (!ok) {
+    f.close();
+    if (!f) {
         std::fprintf(stderr, "lorenz: error writing %s\n", app.snapshot.c_str());
         std::exit(1);
     }

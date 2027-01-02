@@ -1,5 +1,5 @@
 # The model and the command line
-numpy==2.5.5
+numpy==2.6.0
 matplotlib==3.11.2
 pillow==13.0.0
 # Notebooks: widgets; tests: SciPy as a reference convolution, and a headless run of the notebooks

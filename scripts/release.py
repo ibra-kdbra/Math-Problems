@@ -46,7 +46,6 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import platform as host
 import re
 import shlex
 import shutil
@@ -421,7 +420,7 @@ def check(m: dict, platform: str, out: Path) -> int:
             import ctypes
             ctypes.windll.kernel32.SetErrorMode(0x0001 | 0x0002 | 0x8000)
         except (ImportError, AttributeError, OSError):
-            pass
+            pass  # only a convenience: the check works with the dialogs too
     else:
         env["PATH"] = "/usr/bin:/bin"
         argv = [str(program), *args[1:]]

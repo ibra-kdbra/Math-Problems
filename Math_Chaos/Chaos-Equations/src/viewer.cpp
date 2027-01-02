@@ -47,8 +47,14 @@ double millisecondsSince(std::chrono::steady_clock::time_point start)
 std::string timestampName()
 {
     const std::time_t now = std::time(nullptr);
+    std::tm local{};
+#ifdef _WIN32
+    localtime_s(&local, &now);
+#else
+    localtime_r(&now, &local);
+#endif
     char text[48];
-    std::strftime(text, sizeof text, "chaos_%Y%m%d_%H%M%S.png", std::localtime(&now));
+    std::strftime(text, sizeof text, "chaos_%Y%m%d_%H%M%S.png", &local);
     return text;
 }
 

@@ -57,8 +57,10 @@ jobs:
       # Mermaid diagrams are rendered at build time with Chromium; fail instead of falling back.
       MERMAID_STRICT: "1"
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version-file: docs/.nvmrc
           cache: npm
@@ -71,7 +73,7 @@ jobs:
         run: npm run build
       - name: Page count
         run: echo "Built $(find dist -name '*.html' | wc -l) HTML pages" >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: docs-site
           path: docs/dist
@@ -101,13 +103,15 @@ jobs:
           - { group: pages, shard: 2/2 }
           - { group: rest, shard: 1/1 }
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version-file: docs/.nvmrc
           cache: npm
           cache-dependency-path: docs/package-lock.json
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.12"
       - name: Install the manifest tools (graph parity test)
@@ -134,7 +138,7 @@ jobs:
         run: echo "name=${NAME//\//-of-}" >> "$GITHUB_OUTPUT"
       - name: Upload the test report
         if: failure()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: ${{ steps.report.outputs.name }}
           path: |

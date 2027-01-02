@@ -325,7 +325,7 @@ class Parser {
         i = j;
         continue;
       }
-      let kind: Tok = 'End';
+      let kind: Tok;
       let len = 1;
       switch (c) {
         case '+': if (nextIs('=')) { kind = 'AddAssign'; len = 2; } else kind = 'Plus'; break;

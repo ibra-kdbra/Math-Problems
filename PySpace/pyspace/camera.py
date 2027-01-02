@@ -145,7 +145,7 @@ def _convert(name: str, value: Any) -> Any:
         if isinstance(value, str):
             return value
     except (TypeError, ValueError):
-        pass
+        pass  # reported below, with the name of the value
     raise ValueError(f"{name}: unsuitable value {value!r}")
 
 

@@ -210,7 +210,6 @@ def test_box_zoom_shows_the_whole_box():
     view = View(x=-0.5, y=0.25, radius=1.2, width=300, height=200)
     box = view.boxed(60, 50, 160, 90)  # 100 x 40 pixels
     assert box.point(150, 100) == pytest.approx(view.point(110, 70))
-    left, right, bottom, top = view.bounds()
     for px, py in [(60, 50), (160, 90)]:
         x, y = view.point(px, py)
         b_left, b_right, b_bottom, b_top = box.bounds()

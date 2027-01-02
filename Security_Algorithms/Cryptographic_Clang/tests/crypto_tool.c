@@ -18,10 +18,12 @@
  *   oaepenc N E M LABEL SEED | oaepdec N E D C LABEL | oaepdeccrt N E D P Q C LABEL | mgf1 SEED LENGTH
  *   textenc M N E | textdec C N D          (decimal strings in and out; errors are named)
  * Results are hex (div: "q r"; dec: decimal; prime and verify: 1 or 0), or "error" / "none". */
-#define _POSIX_C_SOURCE 200809L /* getline */
+#define _POSIX_C_SOURCE 200809L /* getline, open, fdopen */
+#include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 #include "../src/bigint.h"
 #include "../src/cbc.h"
@@ -88,11 +90,17 @@ static uint8_t *read_file(const char *path, size_t *len)
     return data;
 }
 
+/* A new file is private (0600): it may hold a decrypted message. */
 static int write_file(const char *path, const uint8_t *data, size_t len)
 {
-    FILE *f = fopen(path, "wb");
-    if (f == NULL)
+    const int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0600);
+    if (fd < 0)
         return -1;
+    FILE *f = fdopen(fd, "wb");
+    if (f == NULL) {
+        close(fd);
+        return -1;
+    }
     const int ok = fwrite(data, 1, len, f) == len;
     return fclose(f) == 0 && ok ? 0 : -1;
 }

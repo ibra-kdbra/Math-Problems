@@ -7,7 +7,6 @@
     const $ = app.$;
     const Shapes = window.LeniaShapes;
     const Stats = window.LeniaStats;
-    const Colours = window.LeniaColours;
     const Plots = window.LeniaPlots;
     const { Plot3D } = window.LeniaPlot3D;
     const { STATISTICS, RATES } = Stats;

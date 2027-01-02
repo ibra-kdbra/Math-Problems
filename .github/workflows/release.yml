@@ -50,8 +50,10 @@ jobs:
       # Commit to tag when the release is published by hand (empty for a pushed tag).
       target: ${{ steps.plan.outputs.target }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.12"
       - run: python -m pip install -r scripts/requirements.txt
@@ -133,28 +135,34 @@ jobs:
       PLATFORM: ${{ matrix.platform }}
       VERSION: ${{ needs.plan.outputs.version }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       - name: Set up Java
         if: matrix.java
-        uses: actions/setup-java@v6
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
           distribution: temurin
           java-version: 21
       - name: Validate the Gradle wrapper
         if: matrix.java
-        uses: gradle/actions/wrapper-validation@v6
-      - name: Cache Gradle and its dependencies
+        uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
+      # No caches here: what other runs have stored must not end up in a release.
+      - name: Set up Gradle
         if: matrix.java
-        uses: gradle/actions/setup-gradle@v6
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
+        with:
+          cache-disabled: true
       - name: Set up Go
         if: matrix.go && matrix.platform != 'windows'
-        uses: actions/setup-go@v7
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
           go-version-file: ${{ matrix.path }}/go.mod
+          cache: false
 
       # Linux and macOS: the runner's Python runs the scripts.
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         if: matrix.platform != 'windows'
         with:
           python-version: "3.12"
@@ -188,7 +196,7 @@ jobs:
         run: |
           python -m pip install -q -r scripts/requirements.txt
           echo "packages=$(python scripts/release.py deps "$ID" windows)" >> "$GITHUB_OUTPUT"
-      - uses: msys2/setup-msys2@v2
+      - uses: msys2/setup-msys2@44f5200f40cc9c28b5d3fdc83540783f92d61f5e # v2
         if: matrix.platform == 'windows'
         with:
           msystem: UCRT64
@@ -217,7 +225,7 @@ jobs:
           echo "Packaged ${file##*[\\/]}" >> "$GITHUB_STEP_SUMMARY"
       - name: Check the packaged program
         run: python scripts/release.py check "$ID" "$PLATFORM" --out release-out
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: ${{ matrix.id }}-${{ matrix.platform }}
           path: ${{ steps.package.outputs.file }}
@@ -240,10 +248,11 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          persist-credentials: false
           fetch-depth: 0
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.12"
       - run: python -m pip install -r scripts/requirements.txt

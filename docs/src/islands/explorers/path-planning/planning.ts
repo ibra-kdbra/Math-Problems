@@ -418,7 +418,7 @@ export function descendGrid(field: PotentialField, start: Pt, h: number, maxStep
   }
   const visited: [number, number][] = [here];
   const energies = [field.potential(...toWorld(here))];
-  let status: APFStatus = 'max_steps';
+  let status: APFStatus;
   let why = '';
   for (;;) {
     if (here[0] === target[0] && here[1] === target[1]) {

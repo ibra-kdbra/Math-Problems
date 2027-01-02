@@ -16,7 +16,6 @@
     const catalogue = window.LeniaCreatures || { creatures: [] };
     const $ = (id) => document.getElementById(id);
 
-    const VIEWS = ['cells', 'potential', 'growth', 'kernel'];
     const KIND_ORDER = ['glider', 'orbiter', 'rotator', 'oscillator', 'stationary', 'unknown'];
     const SIZES = State.SIZES;
     const TABS = ['creature', 'rule', 'stats', 'plot3d', 'beta', 'files', 'about'];

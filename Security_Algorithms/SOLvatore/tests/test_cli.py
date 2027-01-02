@@ -1,11 +1,14 @@
 """The command line."""
 
 import json
+import os
+import stat
 
 import pytest
 
 from solvatore.__main__ import main, parse_bits
 from solvatore.bits import compact
+from solvatore.cli import write_json_atomically
 from solvatore.progress import Progress, format_duration
 
 
@@ -37,6 +40,18 @@ def test_balanced_json_and_report_file(capsys, tmp_path):
     saved = json.loads(report.read_text())
     assert saved["command"] == "balanced" and saved["records"][0]["balanced"] == [0, 4, 8, 12]
     assert not list(tmp_path.glob("*.tmp"))
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Windows has no umask")
+@pytest.mark.parametrize("mask, mode", [(0o022, 0o644), (0o077, 0o600)])
+def test_a_report_follows_the_umask(tmp_path, mask, mode):
+    before = os.umask(mask)
+    try:
+        write_json_atomically(tmp_path / "report.json", {})
+        assert os.umask(mask) == mask  # unchanged
+    finally:
+        os.umask(before)
+    assert stat.S_IMODE((tmp_path / "report.json").stat().st_mode) == mode
 
 
 def test_scan_and_rounds(capsys):
